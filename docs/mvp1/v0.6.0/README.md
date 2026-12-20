@@ -18,4 +18,7 @@ UI | [U39 · Alert rules](U39.md) | 7
 UI | [U40 · Incident handling](U40.md) | 3
 UI | [U41 · Audit and search](U41.md) | 6
 QA | [I13 · Audit integration](I13.md) | 7
+Docs | [D06 · Write monitoring, audit, and incident-response tutorials](D06.md) | 1
+QA | [T07 · Run the MVP 1 accessibility acceptance pass](T07.md) | 1
+QA | [T08 · Check queue and buffer limits with a fake clock](T08.md) | 1
 Release | [R6 · Feature complete](R6.md) | 3

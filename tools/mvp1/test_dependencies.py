@@ -2,7 +2,7 @@
 from collections import Counter
 import subprocess
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import dependencies as d
 import gates
@@ -13,7 +13,7 @@ class DependencyTest(unittest.TestCase):
         native, via = d.projection()
         self.assertEqual(len(via), 738)
         self.assertEqual(set(via.values()), set(gates.GATES))
-        self.assertEqual(sum(map(len, native.values())), 4828)
+        self.assertEqual(sum(map(len, native.values())), 4925)
         self.assertEqual(max(Counter(dep for row in native.values() for dep in row).values()), 95)
         for key in d.order:
             expanded = {source for dep in native[key] for source in gates.GATES.get(dep, (dep,))}
@@ -47,7 +47,7 @@ class DependencyTest(unittest.TestCase):
                     if counts[ids[dep]] < 100:
                         live[endpoint].add(ids[dep])
                         counts[ids[dep]] += 1
-        self.assertEqual(sum(counts.values()), 4474)
+        self.assertEqual(sum(counts.values()), 4568)
         self.assertTrue(all(counts[ids[k]] == 100 for k in gates.SOURCES))
 
         def api(*args):
@@ -113,7 +113,7 @@ class DependencyTest(unittest.TestCase):
             for path in live:
                 live[path] = {99}
             d.run(True)
-            self.assertEqual(writes.call_count, first_run + 4828)
+            self.assertEqual(writes.call_count, first_run + sum(map(len, native.values())))
         for key, deps in native.items():
             self.assertEqual(live[paths['I_'+str(ids[key])]], {ids[d] for d in deps} | {99}, key)
 
@@ -176,6 +176,44 @@ class DependencyTest(unittest.TestCase):
             post.assert_called_once()
             sleep.assert_called_once_with(75)
             self.assertEqual(writer.interval, 2)
+
+    def test_tls_timeout_rechecks_before_repeating_post(self):
+        error = subprocess.CalledProcessError(1, 'gh', stderr='net/http: TLS handshake timeout')
+        linked = {'S01-02': {'A'}}
+        for applied in (True, False):
+            with self.subTest(applied=applied):
+                reads = [self.empty, linked] if applied else [self.empty, self.empty, linked]
+                writer = Mock()
+                writer.add.side_effect = [error, None]
+                with patch.object(d, 'snapshot', side_effect=reads), patch('time.sleep') as sleep, \
+                        patch('builtins.print'):
+                    self.assertEqual(d.reconcile(self.batch, self.issues, writer, {'S01-02': {'S01-01'}}), linked)
+                self.assertEqual(writer.add.call_count, 1 if applied else 2)
+                sleep.assert_called_once_with(2)
+
+    def test_duplicate_add_requires_exact_rest_relationship(self):
+        error = subprocess.CalledProcessError(1, 'gh', stderr='Target issue has already been taken (HTTP 422)')
+        writer = Mock()
+        writer.add.side_effect = error
+        with patch.object(d, 'snapshot', side_effect=lambda batch: {'S01-02': set()}), patch('builtins.print'), \
+                patch.object(d, 'gh', return_value=[[{'node_id': 'A'}]]) as rest:
+            self.assertEqual(d.reconcile(self.batch, self.issues, writer, {'S01-02': {'S01-01'}}), {'S01-02': {'A'}})
+            writer.add.assert_called_once()
+            self.assertTrue(rest.call_args.args[-1].endswith('/issues/5/dependencies/blocked_by?per_page=100'))
+        with patch.object(d, 'snapshot', side_effect=lambda batch: {'S01-02': set()}), \
+                patch.object(d, 'gh', return_value=[[{'node_id': 'other'}]]):
+            with self.assertRaises(subprocess.CalledProcessError):
+                d.reconcile(self.batch, self.issues, writer, {'S01-02': {'S01-01'}})
+
+    def test_read_retries_temporary_http_error_but_not_forbidden(self):
+        temporary = subprocess.CalledProcessError(1, 'gh', stderr='HTTP 502')
+        forbidden = subprocess.CalledProcessError(1, 'gh', stderr='HTTP 403')
+        request = Mock(side_effect=[temporary, {'ok': True}, forbidden])
+        with patch('time.sleep') as sleep, patch('builtins.print'):
+            self.assertEqual(d.read(request), {'ok': True})
+            with self.assertRaises(subprocess.CalledProcessError):
+                d.read(request)
+        sleep.assert_called_once_with(2)
 
     def test_unverified_replacement_stops_migration(self):
         with patch.object(d, 'snapshot', return_value=self.empty), patch('subprocess.check_output') as post:

@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 import github_board as b
 import activity
-from tasks import HERE, groups, ops, screens, rank, ancestors, status, pick
+from tasks import HERE, groups, ops, screens, rank, ancestors, quality, status, pick
 
 spec=importlib.util.spec_from_file_location('picker',HERE/'next.py')
 picker=importlib.util.module_from_spec(spec)
@@ -24,8 +24,8 @@ class BoardTest(unittest.TestCase):
                     self.assertEqual(generated.read_bytes(), (HERE.parents[1] / path).read_bytes(), str(path))
 
     def test_graph(self):
-        self.assertEqual(len(groups),132)
-        self.assertEqual(len(b.cards),1349)
+        self.assertEqual(len(groups),159)
+        self.assertEqual(len(b.cards),1376)
         self.assertEqual(list(picker.tasks),b.order)
         self.assertEqual(len(ancestors['R8-ship']),len(b.cards)-1)
         for k,c in b.cards.items():
@@ -45,6 +45,49 @@ class BoardTest(unittest.TestCase):
         for code in screens:
             for prefix in 'UI':
                 self.assertEqual(sum(k.startswith(prefix) and k.endswith('-'+code) for k in b.cards),1)
+
+    def test_incremental_quality_gates(self):
+        for milestone in range(1, 9):
+            tasks = {k for k, card in b.cards.items()
+                     if card['group'] in quality and card['m'] == milestone}
+            self.assertTrue(any(b.cards[k]['lane'] == 'Docs' for k in tasks))
+            self.assertLessEqual(tasks, ancestors[f'R{milestone}-demo'])
+        first = {k for k, card in b.cards.items() if card['group'] in quality and card['m'] == 1}
+        self.assertEqual({(b.cards[k]['repo'], b.cards[k]['lane']) for k in first}, {
+            ('nephos-platform', 'Docs'), ('nephos-platform', 'QA'),
+            ('strata', 'Docs'), ('strata', 'QA'),
+        })
+        self.assertLessEqual({'N01-06', 'N02-07', 'N03-05'}, set(b.cards['R1-demo']['deps']))
+
+    def test_update_brief_preserves_prerequisite_links_and_custom_labels(self):
+        key = 'T08-01'
+        suffix = '\nPrerequisite issues · [T06-01](https://example.test/1)\n\nOperator note.\n'
+        previous = f'<!-- nx-mvp1:{key} -->\nOld brief\n\nSuggested Conventional Commit if files change\n`test(mvp1): old brief`\n'
+        issue = dict(number=42, title='Old title', body=previous + suffix,
+                     labels=[dict(name='requires:live'), dict(name='custom')], html_url='https://example.test/42')
+        path = f'repos/{b.OWNER}/nephos-platform/issues/42'
+
+        def api(*args):
+            if args == ('api', 'user'):
+                return dict(login=b.OWNER)
+            if '--paginate' in args:
+                return [[issue]]
+            if args[:4] == ('api', path, '-X', 'PATCH'):
+                issue['title'] = args[5].removeprefix('title=')
+                issue['body'] = args[7].removeprefix('body=')
+            elif args == ('api', path + '/labels/requires:live', '-X', 'DELETE'):
+                issue['labels'].remove(dict(name='requires:live'))
+            else:
+                self.fail(args)
+
+        with patch.object(b, 'gh', side_effect=api) as calls, patch('builtins.print'):
+            b.update_briefs([key])
+            calls.reset_mock()
+            b.update_briefs([key])
+            self.assertEqual(calls.call_count, 2)
+        self.assertEqual(issue['title'], b.title(key))
+        self.assertEqual(issue['body'], b.body(key) + suffix)
+        self.assertEqual(issue['labels'], [dict(name='custom')])
 
     def test_claims_and_blockers(self):
         states=status(set(),set(),set())
@@ -153,6 +196,6 @@ class BoardTest(unittest.TestCase):
             b.sync(True)
             b.sync(False)
         self.assertTrue(all(len(issue['labels'])>=2 for path,entries in rows.items() if path.endswith('/issues') for issue in entries))
-        self.assertEqual(len(items),1349)
-        self.assertEqual(sum(len(v) for k,v in rows.items() if k.endswith('/issues')),1349)
+        self.assertEqual(len(items),len(b.cards))
+        self.assertEqual(sum(len(v) for k,v in rows.items() if k.endswith('/issues')),len(b.cards))
         self.assertEqual(sum(i['availability']=='Ready' for i in items.values()),5)

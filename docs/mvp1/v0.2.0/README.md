@@ -22,6 +22,7 @@ API | [B10 · Cluster status and settings](B10.md) | 18
 Runtime | [N07 · Serve the managed dashboard](N07.md) | 4
 QA | [I01 · Session and shell integration](I01.md) | 23
 Runtime | [N06 · Reconcile queued operations](N06.md) | 7
+QA | [T03 · Check request replay and authorization invariants](T03.md) | 1
 UI | [U02 · OIDC and SSO configuration](U02.md) | 2
 QA | [I02 · Identity integration](I02.md) | 19
 UI | [U03 · Profile and SSH keys](U03.md) | 9
@@ -35,4 +36,6 @@ QA | [I04 · Control plane integration](I04.md) | 14
 UI | [U09 · Notifications and event stream](U09.md) | 1
 UI | [U10 · Cluster status and settings](U10.md) | 7
 UI | [U11 · Navigation and shared states](U11.md) | 19
+Docs | [D02 · Write the first managed cluster and project tutorials](D02.md) | 1
+QA | [T02 · Verify sign-in and project navigation with a screen reader](T02.md) | 1
 Release | [R2 · First managed cluster](R2.md) | 3

@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from email.parser import Parser
+import re
 import subprocess
 import time
 
@@ -10,6 +11,7 @@ from github_board import OWNER, cards, collect_issues, gh, order, repos
 
 
 LIMIT = 100
+ATTEMPTS = 8
 COUNT_QUERY = """query($ids: [ID!]!) {
   nodes(ids: $ids) {
     ... on Issue { id blocking(first: 1) { totalCount } }
@@ -23,8 +25,8 @@ def blocking_counts(issues):
     counts = {}
     for start in range(0, len(keys), 50):
         ids = {issues[key]['node_id']: key for key in keys[start:start + 50]}
-        data = gh('api', 'graphql', '-f', 'query=' + COUNT_QUERY,
-                  *(arg for node in ids for arg in ('-F', 'ids[]=' + node)))
+        data = read(gh, 'api', 'graphql', '-f', 'query=' + COUNT_QUERY,
+                    *(arg for node in ids for arg in ('-F', 'ids[]=' + node)))
         nodes = {node['id']: node for node in data['data']['nodes'] if node}
         if data.get('errors') or nodes.keys() != ids.keys():
             raise SystemExit('Incomplete blocking counts.')
@@ -56,8 +58,7 @@ def snapshot(batch):
     for key, issue in batch.items():
         links = nodes[issue['node_id']]
         if links['pageInfo']['hasNextPage']:
-            pages = gh('api', '--paginate', '--slurp', endpoint(key, issue) + '?per_page=100')
-            result[key] = {item['node_id'] for page in pages for item in page}
+            result[key] = rest_blockers(key, issue)
         else:
             result[key] = {item['id'] for item in links['nodes']}
     return result
@@ -67,6 +68,11 @@ def endpoint(key, issue):
     repo = gates.REPO if key in gates.GATES else cards[key]['repo']
     return (f"repos/{OWNER}/{repo}/issues/{issue['number']}"
             "/dependencies/blocked_by")
+
+
+def rest_blockers(key, issue):
+    pages = gh('api', '--paginate', '--slurp', endpoint(key, issue) + '?per_page=100')
+    return {item['node_id'] for page in pages for item in page}
 
 
 def retry_after(error):
@@ -81,6 +87,39 @@ def retry_after(error):
     if any(term in message for term in ('rate limit', 'rate_limit', 'http 429')):
         return 60
     return None
+
+
+def wait_for_retry(error, attempt, action):
+    if attempt == ATTEMPTS - 1:
+        return False
+    delay = retry_after(error)
+    if delay is not None:
+        delay = max(delay, min(3600, 60 * 2**attempt) if attempt else 0)
+        reason = 'GitHub throttled the request'
+    else:
+        message = (error.stderr or '').lower()
+        status = (error.stdout or '').partition('\n')[0].lower()
+        transient_http = re.search(r'\bhttp(?:/[\d.]+)?\s+(?:500|502|503|504)\b', message + '\n' + status)
+        transient_network = any(term in message for term in (
+            'tls handshake timeout', 'i/o timeout', 'timeout awaiting response headers',
+            'context deadline exceeded', 'connection reset by peer', 'unexpected eof',
+        ))
+        if not (transient_http or transient_network):
+            return False
+        delay = min(30, 2**(attempt + 1))
+        reason = 'Transient GitHub request failure'
+    print(f'{reason}. {action} in {delay:.0f}s ({attempt + 1}/{ATTEMPTS - 1} retries).', flush=True)
+    time.sleep(delay)
+    return True
+
+
+def read(request, *args):
+    for attempt in range(ATTEMPTS):
+        try:
+            return request(*args)
+        except subprocess.CalledProcessError as error:
+            if not wait_for_retry(error, attempt, 'Retrying read'):
+                raise
 
 
 def projection():
@@ -136,12 +175,13 @@ class Writer:
 
 
 def reconcile(batch, issues, writer, wanted, replacements=None):
-    """Reread the batch after throttling, including uncertain POST and DELETE results."""
+    """Reread live state before retrying a batch with an uncertain write."""
     remove = replacements is not None
-    for attempt in range(8):
+    for attempt in range(ATTEMPTS):
         try:
             live = snapshot(batch)
             changed = {}
+            verify_with_rest = set()
             for key, issue in batch.items():
                 if remove and issues[replacements[key]]['node_id'] not in live[key]:
                     raise SystemExit(f'Missing replacement for {key}. Rerun to resume.')
@@ -149,22 +189,31 @@ def reconcile(batch, issues, writer, wanted, replacements=None):
                     present = issues[dep]['node_id'] in live[key]
                     if present == remove:
                         method = writer.remove if remove else writer.add
-                        method(endpoint(key, issue), issues[dep]['id'])
+                        try:
+                            method(endpoint(key, issue), issues[dep]['id'])
+                        except subprocess.CalledProcessError as error:
+                            message = (error.stderr or '').lower()
+                            if remove or 'http 422' not in message or 'target issue has already been taken' not in message:
+                                raise
+                            live[key] = rest_blockers(key, issue)
+                            if issues[dep]['node_id'] not in live[key]:
+                                raise
+                            verify_with_rest.add(key)
+                            print(f'Confirmed existing dependency {key} <- {dep}.', flush=True)
                         changed[key] = issue
-            if changed:
-                live.update(snapshot(changed))
+            graphql_changes = {key: issue for key, issue in changed.items() if key not in verify_with_rest}
+            if graphql_changes:
+                live.update(snapshot(graphql_changes))
+            for key in sorted(verify_with_rest):
+                live[key] = rest_blockers(key, changed[key])
             for key in batch:
                 for dep in wanted[key]:
                     if (issues[dep]['node_id'] in live[key]) == remove:
                         raise SystemExit(f'Could not verify change to {key} <- {dep}. Rerun to resume.')
             return live
         except subprocess.CalledProcessError as error:
-            delay = retry_after(error)
-            if delay is None or attempt == 7:
+            if not wait_for_retry(error, attempt, 'Rechecking batch'):
                 raise
-            delay = max(delay, min(3600, 60 * 2**attempt) if attempt else 0)
-            print(f'Throttled. Rechecking batch in {delay:.0f}s.', flush=True)
-            time.sleep(delay)
 
 
 def batches(keys, issues):
@@ -186,7 +235,7 @@ def migrate(issues, writer, native, via):
     # dependent has a verified link to its own coordination issue.
     print('Connecting tasks to coordination issues', flush=True)
     live = change(issues, writer, {key: {gate} for key, gate in via.items()})
-    existing = snapshot({key: issues[key] for key in gates.GATES})
+    existing = read(snapshot, {key: issues[key] for key in gates.GATES})
     counts = blocking_counts(issues)
     obsolete = {key: {d for d in gates.GATES[gate] if issues[d]['node_id'] in live[key]}
                 for key, gate in via.items()}
@@ -213,8 +262,9 @@ def migrate(issues, writer, native, via):
 
 def audit(issues, native, via):
     missing = extra = total = 0
+    print('Auditing planned dependency links', flush=True)
     for batch in batches((k for k, deps in native.items() if deps), issues):
-        for key, links in snapshot(batch).items():
+        for key, links in read(snapshot, batch).items():
             total += len(native[key])
             gaps = [d for d in native[key] if issues[d]['node_id'] not in links]
             missing += len(gaps)
@@ -227,13 +277,13 @@ def audit(issues, native, via):
 
 
 def run(apply):
-    if gh('api', 'user')['login'] != OWNER:
+    if read(gh, 'api', 'user')['login'] != OWNER:
         raise SystemExit('Check gh account')
     native, via = projection()
     issues = {}
     coordination = {}
     for repo in repos:
-        rows = collect_issues(issues, repo, f'repos/{OWNER}/{repo}')
+        rows = read(collect_issues, issues, repo, f'repos/{OWNER}/{repo}')
         if repo == gates.REPO:
             coordination = gates.identify(rows)
     absent = cards.keys() - issues.keys()
@@ -250,12 +300,12 @@ def run(apply):
                          '. Run with --apply to provision them.')
     issues.update(coordination)
     if apply:
-        gates.sync(coordination, gates.sources(), True)
+        gates.sync(coordination, read(gates.sources), True)
         migrate(issues, Writer(), native, via)
-        coordination = gates.load()
+        coordination = read(gates.load)
         if any(coordination.get(k, {}).get('id') != issues[k]['id'] for k in gates.GATES):
             raise SystemExit('Coordination issues changed during migration. Check labels and markers.')
-    stale = gates.sync(coordination, gates.sources(), apply)
+    stale = gates.sync(coordination, read(gates.sources), apply)
     if not audit(issues, native, via) or stale:
         raise SystemExit(1)
 
