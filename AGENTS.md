@@ -2,6 +2,8 @@
 
 One agent can work through the plan. Start from this checkout. No sibling checkout, chat history or local status file is needed. Follow explicit user scope first. Do not start implementation for a planning or review request.
 
+Issues labeled `mvp1-coordination` track shared prerequisites automatically. Never claim, assign or close them manually.
+
 ## Startup modes
 
 - **“Let's start single agent”** — work solo. Resume a matching assignment or pick one ready task in this checkout. Do not delegate. If blocked, check the queue for another available task.

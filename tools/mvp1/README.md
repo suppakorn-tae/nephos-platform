@@ -16,17 +16,19 @@ Group by milestone and filter Availability to Ready. Refresh after assignments, 
 
 ## Native GitHub dependencies
 
-After all issues are published, run from nephos-platform with issue write access to both repositories.
+Merge the coordination workflow and publish the task issues first. Stop any previous backfill with Ctrl+C. Run one copy from nephos-platform with issue write access to both repositories.
 
 ```sh
 python3 tools/mvp1/dependencies.py --apply
 ```
 
-Omit `--apply` for a read-only audit. This separate step matches hidden markers across both repositories, adds missing **Blocked by** links and checks the result. It preserves other relationships and leaves issue text, labels and Project fields alone. It stops before writing if any planned issue is missing or ambiguous.
+Omit `--apply` for a read-only audit. Rerun the same command after an interruption. Each run reads live links in batches of 50 and writes only changes. Writes are serial and slow down after throttling. The final audit checks all 4,828 planned native links and fails on missing links, superseded direct links or stale coordination states.
 
-The script reads up to 50 issues per GraphQL query and verifies only changed issues. Writes are serial, with a one-second minimum pause. After throttling, the script waits for GitHub’s retry or reset time when available, rereads the batch, and gradually returns to normal speed. Rerun the same command after interruption.
+GitHub limits a prerequisite to 100 dependents. Eight automated Nephos issues distribute the 738 affected tasks across groups of at most 95. Two groups track N01-06 for API contracts, three track N02-07 for dashboard screens and three track both N07-04 and Q01-04 for integration checks. The original 1,349 tasks, their briefs and the picker retain all original prerequisites.
 
-Allow several hours for a full backfill. GitHub’s [general content creation limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#about-secondary-rate-limits) may constrain throughput to 500 writes per hour. Actual limits vary by endpoint. Rejected links (HTTP 422) are logged while other links continue. A nonzero exit indicates an incomplete run or missing links. Check the final verified count and any missing task IDs.
+The first run creates the `mvp1-coordination` label and any missing coordination issues. Keep their labels and hidden markers intact. The script verifies each replacement blocker before removing a direct link. For a full prerequisite, it frees only the slots needed to connect the groups first. It then verifies the group prerequisites, removes the remaining superseded links and fills gaps across both repositories. Unrelated manual links remain in place.
+
+The MVP 1 coordination workflow runs on relevant issue changes, hourly and on manual dispatch. It closes each group when all its prerequisites are closed as completed without a `blocked` label. It reopens the group if a prerequisite reopens, is put on hold or is closed as unplanned.
 
 ## Issue labels
 
