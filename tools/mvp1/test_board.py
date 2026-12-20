@@ -1,4 +1,8 @@
+"""Exercise project operations and validate the generated local task plan."""
 import importlib.util
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from render import export
 import unittest
 from unittest.mock import patch
 import github_board as b
@@ -9,6 +13,15 @@ picker=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(picker)
 
 class BoardTest(unittest.TestCase):
+    def test_generated_plan_matches_checkout(self):
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            export(output, picker.repo)
+            for generated in output.rglob("*"):
+                if generated.is_file():
+                    path = generated.relative_to(output)
+                    self.assertEqual(generated.read_bytes(), (HERE.parents[1] / path).read_bytes(), str(path))
+
     def test_graph(self):
         self.assertEqual(len(groups),132)
         self.assertEqual(len(b.cards),1349)

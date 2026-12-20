@@ -21,16 +21,73 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: |
+      - name: Select checks
+        id: select
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          scope=$(python3 ci/quality.py --pr-base "$PR_BASE")
+          case "$scope" in
+            docs|full) echo "scope=$scope" >> "$GITHUB_OUTPUT" ;;
+            *) exit 1 ;;
+          esac
+      - name: Validate documentation
+        if: steps.select.outputs.scope == 'docs'
+        run: python3 ci/quality.py --docs
+      - name: Review dependency changes
+        if: github.event_name == 'pull_request' && steps.select.outputs.scope == 'full'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+          allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Zlib, Unicode-3.0, MPL-2.0, Python-2.0, PSF-2.0, AGPL-3.0-only
+      - name: Check workflows and shell scripts
+        if: steps.select.outputs.scope == 'full'
+        run: |
+          command -v shellcheck
+          GOBIN="$RUNNER_TEMP" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
+          "$RUNNER_TEMP/actionlint"
+          git ls-files -z -- '*.sh' 'ci/check' 'ci/update-pin' | xargs -0 -r shellcheck
+      - name: Install verification tools
+        if: steps.select.outputs.scope == 'full'
+        run: |
           python3 -m venv .venv
           .venv/bin/pip install --only-binary=:all: -r ci/requirements.txt
-      - name: Check build, stores and contract
+      - name: Check build, stores, tools and contracts
+        if: steps.select.outputs.scope == 'full'
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           source .venv/bin/activate
-          ci/check
+          args=()
           if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
             git show "$BASE:contracts/strata.pb" > "$RUNNER_TEMP/base.pb"
-            python3 ci/contract.py --base "$RUNNER_TEMP/base.pb"
+            args+=(--base "$RUNNER_TEMP/base.pb")
           fi
+          ci/check "${args[@]}"
+      - name: Select dashboard checks
+        if: steps.select.outputs.scope == 'full'
+        id: web
+        run: |
+          enabled=$(python3 ci/quality.py --dashboard)
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: steps.web.outputs.enabled == 'true'
+        with:
+          node-version-file: web/.node-version
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+        if: steps.web.outputs.enabled == 'true'
+        with:
+          package_json_file: web/package.json
+      - name: Test and export dashboard
+        if: steps.web.outputs.enabled == 'true'
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run lint
+          pnpm run typecheck
+          pnpm run test
+          pnpm run build
+          test -s out/index.html
+          pnpm run test:e2e
