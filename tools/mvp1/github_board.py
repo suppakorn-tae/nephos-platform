@@ -6,6 +6,58 @@ import re
 OWNER='suppakorn-tae'
 TITLE='Nephos × Strata · MVP 1'
 repos=['strata','nephos-platform']
+LABELS = {
+    'area:runtime': ('1D4ED8', 'Strata daemon or Nephos platform services'),
+    'area:api': ('2563EB', 'API handler or contract coverage'),
+    'area:ui': ('7C3AED', 'Dashboard screen and interaction'),
+    'area:qa': ('047857', 'Integration, recovery or evidence'),
+    'area:release': ('92400E', 'Release verification and promotion'),
+    'type:feature': ('0E8A16', 'Implement product behavior'),
+    'type:test': ('BFDADC', 'Test behavior or verify evidence'),
+    'type:build': ('C5DEF5', 'Build, packaging or contract delivery'),
+    'type:docs': ('D4C5F9', 'Documentation and runbooks'),
+    'type:release': ('F9D0C4', 'Release milestone gate'),
+    'requires:live': ('FBCA04', 'Requires live evidence or access to release infrastructure'),
+    'blocked': ('B60205', 'Manual hold until the documented blocker is resolved'),
+}
+
+
+def labels_for(k):
+    card = cards[k]
+    kind = card['commit'].split('(', 1)[0]
+    kind = {'feat': 'feature', 'chore': 'release'}.get(kind, kind)
+    names = ['area:' + card['lane'].lower(), 'type:' + kind]
+    if card['live']:
+        names.append('requires:live')
+    return names
+
+
+def ensure_labels(repo, path):
+    pages = gh('api', '--paginate', '--slurp', path + '/labels?per_page=100')
+    existing = {label['name'].lower() for page in pages for label in page}
+    wanted = {'blocked'}
+    for k, card in cards.items():
+        if card['repo'] == repo:
+            wanted.update(labels_for(k))
+    for name in sorted(wanted - existing):
+        color, description = LABELS[name]
+        gh('api', path + '/labels', '-f', 'name=' + name, '-f', 'color=' + color,
+           '-f', 'description=' + description)
+        time.sleep(1)
+
+
+def label_args(names):
+    return [arg for name in names for arg in ('-f', 'labels[]=' + name)]
+
+
+def backfill_labels(k, issue, path):
+    existing = {label['name'].lower() for label in issue['labels']}
+    missing = [name for name in labels_for(k) if name not in existing]
+    if missing:
+        gh('api', f"{path}/issues/{issue['number']}/labels", *label_args(missing))
+        time.sleep(1)
+
+
 def gh(*args):
     try:
         out=subprocess.check_output(['gh',*map(str,args)],text=True,stderr=subprocess.PIPE)
@@ -48,6 +100,7 @@ def sync(create, batch=20):
     issues={}
     milestones={}
     for r,path in paths.items():
+        if create: ensure_labels(r,path)
         existing=pages(path+'/milestones')
         for m,(v,t,g) in enumerate(releases,1):
             if not any(c['repo']==r and c['m']==m for c in cards.values()): continue
@@ -85,6 +138,7 @@ def sync(create, batch=20):
             time.sleep(1)
     # Repair interrupted imports before creating more issues.
     for k,x in issues.items():
+        if create: backfill_labels(k,x,paths[cards[k]['repo']])
         attach(k,x)
     for k in remaining[:batch] if create else []:
         c=cards[k]
@@ -92,7 +146,7 @@ def sync(create, batch=20):
         links=' '.join(f"[{d}]({issues[d]['html_url']})" for d in c['deps'])
         content=body(k)
         if links: content+='\nPrerequisite issues · '+links+'\n'
-        issues[k]=gh('api',paths[r]+'/issues','-f','title='+title(k),'-f','body='+content,'-F',f"milestone={milestones[r,c['m']]}")
+        issues[k]=gh('api',paths[r]+'/issues','-f','title='+title(k),'-f','body='+content,'-F',f"milestone={milestones[r,c['m']]}",*label_args(labels_for(k)))
         print(len(issues),'of',len(cards),k,issues[k]['html_url'],flush=True)
         time.sleep(3)
         attach(k,issues[k])

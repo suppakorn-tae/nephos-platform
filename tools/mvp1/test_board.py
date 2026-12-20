@@ -67,6 +67,16 @@ class BoardTest(unittest.TestCase):
         with patch.object(b,'sync',side_effect=denied), self.assertRaises(b.subprocess.CalledProcessError):
             b.publish_all()
 
+    def test_labels(self):
+        for k in b.cards:
+            names=b.labels_for(k)
+            self.assertTrue(set(names)<=b.LABELS.keys())
+            self.assertNotIn('blocked',names)
+        existing=dict(number=7,labels=[dict(name='manual'),dict(name='area:runtime')])
+        with patch.object(b,'gh') as gh, patch('time.sleep'):
+            b.backfill_labels('S01-01',existing,'repo')
+            gh.assert_called_once_with('api','repo/issues/7/labels','-f','labels[]=type:feature')
+
     def test_publish_resume_refresh(self):
         projects,fields,items,rows=[],[],{},{}
         def fake(*a):
@@ -77,7 +87,8 @@ class BoardTest(unittest.TestCase):
                 if '--paginate' in a: return [rows.get(a[-1].split('?')[0],[])]
                 if '-f' not in a: return dict(has_issues=True,permissions={'push':True},archived=False)
                 data=dict(x.split('=',1) for x in a if '=' in x)
-                data.update(number=len(rows.setdefault(p,[]))+1,html_url=p+str(len(rows[p])),state='open',assignees=[],labels=[])
+                data.update(number=len(rows.setdefault(p,[]))+1,html_url=p+str(len(rows[p])),state='open',assignees=[],
+                            labels=[dict(name=x.split('=',1)[1]) for x in a if x.startswith('labels[]=')])
                 rows[p].append(data)
                 return data
             cmd=a[1]
@@ -106,6 +117,7 @@ class BoardTest(unittest.TestCase):
             b.publish_all()
             b.sync(True)
             b.sync(False)
+        self.assertTrue(all(len(issue['labels'])>=2 for path,entries in rows.items() if path.endswith('/issues') for issue in entries))
         self.assertEqual(len(items),1349)
         self.assertEqual(sum(len(v) for k,v in rows.items() if k.endswith('/issues')),1349)
         self.assertEqual(sum(i['availability']=='Ready' for i in items.values()),5)
