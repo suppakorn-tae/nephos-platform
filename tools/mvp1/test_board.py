@@ -59,6 +59,36 @@ class BoardTest(unittest.TestCase):
         })
         self.assertLessEqual({'N01-06', 'N02-07', 'N03-05'}, set(b.cards['R1-demo']['deps']))
 
+    def test_update_brief_preserves_prerequisite_links_and_custom_labels(self):
+        key = 'T08-01'
+        suffix = '\nPrerequisite issues · [T06-01](https://example.test/1)\n\nOperator note.\n'
+        previous = f'<!-- nx-mvp1:{key} -->\nOld brief\n\nSuggested Conventional Commit if files change\n`test(mvp1): old brief`\n'
+        issue = dict(number=42, title='Old title', body=previous + suffix,
+                     labels=[dict(name='requires:live'), dict(name='custom')], html_url='https://example.test/42')
+        path = f'repos/{b.OWNER}/nephos-platform/issues/42'
+
+        def api(*args):
+            if args == ('api', 'user'):
+                return dict(login=b.OWNER)
+            if '--paginate' in args:
+                return [[issue]]
+            if args[:4] == ('api', path, '-X', 'PATCH'):
+                issue['title'] = args[5].removeprefix('title=')
+                issue['body'] = args[7].removeprefix('body=')
+            elif args == ('api', path + '/labels/requires:live', '-X', 'DELETE'):
+                issue['labels'].remove(dict(name='requires:live'))
+            else:
+                self.fail(args)
+
+        with patch.object(b, 'gh', side_effect=api) as calls, patch('builtins.print'):
+            b.update_briefs([key])
+            calls.reset_mock()
+            b.update_briefs([key])
+            self.assertEqual(calls.call_count, 2)
+        self.assertEqual(issue['title'], b.title(key))
+        self.assertEqual(issue['body'], b.body(key) + suffix)
+        self.assertEqual(issue['labels'], [dict(name='custom')])
+
     def test_claims_and_blockers(self):
         states=status(set(),set(),set())
         self.assertEqual(len(pick(states)),1)

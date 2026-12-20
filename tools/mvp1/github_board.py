@@ -119,6 +119,35 @@ def collect_issues(issues, r, path):
     return rows
 
 
+def update_briefs(keys):
+    unknown = set(keys) - cards.keys()
+    if unknown:
+        raise SystemExit('Unknown task IDs: ' + ', '.join(sorted(unknown)))
+    if gh('api','user')['login'] != OWNER:
+        raise SystemExit('Check gh account')
+    paths = {repo: f'repos/{OWNER}/{repo}' for repo in {cards[k]['repo'] for k in keys}}
+    issues = {}
+    for repo, path in sorted(paths.items()):
+        collect_issues(issues, repo, path)
+    updates = []
+    for k in keys:
+        issue = issues.get(k)
+        if issue is None:
+            raise SystemExit('Issue is missing for ' + k)
+        existing = issue['body']
+        footer = re.search(r'\nSuggested Conventional Commit if files change\n`[^`\n]+`(?:\n|$)', existing)
+        if not existing.startswith(f'<!-- nx-mvp1:{k} -->\n') or not footer:
+            raise SystemExit('Review the generated brief boundary for ' + k)
+        path = paths[cards[k]['repo']] + f"/issues/{issue['number']}"
+        updates.append((k, issue, path, body(k) + existing[footer.end():]))
+    for k, issue, path, replacement in updates:
+        if issue['title'] != title(k) or issue['body'] != replacement:
+            gh('api', path, '-X', 'PATCH', '-f', 'title=' + title(k), '-f', 'body=' + replacement)
+        if not cards[k]['live'] and any(label['name'] == 'requires:live' for label in issue['labels']):
+            gh('api', path + '/labels/requires:live', '-X', 'DELETE')
+        print('Brief synchronized', k, issue['html_url'], flush=True)
+
+
 def sync(create, batch=20, link_only=False):
     if gh('api','user')['login']!=OWNER: raise SystemExit('Check gh account')
     paths={r:f'repos/{OWNER}/{r}' for r in repos}
@@ -213,15 +242,18 @@ if __name__=='__main__':
     mode.add_argument('--publish',action='store_true')
     mode.add_argument('--refresh',action='store_true')
     mode.add_argument('--link-only',action='store_true',help='Verify and repair repository links without touching issues')
+    mode.add_argument('--update-briefs',nargs='+',metavar='TASK',help='Update generated text on specific published issues')
     size=parser.add_mutually_exclusive_group()
     size.add_argument('--batch',type=int,default=20)
     size.add_argument('--all',action='store_true',help='Publish every remaining issue and resume after rate limits')
     args=parser.parse_args()
     if args.all and not args.publish: parser.error('--all requires --publish')
     if not 1<=args.batch<=50: parser.error('choose 1 to 50 issues per batch')
-    if args.publish or args.refresh or args.link_only:
+    if args.publish or args.refresh or args.link_only or args.update_briefs:
         try:
-            if args.refresh:
+            if args.update_briefs:
+                update_briefs(list(dict.fromkeys(args.update_briefs)))
+            elif args.refresh:
                 import activity
                 activity.sync(activity.load(), *activity.board())
             elif args.all: publish_all()
