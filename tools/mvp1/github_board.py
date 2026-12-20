@@ -11,6 +11,7 @@ LABELS = {
     'area:api': ('2563EB', 'API handler or contract coverage'),
     'area:ui': ('7C3AED', 'Dashboard screen and interaction'),
     'area:qa': ('047857', 'Integration, recovery or evidence'),
+    'area:docs': ('0075CA', 'User, operator and contributor documentation'),
     'area:release': ('92400E', 'Release verification and promotion'),
     'type:feature': ('0E8A16', 'Implement product behavior'),
     'type:test': ('BFDADC', 'Test behavior or verify evidence'),

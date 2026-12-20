@@ -2,7 +2,7 @@
 from collections import defaultdict
 from graphlib import TopologicalSorter
 import re
-from catalog import HERE, cards as groups, releases, ops, screens, spec, order as parents
+from catalog import HERE, cards as groups, releases, ops, screens, spec, quality, order as parents
 
 cards = {}
 members = defaultdict(list)
@@ -144,6 +144,9 @@ for group in parents:
         finish[group]=integration()
     elif group.startswith('R'):
         finish[group]=gate()
+    elif group in quality:
+        kind, live, work = quality[group]
+        finish[group] = [emit('01', g['title'], 'mvp1', kind, g['area'], work, g['test'], live=live)]
     else:
         finish[group]=runtime()
 
@@ -157,6 +160,10 @@ for k in order:
     deps=set(cards[k]['deps'])
     indirect=set().union(*(ancestors[d] for d in deps))
     ancestors[k]=deps|indirect
+    if cards[k]['group'].startswith('R') and k.endswith('-demo'):
+        # Keep direct blockers already published for the release demonstration.
+        previous=set().union(*(ancestors[d] for d in deps if cards[d]['group'] not in quality))
+        indirect=previous|{d for d in indirect if cards[d]['group'] in quality}
     cards[k]['deps']=sorted(deps-indirect)
 assert ancestors['R8-ship']==set(cards)-{'R8-ship'}
 
@@ -221,8 +228,11 @@ def body(k):
     verify='Run the focused test first, then `ci/check --quick` before committing. Include the exact commands and results.'
     if c['lane']=='UI':
         verify='Run the component test, frozen install, typecheck, lint and static export. Capture both themes.'
+    if c['lane']=='Docs':
+        verify='Run `ci/check --quick` and record the revision and result of the documented procedure.'
     if c['live']:
-        verify='Attach redacted logs, tested revisions and observed results. Mark missing infrastructure as blocked. Fixture results cannot close this check.'
+        evidence='Attach redacted logs, tested revisions and observed results. Mark missing infrastructure as blocked. Fixture results cannot close this check.'
+        verify=f'{verify} {evidence}' if c['lane']=='Docs' else evidence
     return f"""<!-- nx-mvp1:{k} -->
 **{releases[c['m']-1][0]} · {c['repo']} · {group} · {groups[group]['title']}**
 

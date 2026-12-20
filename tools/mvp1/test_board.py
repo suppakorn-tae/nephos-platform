@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 import github_board as b
 import activity
-from tasks import HERE, groups, ops, screens, rank, ancestors, status, pick
+from tasks import HERE, groups, ops, screens, rank, ancestors, quality, status, pick
 
 spec=importlib.util.spec_from_file_location('picker',HERE/'next.py')
 picker=importlib.util.module_from_spec(spec)
@@ -24,8 +24,8 @@ class BoardTest(unittest.TestCase):
                     self.assertEqual(generated.read_bytes(), (HERE.parents[1] / path).read_bytes(), str(path))
 
     def test_graph(self):
-        self.assertEqual(len(groups),132)
-        self.assertEqual(len(b.cards),1349)
+        self.assertEqual(len(groups),159)
+        self.assertEqual(len(b.cards),1376)
         self.assertEqual(list(picker.tasks),b.order)
         self.assertEqual(len(ancestors['R8-ship']),len(b.cards)-1)
         for k,c in b.cards.items():
@@ -45,6 +45,19 @@ class BoardTest(unittest.TestCase):
         for code in screens:
             for prefix in 'UI':
                 self.assertEqual(sum(k.startswith(prefix) and k.endswith('-'+code) for k in b.cards),1)
+
+    def test_incremental_quality_gates(self):
+        for milestone in range(1, 9):
+            tasks = {k for k, card in b.cards.items()
+                     if card['group'] in quality and card['m'] == milestone}
+            self.assertTrue(any(b.cards[k]['lane'] == 'Docs' for k in tasks))
+            self.assertLessEqual(tasks, ancestors[f'R{milestone}-demo'])
+        first = {k for k, card in b.cards.items() if card['group'] in quality and card['m'] == 1}
+        self.assertEqual({(b.cards[k]['repo'], b.cards[k]['lane']) for k in first}, {
+            ('nephos-platform', 'Docs'), ('nephos-platform', 'QA'),
+            ('strata', 'Docs'), ('strata', 'QA'),
+        })
+        self.assertLessEqual({'N01-06', 'N02-07', 'N03-05'}, set(b.cards['R1-demo']['deps']))
 
     def test_claims_and_blockers(self):
         states=status(set(),set(),set())
@@ -153,6 +166,6 @@ class BoardTest(unittest.TestCase):
             b.sync(True)
             b.sync(False)
         self.assertTrue(all(len(issue['labels'])>=2 for path,entries in rows.items() if path.endswith('/issues') for issue in entries))
-        self.assertEqual(len(items),1349)
-        self.assertEqual(sum(len(v) for k,v in rows.items() if k.endswith('/issues')),1349)
+        self.assertEqual(len(items),len(b.cards))
+        self.assertEqual(sum(len(v) for k,v in rows.items() if k.endswith('/issues')),len(b.cards))
         self.assertEqual(sum(i['availability']=='Ready' for i in items.values()),5)

@@ -29,6 +29,13 @@ for line in (HERE/'source/foundation.txt').read_text().splitlines():
     k,m,t,d,a,b=line.split('|')
     add(k,int(m),t,d,a,b,lane='QA' if k.startswith('Q') else 'Runtime')
 
+quality = {}
+for line in (HERE/'source/quality.txt').read_text().splitlines():
+    key, milestone, kind, mode, title, deps, area, work, check = line.split('|')
+    add(key, int(milestone), title, deps, area, check,
+        lane={'docs': 'Docs', 'test': 'QA'}[kind])
+    quality[key] = (kind, {'local': False, 'live': True}[mode], work)
+
 def expand(expr):
     for part in expr.split(','):
         a,_,b=part.partition('-')

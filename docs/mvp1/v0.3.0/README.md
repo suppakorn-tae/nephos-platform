@@ -35,4 +35,6 @@ UI | [U21 · Security groups](U21.md) | 8
 UI | [U22 · Pseudo public IPs](U22.md) | 5
 UI | [U23 · Virtual IPs and DNS](U23.md) | 9
 UI | [U24 · Placement](U24.md) | 2
+Docs | [D03 · Write the provisioning prerequisites tutorial](D03.md) | 1
+QA | [T04 · Establish a repeatable provisioning load baseline](T04.md) | 1
 Release | [R3 · Provisioning prerequisites](R3.md) | 3

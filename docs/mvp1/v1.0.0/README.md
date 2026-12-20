@@ -7,4 +7,5 @@ Verify the approved candidate hashes, final contract pin and release evidence. P
 Area | Package | Tasks
 ---|---|---:
 QA | [Q05 · Verify release readiness](Q05.md) | 3
+Docs | [D08 · Verify published tutorials and troubleshooting entry points](D08.md) | 1
 Release | [R8 · MVP 1](R8.md) | 3

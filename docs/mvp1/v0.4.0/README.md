@@ -25,4 +25,7 @@ UI | [U30 · Orb deletion](U30.md) | 2
 UI | [U31 · Volume lifecycle](U31.md) | 10
 QA | [I10 · Storage integration](I10.md) | 18
 UI | [U32 · Disk attachments](U32.md) | 7
+Docs | [D04 · Write the Orb lifecycle and storage tutorials](D04.md) | 1
+QA | [T05 · Verify Orb and volume workflows with assistive technology](T05.md) | 1
+QA | [T06 · Exercise sustained Orb lifecycle load](T06.md) | 1
 Release | [R4 · First Orb](R4.md) | 3
