@@ -36,6 +36,8 @@ If the environment provides GitHub tools instead of gh, read the same issue list
 
 ## Work and handoff
 
+Inherit exact Rust pins from the root Cargo.toml with `workspace = true` and commit Cargo.lock changes with the first consuming crate. Use web/.node-version and the exact pnpm and package versions in web/package.json. Generate and commit web/pnpm-lock.yaml on the first networked install, then verify with a frozen install.
+
 - Use one task per branch, named `mvp1/ID-short-topic`. A package is context. Implement only the selected task and its focused tests. Use the repository contracts as authoritative. Use the [architecture index](docs/design/README.md) to read the relevant lines of `docs/design/architecture.tex`. Open the PDF for diagrams.
 - Check required IDs, including the other repository. If a dependency reopens or an input is unavailable, record the reason, required decision and exact unblock test. Use the blocked label when authorized. Avoid speculative implementations. Pick another ready task if the request permits.
 - Parallel work is optional. Use separate worktrees and `--count 2` for independent suggestions. Coordinate edits to lockfiles, shared routers, schemas and generated contracts. Serialize live checks when using the same lab. Never use production data.
