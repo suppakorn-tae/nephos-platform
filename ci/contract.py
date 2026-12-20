@@ -2,6 +2,7 @@
 import csv
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -11,6 +12,7 @@ import sys
 import tempfile
 
 import yaml
+from jsonschema import Draft202012Validator
 from google.protobuf import descriptor_pb2
 from wire import compatible, surface
 
@@ -83,12 +85,21 @@ def verify_mvp1(doc, stages):
           f'{sum(bool(o.get("x-lro")) for o in ops.values())} asynchronous operations.')
 
 
+def validate_openapi(doc):
+    """Check OAS structure and the JSON Schema carried by each Schema Object."""
+    schema = json.loads((ROOT / "ci/openapi-3.1.json").read_text())
+    # The OAI document schema only checks that Schema Objects are objects or booleans.
+    schema["$defs"]["schema"]["$ref"] = Draft202012Validator.META_SCHEMA["$id"]
+    Draft202012Validator(schema).validate(doc)
+
+
 def verify(temp, candidate, base):
     shutil.copytree(API / 'src', temp / 'src')
     subprocess.run([sys.executable, temp / 'src/gen_openapi.py'], check=True)
     spec = (API / 'nephos-api.yaml').read_bytes()
     check(spec == (temp / 'nephos-api.yaml').read_bytes(), 'Regenerate OpenAPI')
     doc = yaml.safe_load(spec)
+    validate_openapi(doc)
     for pointer in set(re.findall(r"\$ref: ['\"]?#/([^'\s\"]+)", spec.decode())):
         target = doc
         for key in pointer.split('/'):

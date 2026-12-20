@@ -1,6 +1,8 @@
 """Exercise the nephos SQLite stores in memory."""
 import sqlite3
 import sys
+from contextlib import closing
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -8,6 +10,20 @@ schema = (HERE / "schema.sql").read_text()
 db = sqlite3.connect(":memory:", isolation_level=None)
 db.execute("PRAGMA foreign_keys = ON")
 db.executescript(schema)
+
+def check_restore(source):
+    """Restore a populated snapshot after closing the backup file."""
+    with TemporaryDirectory() as directory:
+        backup = Path(directory) / "snapshot.db"
+        with closing(sqlite3.connect(backup)) as disk:
+            source.backup(disk)
+        with closing(sqlite3.connect(backup)) as disk, closing(sqlite3.connect(":memory:")) as restored:
+            disk.backup(restored)
+            restored.execute("PRAGMA foreign_keys = ON")
+            assert restored.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+            assert restored.execute("PRAGMA foreign_key_check").fetchall() == []
+            assert list(restored.iterdump()) == list(source.iterdump())
+
 
 def U(n):  # deterministic UUID-shaped ids for the sample rows
     return f"00000000-0000-7000-9000-{n:012d}"
@@ -251,8 +267,9 @@ good("DELETE FROM workload WHERE id = ?", U(70))
 assert db.execute("SELECT attached_workload_id FROM volume WHERE id = ?", (U(73),)).fetchone()[0] is None
 assert db.execute("SELECT nic_id FROM public_ip WHERE id = ?", (U(79),)).fetchone()[0] is None
 
+check_restore(db)
 assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 nephos_tables = db.execute("SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchone()[0]
 
-print(f"{ok} good statements accepted, {bad} bad statements refused, foreign_key_check and integrity_check clean")
+print(f"{ok} good statements accepted, {bad} bad statements refused, foreign_key_check, integrity_check and restore clean")
