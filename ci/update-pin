@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Stage an explicitly reviewed Strata tag and descriptor for a pin PR.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tag=${1:?supply the tested tag}
+digest=${2:?supply the SHA256 from the candidate check}
+[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+gh release download "$tag" -R suppakorn-tae/strata -p strata.pb -D "$work"
+echo "$digest  $work/strata.pb" | shasum -a 256 --check -
+python3 ci/contract.py --candidate "$work/strata.pb"
+cp "$work/strata.pb" contracts/strata.pb
+printf '%s\n' "$tag" > contracts/strata.version
+printf '%s  contracts/strata.pb\n' "$digest" > contracts/strata.sha256
+ci/check

@@ -1,0 +1,9 @@
+# Compile-time inputs for nephos consumers.
+[package]
+name = "nephos-contracts"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,41 @@
+# Validate candidates against the current pin without replacing it.
+name: Strata candidate
+on:
+  repository_dispatch:
+    types: [strata-release]
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+        type: string
+      sha256:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.event.client_payload.tag || inputs.tag }}
+      DIGEST: ${{ github.event.client_payload.sha256 || inputs.sha256 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" -R suppakorn-tae/strata -p strata.pb -D "$RUNNER_TEMP"
+          echo "$DIGEST  $RUNNER_TEMP/strata.pb" | sha256sum --check -
+      - run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install --only-binary=:all: -r ci/requirements.txt
+          ci/check --candidate "$RUNNER_TEMP/strata.pb"
+          echo "Compatible descriptor for $TAG ($DIGEST). Review a separate pin PR." >> "$GITHUB_STEP_SUMMARY"
