@@ -1,4 +1,4 @@
-"""Run repository checks and select the lightweight path only for documentation PRs."""
+"""Run repository checks and select hosted jobs from the committed diff."""
 import argparse
 import json
 from pathlib import Path
@@ -8,22 +8,52 @@ import subprocess
 from quick import links, planning
 
 
-def docs_only(paths):
-    return bool(paths) and all(
-        p.suffix == ".md" and (len(p.parts) == 1 or p.parts[0] == "docs")
-        and p.parts[:2] != ("docs", "mvp1")
-        for p in paths
-    )
+ALL_JOBS = {"rust", "quality", "contracts", "dependencies", "workflows", "web"}
+
+
+def affected_jobs(paths):
+    if not paths:
+        return ALL_JOBS.copy()
+    jobs = set()
+    for path in paths:
+        top = path.parts[0]
+        if path.parts[:2] in (("docs", "mvp1"), ("tools", "mvp1")):
+            jobs.add("quality")
+        elif path.suffix == ".md" and (len(path.parts) == 1 or top == "docs"):
+            continue
+        elif top == "crates" and path.suffix == ".rs":
+            jobs.add("rust")
+        elif path.name in ("Cargo.toml", "Cargo.lock") or path == Path("rust-toolchain.toml"):
+            jobs.update(("rust", "quality", "dependencies"))
+        elif top in ("contracts", "database"):
+            jobs.update(("rust", "quality"))
+            if top == "contracts" or path.suffix == ".sql":
+                jobs.add("contracts")
+        elif top == "api":
+            jobs.update(("contracts", "quality", "rust", "web"))
+        elif top == "web":
+            jobs.add("web")
+            if path.name in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".node-version"):
+                jobs.add("dependencies")
+        elif path.parts[:3] == ("docs", "design", "screens"):
+            jobs.add("quality")
+        elif path.parts[:2] == (".github", "workflows") and path.name != "ci.yml":
+            jobs.update(("workflows", "dependencies"))
+        else:
+            return ALL_JOBS.copy()
+        if path.suffix == ".sh":
+            jobs.add("workflows")
+    return jobs
 
 
 def scope(base):
     if not re.fullmatch(r"[0-9a-f]{40}", base) or base == "0" * 40:
-        return "full"
+        return ALL_JOBS.copy()
     # Disable rename detection so moving code into docs also counts as deleting code.
     diff = subprocess.check_output(["git", "diff", "--no-renames", "--name-only",
                                     "-z", base, "HEAD"])
     paths = [Path(p.decode()) for p in diff.split(b"\0") if p]
-    return "docs" if docs_only(paths) else "full"
+    return affected_jobs(paths)
 
 
 def runtime_checks(packages, migrations):
@@ -50,15 +80,16 @@ def dashboard(paths):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--pr-base")
+    parser.add_argument("--base")
     parser.add_argument("--docs", action="store_true")
-    parser.add_argument("--dashboard", action="store_true")
     args = parser.parse_args()
-    if args.dashboard:
-        tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "web"])
-        print(dashboard([p.decode() for p in tracked.split(b"\0") if p]))
-    elif args.pr_base is not None:
-        print(scope(args.pr_base))
+    if args.base is not None:
+        jobs = scope(args.base)
+        if "web" in jobs:
+            tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "web"])
+            if dashboard([p.decode() for p in tracked.split(b"\0") if p]) == "false":
+                jobs.remove("web")
+        print(json.dumps(sorted(jobs | {"select"})))
     else:
         links()
         print("Documentation links passed.", flush=True)

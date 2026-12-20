@@ -16,8 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      scope: ${{ steps.select.outputs.scope }}
-      web: ${{ steps.web.outputs.enabled }}
+      checks: ${{ steps.select.outputs.checks }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,26 +25,18 @@ jobs:
       - name: Select checks
         id: select
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
-          scope=$(python3 ci/quality.py --pr-base "$PR_BASE")
-          case "$scope" in
-            docs|full) echo "scope=$scope" >> "$GITHUB_OUTPUT" ;;
-            *) exit 1 ;;
-          esac
+          checks=$(python3 ci/quality.py --base "$BASE")
+          echo "Selected jobs: $checks"
+          echo "checks=$checks" >> "$GITHUB_OUTPUT"
       - name: Validate documentation
-        if: steps.select.outputs.scope == 'docs'
+        if: "!contains(fromJSON(steps.select.outputs.checks), 'quality')"
         run: python3 ci/quality.py --docs
-      - name: Select dashboard checks
-        if: steps.select.outputs.scope == 'full'
-        id: web
-        run: |
-          enabled=$(python3 ci/quality.py --dashboard)
-          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
 
   rust:
     needs: select
-    if: needs.select.outputs.scope == 'full'
+    if: contains(fromJSON(needs.select.outputs.checks), 'rust')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -56,7 +47,7 @@ jobs:
 
   contracts:
     needs: select
-    if: needs.select.outputs.scope == 'full'
+    if: contains(fromJSON(needs.select.outputs.checks), 'contracts')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -83,7 +74,7 @@ jobs:
 
   quality:
     needs: select
-    if: needs.select.outputs.scope == 'full'
+    if: contains(fromJSON(needs.select.outputs.checks), 'quality')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -99,7 +90,7 @@ jobs:
 
   dependencies:
     needs: select
-    if: needs.select.outputs.scope == 'full'
+    if: contains(fromJSON(needs.select.outputs.checks), 'dependencies')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -127,7 +118,7 @@ jobs:
 
   workflows:
     needs: select
-    if: needs.select.outputs.scope == 'full'
+    if: contains(fromJSON(needs.select.outputs.checks), 'workflows')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -143,7 +134,7 @@ jobs:
 
   web:
     needs: select
-    if: needs.select.outputs.web == 'true'
+    if: contains(fromJSON(needs.select.outputs.checks), 'web')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -183,16 +174,12 @@ jobs:
           import os
 
           jobs = json.loads(os.environ["JOBS"])
-          scope = jobs["select"]["outputs"].get("scope")
-          if jobs["select"]["result"] != "success" or scope not in ("docs", "full"):
+          if jobs["select"]["result"] != "success":
               raise SystemExit("Check selection failed")
-          web = jobs["select"]["outputs"].get("web")
-          if scope == "full" and web not in ("true", "false"):
-              raise SystemExit("Missing dashboard selection")
+          checks = json.loads(jobs["select"]["outputs"]["checks"])
+          if not isinstance(checks, list) or "select" not in checks or set(checks) - jobs.keys():
+              raise SystemExit("Invalid job selection")
           for name, job in jobs.items():
-              required = name == "select" or scope == "full"
-              if name == "web":
-                  required = scope == "full" and web == "true"
-              expected = "success" if required else "skipped"
+              expected = "success" if name in checks else "skipped"
               if job["result"] != expected:
                   raise SystemExit(f"{name} returned {job['result']}, expected {expected}")

@@ -4,7 +4,7 @@ import unittest
 
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
 
-from quality import dashboard, docs_only, runtime_checks, scope
+from quality import dashboard, ALL_JOBS, affected_jobs, runtime_checks, scope
 from wire import resolve, surface
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,13 +26,31 @@ class Selection(unittest.TestCase):
             dashboard(files)
         self.assertEqual(dashboard(files + ["web/pnpm-lock.yaml"]), "true")
 
-    def test_documentation_only(self):
-        self.assertTrue(docs_only([Path("AGENTS.md"), Path("docs/a b.md")]))
-        for extra in ["docs/script.py", "docs/mvp1/README.md", "ci/check", "tools/mvp1/README.md", "Cargo.toml"]:
-            self.assertFalse(docs_only([Path("README.md"), Path(extra)]))
-        self.assertFalse(docs_only([]))
-        self.assertEqual(scope("0" * 40), "full")
-        self.assertEqual(scope(""), "full")
+    def test_affected_jobs(self):
+        cases = {
+            "README.md": set(),
+            "docs/a b.md": set(),
+            "docs/mvp1/README.md": {"quality"},
+            "tools/mvp1/tasks.py": {"quality"},
+            "crates/server/src/lib.rs": {"rust"},
+            "Cargo.lock": {"rust", "quality", "dependencies"},
+            "contracts/strata.pb": {"rust", "quality", "contracts"},
+            "database/schema.sql": {"rust", "quality", "contracts"},
+            "web/src/page.tsx": {"web"},
+            "web/pnpm-lock.yaml": {"web", "dependencies"},
+            "api/nephos-api.yaml": {"web", "quality", "contracts", "rust"},
+            "ci/check": ALL_JOBS,
+            ".github/workflows/ci.yml": ALL_JOBS,
+            "unknown/file": ALL_JOBS,
+        }
+        for path, expected in cases.items():
+            with self.subTest(path=path):
+                self.assertEqual(affected_jobs([Path(path)]), expected)
+        mixed = [Path("crates/src/lib.rs"), Path("tools/mvp1/tasks.py"), Path("README.md")]
+        self.assertEqual(affected_jobs(mixed), {"rust", "quality"})
+        self.assertEqual(affected_jobs([]), ALL_JOBS)
+        self.assertEqual(scope("0" * 40), ALL_JOBS)
+        self.assertEqual(scope(""), ALL_JOBS)
 
 
 class DescriptorGraph(unittest.TestCase):
