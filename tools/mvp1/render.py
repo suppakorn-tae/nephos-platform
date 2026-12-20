@@ -20,6 +20,8 @@ def export(repo_root,repo):
     if repo=='nephos-platform':
         intro.insert(2,'[Implementation rules](../design/handoff.md) · [Project administration](../../tools/mvp1/README.md)\n')
     for m,(version,title,demo) in enumerate(releases,1):
+        if repo == "strata" and title == "First Orb":
+            title = "First VM"
         selected=[k for k in order if cards[k]['m']==m and cards[k]['repo']==repo]
         path=root/version
         if not selected:

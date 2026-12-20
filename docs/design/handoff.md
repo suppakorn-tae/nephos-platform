@@ -2,6 +2,18 @@
 
 See [architecture](architecture.pdf) and [CI](../CI.md). The application contracts are authoritative. The Nephos CLI is deferred.
 
+## Strata workload mapping
+
+Nephos owns product names. Translate them at the Strata client boundary in both directions, including nested workload specs in moves and restores. Keep the public Nephos API and Nephos database vocabulary unchanged.
+
+| Nephos kind | Strata WorkloadKind | WorkloadSpec runtime | Strata node kind |
+| --- | --- | --- | --- |
+| orb | WORKLOAD_KIND_VM | vm (VmRuntime) | vm |
+| spark | WORKLOAD_KIND_MICROVM | microvm (MicrovmRuntime) | microvm |
+| cube | WORKLOAD_KIND_CONTAINER | container (ContainerRuntime) | container |
+
+Reject mismatched kind and runtime pairs on writes. An unknown observed kind must never default to a VM. Only VMs are in MVP 1.
+
 ## Browser routes
 
 Use Next.js static export with trailing slashes and unoptimized images. Each path below has a built index.html. Braces denote a finite list of pages, expanded at build time. Resource IDs are query parameters read by client components under Suspense.
