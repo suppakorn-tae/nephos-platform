@@ -14,6 +14,20 @@ Preview is offline. Publication creates or resumes **Nephos × Strata · MVP 1**
 
 Group by milestone and filter Availability to Ready. Refresh after assignments, closures and blocker changes. The picker reads GitHub issues directly between refreshes. Availability considers prerequisites, the blocked label, assignments, reopened prerequisites and shared module or lab conflicts. Two claims on one exclusive resource block both until resolved. Assignments are advisory, so check again before editing. Use a single coordinator if several agents share one login.
 
+## Native GitHub dependencies
+
+After all issues are published, run from nephos-platform with issue write access to both repositories.
+
+```sh
+python3 tools/mvp1/dependencies.py --apply
+```
+
+Omit `--apply` for a read-only audit. This separate step matches hidden markers across both repositories, adds missing **Blocked by** links and checks the result. It preserves other relationships and leaves issue text, labels and Project fields alone. It stops before writing if any planned issue is missing or ambiguous.
+
+The script reads up to 50 issues per GraphQL query and verifies only changed issues. Writes are serial, with a one-second minimum pause. After throttling, the script waits for GitHub’s retry or reset time when available, rereads the batch, and gradually returns to normal speed. Rerun the same command after interruption.
+
+Allow several hours for a full backfill. GitHub’s [general content creation limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#about-secondary-rate-limits) may constrain throughput to 500 writes per hour. Actual limits vary by endpoint. Rejected links (HTTP 422) are logged while other links continue. A nonzero exit indicates an incomplete run or missing links. Check the final verified count and any missing task IDs.
+
 ## Issue labels
 
 Publication creates missing labels and adds them to existing planned issues without removing custom labels. Refresh only updates availability. Each planned issue receives one area (runtime, api, ui, qa or release) and one work type (feature, test, build, docs or release). The `requires:live` label identifies live checks and release work. Filter with `label:"area:api" label:"type:test" availability:Ready`.

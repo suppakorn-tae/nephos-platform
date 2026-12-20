@@ -105,6 +105,17 @@ def link_repos(p):
     print('Linked repositories verified:', ', '.join(sorted(expected)), flush=True)
 
 
+def collect_issues(issues, r, path):
+    for issue in pages(path+'/issues'):
+        if 'pull_request' in issue: continue
+        match=re.search(r'<!-- nx-mvp1:([\w-]+) -->',issue['body'] or '')
+        if not match: continue
+        k=match[1]
+        if k not in cards or cards[k]['repo']!=r: raise ValueError('Unknown issue marker '+k)
+        if k in issues: raise ValueError('Duplicate '+k)
+        issues[k]=issue
+
+
 def sync(create, batch=20, link_only=False):
     if gh('api','user')['login']!=OWNER: raise SystemExit('Check gh account')
     paths={r:f'repos/{OWNER}/{r}' for r in repos}
@@ -141,14 +152,7 @@ def sync(create, batch=20, link_only=False):
                 ms=gh('api',path+'/milestones','-f','title='+v,'-f','description='+t+' · '+g)
                 time.sleep(1)
             if ms: milestones[r,m]=ms['number']
-        for issue in pages(path+'/issues'):
-            if 'pull_request' in issue: continue
-            match=re.search(r'<!-- nx-mvp1:([\w-]+) -->',issue['body'] or '')
-            if not match: continue
-            k=match[1]
-            if k not in cards or cards[k]['repo']!=r: raise ValueError('Unknown issue marker '+k)
-            if k in issues: raise ValueError('Duplicate '+k)
-            issues[k]=issue
+        collect_issues(issues,r,path)
     remaining=[k for k in order if k not in issues]
     # Include each independent starting task in the first batch.
     remaining.sort(key=lambda k: bool(cards[k]['deps']))
