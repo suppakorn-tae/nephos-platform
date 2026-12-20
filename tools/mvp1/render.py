@@ -9,7 +9,9 @@ def export(repo_root,repo):
     tools=repo_root/"tools/mvp1"
     tools.mkdir(parents=True,exist_ok=True)
     root.mkdir(parents=True,exist_ok=True)
-    if tools.resolve()!=HERE: shutil.copyfile(HERE/'next.py',tools/'next.py')
+    if tools.resolve()!=HERE:
+        for script in ('next.py', 'activity.py'):
+            shutil.copyfile(HERE/script,tools/script)
     items={}
     for k in order:
         c=cards[k]
