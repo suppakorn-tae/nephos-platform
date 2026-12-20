@@ -1,0 +1,246 @@
+"""Compile work packages into separately assignable issues."""
+from collections import defaultdict
+from graphlib import TopologicalSorter
+import re
+from catalog import HERE, cards as groups, releases, ops, screens, spec, order as parents
+
+cards = {}
+members = defaultdict(list)
+finish = {}
+images = {p.name.split('-')[0]:p for p in (HERE/'screens').glob('*.png')}
+steps = {}
+for row in (HERE/'source/steps.txt').read_text().splitlines():
+    key, scope, *work = row.split('|')
+    steps[key] = scope, work
+
+def emit(suffix, title, scope, kind, area, work, check, deps=None, lock=None, live=False):
+    k = f'{group}-{suffix}'
+    assert k not in cards
+    needs = list(dict.fromkeys(base if deps is None else deps))
+    subject = title if title.startswith(('PATCH ', 'GET ')) else title[0].lower()+title[1:]
+    commit = f'{kind}({scope}): {subject}'
+    cards[k] = dict(group=group, title=title, area=area, work=work, check=check,
+                    deps=needs, commit=commit, lock=lock or k, live=live,
+                    repo=g['repo'], lane=g['lane'], m=g['m'])
+    members[group].append(k)
+    return k
+
+def resolve(o):
+    if '$ref' in o:
+        _,_,category,name=o['$ref'].split('/')
+        return spec['components'][category][name]
+    return o
+
+def schemas(o):
+    return ', '.join(v.get('schema',{}).get('$ref',mime).split('/')[-1]
+                     for mime,v in resolve(o).get('content',{}).items()) or 'no body'
+
+def api(name):
+    verb, path, o = ops[name]
+    scope='api-'+group[1:]
+    args=', '.join(f"{resolve(p)['in']} {resolve(p)['name']}" for p in o.get('parameters',[]))
+    success=', '.join(f'{n} {schemas(v)}' for n,v in o['responses'].items() if str(n)[0]=='2' or str(n)=='101')
+    errors=', '.join(str(n) for n in o['responses'] if str(n)[0] not in '12')
+    location=f"api/nephos-api.yaml → `{name}` · {verb} `/api/v1{path}`"
+    info=f"{location}\n\n{args or 'No operation parameters'} · input {schemas(o.get('requestBody',{}))} · role {o['x-min-role']} · success {success}."
+    source=', '.join(o.get('x-db',[])+o.get('x-strata',[])) or 'operation schema'
+    feature=f'Rust API module for {name}'
+    fixture=emit(name+'-contract','Define request fixtures for '+name,scope,'test',feature+' contract fixtures',
+        info+' Build a typed valid request and an invalid or unauthorized variant from the schema. Use synthetic identities and resolve path-level parameters too.',
+        'Validate serialization, required fields and expected response shape against the contract without a running handler.',deps=finish['N01'])
+    prior=[fixture]+base
+    if o.get('x-lro'):
+        prior+=finish['N06']
+    if name=='createOrb':
+        for suffix,action,test in [
+            ('quota','Validate quota before placement','Return every violation with 422. No reservation, job or key on rejection.'),
+            ('placement','Resolve an eligible guest placement','Reject insufficient capacity without queueing. Race the last slot against a second request.'),
+            ('key','Separate first response from replay','Only the initial response includes the private key. Logs, audit and replay records contain no private key.')]:
+            prior=[emit(name+'-'+suffix,action,scope,'feat',feature,info+' Use shared helpers and the existing request fixtures.',test,prior)]
+    rule=('Revalidate access and version inside the proposal. Commit atomically and enforce x-write quorum policy.' if o['x-write']
+          else 'Keep this path read-only and enforce its declared access rules.')
+    implement=emit(name+'-handler','Implement '+name,scope,'feat',feature,
+        info+f"\n\n{o['summary']}. {o.get('description','')}\n\nUse {source}. {rule} Connect the handler through the feature router.",
+        'Run the success fixture on a disposable store. Verify the exact returned status, payload, headers and persisted effects.'+
+        (' Enqueue one job through the scheduler.' if o.get('x-lro') else ''),prior)
+    checks=[emit(name+'-errors','Verify rejected requests for '+name,scope,'test',feature+' rejection tests',
+        info+f' Exercise documented failures ({errors}). Use role boundaries, malformed input and declared conditional headers. For public routes use the declared public security policy.',
+        'Check problem codes and absence of unintended changes. Verify intentional effects such as login throttling separately.',[implement])]
+    if o.get('x-lro'):
+        checks.append(emit(name+'-job','Verify job recovery for '+name,scope,'test',feature+' job tests',
+            location+' Follow the returned operation, disconnect after dispatch and resume by ID. Use a deterministic provider fault.',
+            'Assert a terminal outcome, no duplicate side effect and no leaked reservations. Test dry run where supported.',[implement]))
+    return checks
+
+def ui(code):
+    path=images[code].relative_to(HERE.parents[1])
+    calls=[n for n,(_,_,o) in ops.items() if code in o['x-ui']]
+    text=', '.join(calls) or 'local UI state, no dedicated endpoint'
+    area=f'web feature {group[1:]} · {code} component and focused test'
+    return emit(code,'Render '+code+' '+screens[code],'web-'+group[1:],'feat',area,
+        f'Open `{path}` and the corresponding flow in docs/mvp1/flows/. Reproduce only this state using the shared shell and typed fixtures for {text}. Wire the entry and next action through callbacks. Keep other screens out of scope.',
+        f"Mount {code} from its entry action. Assert visible controls, keyboard focus, exit or failure, both themes and narrow layout. No mutation on reload. Compare against the PNG. Live verification is a separate task.")
+
+def runtime():
+    scope, units=steps[group]
+    deps=base
+    for i,unit in enumerate(units,1):
+        action,result=unit.split(' > ')
+        live=group in ('S06','S18','Q02','Q03','Q04','Q05')
+        kind='test' if group.startswith('Q') else 'feat'
+        if group in ('S06','N04','Q04'): kind='build'
+        if group=='Q05': kind='docs'
+        ref=('contracts/strata/v1 and database/strata-*.sql' if group.startswith('S') else
+             'docs/mvp1/handoff.md and CI.md')
+        work=f'Read {ref}. {action}. '
+        if live:
+            work+='Use an isolated environment. Record exact revisions, inputs, observed output and recovery. Stop for maintainer approval before publication.'
+        else:
+            work+='Start with one focused failing test. Implement this behavior only. Inject deterministic dependencies and keep existing interfaces stable.'
+        k=emit(f'{i:02}',action,scope,kind,g['area'],work,result+'.',deps,live=live)
+        deps=[k]
+    return deps
+
+def integration():
+    checks=[]
+    for u in g['deps']:
+        if not u.startswith('U'): continue
+        b='B'+u[1:]
+        for code in groups[u]['details']:
+            deps=finish['N07']+finish['Q01']+[u+'-'+code]+finish.get(b,[])
+            for n,(_,_,o) in ops.items():
+                if code in o['x-ui']:
+                    owner=api_owner[n]
+                    if groups[owner]['m']<=g['m']:
+                        deps.append(owner+'-'+n+'-handler')
+            checks.append(emit(code,'Exercise '+code+' '+screens[code],'e2e','test','Playwright case '+code,
+                f'Use the built export through axum, real store and pinned RPC. Compare with `docs/mvp1/screens/{images[code].name}`. Exercise entry, permitted action, denied or exit path and direct reload. Reset disposable test data.',
+                'Record screen ID, operation IDs, commit and redacted traces. Verify permissions, navigation and persisted effects. Do not use mocked results.',deps,live=True))
+    return [emit('flow','Verify '+g['title'],'e2e','test',g['area'],g['test'].split(' Run every linked')[0],
+                 'Collect each linked live case and trace the full transition across features. Reopen failures with a reproducible example.',checks+base,live=True)]
+
+def gate():
+    version,_,demo=releases[g['m']-1]
+    deps=base
+    for suffix,action,check in [
+        ('demo','Demonstrate '+version,demo if group!='R8' else 'Repeat the candidate smoke test and verify approval against unchanged hashes.'),
+        ('evidence','Check evidence for '+version,'Verify CI, installation, recovery, pin and checksum evidence on the exact builds. Block on missing cases or changed artifacts.'),
+        ('ship','Record approved release '+version,'Verify published hashes and smoke-test the downloaded artifacts on a clean host. Record compatibility and rollback links.')]:
+        deps=[emit(suffix,action,'release','chore','release record for '+version,
+            action+'. '+('Only a maintainer may authorize promotion. ' if suffix=='ship' else 'Do not publish during this check. ')+
+            ('Ship Strata only. Check the existing S06 tag without retagging.' if group=='R1' else 'Use a real tested Strata pin and the bundled dashboard.'),
+            check,deps,live=True)]
+    return deps
+
+api_owner={n:k for k,g in groups.items() if k.startswith('B') for n in g['details']}
+for group in parents:
+    g=groups[group]
+    base=[k for dep in g['deps'] for k in finish[dep]]
+    if group.startswith('B'):
+        finish[group]=[k for n in g['details'] for k in api(n)]
+    elif group.startswith('U'):
+        finish[group]=[ui(code) for code in g['details']]
+    elif group.startswith('I'):
+        finish[group]=integration()
+    elif group.startswith('R'):
+        finish[group]=gate()
+    else:
+        finish[group]=runtime()
+
+order=list(TopologicalSorter({k:c['deps'] for k,c in cards.items()}).static_order())
+assert set(order)==set(cards)
+assert all(cards[d]['m']<=c['m'] for c in cards.values() for d in c['deps'])
+
+# Keep only immediate predecessors. A separate ancestor index catches reopened work.
+ancestors={}
+for k in order:
+    deps=set(cards[k]['deps'])
+    indirect=set().union(*(ancestors[d] for d in deps))
+    ancestors[k]=deps|indirect
+    cards[k]['deps']=sorted(deps-indirect)
+assert ancestors['R8-ship']==set(cards)-{'R8-ship'}
+
+def priority(k):
+    c=cards[k]
+    return c['m'], 0 if c['group'] in ('S01','S02','S03','S04','S05','S06','N04','N05','B01','U01','N07','I01') else 1, k
+
+# Choose the next reachable task in milestone order, even with a single worker.
+import heapq
+def serial():
+    graph=TopologicalSorter({k:c['deps'] for k,c in cards.items()})
+    graph.prepare()
+    pending=[]
+    while graph.is_active():
+        for k in graph.get_ready():
+            heapq.heappush(pending,(priority(k),k))
+        _,k=heapq.heappop(pending)
+        yield k
+        graph.done(k)
+
+order=list(serial())
+rank={k:i for i,k in enumerate(order,1)}
+
+def locks(k):
+    c=cards[k]
+    if c['live']: return {'lab'}
+    if k.startswith('U') or k.endswith('-handler'): return {c['group']}
+    return {c['lock']}
+
+def status(done,claimed,holds):
+    result={}
+    busy=defaultdict(set)
+    for k in claimed-done:
+        for slot in locks(k): busy[slot].add(k)
+    for k in order:
+        if k in holds or any(result[d]!='Done' for d in cards[k]['deps']):
+            result[k]='Blocked'
+        elif k in done: result[k]='Done'
+        elif any(busy[s]-{k} for s in locks(k)): result[k]='Blocked'
+        else: result[k]='Claimed' if k in claimed else 'Ready'
+    return result
+
+def pick(states,count=1):
+    chosen=[]
+    used=set()
+    for k in sorted(order,key=lambda k:states[k]!='Claimed'):
+        if states[k] in ('Ready','Claimed') and not locks(k)&used:
+            chosen.append(k)
+            used.update(locks(k))
+            if len(chosen)>=count: break
+    return chosen
+
+def title(k):
+    return f"[{k}] {cards[k]['title']}"
+
+def body(k):
+    c=cards[k]
+    group=c['group']
+    context=groups[group]['test']
+    if group.startswith('I'): context=context.split(' Run every linked')[0]
+    if group.startswith('R'): context=releases[c['m']-1][1]
+    verify='Run the focused test first, then `ci/check` in the repository. Include the exact commands and results.'
+    if c['lane']=='UI':
+        verify='Run the component test, frozen install, typecheck, lint and static export. Capture both themes.'
+    if c['live']:
+        verify='Attach redacted logs, tested revisions and observed results. Mark missing infrastructure as blocked. Fixture results cannot close this check.'
+    return f"""<!-- nx-mvp1:{k} -->
+**{releases[c['m']-1][0]} · {c['repo']} · {group} · {groups[group]['title']}**
+
+**Requires** {', '.join(c['deps']) or 'no prior task'}
+
+**Own** {c['area']}
+
+{c['work']}
+
+**Pass when** {c['check']}
+
+**Package context only**
+{context}
+
+- [ ] Limit changes to this task. Follow CONTRIBUTING.md and CODING_STANDARD.md. Report any shared file edits before merging.
+- [ ] {verify}
+- [ ] Include task ID {k} in the PR or evidence. Close after merge or verified evidence.
+
+Suggested Conventional Commit if files change
+`{c['commit']}`
+"""

@@ -15,6 +15,8 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+[MVP 1 roadmap](docs/mvp1/README.md) · [Agent quick start](AGENTS.md)
+
 ## Development status
 
 This bootstrap includes the Rust contract crate, OpenAPI generator, SQLite schema, screen inventory, pinned Strata descriptor and CI. The API server, CLI and Next.js static dashboard using shadcn/ui are still to be implemented. Review legacy code individually with tests before importing it.

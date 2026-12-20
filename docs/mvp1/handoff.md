@@ -1,0 +1,48 @@
+# MVP 1 implementation rules
+
+See [architecture](architecture.pdf) and [CI](../../CI.md). The application contracts are authoritative. The Nephos CLI is deferred.
+
+## Browser routes
+
+Use Next.js static export with trailing slashes and unoptimized images. Each path below has a built index.html. Braces denote a finite list of pages, expanded at build time. Resource IDs are query parameters read by client components under Suspense.
+
+| Path | Scope |
+| --- | --- |
+| `/sign-in/`, `/projects/`, `/account/{profile,ssh-keys}/` | G1–G5, account and key management |
+| `/project/{overview,operations,members,quotas,settings}/` | G6, G17, G23–G26, G28 and project administration |
+| `/project/{orbs,images,devices,volumes,snapshots,backups}/` | Compute and storage |
+| `/project/{vpcs,security-groups,public-ips,virtual-ips,dns}/` | Networking |
+| `/project/{metrics,dashboards,alerts,activity}/` | Observability and audit |
+| `/admin/{overview,nodes,pools,settings,users,projects,sizes,images,recipes,devices,network,backups,audit}/` | Cluster administration |
+| `/admin/{tailscale,cloudflare}/`, `/project/{sparks,cubes,peering}/` | MVP 2 |
+| `/account/tokens/`, `/admin/iam/`, `/cli/`, `/device/` | MVP 3 |
+
+Axum serves public sign-in and static assets, checks sessions on protected pages and routes the root to projects or sign-in. Keep API, streams and socket routes separate. After authentication restore only a validated local dashboard destination. Preserve query parameters on reload. Use `?project=<uuid>&id=<uuid>&tab=activity` for a project resource, omitting id and tab on lists. Use `view=create` for creation. Keep dialogs, secrets and draft data out of URLs. Opening a confirmation or reloading a page must never execute a mutation. Reset resource selection, cached responses and streams on project change. Test direct loads, back/forward, expired sessions, invalid IDs, cross-project access and disabled MVP routes. Render T11 or T12 according to the API response.
+
+## Lifecycle rules and regression cases
+
+- **Device reservation (D-116).** C12 and C51 expose Detach device for a member with a confirmed stopped Orb and a reservation. Show device and Orb names, explain that restart loses access, and require confirmation. PATCH the Orb with `{"device":null}` and its ETag. Omitted device preserves the reservation. Serialize against start, move and deletion. Reject running, unknown or busy with 409, stale ETag with 412. Refresh Orb and device after success. Keep the project assignment. Test competing claims, stop/start retaining the same PCI address, blocked reassignment and move, explicit detach and completed deletion. Never free hardware on a timeout.
+- **VPC recovery (D-116).** Nephos derives state from the same committed snapshot as reservations and workloads. After add, removal or replay, compare the full VPC CIDR with every reservation, including nested ranges. One remaining overlap keeps conflict. With none, return active when workloads remain and record_only otherwise. Running workloads stay up. Refresh A65, A66 and N1. Test two overlapping reservations removed in either order, adjacent ranges, empty VPC and leader restart. Strata removes per-node configuration after the last local workload leaves. Retry until observed state confirms removal, including after node recovery.
+- **Workloads and storage.** Track generation across pending, creating and running or failed. Ignore stale reports. Loss of contact yields unknown. Replay a failed create without duplicate allocation. Test data volume detach and same-node reattach, wrong-node refusal, root protection and D-74 deletion defaults.
+- **Network and identity.** Verify unheld and allowed VIP takeover, automatic DNS cleanup without deleting manual records, account deletion revoking tokens and optional expiry. Removing project membership must immediately remove access to that project. Store UTC and render the browser zone for a null preference.
+
+## Acceptance tests
+
+| Area | Expected behavior |
+| --- | --- |
+| Sign-in and quorum | Local failure gives a uniform 401. OIDC callback creates a session and requires quorum despite using GET. Without quorum return 503 before issuing session cookies. Existing authorized reads, metrics queries, policy preview and operation waits remain available on a reachable API. |
+| Console C11, C19–20 | Permit a viewer to watch. Enforce read-only for viewers and pending or creating Orbs even if the client asks for input. Block keyboard, resize, break and reset from watchers. Test a second writer and membership removal during a connection. |
+| Operations G23–26 | Resolve authorization from the job on every read, wait and cancel. Require current project access or admin for cluster jobs. Never treat a deleted project's null ID as public. Recheck after waiting. A timeout returns current state. Use wait as a fallback after stream loss. |
+| Cancellation | Serialize the initial claim and cancel against the same committed version. Cancel only queued jobs with zero attempts. The losing claim sends no order. A late cancellation returns 409. Undo provisional reservations and pending desired changes in the cancellation commit, without reverting subsequent edits. Verify reconciliation cannot recreate cancelled work. |
+| Retry C10–11 | For a keyed write, authenticate and authorize first. Match account and key against a fingerprint of method, path, effective query, conditional headers and body. Replay a matching committed result for 24 hours before re-evaluating a stale precondition. A different fingerprint gives 422. Persist the sanitized result in the same commit as the write. Dry runs neither reserve capacity nor consume keys. Unkeyed uncertain mutations require a fresh read before retry. |
+| One-time values | Inject a lost response after Orb creation. Retry must identify the original operation without a second private key. Inspect store, logs, audit and events for secret leakage. Tell users the key cannot be recovered. For keyed join requests commit a 409 marker before dispatch, with only the winning request allowed to issue the RPC. Never automatically repeat it. A lost reply requires an explicit fresh request. An unused prior token may remain valid until expiry. |
+| Events G11 | During reconnect, replay authorized notifications in ascending ID order, then hello, then live events. Deduplicate at the replay boundary. Refetch on resync, reject inaccessible forward marks and preserve a monotonic per-account read cursor across tabs. |
+| Labels C1, C35 | Match SQLite key and value grammar for writes and filters. Null removes a key during merge patch. Check the 64-key limit after merging. Reject invalid updates without changing labels. |
+| Inventory | Every MVP 1 operation has a same-stage screen, data or RPC dependency and declared access level. All long-running calls identify the job store. Check 202 tracking, stale ETags, malformed input, competing writes and any documented dry run for each applicable operation. |
+
+## Runtime gates
+
+1. Exercise separate clients against a real cluster. Race the last quota slot, last address, same device and last owner. Prove only valid changes commit. Retry a stale proposal against fresh state and revalidate permissions.
+2. Fail over before proposal, after commit, during dispatch and after Strata applies an order. Recover by operation ID and generation. Verify no duplicate disk, IP or VM. A disconnected node must stay unknown until fresh observation. Confirm stale leaders cannot mutate state.
+3. Interrupt image download, move, backup and restore. Verify digest rejection, rollback or resumable progress, source preservation until destination confirmation, and cleanup after restart. Restore a database copy and check resource ownership and outstanding jobs.
+4. Exercise every MVP 1 flow against the static export through axum, including cross-project navigation, keyboard access, theme switching, reload and stream reconnection. Record evidence against each screen and operation ID.

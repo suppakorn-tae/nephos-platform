@@ -1,0 +1,88 @@
+import importlib.util
+import unittest
+from unittest.mock import patch
+import github_board as b
+from tasks import HERE, groups, ops, screens, rank, ancestors, status, pick
+
+spec=importlib.util.spec_from_file_location('picker',HERE/'next.py')
+picker=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(picker)
+
+class BoardTest(unittest.TestCase):
+    def test_graph(self):
+        self.assertEqual(len(groups),132)
+        self.assertEqual(len(b.cards),1349)
+        self.assertEqual(list(picker.tasks),b.order)
+        self.assertEqual(len(ancestors['R8-ship']),len(b.cards)-1)
+        for k,c in b.cards.items():
+            self.assertLess(len(b.body(k)),60000)
+            self.assertRegex(c['commit'],r'^[a-z]+\([a-z0-9-]+\): .+')
+            self.assertTrue(all(rank[d]<rank[k] for d in c['deps']))
+            self.assertEqual(c['deps'],picker.tasks[k]['deps'])
+            if c['repo']==picker.repo:
+                self.assertIn('## '+k+'\n',(HERE/picker.tasks[k]['file']).read_text())
+
+    def test_coverage(self):
+        self.assertEqual(len(ops),190)
+        self.assertEqual(len(screens),274)
+        for n in ops:
+            for suffix in ['-contract','-handler','-errors']:
+                self.assertEqual(sum(k.endswith('-'+n+suffix) for k in b.cards),1)
+        for code in screens:
+            for prefix in 'UI':
+                self.assertEqual(sum(k.startswith(prefix) and k.endswith('-'+code) for k in b.cards),1)
+
+    def test_claims_and_blockers(self):
+        states=status(set(),set(),set())
+        self.assertEqual(len(pick(states)),1)
+        self.assertEqual(len(pick(states,10)),5)
+        self.assertEqual(status(ancestors['U01-G1'],{'U01-G2'},set())['U01-G1'],'Blocked')
+        self.assertEqual(status(set(b.cards),set(),{'S01-01'})['R8-ship'],'Blocked')
+        self.assertEqual(picker.choose({},1),[])
+        self.assertEqual(picker.choose({},1,True),['N01-01'])
+        cases={k:dict(state='open',assignees=[],labels=[]) for k in ['N01-01','N01-02']}
+        self.assertEqual(picker.choose(cases,2),['N01-01'])
+        cases['N01-01']['state']='closed'
+        self.assertEqual(picker.choose(cases,1),['N01-02'])
+        cases['N01-01']['state_reason']='not_planned'
+        self.assertEqual(picker.choose(cases,1),[])
+
+    def test_publish_resume_refresh(self):
+        projects,fields,items,rows=[],[],{},{}
+        def fake(*a):
+            def arg(key): return a[a.index(key)+1]
+            if a[0]=='api':
+                p=a[1]
+                if p=='user': return {'login':b.OWNER}
+                if '--paginate' in a: return [rows.get(a[-1].split('?')[0],[])]
+                if '-f' not in a: return dict(has_issues=True,permissions={'push':True},archived=False)
+                data=dict(x.split('=',1) for x in a if '=' in x)
+                data.update(number=len(rows.setdefault(p,[]))+1,html_url=p+str(len(rows[p])),state='open',assignees=[],labels=[])
+                rows[p].append(data)
+                return data
+            cmd=a[1]
+            if cmd=='list': return dict(projects=projects)
+            if cmd=='create':
+                projects.append(dict(number=1,id='p',url='project',title=b.TITLE))
+                return projects[0]
+            if cmd=='field-list': return dict(fields=fields)
+            if cmd=='field-create':
+                fields.append(dict(name='Availability',id='f',options=[dict(name=x,id=x) for x in arg('--single-select-options').split(',')]))
+                return fields[0]
+            if cmd=='item-list': return dict(items=list(items.values()))
+            if cmd=='item-add':
+                url=arg('--url')
+                items[url]=dict(id=url,content=dict(url=url))
+                return items[url]
+            if cmd=='item-edit':
+                items[arg('--id')]['availability']=arg('--single-select-option-id')
+                return
+            raise AssertionError(a)
+        with patch.object(b,'gh',fake), patch('time.sleep'), patch('builtins.print'):
+            b.sync(True,5)
+            b.sync(True,len(b.cards))
+            b.sync(True)
+            b.sync(False)
+        self.assertEqual(len(items),1349)
+        self.assertEqual(sum(len(v) for k,v in rows.items() if k.endswith('/issues')),1349)
+        self.assertEqual(sum(i['availability']=='Ready' for i in items.values()),5)
