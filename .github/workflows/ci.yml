@@ -12,10 +12,12 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  verify:
-    name: verify
+  select:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.select.outputs.scope }}
+      web: ${{ steps.web.outputs.enabled }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,8 +36,77 @@ jobs:
       - name: Validate documentation
         if: steps.select.outputs.scope == 'docs'
         run: python3 ci/quality.py --docs
-      - name: Scan dependencies and licenses
+      - name: Select dashboard checks
         if: steps.select.outputs.scope == 'full'
+        id: web
+        run: |
+          enabled=$(python3 ci/quality.py --dashboard)
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+
+  rust:
+    needs: select
+    if: needs.select.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ci/check --only rust
+
+  contracts:
+    needs: select
+    if: needs.select.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install verification tools
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --only-binary=:all: -r ci/requirements.txt
+      - name: Check contract compatibility
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          source .venv/bin/activate
+          args=()
+          if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
+            git show "$BASE:contracts/strata.pb" > "$RUNNER_TEMP/base.pb"
+            args+=(--base "$RUNNER_TEMP/base.pb")
+          fi
+          ci/check --only contracts "${args[@]}"
+
+  quality:
+    needs: select
+    if: needs.select.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check planning, tooling and database
+        run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install --only-binary=:all: -r ci/requirements.txt
+          ci/check --only quality
+
+  dependencies:
+    needs: select
+    if: needs.select.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan dependencies and licenses
         id: osv
         # OSV returns a nonzero status for lower-severity findings too.
         # The required step below rejects missing reports and blocking findings.
@@ -50,52 +121,42 @@ jobs:
             --licenses=MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,0BSD,Zlib,Unicode-3.0,MPL-2.0,Python-2.0,PSF-2.0,AGPL-3.0-only
             ./
       - name: Enforce dependency policy
-        if: steps.select.outputs.scope == 'full'
         env:
           SCAN_RESULT: ${{ steps.osv.outcome }}
         run: python3 ci/osv_policy.py "osv-report-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json" "$SCAN_RESULT"
+
+  workflows:
+    needs: select
+    if: needs.select.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check workflows and shell scripts
-        if: ${{ !cancelled() && steps.select.outputs.scope == 'full' }}
         run: |
           command -v shellcheck
           GOBIN="$RUNNER_TEMP" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
           "$RUNNER_TEMP/actionlint"
           git ls-files -z -- '*.sh' 'ci/check' 'ci/update-pin' | xargs -0 -r shellcheck
-      - name: Install verification tools
-        id: tools
-        if: ${{ !cancelled() && steps.select.outputs.scope == 'full' }}
-        run: |
-          python3 -m venv .venv
-          .venv/bin/pip install --only-binary=:all: -r ci/requirements.txt
-      - name: Check build, stores, tools and contracts
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
-        shell: bash
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        run: |
-          source .venv/bin/activate
-          args=()
-          if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
-            git show "$BASE:contracts/strata.pb" > "$RUNNER_TEMP/base.pb"
-            args+=(--base "$RUNNER_TEMP/base.pb")
-          fi
-          ci/check "${args[@]}"
-      - name: Select dashboard checks
-        if: steps.select.outputs.scope == 'full'
-        id: web
-        run: |
-          enabled=$(python3 ci/quality.py --dashboard)
-          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+
+  web:
+    needs: select
+    if: needs.select.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        if: steps.web.outputs.enabled == 'true'
         with:
           node-version-file: web/.node-version
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
-        if: steps.web.outputs.enabled == 'true'
         with:
           package_json_file: web/package.json
       - name: Test and export dashboard
-        if: steps.web.outputs.enabled == 'true'
         working-directory: web
         run: |
           pnpm install --frozen-lockfile
@@ -105,3 +166,33 @@ jobs:
           pnpm run build
           test -s out/index.html
           pnpm run test:e2e
+
+  # Keep the required check stable even when individual jobs are skipped.
+  verify:
+    needs: [select, rust, contracts, quality, dependencies, workflows, web]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all selected checks
+        shell: python
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          import json
+          import os
+
+          jobs = json.loads(os.environ["JOBS"])
+          scope = jobs["select"]["outputs"].get("scope")
+          if jobs["select"]["result"] != "success" or scope not in ("docs", "full"):
+              raise SystemExit("Check selection failed")
+          web = jobs["select"]["outputs"].get("web")
+          if scope == "full" and web not in ("true", "false"):
+              raise SystemExit("Missing dashboard selection")
+          for name, job in jobs.items():
+              required = name == "select" or scope == "full"
+              if name == "web":
+                  required = scope == "full" and web == "true"
+              expected = "success" if required else "skipped"
+              if job["result"] != expected:
+                  raise SystemExit(f"{name} returned {job['result']}, expected {expected}")
