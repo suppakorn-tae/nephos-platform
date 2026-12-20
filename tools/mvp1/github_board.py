@@ -77,7 +77,35 @@ def one(items,field,value):
     if len(found)>1: raise ValueError(f'Ambiguous {value}')
     return found[0] if found else None
 
-def sync(create, batch=20):
+def linked_repos(project_id):
+    query = """query($id: ID!, $endCursor: String) {
+      node(id: $id) {
+        ... on ProjectV2 {
+          repositories(first: 100, after: $endCursor) {
+            nodes { nameWithOwner }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+      }
+    }"""
+    pages = gh('api', 'graphql', '--paginate', '--slurp',
+               '-f', 'query=' + query, '-f', 'id=' + project_id)
+    return {r['nameWithOwner'].lower() for page in pages
+            for r in page['data']['node']['repositories']['nodes']}
+
+
+def link_repos(p):
+    expected = {f'{OWNER}/{r}' for r in repos}
+    missing = expected - linked_repos(p['id'])
+    for name in sorted(missing):
+        subprocess.run(['gh', 'project', 'link', str(p['number']), '--owner', OWNER,
+                        '--repo', name.split('/')[1]], check=True)
+    if missing and expected - linked_repos(p['id']):
+        raise SystemExit('Could not verify both project links')
+    print('Linked repositories verified:', ', '.join(sorted(expected)), flush=True)
+
+
+def sync(create, batch=20, link_only=False):
     if gh('api','user')['login']!=OWNER: raise SystemExit('Check gh account')
     paths={r:f'repos/{OWNER}/{r}' for r in repos}
     for path in paths.values():
@@ -91,6 +119,10 @@ def sync(create, batch=20):
         p=project('create','--title',TITLE)
     num=p['number']
     print(p['url'],flush=True)
+    if create or link_only:
+        link_repos(p)
+    if link_only:
+        return
     field=one(project('field-list',num,'--limit',100)['fields'],'name','Availability')
     if not field and create:
         field=project('field-create',num,'--name','Availability','--data-type','SINGLE_SELECT','--single-select-options','Ready,Blocked,Claimed,Done')
@@ -173,16 +205,17 @@ if __name__=='__main__':
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--publish',action='store_true')
     mode.add_argument('--refresh',action='store_true')
+    mode.add_argument('--link-only',action='store_true',help='Verify and repair repository links without touching issues')
     size=parser.add_mutually_exclusive_group()
     size.add_argument('--batch',type=int,default=20)
     size.add_argument('--all',action='store_true',help='Publish every remaining issue and resume after rate limits')
     args=parser.parse_args()
     if args.all and not args.publish: parser.error('--all requires --publish')
     if not 1<=args.batch<=50: parser.error('choose 1 to 50 issues per batch')
-    if args.publish or args.refresh:
+    if args.publish or args.refresh or args.link_only:
         try:
             if args.all: publish_all()
-            else: sync(args.publish,args.batch)
+            else: sync(args.publish,args.batch,args.link_only)
         except subprocess.CalledProcessError: raise SystemExit('GitHub request failed. Check access and retry.')
     else:
         print(len(cards),'planned. First batch:')

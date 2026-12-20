@@ -77,12 +77,23 @@ class BoardTest(unittest.TestCase):
             b.backfill_labels('S01-01',existing,'repo')
             gh.assert_called_once_with('api','repo/issues/7/labels','-f','labels[]=type:feature')
 
+    def test_links_only(self):
+        existing={b.OWNER+'/strata'}
+        both=existing|{b.OWNER+'/nephos-platform'}
+        with patch.object(b,'linked_repos',side_effect=[existing,both,both]), patch.object(b.subprocess,'run') as run, patch('builtins.print'):
+            b.link_repos(dict(id='p',number=8))
+            b.link_repos(dict(id='p',number=8))
+            run.assert_called_once_with(['gh','project','link','8','--owner',b.OWNER,'--repo','nephos-platform'],check=True)
+
     def test_publish_resume_refresh(self):
         projects,fields,items,rows=[],[],{},{}
         def fake(*a):
             def arg(key): return a[a.index(key)+1]
             if a[0]=='api':
                 p=a[1]
+                if p=='graphql':
+                    nodes=[{'nameWithOwner':b.OWNER+'/'+r} for r in b.repos]
+                    return [dict(data=dict(node=dict(repositories=dict(nodes=nodes))))]
                 if p=='user': return {'login':b.OWNER}
                 if '--paginate' in a: return [rows.get(a[-1].split('?')[0],[])]
                 if '-f' not in a: return dict(has_issues=True,permissions={'push':True},archived=False)
