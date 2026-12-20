@@ -4,6 +4,7 @@
 
 ## Development
 
+- [Operating agents for MVP 1](agent-operations.md)
 - [Setup](../README.md#getting-started) and [contributing](../CONTRIBUTING.md)
 - [Coding standard](CODING_STANDARD.md) and [CI and releases](CI.md)
 - [Rust workspace](../crates/) and [SQLite schemas](../database/)
