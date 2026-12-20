@@ -5,6 +5,7 @@ from email.parser import Parser
 import subprocess
 import time
 
+import gates
 from github_board import OWNER, cards, collect_issues, gh, order, repos
 
 
@@ -18,8 +19,7 @@ COUNT_QUERY = """query($ids: [ID!]!) {
 
 def blocking_counts(issues):
     """Include existing manual and cross-repository relations in the limit."""
-    planned = Counter(dep for key in order for dep in cards[key]['deps'])
-    keys = [key for key, n in planned.items() if n > LIMIT]
+    keys = list(gates.SOURCES)
     counts = {}
     for start in range(0, len(keys), 50):
         ids = {issues[key]['node_id']: key for key in keys[start:start + 50]}
@@ -27,10 +27,10 @@ def blocking_counts(issues):
                   *(arg for node in ids for arg in ('-F', 'ids[]=' + node)))
         nodes = {node['id']: node for node in data['data']['nodes'] if node}
         if data.get('errors') or nodes.keys() != ids.keys():
-            raise SystemExit('Incomplete blocking counts. No writes made.')
+            raise SystemExit('Incomplete blocking counts.')
         for node, key in ids.items():
             counts[key] = nodes[node]['blocking']['totalCount']
-            print(f'{key}: blocking {counts[key]}/{LIMIT} on GitHub, {planned[key]} planned', flush=True)
+
     return counts
 
 
@@ -64,7 +64,8 @@ def snapshot(batch):
 
 
 def endpoint(key, issue):
-    return (f"repos/{OWNER}/{cards[key]['repo']}/issues/{issue['number']}"
+    repo = gates.REPO if key in gates.GATES else cards[key]['repo']
+    return (f"repos/{OWNER}/{repo}/issues/{issue['number']}"
             "/dependencies/blocked_by")
 
 
@@ -82,8 +83,26 @@ def retry_after(error):
     return None
 
 
-class CapacityReached(Exception):
-    """GitHub rejected a write because this prerequisite already blocks 100 issues."""
+def projection():
+    """Build a GitHub-only graph. Keep original dependencies in both task indexes."""
+    native = {k: set(cards[k]['deps']) for k in order}
+    via = {}
+    for prefix, _, lane, sources, count in gates.GROUPS:
+        children = sorted(k for k in order if k.startswith(lane) and set(sources) <= native[k])
+        if not children or len(children) > LIMIT * count:
+            raise ValueError(f'Review {prefix} gate sizing')
+        for index, key in enumerate(children):
+            gate = f'{prefix}-{1 + index * count // len(children)}'
+            if key in via or cards[key]['repo'] != gates.REPO:
+                raise ValueError(f'Unexpected coordination target {key}')
+            via[key] = gate
+            native[key].difference_update(sources)
+            native[key].add(gate)
+    native.update({gate: set(deps) for gate, deps in gates.GATES.items()})
+    fanout = Counter(dep for deps in native.values() for dep in deps)
+    if max(fanout.values()) > LIMIT or max(map(len, native.values())) > LIMIT:
+        raise ValueError('Projected graph exceeds GitHub capacity')
+    return native, via
 
 
 class Writer:
@@ -92,73 +111,53 @@ class Writer:
         self.ready = 0.0
 
     def add(self, path, issue_id):
+        self.write(path, 'POST', '-F', f'issue_id={issue_id}')
+
+    def remove(self, path, issue_id):
+        self.write(f'{path}/{issue_id}', 'DELETE')
+
+    def write(self, path, method, *args):
         # Reads and verification can run during the cooldown between writes.
         wait = self.ready - time.monotonic()
         if wait > 0:
             time.sleep(wait)
         try:
             subprocess.check_output(
-                ['gh', 'api', '--include', path, '-X', 'POST', '-F', f'issue_id={issue_id}'],
+                ['gh', 'api', '--include', path, '-X', method, *args],
                 text=True, stderr=subprocess.PIPE)
         except subprocess.CalledProcessError as error:
             if retry_after(error) is not None:
                 self.interval = min(16, self.interval * 2)
-                raise
-            if 'HTTP 422' not in (error.stderr or ''):
-                raise
-            if 'target issue cannot have more than 100 blocking relations' in error.stderr.lower():
-                raise CapacityReached from error
-            print('Rejected', path, issue_id, error.stderr.strip(), flush=True)
-            return False
+            raise
         else:
             self.interval = max(1.0, self.interval * 0.99)
-            return True
         finally:
             self.ready = time.monotonic() + self.interval
 
 
-def reconcile(batch, issues, writer, counts, overflow):
-    required = {key: {issues[d]['node_id']: d for d in cards[key]['deps']} for key in batch}
-    attempted = set()
-    skipped = set()
+def reconcile(batch, issues, writer, wanted, replacements=None):
+    """Reread the batch after throttling, including uncertain POST and DELETE results."""
+    remove = replacements is not None
     for attempt in range(8):
         try:
             live = snapshot(batch)
             changed = {}
-            for key, deps in required.items():
-                for node, dep in deps.items():
-                    if node in live[key] or (key, dep) in attempted:
-                        continue
-                    if counts.get(dep, 0) >= LIMIT:
-                        skipped.add((key, dep))
-                        continue
-                    if writer is None:
-                        continue
-                    try:
-                        added = writer.add(endpoint(key, batch[key]), issues[dep]['id'])
-                    except CapacityReached:
-                        counts[dep] = LIMIT
-                        skipped.add((key, dep))
-                        print(f'{dep} reached the GitHub limit. Checking remaining links in issue bodies.', flush=True)
-                        continue
-                    if added and dep in counts:
-                        counts[dep] += 1
-                    attempted.add((key, dep))
-                    changed[key] = batch[key]
+            for key, issue in batch.items():
+                if remove and issues[replacements[key]]['node_id'] not in live[key]:
+                    raise SystemExit(f'Missing replacement for {key}. Rerun to resume.')
+                for dep in sorted(wanted[key]):
+                    present = issues[dep]['node_id'] in live[key]
+                    if present == remove:
+                        method = writer.remove if remove else writer.add
+                        method(endpoint(key, issue), issues[dep]['id'])
+                        changed[key] = issue
             if changed:
                 live.update(snapshot(changed))
-            missing = {key: [] for key in batch}
-            for key, deps in required.items():
-                for node, dep in deps.items():
-                    if node in live[key]:
-                        continue
-                    if (key, dep) in skipped:
-                        link = f"[{dep}]({issues[dep]['html_url']})"
-                        if link in (batch[key].get('body') or ''):
-                            overflow[dep] += 1
-                            continue
-                    missing[key].append(dep)
-            return missing
+            for key in batch:
+                for dep in wanted[key]:
+                    if (issues[dep]['node_id'] in live[key]) == remove:
+                        raise SystemExit(f'Could not verify change to {key} <- {dep}. Rerun to resume.')
+            return live
         except subprocess.CalledProcessError as error:
             delay = retry_after(error)
             if delay is None or attempt == 7:
@@ -168,44 +167,106 @@ def reconcile(batch, issues, writer, counts, overflow):
             time.sleep(delay)
 
 
-def run(apply, strict=False):
+def batches(keys, issues):
+    keys = list(keys)
+    for start in range(0, len(keys), 50):
+        yield {key: issues[key] for key in keys[start:start + 50]}
+
+
+def change(issues, writer, wanted, replacements=None):
+    live = {}
+    for batch in batches(wanted, issues):
+        live.update(reconcile(batch, issues, writer, wanted, replacements))
+        print(f'Checked {len(live)}/{len(wanted)} issues', flush=True)
+    return live
+
+
+def migrate(issues, writer, native, via):
+    # Attach the new blockers first. No direct edge is removed until its
+    # dependent has a verified link to its own coordination issue.
+    print('Connecting tasks to coordination issues', flush=True)
+    live = change(issues, writer, {key: {gate} for key, gate in via.items()})
+    existing = snapshot({key: issues[key] for key in gates.GATES})
+    counts = blocking_counts(issues)
+    obsolete = {key: {d for d in gates.GATES[gate] if issues[d]['node_id'] in live[key]}
+                for key, gate in via.items()}
+    # A full prerequisite needs a few slots before we can connect the gates.
+    room = {}
+    for dep, count in counts.items():
+        needed = sum(dep in deps and issues[dep]['node_id'] not in existing[gate]
+                     for gate, deps in gates.GATES.items())
+        free = max(0, count + needed - LIMIT)
+        candidates = [key for key, deps in obsolete.items() if dep in deps]
+        if free > len(candidates):
+            raise SystemExit(f'No safe way to free capacity on {dep}. Manual links preserved.')
+        for key in candidates[:free]:
+            room.setdefault(key, set()).add(dep)
+            obsolete[key].remove(dep)
+    if room:
+        change(issues, writer, room, replacements=via)
+    change(issues, writer, gates.GATES)
+    print('Removing superseded direct links', flush=True)
+    change(issues, writer, {k: v for k, v in obsolete.items() if v}, replacements=via)
+    print('Checking the remaining task dependencies', flush=True)
+    change(issues, writer, {k: native[k] for k in order if native[k]})
+
+
+def audit(issues, native, via):
+    missing = extra = total = 0
+    for batch in batches((k for k, deps in native.items() if deps), issues):
+        for key, links in snapshot(batch).items():
+            total += len(native[key])
+            gaps = [d for d in native[key] if issues[d]['node_id'] not in links]
+            missing += len(gaps)
+            if gaps:
+                print(key, 'missing', ', '.join(sorted(gaps)))
+            if key in via:
+                extra += sum(issues[d]['node_id'] in links for d in gates.GATES[via[key]])
+    print(f'{total - missing}/{total} native links verified, {missing} missing, {extra} superseded.')
+    return missing == extra == 0
+
+
+def run(apply):
     if gh('api', 'user')['login'] != OWNER:
         raise SystemExit('Check gh account')
+    native, via = projection()
     issues = {}
+    coordination = {}
     for repo in repos:
-        collect_issues(issues, repo, f'repos/{OWNER}/{repo}')
+        rows = collect_issues(issues, repo, f'repos/{OWNER}/{repo}')
+        if repo == gates.REPO:
+            coordination = gates.identify(rows)
     absent = cards.keys() - issues.keys()
     if absent:
         raise SystemExit(f'Missing {len(absent)} issues including {min(absent)}. No writes made.')
-    counts = blocking_counts(issues)
-    overflow = Counter()
-    writer = Writer() if apply else None
-    total = missing = 0
-    keys = [key for key in order if cards[key]['deps']]
-    for start in range(0, len(keys), 50):
-        batch = {key: issues[key] for key in keys[start:start + 50]}
-        for key, gaps in reconcile(batch, issues, writer, counts, overflow).items():
-            total += len(cards[key]['deps'])
-            missing += len(gaps)
-            if gaps:
-                print(key, 'missing', ', '.join(gaps), flush=True)
-        print(f'{start + len(batch)}/{len(keys)} dependent issues checked, '
-              f'{sum(overflow.values())} body-only, {missing} missing links', flush=True)
-    for dep, count in sorted(overflow.items()):
-        print(f'{dep}: {count} body-only links due to GitHub capacity')
-    fallback = sum(overflow.values())
-    print(f'{total} planned: {total - missing - fallback} native, {fallback} body-only, {missing} missing.')
-    if missing or (strict and fallback):
+    for key, number in gates.SOURCES.items():
+        if issues[key]['number'] != number:
+            raise SystemExit(f'Invalid source marker for {key}. No writes made.')
+    if apply:
+        gates.create_missing(coordination, Counter(via.values()))
+    missing = gates.GATES.keys() - coordination.keys()
+    if missing:
+        raise SystemExit('Missing coordination issues: ' + ', '.join(sorted(missing)) +
+                         '. Run with --apply to provision them.')
+    issues.update(coordination)
+    if apply:
+        gates.sync(coordination, gates.sources(), True)
+        migrate(issues, Writer(), native, via)
+        coordination = gates.load()
+        if any(coordination.get(k, {}).get('id') != issues[k]['id'] for k in gates.GATES):
+            raise SystemExit('Coordination issues changed during migration. Check labels and markers.')
+    stale = gates.sync(coordination, gates.sources(), apply)
+    if not audit(issues, native, via) or stale:
         raise SystemExit(1)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--apply', action='store_true', help='Add missing links and verify them')
-    parser.add_argument('--strict', action='store_true', help='Also exit 1 for verified body-only links')
+    parser.add_argument('--apply', action='store_true', help='Create coordination issues and migrate native links')
+    parser.add_argument('--strict', action='store_true', help='Retained for compatibility. All audits are strict.')
     args = parser.parse_args()
     try:
-        run(args.apply, args.strict)
+        run(args.apply)
     except subprocess.CalledProcessError as error:
         print(error.stderr or '')
         raise SystemExit('GitHub request failed. Rerun to resume from live relationships.')

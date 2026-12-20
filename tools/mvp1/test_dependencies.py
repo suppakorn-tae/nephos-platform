@@ -1,32 +1,54 @@
-"""Simulate cross-repository links, GitHub capacity, retries and verification."""
+"""Exercise the published graph, migration interruptions and GitHub-only gate state."""
 from collections import Counter
 import subprocess
 import unittest
 from unittest.mock import patch
 
 import dependencies as d
+import gates
 
 
 class DependencyTest(unittest.TestCase):
+    def test_equivalence(self):
+        native, via = d.projection()
+        self.assertEqual(len(via), 738)
+        self.assertEqual(set(via.values()), set(gates.GATES))
+        self.assertEqual(sum(map(len, native.values())), 4828)
+        self.assertEqual(max(Counter(dep for row in native.values() for dep in row).values()), 95)
+        for key in d.order:
+            expanded = {source for dep in native[key] for source in gates.GATES.get(dep, (dep,))}
+            self.assertEqual(expanded, set(d.cards[key]['deps']), key)
+
     def test_full_plan_and_rerun(self):
-        rows, expected, live, reads, paths = {}, {}, {}, [], {}
+        native, via = d.projection()
+        keys = list(native)
+        ids = {key: 7100000000+i for i, key in enumerate(keys)}
+        rows = {}
+        paths = {}
+        live = {}
         counts = Counter()
         urls = {}
-        ids = {key: 7100000000+i for i, key in enumerate(d.order)}
-        for key in d.order:
-            repo = d.cards[key]['repo']
+        for i, key in enumerate(keys):
+            gate = key in gates.GATES
+            repo = gates.REPO if gate else d.cards[key]['repo']
+            number = gates.SOURCES.get(key, 2000 + i)
             path = f'repos/{d.OWNER}/{repo}/issues'
-            issues = rows.setdefault(path, [])
-            number = len(issues) + 1
             urls[key] = f'https://github.com/{d.OWNER}/{repo}/issues/{number}'
-            links = ' '.join(f'[{dep}]({urls[dep]})' for dep in d.cards[key]['deps'])
-            issues.append(dict(html_url=urls[key], id=ids[key], node_id='I_'+str(ids[key]), number=number,
-                               body=f'<!-- nx-mvp1:{key} -->\nPrerequisite issues · {links}'))
-            if d.cards[key]['deps']:
-                endpoint = f'{path}/{number}/dependencies/blocked_by'
-                paths[issues[-1]['node_id']] = endpoint
-                expected[endpoint] = {ids[k] for k in d.cards[key]['deps']}
-                live[endpoint] = {99}
+            marker = 'nx-mvp1-gate' if gate else 'nx-mvp1'
+            row = dict(html_url=urls[key], id=ids[key], node_id='I_'+str(ids[key]), number=number,
+                       body=f'<!-- {marker}:{key} -->', user={'login': d.OWNER},
+                       state='open', labels=[dict(name=gates.LABEL)] if gate else [])
+            rows.setdefault(path, []).append(row)
+            endpoint = d.endpoint(key, row)
+            paths[row['node_id']] = endpoint
+            live[endpoint] = {99}  # unrelated manual link
+            if not gate:
+                for dep in d.cards[key]['deps']:
+                    if counts[ids[dep]] < 100:
+                        live[endpoint].add(ids[dep])
+                        counts[ids[dep]] += 1
+        self.assertEqual(sum(counts.values()), 4474)
+        self.assertTrue(all(counts[ids[k]] == 100 for k in gates.SOURCES))
 
         def api(*args):
             if args == ('api', 'user'):
@@ -44,44 +66,103 @@ class DependencyTest(unittest.TestCase):
                     links = [dict(id='I_'+str(i)) for i in live[paths[node]]]
                     nodes.append(dict(id=node, blockedBy=dict(
                         nodes=links, pageInfo=dict(hasNextPage=False))))
-            if "query=" + d.QUERY in args:
-                reads.append(len(nodes))
+            self.assertLessEqual(len(nodes), 50)
             return dict(data=dict(nodes=nodes))
 
-        def post(args, **kwargs):
+        interrupted = False
+        def write(args, **kwargs):
+            nonlocal interrupted
             self.assertEqual(args[:3], ['gh', 'api', '--include'])
+            if args[5] == 'DELETE':
+                path, id_text = args[3].rsplit('/', 1)
+                dep = int(id_text)
+                key = next(k for k in via if paths['I_'+str(ids[k])] == path)
+                self.assertIn(ids[via[key]], live[path])
+                self.assertIn(dep, [ids[k] for k in gates.GATES[via[key]]])
+                live[path].remove(dep)
+                counts[dep] -= 1
+                if not interrupted:
+                    interrupted = True
+                    raise KeyboardInterrupt()
+                return
             self.assertEqual(args[4:7], ['-X', 'POST', '-F'])
-            issue_id = int(args[7].removeprefix('issue_id='))
-            self.assertNotIn(issue_id, live[args[3]])
-            self.assertLess(counts[issue_id], 100)
-            counts[issue_id] += 1
-            live[args[3]].add(issue_id)
+            dep = int(args[7].removeprefix('issue_id='))
+            self.assertNotIn(dep, live[args[3]])
+            self.assertLess(counts[dep], 100)
+            counts[dep] += 1
+            live[args[3]].add(dep)
 
-        with patch('github_board.gh', api), patch.object(d, 'gh', api), \
-                patch('subprocess.check_output', side_effect=post) as writes, \
-                patch('time.sleep'), patch('builtins.print') as log:
+        parents = {key: dict(state='open', labels=[]) for key in gates.SOURCES}
+        coordination = gates.identify(rows[gates.PATH + '/issues'])
+        with patch.object(gates, 'load', return_value=coordination), \
+                patch('github_board.gh', api), patch.object(d, 'gh', api), \
+                patch.object(gates, 'sources', return_value=parents), \
+                patch('subprocess.check_output', side_effect=write) as writes, \
+                patch('time.sleep'), patch('builtins.print'):
             with self.assertRaises(SystemExit):
                 d.run(False)
             writes.assert_not_called()
+            with self.assertRaises(KeyboardInterrupt):
+                d.run(True)
             d.run(True)
             first_run = writes.call_count
             d.run(True)
-            self.assertEqual(writes.call_count, first_run)
             d.run(False)
-            with self.assertRaises(SystemExit):
-                d.run(False, strict=True)
-            log.assert_called_with('5091 planned: 4474 native, 617 body-only, 0 missing.')
-        self.assertEqual(writes.call_count, 4474)
-        self.assertLessEqual(max(reads), 50)
-        for path, wanted in expected.items():
-            self.assertIn(99, live[path])
-            self.assertLessEqual(live[path] - {99}, wanted)
-            for dep in wanted - live[path]:
-                self.assertEqual(counts[dep], 100)
+            self.assertEqual(writes.call_count, first_run)
+            counts.clear()
+            for path in live:
+                live[path] = {99}
+            d.run(True)
+            self.assertEqual(writes.call_count, first_run + 4828)
+        for key, deps in native.items():
+            self.assertEqual(live[paths['I_'+str(ids[key])]], {ids[d] for d in deps} | {99}, key)
+
+    def test_creation_resume_and_identity(self):
+        created = {}
+        def api(path, *args):
+            if '/labels?' in path:
+                return [[]]
+            if path.endswith('/labels'):
+                return {}
+            body = next(a[5:] for a in args if a.startswith('body='))
+            self.assertNotIn('<!-- nx-mvp1:', body)
+            return dict(number=len(created)+1, body=body, html_url='test',
+                        labels=[dict(name=gates.LABEL)], user=dict(login=d.OWNER))
+        with patch.object(gates, 'api', side_effect=api) as calls, patch('time.sleep'), patch('builtins.print'):
+            sizes = Counter(d.projection()[1].values())
+            gates.create_missing(created, sizes)
+            self.assertEqual(set(created), set(gates.GATES))
+            gates.create_missing(created, sizes)
+            self.assertEqual(calls.call_count, 10)
+        row = next(iter(created.values()))
+        with self.assertRaises(ValueError):
+            gates.identify([row, row])
+        with self.assertRaises(ValueError):
+            gates.identify([dict(row, user=dict(login='untrusted'))])
+
+    def test_shared_gate_follows_both_prerequisites(self):
+        done = dict(state='closed', state_reason='completed', labels=[])
+        parents = {'N07-04': done, 'Q01-04': dict(done, state_reason='not_planned')}
+        rows = {'LIVE-1': dict(number=5, state='open', labels=[])}
+        with patch.object(gates, 'api', side_effect=[dict(done, number=5), rows['LIVE-1']]) as api, \
+                patch('time.sleep'), patch('builtins.print'):
+            gates.sync(rows, parents, True)
+            api.assert_not_called()
+            parents['Q01-04'] = done
+            self.assertEqual(gates.sync(rows, parents, False), ['LIVE-1'])
+            api.assert_not_called()
+            gates.sync(rows, parents, True)
+            self.assertTrue(gates.complete(rows['LIVE-1']))
+            gates.sync(rows, parents, True)
+            parents['N07-04'] = dict(done, state='open')
+            gates.sync(rows, parents, True)
+            self.assertEqual(rows['LIVE-1']['state'], 'open')
+            self.assertEqual(api.call_count, 2)
+        self.assertFalse(gates.complete(dict(done, labels=[dict(name='blocked')])))
 
     def setUp(self):
         self.batch = {'S01-02': dict(number=5, node_id='B')}
-        self.issues = {**self.batch, 'S01-01': dict(id=7, node_id='A', html_url='https://example.org/1')}
+        self.issues = {**self.batch, 'S01-01': dict(id=7, node_id='A')}
         self.empty = {'S01-02': set()}
 
     def test_throttled_write_rechecks_before_retry(self):
@@ -91,49 +172,24 @@ class DependencyTest(unittest.TestCase):
         with patch.object(d, 'snapshot', side_effect=[self.empty, {'S01-02': {'A'}}]), \
                 patch('subprocess.check_output', side_effect=error) as post, \
                 patch('time.sleep') as sleep, patch('builtins.print'):
-            self.assertEqual(d.reconcile(self.batch, self.issues, writer, {}, Counter()), {'S01-02': []})
+            d.reconcile(self.batch, self.issues, writer, {'S01-02': {'S01-01'}})
             post.assert_called_once()
             sleep.assert_called_once_with(75)
             self.assertEqual(writer.interval, 2)
 
-    def test_rejected_edge_reported_after_verification(self):
-        error = subprocess.CalledProcessError(1, 'gh', stderr='HTTP 422')
-        with patch.object(d, 'snapshot', return_value=self.empty), \
-                patch('subprocess.check_output', side_effect=error), patch('builtins.print'):
-            self.assertEqual(d.reconcile(self.batch, self.issues, d.Writer(), {}, Counter()), {'S01-02': ['S01-01']})
-
-    def test_limit_discovered_once_and_skipped_across_batches(self):
-        error = subprocess.CalledProcessError(1, 'gh', stderr=(
-            'gh: Validation failed: Target issue cannot have more than 100 blocking relations (HTTP 422)'))
-        self.batch['S01-02']['body'] = 'Prerequisite issues · [S01-01](https://example.org/1)'
-        counts, overflow = {}, Counter()
-        with patch.object(d, 'snapshot', return_value=self.empty), patch('builtins.print'), \
-                patch('subprocess.check_output', side_effect=error) as post:
-            for _ in range(2):
-                gaps = d.reconcile(self.batch, self.issues, d.Writer(), counts, overflow)
-                self.assertEqual(gaps, {'S01-02': []})
+    def test_unverified_replacement_stops_migration(self):
+        with patch.object(d, 'snapshot', return_value=self.empty), patch('subprocess.check_output') as post:
+            with self.assertRaises(SystemExit):
+                d.reconcile(self.batch, self.issues, d.Writer(), {'S01-02': {'S01-01'}})
             post.assert_called_once()
-        self.assertEqual(overflow, {'S01-01': 2})
+            self.assertEqual(post.call_args.args[0][5], 'POST')
 
-    def test_resume_full_prerequisite_preserves_native_and_adds_other_deps(self):
-        cards = {'S01-02': {'repo': 'strata', 'deps': ['S01-01', 'other']}}
-        self.issues['other'] = dict(node_id='C', id=8)
-        counts, overflow = {'S01-01': 100}, Counter()
-        with patch.object(d, 'cards', cards), patch.object(d, 'snapshot', side_effect=[
-                {'S01-02': {'A'}}, {'S01-02': {'A', 'C'}}]), patch.object(d.Writer, 'add') as add:
-            self.assertEqual(d.reconcile(self.batch, self.issues, d.Writer(), counts, overflow),
-                             {'S01-02': []})
-            add.assert_called_once_with(d.endpoint('S01-02', self.batch['S01-02']), 8)
-        self.assertEqual(overflow, {})
-
-    def test_full_prerequisite_requires_exact_link(self):
-        counts = {'S01-01': 100}
-        self.batch['S01-02']['body'] = '[S01-01](https://example.org/11)'
-        with patch.object(d, 'snapshot', return_value=self.empty), \
-                patch('subprocess.check_output') as post:
-            self.assertEqual(d.reconcile(self.batch, self.issues, d.Writer(), counts, Counter()),
-                             {'S01-02': ['S01-01']})
-            post.assert_not_called()
+    def test_lost_replacement_prevents_delete(self):
+        with patch.object(d, 'snapshot', return_value={'S01-02': {'A'}}), patch('subprocess.check_output') as write:
+            with self.assertRaisesRegex(SystemExit, 'Missing replacement'):
+                d.reconcile(self.batch, self.issues, d.Writer(), {'S01-02': {'S01-01'}},
+                            replacements={'S01-02': 'S01-02'})
+            write.assert_not_called()
 
     def test_pacing_credits_elapsed_time_and_recovers(self):
         writer = d.Writer()

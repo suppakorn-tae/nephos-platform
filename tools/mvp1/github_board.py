@@ -106,7 +106,8 @@ def link_repos(p):
 
 
 def collect_issues(issues, r, path):
-    for issue in pages(path+'/issues'):
+    rows = pages(path+'/issues')
+    for issue in rows:
         if 'pull_request' in issue: continue
         match=re.search(r'<!-- nx-mvp1:([\w-]+) -->',issue['body'] or '')
         if not match: continue
@@ -114,6 +115,7 @@ def collect_issues(issues, r, path):
         if k not in cards or cards[k]['repo']!=r: raise ValueError('Unknown issue marker '+k)
         if k in issues: raise ValueError('Duplicate '+k)
         issues[k]=issue
+    return rows
 
 
 def sync(create, batch=20, link_only=False):
