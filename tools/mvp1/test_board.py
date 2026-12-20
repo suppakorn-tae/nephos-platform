@@ -47,6 +47,16 @@ class BoardTest(unittest.TestCase):
         cases['N01-01']['state_reason']='not_planned'
         self.assertEqual(picker.choose(cases,1),[])
 
+    def test_team_queue(self):
+        first=picker.choose({},10,offline=True,all_repos=True)
+        self.assertEqual(len(first),5)
+        self.assertEqual({picker.tasks[k]['repo'] for k in first},{'strata','nephos-platform'})
+        issues={k:dict(state='open',assignees=[],labels=[]) for k in first}
+        issues['S01-01']['assignees']=['worker']
+        issues['N01-01']['labels']=[{'name':'blocked'}]
+        self.assertEqual(picker.choose(issues,2,all_repos=True),['N02-01','N03-01'])
+        self.assertEqual(picker.choose(issues,10,all_repos=True),['N02-01','N03-01','Q01-01'])
+
     def test_publish_resume_refresh(self):
         projects,fields,items,rows=[],[],{},{}
         def fake(*a):
