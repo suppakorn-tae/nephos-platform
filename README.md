@@ -22,6 +22,8 @@ This bootstrap includes the Rust contract crate, OpenAPI generator, SQLite schem
 
 ## Getting started
 
+For local edits, run focused tests and `ci/check --quick` before committing. See [check selection](docs/CI.md#local-feedback). The setup below runs the full suite.
+
 Install the Rust toolchain in `rust-toolchain.toml` and Python 3.12+.
 
 ```sh

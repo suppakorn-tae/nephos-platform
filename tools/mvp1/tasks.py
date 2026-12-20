@@ -218,7 +218,7 @@ def body(k):
     context=groups[group]['test']
     if group.startswith('I'): context=context.split(' Run every linked')[0]
     if group.startswith('R'): context=releases[c['m']-1][1]
-    verify='Run the focused test first, then `ci/check` in the repository. Include the exact commands and results.'
+    verify='Run the focused test first, then `ci/check --quick` before committing. Include the exact commands and results.'
     if c['lane']=='UI':
         verify='Run the component test, frozen install, typecheck, lint and static export. Capture both themes.'
     if c['live']:
