@@ -24,9 +24,13 @@ python3 tools/mvp1/dependencies.py --apply
 
 Omit `--apply` for a read-only audit. This separate step matches hidden markers across both repositories, adds missing **Blocked by** links and checks the result. It preserves other relationships and leaves issue text, labels and Project fields alone. It stops before writing if any planned issue is missing or ambiguous.
 
+GitHub limits each prerequisite to 100 outgoing blocking relationships. Before writing, the script reads live counts for prerequisites with more than 100 planned dependents. Existing links take priority. It fills remaining slots in plan order and remembers any additional limit reported by GitHub during the run. Stop an older process with Ctrl+C before resuming.
+
+The final summary separates native links, body-only links and missing links. At capacity, a body-only link counts only when the dependent issue contains the published Markdown link to the correct prerequisite. These links do not populate GitHub’s **Blocked by** field. Use the task picker or refreshed Project Availability to check all prerequisites. Neither relies on the native list. Without unrelated links taking slots, the current plan fits 4,474 native links and needs 617 body-only links across N01-06, N02-07, N07-04 and Q01-04.
+
 The script reads up to 50 issues per GraphQL query and verifies only changed issues. Writes are serial, with a one-second minimum pause. After throttling, the script waits for GitHub’s retry or reset time when available, rereads the batch, and gradually returns to normal speed. Rerun the same command after interruption.
 
-Allow several hours for a full backfill. GitHub’s [general content creation limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#about-secondary-rate-limits) may constrain throughput to 500 writes per hour. Actual limits vary by endpoint. Rejected links (HTTP 422) are logged while other links continue. A nonzero exit indicates an incomplete run or missing links. Check the final verified count and any missing task IDs.
+Allow several hours for a full backfill. GitHub’s [general content creation limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#about-secondary-rate-limits) may constrain throughput to 500 writes per hour. Actual limits vary by endpoint. Other validation errors are logged and rechecked. Missing links and incomplete runs exit nonzero. Use `--strict` to also exit nonzero when any dependency is body-only.
 
 ## Issue labels
 
