@@ -1,0 +1,75 @@
+"""Extract searchable screen text and flow edges from the editable draw.io exports."""
+from collections import defaultdict
+from html import unescape
+from pathlib import Path
+import argparse
+import re
+import xml.etree.ElementTree as ET
+
+DESIGN = Path(__file__).resolve().parents[2] / 'docs/design'
+
+def text(cell):
+    raw = re.sub(r'<(?:br|/div|/p)\b[^>]*>', ' · ', cell.get('value',''), flags=re.I)
+    plain = unescape(re.sub('<[^>]*>', '', raw))
+    return ' '.join(plain.split()).strip(' ·').replace('|',r'\|').replace('<','&lt;')
+
+def flows(source):
+    links = defaultdict(set)
+    lines = ['# MVP 1 user flows', '', 'Each row follows one arrow from the source diagram. A dash indicates an unlabeled connection.']
+    for number, page in enumerate(ET.parse(source).findall('diagram'),1):
+        image, = (DESIGN/'flows').glob(f'{number:02}-*.png')
+        nodes = {c.get('id'):text(c) for c in page.iter('mxCell')}
+        lines.extend(['',f'## Flow {number}', '', f"[{page.get('name')}]({image.name})",'','From | Label | To','---|---|---'])
+        for cell in page.iter('mxCell'):
+            if cell.get('edge')!='1': continue
+            if not cell.get('source') and not cell.get('target'): continue  # legend samples
+            left = nodes[cell.get('source')]
+            right = nodes[cell.get('target')]
+            lines.append(f"{left} | {text(cell) or '—'} | {right}")
+            for code in re.findall(r'\b[A-Z]\d+\b',left+' '+right):
+                links[code].add(number)
+    (DESIGN/'flows/README.md').write_text('\n'.join(lines)+'\n')
+    return links
+
+def boards(source):
+    for page in ET.parse(source).findall('diagram'):
+        cells=[]
+        frames=set()
+        labels=[]
+        for cell in page.findall("mxGraphModel/root/mxCell[@parent='1']"):
+            geo=cell.find('mxGeometry')
+            if geo is None: continue
+            x,y,w,h=(float(geo.get(key,0)) for key in ('x','y','width','height'))
+            if abs(w-1440)<1 and abs(h-900)<1:
+                frames.add((x,y))
+            value=text(cell)
+            if not value: continue
+            cells.append((x+w/2,y+h/2,value))
+            if abs(w-1440)<10 and re.match(r'^[A-Z]\d+ ',value):
+                labels.append((x,y,value))
+        for x,y in sorted(frames):
+            titles=[(y-ty,value) for tx,ty,value in labels if abs(tx-x)<5 and 0<=y-ty<=120]
+            if not titles: continue
+            code,title=min(titles)[1].split(' ',1)
+            values=[value for cx,cy,value in cells if x-2<=cx<=x+1442 and y-2<=cy<=y+902]
+            yield code,title,list(dict.fromkeys(values))
+
+def generate(source):
+    links=flows(source/'nephos-user-flow-mvp1.drawio')
+    images={p.name.split('-')[0]:p for p in (DESIGN/'screens').glob('*/*.png')}
+    rows=defaultdict(list)
+    for code,title,values in boards(source/'nephos-ui-hifi-mvp1.drawio'):
+        image=images.pop(code)
+        navigation=' · '.join(f'[Flow {i}](../../flows/README.md#flow-{i})' for i in sorted(links[code]))
+        rows[image.parent].append((int(code[1:]),f'## {code}',f'[{title}]({image.name})',navigation,' · '.join(values)))
+    if images: raise ValueError(f'Unmatched screens: {list(images)}')
+    for directory, entries in rows.items():
+        lines=['# '+directory.name.title(),'','Text extracted from design cells, including sample data and background layers. Check the linked image for visibility, position, state and icons.']
+        for _,heading,image,nav,content in sorted(entries):
+            lines.extend(['',heading,'',image+(' · '+nav if nav else ''),'',content])
+        (directory/'README.md').write_text('\n'.join(lines)+'\n')
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source',type=Path,help='Directory containing both MVP 1 draw.io files')
+    generate(parser.parse_args().source)

@@ -1,6 +1,6 @@
 # MVP 1 implementation rules
 
-See [architecture](architecture.pdf) and [CI](../../CI.md). The application contracts are authoritative. The Nephos CLI is deferred.
+See [architecture](architecture.pdf) and [CI](../CI.md). The application contracts are authoritative. The Nephos CLI is deferred.
 
 ## Browser routes
 

@@ -4,7 +4,7 @@ import csv, re, yaml
 from collections import Counter
 from graphlib import TopologicalSorter
 
-HERE = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parent
 API = HERE.parents[1] / 'api'
 spec = yaml.safe_load((API/'nephos-api.yaml').read_text())
 ops = {o['operationId']:(verb.upper(),path,o) for path,p in spec['paths'].items()

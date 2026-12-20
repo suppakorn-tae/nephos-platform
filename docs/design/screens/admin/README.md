@@ -1,0 +1,447 @@
+# Admin
+
+Text extracted from design cells, including sample data and background layers. Check the linked image for visibility, position, state and icons.
+
+## A1
+
+[Overview](A1-overview.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 8](../../flows/README.md#flow-8)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Overview · Health of homelab. Strata reports this in one status call. · Quorum · Holds · atlas stands in for forge-2 · Leader · forge-1 · Holds the virtual IP · Nodes · 3 of 4 up · forge-2 down since 14:08 · Open alerts · 2 · forge-2 down · ssd-thin at 84% · Capacity · What Orbs have been promised · vCPU allocated · 37 of 96 (64 threads × 1.5) · RAM allocated · 61 of 208 GiB · never overcommitted · Disk promised · 3.5 of 8 TiB (4 TiB × 2) · Pseudo public IPs · 14 of 150 in 2 pools · Storage pools · All pools · Pool · Node · Used · ssd-thin · forge-2 · 84% · Warning · nvme-thin · 62% · hdd-thin · hestia · 41% · atlas · 10% · Manage nodes · Role · Status · CPU · RAM · Orbs · Control + compute · leader · Up · 55% · 36% · 9 · Control + compute · Down · No data · 7 · 30% · 48% · 5 · Compute · stand-in voter · 12% · 8%
+
+## A2
+
+[Cluster menu](A2-cluster-menu.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Overview · Health of homelab. Strata reports this in one status call. · Quorum · Holds · atlas stands in for forge-2 · Leader · forge-1 · Holds the virtual IP · Nodes · 3 of 4 up · forge-2 down since 14:08 · Open alerts · 2 · forge-2 down · ssd-thin at 84% · Capacity · What Orbs have been promised · vCPU allocated · 37 of 96 (64 threads × 1.5) · RAM allocated · 61 of 208 GiB · never overcommitted · Disk promised · 3.5 of 8 TiB (4 TiB × 2) · Pseudo public IPs · 14 of 150 in 2 pools · Storage pools · All pools · Pool · Node · Used · ssd-thin · forge-2 · 84% · Warning · nvme-thin · 62% · hdd-thin · hestia · 41% · atlas · 10% · Manage nodes · Role · Status · CPU · RAM · Orbs · Control + compute · leader · Up · 55% · 36% · 9 · Control + compute · Down · No data · 7 · 30% · 48% · 5 · Compute · stand-in voter · 12% · 8% · Cluster settings · Placement · Devices · Users · Sign-in · Projects · Images · Sizes · Recipes · Network settings · Backups · Audit log · Back to projects
+
+## A3
+
+[Nodes](A3-nodes.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 7](../../flows/README.md#flow-7)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · Add node · Machines in homelab. Control nodes vote in Raft; compute nodes only run Orbs. · (4) · Filter nodes · Role: any · Clear filters · Node · Role · Status · Leader rank · Preferred · Orbs · Free vCPU · RAM · Certificate · forge-1 · Control + compute · Up · Leader · 1 · Yes · 9 · 21 · 37.5 GiB · Renews 3 Feb · forge-2 · Down · 2 · 7 · — · hestia · 3 · 5 · 5 · 3.7 GiB · Renews 9 Feb · atlas · Compute · stand-in voter · No · 21 · 57.9 GiB · Renews 1 Feb · Rows per page · 25 · 1–4 of 4 · With 3 or more nodes, 3 are control nodes. If one is down for 5 minutes, Strata promotes a stand-in and gives the vote back when it returns.
+
+## A4
+
+[Add node](A4-add-node.png) · [Flow 7](../../flows/README.md#flow-7)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · Add node · Machines in homelab. Control nodes vote in Raft; compute nodes only run Orbs. · (4) · Filter nodes · Role: any · Clear filters · Node · Role · Status · Leader rank · Preferred · Orbs · Free vCPU · RAM · Certificate · forge-1 · Control + compute · Up · Leader · 1 · Yes · 9 · 21 · 37.5 GiB · Renews 3 Feb · forge-2 · Down · 2 · 7 · — · hestia · 3 · 5 · 5 · 3.7 GiB · Renews 9 Feb · atlas · Compute · stand-in voter · No · 21 · 57.9 GiB · Renews 1 Feb · Rows per page · 25 · 1–4 of 4 · With 3 or more nodes, 3 are control nodes. If one is down for 5 minutes, Strata promotes a stand-in and gives the vote back when it returns. · Run one command on the new machine. It joins as a compute node. · Done · Name · boreas · Disk or partition for Orbs · /dev/nvme1n1 · Strata makes the volume group and thin pool here, apart from its own data. · Join command · the token works once · sudo stratad join \ · --token njt_4fQ9…k2Lx --disk /dev/nvme1n1 · The node gets a 2-month certificate that renews itself. Removing the node revokes it.
+
+## A5
+
+[Node details](A5-node-details.png) · [Flow 7](../../flows/README.md#flow-7)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · forge-1 · Up · Remove node · Control + compute · leader · rank 1 · preferred · Overview · Orbs · Disks · Activity · 1 hour · 6 hours · 12 hours · 1 day · 2 days · 7 days · 14 days · 30 days · Custom · 17 Dec 2026, 18:51 – 18 Dec 2026, 18:51 (UTC+7) · Auto-refresh: 1 min · vCPU allocated · 15 of 36 · 24 threads × 1.5 · RAM allocated · 25 of 64 GiB · 37.5 GiB free · nvme-thin · 62% · 1.24 of 2 TiB · 9 running · 0 Unknown · CPU utilization · Mean · % of 24 threads · 100% · 75% · 50% · 25% · 0% · 18:00 · 18 Dec · 06:00 · 12:00 · 18 Dec, 08:52 · 36% · Memory used · % of 64 GiB · Disk throughput · MiB/s · nvme-thin · 400 · 300 · 200 · 100 · 0 · read · write · Network · Mbit/s · bond0 · 1000 · 750 · 500 · 250 · received · sent
+
+## A6
+
+[Node down](A6-node-down.png) · [Flow 7](../../flows/README.md#flow-7)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · forge-2 · Down for 3 min · Remove node · Control + compute · rank 2 · preferred · Overview · Orbs · Disks · Activity · forge-2 stopped answering at 14:08. Quorum holds with 2 of 3 control nodes. If forge-2 is still down at 14:13, Strata makes atlas a stand-in. · Control nodes · Node · Status · Vote · forge-1 · Up · Leader · Down · Stand-in in 2 min · hestia · Voter · atlas · Compute · Next stand-in · Orbs on forge-2 · 7 Unknown · All 7 Orbs · Their disks are on forge-2, so Nephos doesn’t start them elsewhere. They come back when forge-2 does. · Orb · Project · db-1 · ml · Unknown · api-2 · web · ci-2 · course-sen201
+
+## A7
+
+[Remove node](A7-remove-node.png) · [Flow 7](../../flows/README.md#flow-7)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · forge-2 · Down for 3 min · Remove node · Control + compute · rank 2 · preferred · Overview · Orbs · Disks · Activity · forge-2 stopped answering at 14:08. Quorum holds with 2 of 3 control nodes. If forge-2 is still down at 14:13, Strata makes atlas a stand-in. · Control nodes · Node · Status · Vote · forge-1 · Up · Leader · Down · Stand-in in 2 min · hestia · Voter · atlas · Compute · Next stand-in · Orbs on forge-2 · 7 Unknown · All 7 Orbs · Their disks are on forge-2, so Nephos doesn’t start them elsewhere. They come back when forge-2 does. · Orb · Project · db-1 · ml · Unknown · api-2 · web · ci-2 · course-sen201 · Remove forge-2 from homelab? · Remove forge-2 · Cancel · Its certificate is revoked and it can’t rejoin without a new token. Its 7 Orbs and their disks are lost unless they have backups. · Type forge-2 to confirm
+
+## A8
+
+[Storage pools](A8-storage-pools.png) · [Flow 7](../../flows/README.md#flow-7)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Storage pools · Edit defaults · LVM thin pools on each node. Nephos warns at 80% and blocks new Orbs and snapshots at 90%. · Pools · (4) · Filter pools · Node: any · Clear filters · Pool · Node · Used · Size · Promised · Warn at · Block at · Status · nvme-thin · forge-1 · 62% · 1.24 of 2 TiB · 2.6 of 4 TiB · 80% · 90% · Healthy · ssd-thin · forge-2 · 84% · 0.84 of 1 TiB · 1.9 of 2 TiB · Warning · hdd-thin · hestia · 41% · 1.64 of 4 TiB · 3.0 of 8 TiB · 70% · 85% · atlas · 10% · 0.1 of 1 TiB · 0.3 of 2 TiB · Rows per page · 25 · 1–4 of 4 · 1 · Bold values override the cluster default for that pool. Running Orbs keep running above 90%.
+
+## A9
+
+[Cluster settings](A9-cluster-settings.png) · [Flow 7](../../flows/README.md#flow-7)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Cluster settings · Save · How Strata runs the cluster. Changes go to every node. · Control nodes · Number of control nodes · 3 · With 1 or 2 nodes, all of them vote. · Preferred control nodes · forge-1 · forge-2 · hestia · Promote a stand-in after · 5 · min · How long a control node can be down first. · Leader rank · Rank 1 leads. A higher-ranked node takes leadership back when it returns. · Node · Rank · 1 · 2 · Leader lease · L must stay below E · Lease L · 5.6 · s · Election timeout E · 6 · Clock drift margin · 0.5 · L plus the drift margin (6.1 s) must be below E (6 s). Otherwise two nodes could both act as leader. Defaults: 4 s, 6 s, 0.5 s. · Network · Underlay MTU · 9000 · Orbs keep 1500. Needs jumbo frames on the switch. · 1500 · Orbs get 1450. · Monitoring history · Retention for charts and metrics · Full detail for · 7 · days · Hourly averages for · year
+
+## A10
+
+[Placement](A10-placement.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 4](../../flows/README.md#flow-4)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Placement · Save · How Nephos fits Orbs onto nodes: the node with the most free RAM, unless the user picks one. · Overcommit · CPU · 1.5 · × · Counted on threads. · Disk · 2 · Thin pools promise at most this. · RAM · 1× · never overcommitted · Node headroom · RAM a node keeps for itself · Base · 1 · GiB · Per running Orb · 50 · MiB · The reserve grows only when the node is busy. · Live growth · Orbs can grow live to · × boot · Larger resizes need a restart. · If no node has room, Nephos refuses the Orb and says why. It never queues it. · forge-1 right now · How these settings add up · Threads · 24 · vCPU it can give · 36 (24 × 1.5) · vCPU allocated · 15 · 64 GiB · Headroom · 1.45 GiB (1 GiB + 9 × 50 MiB) · RAM allocated · 25 GiB · RAM free for Orbs · 37.5 GiB · Pick order · Most free RAM first
+
+## A11
+
+[Users](A11-users.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 2](../../flows/README.md#flow-2)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Users · Create local user · People who can sign in. The default limit is 5 projects each. · (5) · Filter by name or account · Account: any · Clear filters · Name · Account · Admin · Projects created · Last sign-in · Status · Tae · tae · Local · Yes · 4 of 5 · Today, 14:02 · Active · Mai · mai@homelab · SSO · No · 2 of 5 · Today, 13:40 · Pim · pim · 1 of 5 · Yesterday · Nok · nok@homelab · 0 · no limit · 3 Dec · Guest · guest · 0 of 5 · Never · Disabled · Rows per page · 25 · 1–5 of 5 · 1
+
+## A12
+
+[Edit user](A12-edit-user.png) · [Flow 2](../../flows/README.md#flow-2) · [Flow 3](../../flows/README.md#flow-3)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Users · Create local user · People who can sign in. The default limit is 5 projects each. · (5) · Filter by name or account · Account: any · Clear filters · Name · Account · Admin · Projects created · Last sign-in · Status · Tae · tae · Local · Yes · 4 of 5 · Today, 14:02 · Active · Mai · mai@homelab · SSO · No · 2 of 5 · Today, 13:40 · Pim · pim · 1 of 5 · Yesterday · Nok · nok@homelab · 0 · no limit · 3 Dec · Guest · guest · 0 of 5 · Never · Disabled · Rows per page · 25 · 1–5 of 5 · 1 · Edit Tae · Local account · created 2 Oct 2026 · Save · Cancel · Project limit · 3 · Empty: use the default, 5. Tae has created 4. · Tae will be over the limit. Tae keeps all 4 projects but can’t create one until under 3. · Password · Set a new password · Disable account
+
+## A13
+
+[Sign-in](A13-sign-in.png) · [Flow 2](../../flows/README.md#flow-2)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Sign-in · Save · Local accounts always work. SSO adds another way to sign in. · Local accounts · Always on: the way in when SSO is down · Single sign-on (OIDC) · Any OpenID Connect provider · Issuer URL · https://idm.homelab.lan/oauth2/openid/nephos · Client ID · nephos · Client secret · •••••••••••••••• · Stored encrypted. Leave as is to keep it. · Button label · Sign in with Homelab SSO · Roles stay in Nephos. Nephos doesn’t read groups from the provider. Add SSO users on each project’s Members page. · Preview · What users see · Username · Password · Sign in · or
+
+## A14
+
+[Projects](A14-projects.png) · [Flow 3](../../flows/README.md#flow-3)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Projects · Save · Every project in homelab, who can create them, and the default caps. · Creating projects · Anyone can create projects · Only admins · Default limit per user · 5 · Counts projects the user created. Empty: no limit. · Default quotas · Empty: no cap. 0: none. · vCPU · 16 · RAM · 32 · GiB · Disk · Pseudo public IPs · (7) · Filter projects · Project · Created by · Members · Caps · ml · Tae · 4 · vCPU 32, RAM 64 GiB · web · 2 · Defaults · lab · 1 · No caps · scratch · course-sen201 · Mai · vCPU 12 · thesis · shared-dns · Pim · 6 · Rows per page · 25 · 1–7 of 7
+
+## A15
+
+[Sizes](A15-sizes.png) · [Flow 4](../../flows/README.md#flow-4)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Sizes · Add size · Add series · Sizes users pick from, named series.size. Custom sizes are always allowed. · (4) · Filter sizes · Series: n1 · Clear filters · Size · vCPU · RAM · Orbs using it · Status · n1.small · 1 · 1 GiB · 13 · Active · n1.medium · 2 · 4 GiB · 8 · n1.large · 4 · 8 GiB · custom · any · Always on · Rows per page · 25 · 1–4 of 4 · Changing a size doesn’t change Orbs already using it.
+
+## A16
+
+[Images](A16-images.png) · [Flow 4](../../flows/README.md#flow-4) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed.
+
+## A17
+
+[Recipes](A17-recipes.png) · [Flow 4](../../flows/README.md#flow-4)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Recipes · Add recipe · Software users can add when they create an Orb. Nephos ships these six; one file per recipe lists the versions it installs. · (6) · Filter recipes · Recipe · Versions · Works on · Orbs using it · Docker · 27.3 · 26.1 · Ubuntu, Debian, Rocky, Fedora · 9 · Python · 3.13 · 3.12 · 3.11 · All images · 8 · Node.js via nvm · 22 · 20 · 4 · Rust · 1.90 · 2 · Go · 1.25 · 1.24 · 3 · CUDA · 13.0 · driver 580 · Ubuntu, Debian · NVIDIA GPU · Rows per page · 25 · 1–6 of 6 · 1 · docker.recipe · Edit the versions this recipe can install. · Save · Cancel · name: Docker · versions: · - "27.3" · - "26.1" · images: [ubuntu, debian, rocky, fedora] · install: \| · apt-get install -y docker-ce={{version}}* · Orbs keep the version they were created with.
+
+## A18
+
+[Devices](A18-devices.png) · [Flow 1](../../flows/README.md#flow-1)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Devices · PCI devices on each node. Mark one for passthrough, then assign it to a project. · (5) · Filter devices · Node: any · Clear filters · Device · Node · Passthrough · Project · Used by · NVIDIA A100 80GB · 0000:41:00.0 · GPU · forge-1 · ml · train-3 · NVIDIA RTX A4000 · 0000:81:00.0 · GPU · — · NVIDIA RTX 4090 · 0000:01:00.0 · GPU · forge-2 · Coral TPU · 0000:05:00.0 · USB · hestia · Intel X710 NIC · 0000:03:00.0 · Network · atlas · Rows per page · 25 · 1–5 of 5 · 1 · One Orb per device. An Orb with a device can’t move off its node.
+
+## A19
+
+[Network settings](A19-network-settings.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 4](../../flows/README.md#flow-4) · [Flow 6](../../flows/README.md#flow-6)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (4) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 10.10.60.0/24 · Lab LAN, pool lab-net · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (2) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · lab-net · 10.10.60.10 – 10.10.60.59 · forge-1, hestia · 0 of 50 · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Edit · Make default · Delete
+
+## A20
+
+[Add IP pool](A20-add-ip-pool.png) · [Flow 6](../../flows/README.md#flow-6)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (3) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (1) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Add IP pool · Addresses on the LAN that Orbs can use as pseudo public IPs. · Cancel · lab-net · Lowercase letters, digits and dashes. · 10.10.60.0/24 · Any prefix length, such as /24 or /16. · First address · 10.10.60.10 · Last address · 10.10.60.59 · 50 addresses · Keep the range outside the router’s DHCP range. · Make this the default pool · Serving interfaces · Choose an interface from Strata on each node that reaches this LAN. · forge-1 · enp3s0.120 · VLAN 120 · forge-2 · Offline · hestia · enp2s0 · atlas · Not selected · Only selected nodes can host Orbs using this pool.
+
+## A21
+
+[Backups](A21-backups.png) · [Flow 7](../../flows/README.md#flow-7)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Backups · Save · Where backups go and how fast they write. Members turn on backups per Orb. · Backup folder · Path · /mnt/nas/nephos-backups · The NAS share, a USB drive or a disk on another node. · Space used · Full · 2 of 2 TiB since 13:51 · Bandwidth limit · 1 · Gbit/s · Shared across all backups running at the same time. · Copy of the Nephos database · Users, projects, quotas · off by default · Schedule (cron) · 0 4 * * * · Every day at 04:00. · Folder · /mnt/nas/nephos-db · Recent runs · What · When · Size · Status · web-1 · ml · Today, 13:51 · — · Failed · Nephos database · admin schedule · Today, 04:00 · 18 MiB · Done · db-1 · Today, 03:12 · 5.4 GiB · 14 Dec, 03:05 · 0.8 GiB · Rows per page · 25 · 1–4 of 4 · Don’t pick a folder on the same node as the Orbs. It’s lost with that node.
+
+## A22
+
+[Audit log](A22-audit-log.png) · [Flow 1](../../flows/README.md#flow-1)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Audit log · Who created, changed or deleted what across the cluster, and when. · Events · Filter by resource or detail · Who: any · Project: any · Last 7 days · Clear filters · When (UTC+7) · Who · Action · Resource · Project · Details · Today, 14:13 · Strata · Changed · Node atlas · — · Promoted to stand-in control node · Today, 14:08 · Node forge-2 · Stopped answering, marked Down · Today, 11:02 · Tae · Orb train-3 · ml · Resized to n1.large, live · Today, 09:01 · Pool hdd-thin · Warn 80% → 70%, block 90% → 85% · Yesterday, 22:10 · Mai · Created · Orb ci-2 · course-sen201 · n1.medium on forge-2 · Yesterday, 18:02 · Sign-in · SSO client secret replaced · 16 Dec, 11:30 · Removed · Node boreas · Certificate revoked · Rows per page · 25 · 1–7 of 7 · 1
+
+## A23
+
+[First image](A23-first-image.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · — · 0 · Available · 22.04 LTS · 598 MiB · Debian · 13 · 402 MiB · Rocky Linux · 10 · 540 MiB · Alpine Linux · 3.22 · 58 MiB · Fedora Cloud · 43 · 470 MiB · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · No images downloaded yet. Enable a version or import your own image.
+
+## A24
+
+[Image details](A24-image-details.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed. · Ubuntu Server 24.04 LTS · Image details · Done · Architecture · x86-64 · Download size · Cloud-init · Supported · Default user · ubuntu · Release · Storage · Original · forge-1 · Orbs using it · Source and integrity · Source · Ubuntu Cloud Images · SHA-256 · Verified at download · End of support · See publisher lifecycle · View source · Copy SHA-256 · Original and cached copies · Cached copies are removed when no linked disks use them. The original stays on forge-1.
+
+## A25
+
+[Enable image](A25-enable-image.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · — · 0 · Available · 22.04 LTS · 598 MiB · Debian · 13 · 402 MiB · Rocky Linux · 10 · 540 MiB · Alpine Linux · 3.22 · 58 MiB · Fedora Cloud · 43 · 470 MiB · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · No images downloaded yet. Enable a version or import your own image. · Enable Debian 13 · Only this version will be downloaded. · Enable · Cancel · Source · Debian cloud images · Architecture · x86-64 · Download size · Cloud-init · Supported · Default user · debian · Image storage · Store the original on · Automatic · No NAS configured. forge-1 has the most free space. · Selected node · forge-1 · Free space · 318 GiB · Before the image becomes available · Strata verifies the size and SHA-256 checksum. Other nodes fetch a copy when an Orb needs it.
+
+## A26
+
+[Choose storage](A26-choose-storage.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · — · 0 · Available · 22.04 LTS · 598 MiB · Debian · 13 · 402 MiB · Rocky Linux · 10 · 540 MiB · Alpine Linux · 3.22 · 58 MiB · Fedora Cloud · 43 · 470 MiB · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · No images downloaded yet. Enable a version or import your own image. · Enable Debian 13 · Only this version will be downloaded. · Enable · Cancel · Source · Debian cloud images · Architecture · x86-64 · Download size · Cloud-init · Supported · Default user · debian · Image storage · Store the original on · hestia · Automatic · forge-1 · 318 GiB free · forge-1 · 318 GiB free · forge-2 · 206 GiB free · 124 GiB free · atlas · Offline · Before the image becomes available · Strata verifies the size and SHA-256 checksum. Other nodes fetch a copy when an Orb needs it.
+
+## A27
+
+[Download progress](A27-download-progress.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed. · Fedora Cloud 43 · Download in progress · Close · Destination · forge-1 · Source · 291 of 470 MiB · Operation steps · Reserve space · Done · Download image · Running · 3 · Verify SHA-256 · Waiting · Enable for new Orbs · You can close this panel · The download continues in the background. Follow it from Images or Operations. · View operation
+
+## A28
+
+[Download failed](A28-download-failed.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Failed · Retry · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed. · Fedora Cloud 43 · Download failed · Retry download · Cancel · Destination · forge-1 · Source · Verification failed · 470 of 470 MiB · Operation steps · Reserve space · Done · Download image · 3 · Verify SHA-256 · Enable for new Orbs · Skipped · Checksum mismatch · Strata discarded the file. Retry with the verified catalog entry or refresh the catalog first. · View operation
+
+## A29
+
+[Upload image](A29-upload-image.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed. · Add a custom cloud image to the cluster. · Upload · Cancel · Image file · lab.raw · 720 MiB · Choose file · Image name · lab-base-1 · Use a unique name for this image. · Family · lab-base · 1.0 · Default user (optional) · lab · Used in SSH connection instructions. · Image storage · Store the original on · Automatic · No NAS configured. forge-1 has 318 GiB free. · Custom image · After import, review the image and enable it for new Orbs. Only import files from a source you trust.
+
+## A30
+
+[Import from URL](A30-import-from-url.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed. · Import from URL · Add a custom cloud image to the cluster. · Import · Cancel · Source URL · https://images.example.org/lab.raw · Use a direct URL to the image file. · Image name · lab-base-1 · Use a unique name for this image. · Family · lab-base · 1.0 · Default user (optional) · lab · Used in SSH connection instructions. · Image storage · Store the original on · Automatic · No NAS configured. forge-1 has 318 GiB free. · Custom image · After import, review the image and enable it for new Orbs. Only import files from a source you trust.
+
+## A31
+
+[Disable image](A31-disable-image.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed. · Disable Ubuntu Server 24.04 LTS? · This version will disappear from the image picker. The 12 Orbs using it will keep running. · The original stays on forge-1. You can enable it again without downloading another copy. · Disable image · Cancel
+
+## A32
+
+[Image in use](A32-image-in-use.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Disabled · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Ready · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed. · Cannot delete this image · Ubuntu Server 24.04 LTS · Close · Image in use · 12 Orbs still have disks linked to this image. Disabling the image does not remove those links. · Linked Orbs · forge-1 · 4 Orbs · forge-2 · 3 Orbs · atlas · 2 Orbs · Keep this version disabled to prevent new Orbs from using it. You can delete the original once no disks reference it.
+
+## A33
+
+[Delete image](A33-delete-image.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Disabled · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Available · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed. · Delete Ubuntu Server 22.04 LTS? · This removes the 598 MiB original from forge-1. No disks use this version. You can download it again from the catalog. · Type ubuntu-22.04 to confirm · ubuntu-22.04 · Delete image · Cancel
+
+## A34
+
+[Catalog offline](A34-catalog-offline.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · Catalog refresh failed. Showing the last verified catalog from 18 Dec at 08:00. Installed images are still available. · Retry refresh · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed.
+
+## A35
+
+[Image actions](A35-image-actions.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed. · View details · Copy image ID · Copy SHA-256 · Disable version · Delete image
+
+## A36
+
+[Import validation](A36-import-validation.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed. · Import from URL · Add a custom cloud image to the cluster. · Import · Cancel · Source URL · https://images.example.org/lab.raw · Use a direct URL to the image file. · Image name · lab-base-1 · Use a unique name for this image. · Family · lab-base · 1.0 · Default user (optional) · lab · Used in SSH connection instructions. · Image storage · Store the original on · Automatic · No NAS configured. forge-1 has 318 GiB free. · Custom image · After import, review the image and enable it for new Orbs. Only import files from a source you trust. · images.example.org/lab.raw · Enter a full URL including the scheme. · ubuntu-24.04 · An image with this name already exists.
+
+## A37
+
+[Custom image](A37-custom-image.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (8) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · forge-1, forge-2, hestia, atlas · 12 · Ready · 22.04 LTS · 598 MiB · — · 0 · Available · Debian · 13 · 402 MiB · forge-1, forge-2 · 4 · Rocky Linux · 10 · 540 MiB · hestia · 2 · Alpine Linux · 3.22 · 58 MiB · forge-2, hestia · Fedora Cloud · 43 · 470 MiB · Copying 62% · View progress · AlmaLinux · 9 · lab-base · 1.0 · 720 MiB · Disabled · Rows per page · 25 · 1–8 of 8 · 1 · The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed.
+
+## A38
+
+[Shared storage](A38-shared-storage.png) · [Flow 11](../../flows/README.md#flow-11)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Images · Upload image · Import URL · Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running. · (7) · Filter images · Status: any · Clear filters · Image · Version · Size · Cached on · Orbs · Status · Enabled · Ubuntu Server · 24.04 LTS · 612 MiB · — · 0 · Available · 22.04 LTS · 598 MiB · Debian · 13 · 402 MiB · Rocky Linux · 10 · 540 MiB · Alpine Linux · 3.22 · 58 MiB · Fedora Cloud · 43 · 470 MiB · AlmaLinux · 9 · Rows per page · 25 · 1–7 of 7 · 1 · No images downloaded yet. Enable a version or import your own image. · Enable Debian 13 · Only this version will be downloaded. · Enable · Cancel · Source · Debian cloud images · Architecture · x86-64 · Download size · Cloud-init · Supported · Default user · debian · Image storage · Store the original on · Shared image library · Automatic placement uses the configured NAS. · Library path · /mnt/nas/images · Free space · 1.8 TiB · Nodes cache a local copy when an Orb needs this version. · Before the image becomes available · Strata verifies the size and SHA-256 checksum. Other nodes fetch a copy when an Orb needs it.
+
+## A39
+
+[Node actions](A39-node-actions.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · Add node · Machines in homelab. Control nodes vote in Raft; compute nodes only run Orbs. · (4) · Filter nodes · Role: any · Clear filters · Node · Role · Status · Leader rank · Preferred · Orbs · Free vCPU · RAM · Certificate · forge-1 · Control + compute · Up · Leader · 1 · Yes · 9 · 21 · 37.5 GiB · Renews 3 Feb · forge-2 · Down · 2 · 7 · — · hestia · 3 · 5 · 5 · 3.7 GiB · Renews 9 Feb · atlas · Compute · stand-in voter · No · 21 · 57.9 GiB · Renews 1 Feb · Rows per page · 25 · 1–4 of 4 · With 3 or more nodes, 3 are control nodes. If one is down for 5 minutes, Strata promotes a stand-in and gives the vote back when it returns. · View node · Edit control preferences · View storage pools · View certificate
+
+## A40
+
+[Control preferences](A40-control-preferences.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · Add node · Machines in homelab. Control nodes vote in Raft; compute nodes only run Orbs. · (4) · Filter nodes · Role: any · Clear filters · Node · Role · Status · Leader rank · Preferred · Orbs · Free vCPU · RAM · Certificate · forge-1 · Control + compute · Up · Leader · 1 · Yes · 9 · 21 · 37.5 GiB · Renews 3 Feb · forge-2 · Down · 2 · 7 · — · hestia · 3 · 5 · 5 · 3.7 GiB · Renews 9 Feb · atlas · Compute · stand-in voter · No · 21 · 57.9 GiB · Renews 1 Feb · Rows per page · 25 · 1–4 of 4 · With 3 or more nodes, 3 are control nodes. If one is down for 5 minutes, Strata promotes a stand-in and gives the vote back when it returns. · Control preferences · Administration / Save node · Save node · Cancel · Preferred control node · A lower rank has higher priority. A preference does not override quorum or make an offline node eligible.
+
+## A41
+
+[Node certificate](A41-node-certificate.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · Add node · Machines in homelab. Control nodes vote in Raft; compute nodes only run Orbs. · (4) · Filter nodes · Role: any · Clear filters · Node · Role · Status · Leader rank · Preferred · Orbs · Free vCPU · RAM · Certificate · forge-1 · Control + compute · Up · Leader · 1 · Yes · 9 · 21 · 37.5 GiB · Renews 3 Feb · forge-2 · Down · 2 · 7 · — · hestia · 3 · 5 · 5 · 3.7 GiB · Renews 9 Feb · atlas · Compute · stand-in voter · No · 21 · 57.9 GiB · Renews 1 Feb · Rows per page · 25 · 1–4 of 4 · With 3 or more nodes, 3 are control nodes. If one is down for 5 minutes, Strata promotes a stand-in and gives the vote back when it returns. · Node certificate · Administration / Review · Close · Issuer · Strata cluster CA · Valid · Renewal · 3 Feb 2027 · Next step · Strata renews the certificate automatically. Removing the node revokes its certificate.
+
+## A42
+
+[Join token expired](A42-join-token-expired.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · Add node · Machines in homelab. Control nodes vote in Raft; compute nodes only run Orbs. · (4) · Filter nodes · Role: any · Clear filters · Node · Role · Status · Leader rank · Preferred · Orbs · Free vCPU · RAM · Certificate · forge-1 · Control + compute · Up · Leader · 1 · Yes · 9 · 21 · 37.5 GiB · Renews 3 Feb · forge-2 · Down · 2 · 7 · — · hestia · 3 · 5 · 5 · 3.7 GiB · Renews 9 Feb · atlas · Compute · stand-in voter · No · 21 · 57.9 GiB · Renews 1 Feb · Rows per page · 25 · 1–4 of 4 · With 3 or more nodes, 3 are control nodes. If one is down for 5 minutes, Strata promotes a stand-in and gives the vote back when it returns. · Join token expired · Administration / Review · Close · New node · boreas · Device · /dev/nvme1n1 · Token · Expired · Action unavailable · Create a fresh one-time join token. Existing members do not need to rejoin.
+
+## A43
+
+[Removal progress](A43-removal-progress.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · forge-2 · Down for 3 min · Remove node · Control + compute · rank 2 · preferred · Overview · Orbs · Disks · Activity · forge-2 stopped answering at 14:08. Quorum holds with 2 of 3 control nodes. If forge-2 is still down at 14:13, Strata makes atlas a stand-in. · Control nodes · Node · Status · Vote · forge-1 · Up · Leader · Down · Stand-in in 2 min · hestia · Voter · atlas · Compute · Next stand-in · Orbs on forge-2 · 7 Unknown · All 7 Orbs · Their disks are on forge-2, so Nephos doesn’t start them elsewhere. They come back when forge-2 does. · Orb · Project · db-1 · ml · Unknown · api-2 · web · ci-2 · course-sen201 · Removal progress · Operation details · Close · Target · Remove forge-2 · Running · Steps completed · 1 of 4 · Operation steps · 1 · Check quorum and membership · Done · 2 · Commit removal and revocation · 3 · Update control roles · Waiting · 4 · Refresh node inventory · You can close this panel · A removed node needs a new join token. Local disks are not migrated by this operation.
+
+## A44
+
+[Removal blocked](A44-removal-blocked.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Nodes · forge-2 · Down for 3 min · Remove node · Control + compute · rank 2 · preferred · Overview · Orbs · Disks · Activity · forge-2 stopped answering at 14:08. Quorum holds with 2 of 3 control nodes. If forge-2 is still down at 14:13, Strata makes atlas a stand-in. · Control nodes · Node · Status · Vote · forge-1 · Up · Leader · Down · Stand-in in 2 min · hestia · Voter · atlas · Compute · Next stand-in · Orbs on forge-2 · 7 Unknown · All 7 Orbs · Their disks are on forge-2, so Nephos doesn’t start them elsewhere. They come back when forge-2 does. · Orb · Project · db-1 · ml · Unknown · api-2 · web · ci-2 · course-sen201 · Removal blocked · Administration / Review · Close · Control status · Membership change in progress · Action unavailable · Wait for the current membership change to commit, then check quorum before trying again.
+
+## A45
+
+[Pool actions](A45-pool-actions.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Storage pools · Edit defaults · LVM thin pools on each node. Nephos warns at 80% and blocks new Orbs and snapshots at 90%. · Pools · (4) · Filter pools · Node: any · Clear filters · Pool · Node · Used · Size · Promised · Warn at · Block at · Status · nvme-thin · forge-1 · 62% · 1.24 of 2 TiB · 2.6 of 4 TiB · 80% · 90% · Healthy · ssd-thin · forge-2 · 84% · 0.84 of 1 TiB · 1.9 of 2 TiB · Warning · hdd-thin · hestia · 41% · 1.64 of 4 TiB · 3.0 of 8 TiB · 70% · 85% · atlas · 10% · 0.1 of 1 TiB · 0.3 of 2 TiB · Rows per page · 25 · 1–4 of 4 · 1 · Bold values override the cluster default for that pool. Running Orbs keep running above 90%. · Edit thresholds · Use cluster defaults · View node
+
+## A46
+
+[Pool thresholds](A46-pool-thresholds.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Storage pools · Edit defaults · LVM thin pools on each node. Nephos warns at 80% and blocks new Orbs and snapshots at 90%. · Pools · (4) · Filter pools · Node: any · Clear filters · Pool · Node · Used · Size · Promised · Warn at · Block at · Status · nvme-thin · forge-1 · 62% · 1.24 of 2 TiB · 2.6 of 4 TiB · 80% · 90% · Healthy · ssd-thin · forge-2 · 84% · 0.84 of 1 TiB · 1.9 of 2 TiB · Warning · hdd-thin · hestia · 41% · 1.64 of 4 TiB · 3.0 of 8 TiB · 70% · 85% · atlas · 10% · 0.1 of 1 TiB · 0.3 of 2 TiB · Rows per page · 25 · 1–4 of 4 · 1 · Bold values override the cluster default for that pool. Running Orbs keep running above 90%. · Pool thresholds · Administration / Save limits · Save limits · Cancel · nvme-thin · forge-1 · Warn at (%) · 75 · Block new disks at (%) · 88 · Current use · The warning level must be lower than the block level. Existing workloads continue running.
+
+## A47
+
+[Invalid pool limits](A47-invalid-pool-limits.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Storage pools · Edit defaults · LVM thin pools on each node. Nephos warns at 80% and blocks new Orbs and snapshots at 90%. · Pools · (4) · Filter pools · Node: any · Clear filters · Pool · Node · Used · Size · Promised · Warn at · Block at · Status · nvme-thin · forge-1 · 62% · 1.24 of 2 TiB · 2.6 of 4 TiB · 80% · 90% · Healthy · ssd-thin · forge-2 · 84% · 0.84 of 1 TiB · 1.9 of 2 TiB · Warning · hdd-thin · hestia · 41% · 1.64 of 4 TiB · 3.0 of 8 TiB · 70% · 85% · atlas · 10% · 0.1 of 1 TiB · 0.3 of 2 TiB · Rows per page · 25 · 1–4 of 4 · 1 · Bold values override the cluster default for that pool. Running Orbs keep running above 90%. · Invalid pool limits · Administration / Review · Close · Block · Current limits · 80% and 90% · Action unavailable · Set the warning level below the block level. The existing limits still apply.
+
+## A48
+
+[Unsafe lease timing](A48-unsafe-lease-timing.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Cluster settings · Save · How Strata runs the cluster. Changes go to every node. · Control nodes · Number of control nodes · 3 · With 1 or 2 nodes, all of them vote. · Preferred control nodes · forge-1 · forge-2 · hestia · Promote a stand-in after · 5 · min · How long a control node can be down first. · Leader rank · Rank 1 leads. A higher-ranked node takes leadership back when it returns. · Node · Rank · 1 · 2 · Leader lease · L must stay below E · Lease L · 5.6 · s · Election timeout E · 6 · Clock drift margin · 0.5 · L plus the drift margin (6.1 s) must be below E (6 s). Otherwise two nodes could both act as leader. Defaults: 4 s, 6 s, 0.5 s. · Network · Underlay MTU · 9000 · Orbs keep 1500. Needs jumbo frames on the switch. · 1500 · Orbs get 1450. · Monitoring history · Retention for charts and metrics · Full detail for · 7 · days · Hourly averages for · year · Unsafe lease timing · Administration / Review · Close · Lease · 5,600 ms · Drift margin · 500 ms · Election timeout · 6,000 ms · Action unavailable · Lease plus drift is 6,100 ms. Reduce the lease or increase the timeout so the sum is strictly below the timeout.
+
+## A49
+
+[Local user actions](A49-local-user-actions.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Users · Create local user · People who can sign in. The default limit is 5 projects each. · (5) · Filter by name or account · Account: any · Clear filters · Name · Account · Admin · Projects created · Last sign-in · Status · Tae · tae · Local · Yes · 4 of 5 · Today, 14:02 · Active · Mai · mai@homelab · SSO · No · 2 of 5 · Today, 13:40 · Pim · pim · 1 of 5 · Yesterday · Nok · nok@homelab · 0 · no limit · 3 Dec · Guest · guest · 0 of 5 · Never · Disabled · Rows per page · 25 · 1–5 of 5 · 1 · Edit user · Reset password · Disable account · Delete user
+
+## A50
+
+[Create local user](A50-create-local-user.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Users · Create local user · People who can sign in. The default limit is 5 projects each. · (5) · Filter by name or account · Account: any · Clear filters · Name · Account · Admin · Projects created · Last sign-in · Status · Tae · tae · Local · Yes · 4 of 5 · Today, 14:02 · Active · Mai · mai@homelab · SSO · No · 2 of 5 · Today, 13:40 · Pim · pim · 1 of 5 · Yesterday · Nok · nok@homelab · 0 · no limit · 3 Dec · Guest · guest · 0 of 5 · Never · Disabled · Rows per page · 25 · 1–5 of 5 · 1 · Administration / Create user · Create user · Cancel · Username · lin · Display name · Lin · Password · •••••••••••••• · Administrator · Project limit · 5 · This creates a local sign-in. Add the account to a project to grant project access.
+
+## A51
+
+[Reset local password](A51-reset-local-password.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Users · Create local user · People who can sign in. The default limit is 5 projects each. · (5) · Filter by name or account · Account: any · Clear filters · Name · Account · Admin · Projects created · Last sign-in · Status · Tae · tae · Local · Yes · 4 of 5 · Today, 14:02 · Active · Mai · mai@homelab · SSO · No · 2 of 5 · Today, 13:40 · Pim · pim · 1 of 5 · Yesterday · Nok · nok@homelab · 0 · no limit · 3 Dec · Guest · guest · 0 of 5 · Never · Disabled · Rows per page · 25 · 1–5 of 5 · 1 · Reset local password · Administration / Set password · Set password · Cancel · New password · •••••••••••••• · Confirm password · Set a new password for the local account. The old password will no longer work.
+
+## A52
+
+[Disable account](A52-disable-account.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Users · Create local user · People who can sign in. The default limit is 5 projects each. · (5) · Filter by name or account · Account: any · Clear filters · Name · Account · Admin · Projects created · Last sign-in · Status · Tae · tae · Local · Yes · 4 of 5 · Today, 14:02 · Active · Mai · mai@homelab · SSO · No · 2 of 5 · Today, 13:40 · Pim · pim · 1 of 5 · Yesterday · Nok · nok@homelab · 0 · no limit · 3 Dec · Guest · guest · 0 of 5 · Never · Disabled · Rows per page · 25 · 1–5 of 5 · 1 · Disable Pim’s account? · Disable · Cancel · Pim will no longer be able to sign in. Project resources remain in place.
+
+## A53
+
+[Delete local account](A53-delete-local-account.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Users · Create local user · People who can sign in. The default limit is 5 projects each. · (5) · Filter by name or account · Account: any · Clear filters · Name · Account · Admin · Projects created · Last sign-in · Status · Tae · tae · Local · Yes · 4 of 5 · Today, 14:02 · Active · Mai · mai@homelab · SSO · No · 2 of 5 · Today, 13:40 · Pim · pim · 1 of 5 · Yesterday · Nok · nok@homelab · 0 · no limit · 3 Dec · Guest · guest · 0 of 5 · Never · Disabled · Rows per page · 25 · 1–5 of 5 · 1 · Delete the disabled account guest? · Delete user · Cancel · This account has no projects. Deleting it removes the local sign-in permanently.
+
+## A54
+
+[SSO configuration error](A54-sso-configuration-error.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Sign-in · Save · Local accounts always work. SSO adds another way to sign in. · Local accounts · Always on: the way in when SSO is down · Single sign-on (OIDC) · Any OpenID Connect provider · Issuer URL · https://idm.homelab.lan/oauth2/openid/nephos · Client ID · nephos · Client secret · •••••••••••••••• · Stored encrypted. Leave as is to keep it. · Button label · Sign in with Homelab SSO · Roles stay in Nephos. Nephos doesn’t read groups from the provider. Add SSO users on each project’s Members page. · Preview · What users see · Username · Password · Sign in · or · SSO configuration error · Administration / Review · Close · Provider · Homelab SSO · Issuer · Missing · Action unavailable · Enter the HTTPS issuer URL and client credentials before enabling SSO. Local sign-in remains available.
+
+## A55
+
+[Default quotas](A55-default-quotas.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Projects · Save · Every project in homelab, who can create them, and the default caps. · Creating projects · Anyone can create projects · Only admins · Default limit per user · 5 · Counts projects the user created. Empty: no limit. · Default quotas · Empty: no cap. 0: none. · vCPU · 16 · RAM · 32 · GiB · Disk · Pseudo public IPs · (7) · Filter projects · Project · Created by · Members · Caps · ml · Tae · 4 · vCPU 32, RAM 64 GiB · web · 2 · Defaults · lab · 1 · No caps · scratch · course-sen201 · Mai · vCPU 12 · thesis · shared-dns · Pim · 6 · Rows per page · 25 · 1–7 of 7 · Administration / Save defaults · Save defaults · Cancel · RAM (GiB) · Disk (GiB) · 500 · These are initial caps for new projects. An empty value means unlimited. Zero allows none.
+
+## A56
+
+[Size actions](A56-size-actions.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Sizes · Add size · Add series · Sizes users pick from, named series.size. Custom sizes are always allowed. · (4) · Filter sizes · Series: n1 · Clear filters · Size · vCPU · RAM · Orbs using it · Status · n1.small · 1 · 1 GiB · 13 · Active · n1.medium · 2 · 4 GiB · 8 · n1.large · 4 · 8 GiB · custom · any · Always on · Rows per page · 25 · 1–4 of 4 · Changing a size doesn’t change Orbs already using it. · Edit size · Delete size
+
+## A57
+
+[Add size](A57-add-size.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Sizes · Add size · Add series · Sizes users pick from, named series.size. Custom sizes are always allowed. · (4) · Filter sizes · Series: n1 · Clear filters · Size · vCPU · RAM · Orbs using it · Status · n1.small · 1 · 1 GiB · 13 · Active · n1.medium · 2 · 4 GiB · 8 · n1.large · 4 · 8 GiB · custom · any · Always on · Rows per page · 25 · 1–4 of 4 · Changing a size doesn’t change Orbs already using it. · Administration / Add size · Cancel · Series · n1 · Name · xlarge · RAM (MiB) · 16384 · New Orbs can select n1.xlarge when a node has capacity and the project quota permits it.
+
+## A58
+
+[Edit size](A58-edit-size.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Sizes · Add size · Add series · Sizes users pick from, named series.size. Custom sizes are always allowed. · (4) · Filter sizes · Series: n1 · Clear filters · Size · vCPU · RAM · Orbs using it · Status · n1.small · 1 · 1 GiB · 13 · Active · n1.medium · 2 · 4 GiB · 8 · n1.large · 4 · 8 GiB · custom · any · Always on · Rows per page · 25 · 1–4 of 4 · Changing a size doesn’t change Orbs already using it. · Edit size · Administration / Save size · Save size · Cancel · Name · RAM (MiB) · 6144 · Existing Orbs keep their current allocation. This change affects future size selections.
+
+## A59
+
+[Remove size](A59-remove-size.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Sizes · Add size · Add series · Sizes users pick from, named series.size. Custom sizes are always allowed. · (4) · Filter sizes · Series: n1 · Clear filters · Size · vCPU · RAM · Orbs using it · Status · n1.small · 1 · 1 GiB · 13 · Active · n1.medium · 2 · 4 GiB · 8 · n1.large · 4 · 8 GiB · custom · any · Always on · Rows per page · 25 · 1–4 of 4 · Changing a size doesn’t change Orbs already using it. · Remove n1.large from the picker? · Delete size · Cancel · New Orbs will no longer offer this size. Existing allocations remain unchanged.
+
+## A60
+
+[Add recipe](A60-add-recipe.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Recipes · Add recipe · Software users can add when they create an Orb. Nephos ships these six; one file per recipe lists the versions it installs. · (6) · Filter recipes · Recipe · Versions · Works on · Orbs using it · Docker · 27.3 · 26.1 · Ubuntu, Debian, Rocky, Fedora · 9 · Python · 3.13 · 3.12 · 3.11 · All images · 8 · Node.js via nvm · 22 · 20 · 4 · Rust · 1.90 · 2 · Go · 1.25 · 1.24 · 3 · CUDA · 13.0 · driver 580 · Ubuntu, Debian · NVIDIA GPU · Rows per page · 25 · 1–6 of 6 · 1 · Administration / Add recipe · Cancel · Name · runtime · Display name · Runtime tools · Recipe file · runtime.recipe · Suggested PCI vendor · Review the installation script and supported images before publishing a version.
+
+## A61
+
+[Delete recipe](A61-delete-recipe.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Recipes · Add recipe · Software users can add when they create an Orb. Nephos ships these six; one file per recipe lists the versions it installs. · (6) · Filter recipes · Recipe · Versions · Works on · Orbs using it · Docker · 27.3 · 26.1 · Ubuntu, Debian, Rocky, Fedora · 9 · Python · 3.13 · 3.12 · 3.11 · All images · 8 · Node.js via nvm · 22 · 20 · 4 · Rust · 1.90 · 2 · Go · 1.25 · 1.24 · 3 · CUDA · 13.0 · driver 580 · Ubuntu, Debian · NVIDIA GPU · Rows per page · 25 · 1–6 of 6 · 1 · Remove the Python recipe? · Delete recipe · Cancel · It will no longer be offered when creating an Orb. This does not uninstall software inside existing guests.
+
+## A62
+
+[Device assignment](A62-device-assignment.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Devices · PCI devices on each node. Mark one for passthrough, then assign it to a project. · (5) · Filter devices · Node: any · Clear filters · Device · Node · Passthrough · Project · Used by · NVIDIA A100 80GB · 0000:41:00.0 · GPU · forge-1 · ml · train-3 · NVIDIA RTX A4000 · 0000:81:00.0 · GPU · — · NVIDIA RTX 4090 · 0000:01:00.0 · GPU · forge-2 · Coral TPU · 0000:05:00.0 · USB · hestia · Intel X710 NIC · 0000:03:00.0 · Network · atlas · Rows per page · 25 · 1–5 of 5 · 1 · One Orb per device. An Orb with a device can’t move off its node. · Device assignment · Administration / Save assignment · Save assignment · Cancel · Enabled · The selected project can attach the device to one Orb on forge-1.
+
+## A63
+
+[Device in use](A63-device-in-use.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Devices · PCI devices on each node. Mark one for passthrough, then assign it to a project. · (5) · Filter devices · Node: any · Clear filters · Device · Node · Passthrough · Project · Used by · NVIDIA A100 80GB · 0000:41:00.0 · GPU · forge-1 · ml · train-3 · NVIDIA RTX A4000 · 0000:81:00.0 · GPU · — · NVIDIA RTX 4090 · 0000:01:00.0 · GPU · forge-2 · Coral TPU · 0000:05:00.0 · USB · hestia · Intel X710 NIC · 0000:03:00.0 · Network · atlas · Rows per page · 25 · 1–5 of 5 · 1 · One Orb per device. An Orb with a device can’t move off its node. · Device in use · Administration / Review · Close · Attached to · Action unavailable · Detach the device from train-3 before removing its project assignment.
+
+## A64
+
+[Add reserved range](A64-add-reserved-range.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (4) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 10.10.60.0/24 · Lab LAN, pool lab-net · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (2) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · lab-net · 10.10.60.10 – 10.10.60.59 · forge-1, hestia · 0 of 50 · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Add reserved range · Administration / Add range · Cancel · 192.168.60.0/24 · Label · Lab management LAN · New VPCs cannot use this range. Existing overlapping VPCs are marked as conflicts.
+
+## A65
+
+[Range conflict](A65-range-conflict.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (4) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 10.10.60.0/24 · Lab LAN, pool lab-net · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (2) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · lab-net · 10.10.60.10 – 10.10.60.59 · forge-1, hestia · 0 of 50 · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Range conflict · Administration / Review · Close · Label · Affected VPC · lab-legacy · Project · ml · Next step · The VPC continues running. Review the reservation before adding another network in this range.
+
+## A66
+
+[Remove reservation](A66-remove-reservation.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (4) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 10.10.60.0/24 · Lab LAN, pool lab-net · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (2) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · lab-net · 10.10.60.10 – 10.10.60.59 · forge-1, hestia · 0 of 50 · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Remove the Old lab LAN reservation? · Remove · Cancel · The range can be selected for new VPCs if no other reservation or IP pool blocks it.
+
+## A67
+
+[IP pool actions](A67-ip-pool-actions.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (4) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 10.10.60.0/24 · Lab LAN, pool lab-net · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (2) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · lab-net · 10.10.60.10 – 10.10.60.59 · forge-1, hestia · 0 of 50 · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Edit pool · Make default · Delete pool
+
+## A68
+
+[Edit IP pool](A68-edit-ip-pool.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (4) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 10.10.60.0/24 · Lab LAN, pool lab-net · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (2) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · lab-net · 10.10.60.10 – 10.10.60.59 · forge-1, hestia · 0 of 50 · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Edit IP pool · Administration / Save pool · Save pool · Cancel · First address · 10.10.40.100 · Last address · 10.10.40.199 · forge-1 · enp3s0 · hestia · enp2s0 · Default pool · Yes · Keep allocated addresses inside the range. A node must be able to reach this LAN to serve addresses.
+
+## A69
+
+[Pool in use](A69-pool-in-use.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (4) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 10.10.60.0/24 · Lab LAN, pool lab-net · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (2) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · lab-net · 10.10.60.10 – 10.10.60.59 · forge-1, hestia · 0 of 50 · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Pool in use · Administration / Review · Close · Pool · Address · 10.10.40.121 · Used by · dev-1 · Action unavailable · Release all addresses in the pool and choose another default before deleting it.
+
+## A70
+
+[Database copy](A70-database-copy.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Backups · Save · Where backups go and how fast they write. Members turn on backups per Orb. · Backup folder · Path · /mnt/nas/nephos-backups · The NAS share, a USB drive or a disk on another node. · Space used · Full · 2 of 2 TiB since 13:51 · Bandwidth limit · 1 · Gbit/s · Shared across all backups running at the same time. · Copy of the Nephos database · Users, projects, quotas · off by default · Schedule (cron) · 0 4 * * * · Every day at 04:00. · Folder · /mnt/nas/nephos-db · Recent runs · What · When · Size · Status · web-1 · ml · Today, 13:51 · — · Failed · Nephos database · admin schedule · Today, 04:00 · 18 MiB · Done · db-1 · Today, 03:12 · 5.4 GiB · 14 Dec, 03:05 · 0.8 GiB · Rows per page · 25 · 1–4 of 4 · Don’t pick a folder on the same node as the Orbs. It’s lost with that node. · Database copy · Operation details · Close · Target · Copy the Nephos database · Running · Steps completed · 1 of 4 · Operation steps · Check destination · 2 · Create a consistent database copy · 3 · Write the backup file · Waiting · 4 · Record the run · You can close this panel · This copy contains Nephos state. It does not include VM disks.
+
+## A71
+
+[Backup folder full](A71-backup-folder-full.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Backups · Save · Where backups go and how fast they write. Members turn on backups per Orb. · Backup folder · Path · /mnt/nas/nephos-backups · The NAS share, a USB drive or a disk on another node. · Space used · Full · 2 of 2 TiB since 13:51 · Bandwidth limit · 1 · Gbit/s · Shared across all backups running at the same time. · Copy of the Nephos database · Users, projects, quotas · off by default · Schedule (cron) · 0 4 * * * · Every day at 04:00. · Folder · /mnt/nas/nephos-db · Recent runs · What · When · Size · Status · web-1 · ml · Today, 13:51 · — · Failed · Nephos database · admin schedule · Today, 04:00 · 18 MiB · Done · db-1 · Today, 03:12 · 5.4 GiB · 14 Dec, 03:05 · 0.8 GiB · Rows per page · 25 · 1–4 of 4 · Don’t pick a folder on the same node as the Orbs. It’s lost with that node. · Backup folder full · Administration / Review · Close · Run · web-1 · 13:51 · Project · Destination · NAS backup folder · Usage · 2 of 2 TiB · Next step · Free space or change the backup folder. Then ask a project member to run the backup again.
+
+## A72
+
+[Cluster audit event](A72-cluster-audit-event.png)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Audit log · Who created, changed or deleted what across the cluster, and when. · Events · Filter by resource or detail · Who: any · Project: any · Last 7 days · Clear filters · When (UTC+7) · Who · Action · Resource · Project · Details · Today, 14:13 · Strata · Changed · Node atlas · — · Promoted to stand-in control node · Today, 14:08 · Node forge-2 · Stopped answering, marked Down · Today, 11:02 · Tae · Orb train-3 · ml · Resized to n1.large, live · Today, 09:01 · Pool hdd-thin · Warn 80% → 70%, block 90% → 85% · Yesterday, 22:10 · Mai · Created · Orb ci-2 · course-sen201 · n1.medium on forge-2 · Yesterday, 18:02 · Sign-in · SSO client secret replaced · 16 Dec, 11:30 · Removed · Node boreas · Certificate revoked · Rows per page · 25 · 1–7 of 7 · 1 · Cluster audit event · Administration / Review · Close · Updated storage thresholds · hdd-thin · hestia · Actor · Warning · 70% · Block · 85% · Next step · Compare the new thresholds with the current pool use in Storage pools.
+
+## A73
+
+[Choose serving interface](A73-choose-serving-interface.png) · [Flow 6](../../flows/README.md#flow-6)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (4) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 10.10.60.0/24 · Lab LAN, pool lab-net · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (2) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · lab-net · 10.10.60.10 – 10.10.60.59 · forge-1, hestia · 0 of 50 · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Choose serving interface · Administration / Apply selection · Apply selection · Cancel · Node · forge-1 · Interface · enp3s0.120 · VLAN 120 · Link · Up · Inventory · Strata · Confirm the interface reaches the pool LAN. Only reported VLAN tags appear.
+
+## A74
+
+[Interface unavailable](A74-interface-unavailable.png) · [Flow 6](../../flows/README.md#flow-6)
+
+Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (4) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 10.10.60.0/24 · Lab LAN, pool lab-net · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (2) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · lab-net · 10.10.60.10 – 10.10.60.59 · forge-1, hestia · 0 of 50 · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Interface unavailable · Administration / Review · Close · Pool · Node · forge-1 · Interface · enp3s0.120 · Status · Missing from Strata inventory · Action unavailable · The pool was not changed. Refresh the list and choose an available interface.

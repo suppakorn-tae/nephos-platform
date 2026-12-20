@@ -20,7 +20,7 @@ class BoardTest(unittest.TestCase):
             self.assertTrue(all(rank[d]<rank[k] for d in c['deps']))
             self.assertEqual(c['deps'],picker.tasks[k]['deps'])
             if c['repo']==picker.repo:
-                self.assertIn('## '+k+'\n',(HERE/picker.tasks[k]['file']).read_text())
+                self.assertIn('## '+k+'\n',(picker.BRIEFS/picker.tasks[k]['file']).read_text())
 
     def test_coverage(self):
         self.assertEqual(len(ops),190)

@@ -7,7 +7,7 @@ from catalog import HERE, cards as groups, releases, ops, screens, spec, order a
 cards = {}
 members = defaultdict(list)
 finish = {}
-images = {p.name.split('-')[0]:p for p in (HERE/'screens').glob('*.png')}
+images = {p.name.split('-')[0]:p for p in (HERE.parents[1]/'docs/design/screens').glob('*/*.png')}
 steps = {}
 for row in (HERE/'source/steps.txt').read_text().splitlines():
     key, scope, *work = row.split('|')
@@ -78,7 +78,7 @@ def ui(code):
     text=', '.join(calls) or 'local UI state, no dedicated endpoint'
     area=f'web feature {group[1:]} · {code} component and focused test'
     return emit(code,'Render '+code+' '+screens[code],'web-'+group[1:],'feat',area,
-        f'Open `{path}` and the corresponding flow in docs/mvp1/flows/. Reproduce only this state using the shared shell and typed fixtures for {text}. Wire the entry and next action through callbacks. Keep other screens out of scope.',
+        f'Read section {code} in `{path.parent}/README.md` and check `{path}`. Search docs/design/flows/README.md for transitions. Reproduce only this state using the shared shell and typed fixtures for {text}. Wire the entry and next action through callbacks. Keep other screens out of scope.',
         f"Mount {code} from its entry action. Assert visible controls, keyboard focus, exit or failure, both themes and narrow layout. No mutation on reload. Compare against the PNG. Live verification is a separate task.")
 
 def runtime():
@@ -91,7 +91,7 @@ def runtime():
         if group in ('S06','N04','Q04'): kind='build'
         if group=='Q05': kind='docs'
         ref=('contracts/strata/v1 and database/strata-*.sql' if group.startswith('S') else
-             'docs/mvp1/handoff.md and CI.md')
+             'docs/design/handoff.md and docs/CI.md')
         work=f'Read {ref}. {action}. '
         if live:
             work+='Use an isolated environment. Record exact revisions, inputs, observed output and recovery. Stop for maintainer approval before publication.'
@@ -114,7 +114,7 @@ def integration():
                     if groups[owner]['m']<=g['m']:
                         deps.append(owner+'-'+n+'-handler')
             checks.append(emit(code,'Exercise '+code+' '+screens[code],'e2e','test','Playwright case '+code,
-                f'Use the built export through axum, real store and pinned RPC. Compare with `docs/mvp1/screens/{images[code].name}`. Exercise entry, permitted action, denied or exit path and direct reload. Reset disposable test data.',
+                f'Use the built export through axum, real store and pinned RPC. Compare with `{images[code].relative_to(HERE.parents[1])}`. Exercise entry, permitted action, denied or exit path and direct reload. Reset disposable test data.',
                 'Record screen ID, operation IDs, commit and redacted traces. Verify permissions, navigation and persisted effects. Do not use mocked results.',deps,live=True))
     return [emit('flow','Verify '+g['title'],'e2e','test',g['area'],g['test'].split(' Run every linked')[0],
                  'Collect each linked live case and trace the full transition across features. Reopen failures with a reproducible example.',checks+base,live=True)]
@@ -237,7 +237,7 @@ def body(k):
 **Package context only**
 {context}
 
-- [ ] Limit changes to this task. Follow CONTRIBUTING.md and CODING_STANDARD.md. Report any shared file edits before merging.
+- [ ] Limit changes to this task. Follow CONTRIBUTING.md and docs/CODING_STANDARD.md. Report any shared file edits before merging.
 - [ ] {verify}
 - [ ] Include task ID {k} in the PR or evidence. Close after merge or verified evidence.
 
