@@ -4,11 +4,11 @@ The queue works with one contributor. Only the maintainer needs to publish or re
 
 ```sh
 python3 tools/mvp1/github_board.py
-python3 tools/mvp1/github_board.py --publish --batch 20
+python3 tools/mvp1/github_board.py --publish --all
 python3 tools/mvp1/github_board.py --refresh
 ```
 
-Preview is offline. Publication creates or resumes **Nephos × Strata · MVP 1**, creates version milestones for participating repositories and adds the next batch of issues to the project. Start with the five independent tasks and the first dependency chain. Publish another batch before running out. Run one publisher at a time. Keep the hidden issue markers. Resume after rate limits reset. Imported issue text stays unchanged.
+Preview is offline. Publication creates or resumes **Nephos × Strata · MVP 1**, creates version milestones for participating repositories and adds all remaining issues to the project. Expect a multi-hour run. Keep the terminal open. Use `--publish --batch 20` for a limited run. Run one publisher at a time. Keep the hidden issue markers. Full imports pause and resume on rate limits. After interruption, rerun the same command to repair missing items and continue. Imported issue text stays unchanged.
 
 Group by milestone and filter Availability to Ready. Refresh after assignments, closures and blocker changes. The picker reads GitHub issues directly between refreshes. Availability considers prerequisites, the blocked label, assignments, reopened prerequisites and shared module or lab conflicts. Two claims on one exclusive resource block both until resolved. Assignments are advisory, so check again before editing. Use a single coordinator if several agents share one login.
 

@@ -57,6 +57,16 @@ class BoardTest(unittest.TestCase):
         self.assertEqual(picker.choose(issues,2,all_repos=True),['N02-01','N03-01'])
         self.assertEqual(picker.choose(issues,10,all_repos=True),['N02-01','N03-01','Q01-01'])
 
+    def test_rate_limit_rescan(self):
+        limited=b.subprocess.CalledProcessError(1,'gh',stderr='secondary rate limit')
+        with patch.object(b,'sync',side_effect=[limited,None]) as sync, patch('time.sleep') as sleep, patch('builtins.print'):
+            b.publish_all()
+            sleep.assert_called_once_with(60)
+            self.assertEqual(sync.call_count,2)
+        denied=b.subprocess.CalledProcessError(1,'gh',stderr='permission denied')
+        with patch.object(b,'sync',side_effect=denied), self.assertRaises(b.subprocess.CalledProcessError):
+            b.publish_all()
+
     def test_publish_resume_refresh(self):
         projects,fields,items,rows=[],[],{},{}
         def fake(*a):
@@ -89,8 +99,11 @@ class BoardTest(unittest.TestCase):
                 return
             raise AssertionError(a)
         with patch.object(b,'gh',fake), patch('time.sleep'), patch('builtins.print'):
-            b.sync(True,5)
-            b.sync(True,len(b.cards))
+            b.sync(True,20)
+            self.assertEqual(len(items),20)
+            items.pop(next(iter(items)))
+            b.publish_all()
+            b.publish_all()
             b.sync(True)
             b.sync(False)
         self.assertEqual(len(items),1349)

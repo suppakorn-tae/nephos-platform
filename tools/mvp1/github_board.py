@@ -1,13 +1,17 @@
 """Preview, publish and refresh the shared GitHub Project."""
 import argparse, json, subprocess, time
-from tasks import cards, order, releases, body, title, status, pick
+from tasks import cards, order, releases, body, title, status
 import re
 
 OWNER='suppakorn-tae'
 TITLE='Nephos × Strata · MVP 1'
 repos=['strata','nephos-platform']
 def gh(*args):
-    out=subprocess.check_output(['gh',*map(str,args)],text=True)
+    try:
+        out=subprocess.check_output(['gh',*map(str,args)],text=True,stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError as error:
+        print(error.stderr.strip(),flush=True)
+        raise
     return json.loads(out or 'null')
 
 def pages(path):
@@ -63,21 +67,12 @@ def sync(create, batch=20):
     remaining=[k for k in order if k not in issues]
     # Include each independent starting task in the first batch.
     remaining.sort(key=lambda k: bool(cards[k]['deps']))
-    for k in remaining[:batch] if create else []:
-        c=cards[k]
-        r=c['repo']
-        links=' '.join(f"[{d}]({issues[d]['html_url']})" for d in c['deps'])
-        content=body(k)
-        if links: content+='\nPrerequisite issues · '+links+'\n'
-        issues[k]=gh('api',paths[r]+'/issues','-f','title='+title(k),'-f','body='+content,'-F',f"milestone={milestones[r,c['m']]}")
-        print(k,issues[k]['html_url'],flush=True)
-        time.sleep(3)
     done={k for k,x in issues.items() if x['state']=='closed' and x.get('state_reason')!='not_planned'}
     claimed={k for k,x in issues.items() if x['assignees']}
     holds={k for k,x in issues.items() if any(l['name'].lower()=='blocked' for l in x['labels']) or x.get('state_reason')=='not_planned'}
     states=status(done,claimed,holds)
     items={i['content'].get('url'):i for i in project('item-list',num,'--limit',5000)['items']}
-    for k,x in issues.items():
+    def attach(k,x):
         url=x['html_url']
         item=items.get(url)
         if not item:
@@ -85,23 +80,55 @@ def sync(create, batch=20):
             item=project('item-add',num,'--url',url)
             time.sleep(1)
         value=states[k]
-        if item.get('availability')!=value:
+        if item.get('availability',item.get('Availability'))!=value:
             gh('project','item-edit','--id',item['id'],'--project-id',p['id'],'--field-id',field['id'],'--single-select-option-id',options[value],'--format','json')
             time.sleep(1)
+    # Repair interrupted imports before creating more issues.
+    for k,x in issues.items():
+        attach(k,x)
+    for k in remaining[:batch] if create else []:
+        c=cards[k]
+        r=c['repo']
+        links=' '.join(f"[{d}]({issues[d]['html_url']})" for d in c['deps'])
+        content=body(k)
+        if links: content+='\nPrerequisite issues · '+links+'\n'
+        issues[k]=gh('api',paths[r]+'/issues','-f','title='+title(k),'-f','body='+content,'-F',f"milestone={milestones[r,c['m']]}")
+        print(len(issues),'of',len(cards),k,issues[k]['html_url'],flush=True)
+        time.sleep(3)
+        attach(k,issues[k])
     available={k:v for k,v in states.items() if k in issues}
     print('Published',len(issues),'of',len(cards))
     print('Next unassigned', next((k for k in order if available.get(k)=='Ready'), 'none'))
+
+def publish_all():
+    # Re-read remote markers after throttling. Never retry an uncertain POST directly.
+    delay=60
+    while True:
+        try:
+            return sync(True,None)
+        except subprocess.CalledProcessError as error:
+            message=(error.stderr or '').lower()
+            if not any(term in message for term in ('rate limit','rate_limit','http 429','too many requests')):
+                raise
+            print(f'GitHub throttled the import. Resuming in {delay}s.',flush=True)
+            time.sleep(delay)
+            delay=min(3600,delay*2)
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--publish',action='store_true')
     mode.add_argument('--refresh',action='store_true')
-    parser.add_argument('--batch',type=int,default=20)
+    size=parser.add_mutually_exclusive_group()
+    size.add_argument('--batch',type=int,default=20)
+    size.add_argument('--all',action='store_true',help='Publish every remaining issue and resume after rate limits')
     args=parser.parse_args()
+    if args.all and not args.publish: parser.error('--all requires --publish')
     if not 1<=args.batch<=50: parser.error('choose 1 to 50 issues per batch')
     if args.publish or args.refresh:
-        try: sync(args.publish,args.batch)
+        try:
+            if args.all: publish_all()
+            else: sync(args.publish,args.batch)
         except subprocess.CalledProcessError: raise SystemExit('GitHub request failed. Check access and retry.')
     else:
         print(len(cards),'planned. First batch:')
