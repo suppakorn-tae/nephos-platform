@@ -1354,7 +1354,7 @@ info = {
         '- x-write marks a state-changing request, independent of HTTP method. WebSocket input requires separate permission.\n'
         '- x-mvp marks the MVP of each operation; x-min-role the project role it needs (D-77); x-db and x-ui trace it to the schema and the hi-fi screens.'),
     'contact': {'name': 'Suppakorn Krabtong (Tae)'},
-    'license': {'name': 'Proprietary', 'identifier': 'LicenseRef-Proprietary'},
+    'license': {'name': 'GNU Affero General Public License v3.0 only', 'identifier': 'AGPL-3.0-only'},
 }
 # Additional screens for actions, confirmations and recovery.
 ACTION_SCREENS = {

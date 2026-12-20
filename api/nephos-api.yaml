@@ -20,8 +20,8 @@ info:
   contact:
     name: Suppakorn Krabtong (Tae)
   license:
-    name: Proprietary
-    identifier: LicenseRef-Proprietary
+    name: GNU Affero General Public License v3.0 only
+    identifier: AGPL-3.0-only
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 servers:
 - url: https://{cluster}/api/v1
