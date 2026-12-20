@@ -5,6 +5,7 @@ The queue works with one contributor. Only the maintainer needs to publish or re
 ```sh
 python3 tools/mvp1/github_board.py
 python3 tools/mvp1/github_board.py --publish --all
+python3 tools/mvp1/activity.py setup
 python3 tools/mvp1/github_board.py --refresh
 ```
 
@@ -12,7 +13,27 @@ To check and repair the two repository links during an active import, run `pytho
 
 Preview is offline. Publication creates or resumes **Nephos × Strata · MVP 1**, creates version milestones for participating repositories and adds all remaining issues to the project. Expect a multi-hour run. Keep the terminal open. Use `--publish --batch 20` for a limited run. Run one publisher at a time. Keep the hidden issue markers. Full imports pause and resume on rate limits. After interruption, rerun the same command to repair missing items and continue. Imported issue text stays unchanged.
 
-Group by milestone and filter Availability to Ready. Refresh after assignments, closures and blocker changes. The picker reads GitHub issues directly between refreshes. Availability considers prerequisites, the blocked label, assignments, reopened prerequisites and shared module or lab conflicts. Two claims on one exclusive resource block both until resolved. Assignments are advisory, so check again before editing. Use a single coordinator if several agents share one login.
+Group by milestone and filter Availability to Ready. The picker reads GitHub issues directly between refreshes. Availability considers prerequisites, the blocked label, assignments, reopened prerequisites and shared module or lab conflicts. Two claims on one exclusive resource block both until resolved. Assignments are advisory, so check again before editing. Use a single coordinator if several agents share one login.
+
+## Automatic Project updates
+
+After publication, run `python3 tools/mvp1/activity.py setup` once as owner. It adds missing Status choices, preserves existing option IDs and updates the planned cards in batches. Rerun after interruption. Both repositories support [claim and release](../../AGENTS.md#claim-and-release) with a Project-authorized local `gh` session. Claiming writes the assignment and a handoff comment with agent, model, effort and branch. Release checks the latest claim and removes only the caller’s assignment.
+
+| Task event | Availability | Status |
+| --- | --- | --- |
+| Waiting for prerequisites or held before work | Blocked | Todo |
+| Ready, released or reopened without a fresh claim | Ready or Blocked | Todo |
+| Assigned | Claimed | In Progress |
+| Linked open PR to main from the same repository | Claimed | In Review |
+| PR closed without completing the issue | Recalculated | In Progress if assigned, otherwise Todo |
+| Issue closed as completed | Done | Done |
+| Issue closed as unplanned | Blocked | Todo |
+
+Availability also accounts for holds, prerequisite changes and shared locks. Status tracks actual activity even when work becomes blocked. On reopening, the picker ignores an assignment from before the reopen. The next claim renews that assignment for the same login. Resolve a different previous assignee manually.
+
+For hosted updates, configure an Actions secret named `MVP1_PROJECT_TOKEN` in both repositories. Use a dedicated [user Project token](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/automating-projects-using-actions) with Project write access and read access to both repositories. Never commit credentials. The built-in workflow token cannot edit this user-owned Project.
+
+The MVP 1 Project workflow reads main on issue and PR events. Nephos also reconciles both repositories hourly to catch missed events and manual PR links. Only planned issues are managed. The workflow skips fork PRs. Manual dispatch, `activity.py sync` and `github_board.py --refresh` all reconcile both fields without changing assignments.
 
 ## Native GitHub dependencies
 
@@ -32,7 +53,7 @@ The MVP 1 coordination workflow runs on relevant issue changes, hourly and on ma
 
 ## Issue labels
 
-Publication creates missing labels and adds them to existing planned issues without removing custom labels. Refresh only updates availability. Each planned issue receives one area (runtime, api, ui, qa or release) and one work type (feature, test, build, docs or release). The `requires:live` label identifies live checks and release work. Filter with `label:"area:api" label:"type:test" availability:Ready`.
+Publication creates missing labels and adds them to existing planned issues without removing custom labels. Refresh updates Availability and Status. Each planned issue receives one area (runtime, api, ui, qa or release) and one work type (feature, test, build, docs or release). The `requires:live` label identifies live checks and release work. Filter with `label:"area:api" label:"type:test" availability:Ready`.
 
 Use `blocked` for a manual hold and document the unblock condition. Dependencies and claims already determine Availability. Use milestones for target versions. Reserve Git tags for actual releases.
 

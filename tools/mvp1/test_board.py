@@ -6,6 +6,7 @@ from render import export
 import unittest
 from unittest.mock import patch
 import github_board as b
+import activity
 from tasks import HERE, groups, ops, screens, rank, ancestors, status, pick
 
 spec=importlib.util.spec_from_file_location('picker',HERE/'next.py')
@@ -59,6 +60,16 @@ class BoardTest(unittest.TestCase):
         self.assertEqual(picker.choose(cases,1),['N01-02'])
         cases['N01-01']['state_reason']='not_planned'
         self.assertEqual(picker.choose(cases,1),[])
+
+    def test_activity_matches_original_plan_across_both_repositories(self):
+        done = set(b.order[:400])
+        claimed = set(b.order[400:405])
+        holds = {'S01-01'}
+        issues = {k: dict(state='closed' if k in done else 'open',
+                          labels=[dict(name='blocked')] if k in holds else [],
+                          assignees=['worker'] if k in claimed else []) for k in b.order}
+        values = activity.states(issues)
+        self.assertEqual({k: value[0] for k, value in values.items()}, status(done, claimed, holds))
 
     def test_team_queue(self):
         first=picker.choose({},10,offline=True,all_repos=True)

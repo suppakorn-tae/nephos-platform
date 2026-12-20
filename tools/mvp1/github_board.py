@@ -220,7 +220,10 @@ if __name__=='__main__':
     if not 1<=args.batch<=50: parser.error('choose 1 to 50 issues per batch')
     if args.publish or args.refresh or args.link_only:
         try:
-            if args.all: publish_all()
+            if args.refresh:
+                import activity
+                activity.sync(activity.load(), *activity.board())
+            elif args.all: publish_all()
             else: sync(args.publish,args.batch,args.link_only)
         except subprocess.CalledProcessError: raise SystemExit('GitHub request failed. Check access and retry.')
     else:
