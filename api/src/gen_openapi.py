@@ -92,7 +92,7 @@ SC['Problem'] = obj({
 }, ['type', 'title', 'status', 'code'],
     'The one error shape (RFC 9457 problem details, application/problem+json), with Nephos extensions.')
 SC['Violation'] = obj({
-    'field': s('JSON Pointer into the request body, e.g. /vcpu. Absent for problems with no single field.'),
+    'field': s('JSON Pointer into the request body, e.g. /millivcpu. Absent for problems with no single field.'),
     'code': ref('ErrorCode'),
     'message': s(),
     'limit': n('The limit that was hit, when there is one.'),
@@ -182,23 +182,26 @@ SC['Member'] = obj({'account': ref('AccountSummary'), 'role': ref('Role'), 'adde
                     'last_active_at': nullable(TS), 'etag': ETAG}, ['account', 'role', 'added_at'])
 SC['MemberCreate'] = obj({'account_id': UUID, 'role': ref('Role')}, ['account_id', 'role'])
 SC['MemberUpdate'] = obj({'role': ref('Role')}, ['role'])
-QRES = ['vcpu', 'ram_mib', 'disk_gib', 'public_ip']
+# All CPU amounts use integer millicores. Thread counts and ratios retain their units.
+CPU = i('Integer millicores (1000 = 1 vCPU).', minimum=1, maximum=4294967295)
+ORB_CPU = {**CPU, 'multipleOf': 1000}
+QRES = ['millivcpu', 'ram_mib', 'disk_gib', 'public_ip']
 SC['QuotaResource'] = enum(QRES + ['orbs', 'sparks', 'cubes'],
-                           'Quota resources. orbs, sparks and cubes are counts the dashboard shows (O13, M2.14) and have no cap in schema.sql.')
+                           'CPU caps and usage are in millicores (1000 = 1 vCPU). orbs, sparks and cubes are counts the dashboard shows (O13, M2.14) and have no cap in schema.sql.')
 SC['QuotaLine'] = obj({'resource': ref('QuotaResource'), 'used': i(),
                        'cap': nullable(i('null = unlimited; 0 = none allowed (D-90).')),
                        'source': enum(['project', 'cluster_default', 'none'], 'Where the cap comes from (D-34).')}, ['resource', 'used', 'cap', 'source'])
 SC['Quotas'] = obj({'project_id': UUID, 'lines': arr(ref('QuotaLine')), 'etag': ETAG}, ['project_id', 'lines'],
                    'v_project_usage joined with v_effective_quota.')
-SC['QuotaCaps'] = obj({r: nullable(i(minimum=0)) for r in QRES},
+SC['QuotaCaps'] = obj({r: nullable(i(minimum=0)) for r in QRES}, extra={'additionalProperties': False},
                       desc='JSON Merge Patch on project_quota. null removes the project\'s own cap (falls back to the cluster default); 0 = none allowed.')
 
 # ---------------------------------------------------------------- catalog
 SC['Size'] = obj({'id': UUID, 'series': s(examples=['n1']), 'name': s(examples=['medium']),
-                  'full_name': s(examples=['n1.medium']), 'vcpu': i(minimum=1), 'ram_mib': i(minimum=1),
-                  'workload_count': i('Orbs using it (A15).')}, ['id', 'series', 'name', 'full_name', 'vcpu', 'ram_mib'])
+                  'full_name': s(examples=['n1.medium']), 'millivcpu': CPU, 'ram_mib': i(minimum=1),
+                  'workload_count': i('Orbs using it (A15).')}, ['id', 'series', 'name', 'full_name', 'millivcpu', 'ram_mib'])
 SC['SizeCreate'] = obj({'series': s(pattern='^[a-z][a-z0-9]*$'), 'name': s(pattern='^[a-z][a-z0-9]*$'),
-                        'vcpu': i(minimum=1), 'ram_mib': i(minimum=1)}, ['series', 'name', 'vcpu', 'ram_mib'])
+                        'millivcpu': CPU, 'ram_mib': i(minimum=1)}, ['series', 'name', 'millivcpu', 'ram_mib'])
 SC['CatalogRelease'] = obj({
     'id': UUID, 'family': enum(['ubuntu','debian','rocky','almalinux','fedora','alpine']),
     'version': s(), 'architecture': s(), 'size_bytes': i(minimum=1), 'cloud_init': b(),
@@ -249,8 +252,14 @@ SC['DeviceUpdate'] = obj({'assignable': b(), 'project_id': nullable(s(format='uu
                          desc='JSON Merge Patch. Only an admin assigns a device to a project (H-47).')
 
 # ---------------------------------------------------------------- compute
-SC['SizeChoice'] = obj({'size_id': UUID, 'vcpu': i(minimum=1, maximum=256), 'ram_mib': i(minimum=128)},
-                       desc='Either size_id (a catalog size) or vcpu + ram_mib (custom, H-45).')
+SC['SizeChoice'] = obj({'size_id': UUID, 'millivcpu': {**CPU, 'maximum': 256000}, 'ram_mib': i(minimum=128)},
+                       desc='Choose a catalog size or supply both custom amounts (H-45).',
+                       extra={'additionalProperties': False, 'oneOf': [
+                           {'required': ['size_id'], 'maxProperties': 1},
+                           {'required': ['millivcpu', 'ram_mib'], 'maxProperties': 2}]})
+SC['OrbSizeChoice'] = {
+    'description': 'Orbs require whole vCPUs. Validate the resolved catalog size with the same rule.',
+    'allOf': [ref('SizeChoice'), obj({'millivcpu': ORB_CPU})]}
 SC['Interface'] = obj({'id': UUID, 'vpc': ref('Ref'), 'subnet': ref('Ref'), 'private_ip': IPV4, 'mac': s(examples=['52:54:00:3a:8f:21']),
                        'security_groups': arr(ref('Ref')), 'public_ip': nullable(obj({'id': UUID, 'address': IPV4, 'pool': ref('Ref')}, ['id', 'address'])),
                        'dns_names': arr(s(), 'Automatic names, e.g. dev-1.default (H-43).')}, ['id', 'vpc', 'subnet', 'private_ip', 'mac'],
@@ -261,14 +270,18 @@ SC['RecipeChoice'] = obj({'recipe_id': UUID, 'version': s()}, ['recipe_id', 'ver
 SC['Workload'] = obj({
     'id': UUID, 'project_id': UUID, 'kind': enum(['orb', 'spark', 'cube']), 'name': NAME, 'labels': ref('Labels'),
     'state': ref('WorkloadState'), 'state_message': nullable(s()), 'desired_power': ref('Power'),
-    'size': nullable(ref('Ref')), 'vcpu': i(), 'ram_mib': i(),
-    'max_vcpu': i('Live growth limit c_max = k·c (D-50).'), 'max_ram_mib': i('r + r_hot = k·r (D-50).'),
+    'size': nullable(ref('Ref')), 'millivcpu': CPU, 'ram_mib': i(),
+    'max_millivcpu': {**CPU, 'description': 'Live growth limit in millicores (D-50).'}, 'max_ram_mib': i('r + r_hot = k·r (D-50).'),
     'home_node': ref('Ref'), 'node_picked_by_user': b(),
     'generation': i('Bumps on every spec change (H-40).'), 'observed_generation': i('Last generation Strata reported.'),
     'interface': nullable(ref('Interface')), 'created_by': nullable(ref('Ref')), 'created_at': TS, 'updated_at': TS,
     'reported_at': nullable(TS), 'etag': ETAG},
-    ['id', 'project_id', 'kind', 'name', 'state', 'desired_power', 'vcpu', 'ram_mib', 'home_node', 'generation', 'created_at'])
+    ['id', 'project_id', 'kind', 'name', 'state', 'desired_power', 'millivcpu', 'ram_mib', 'home_node', 'generation', 'created_at'])
+SC['Workload'].update({
+    'if': {'properties': {'kind': {'const': 'orb'}}},
+    'then': obj({'millivcpu': ORB_CPU, 'max_millivcpu': ORB_CPU})})
 SC['Orb'] = {'allOf': [ref('Workload'), obj({
+    'kind': {'const': 'orb'},
     'image': nullable(ref('Ref')), 'volumes': arr(ref('AttachedVolume')), 'recipes': arr(obj({'recipe': ref('Ref'), 'version': s()}, ['recipe', 'version'])),
     'ssh_keys': arr(ref('Ref')), 'has_console_password': b('D-107, D-108. False means the Console tab warns that nobody can log in there.'),
     'device': nullable(ref('Ref')), 'backup_policy': nullable(ref('BackupPolicy')),
@@ -276,7 +289,7 @@ SC['Orb'] = {'allOf': [ref('Workload'), obj({
     'description': 'An Orb (VM on Cloud Hypervisor, D-08, D-24).'}
 SC['OrbCreate'] = obj({
     'name': NAME, 'labels': ref('Labels'), 'image_id': UUID,
-    'size': ref('SizeChoice'),
+    'size': ref('OrbSizeChoice'),
     'root_disk_gib': i('Root volume size; grows later, never shrinks (H-46).', minimum=1, default=20),
     'full_clone': b('D-69. Default false: linked clone (H-31).', default=False),
     'node_id': UUID, 'device_id': UUID,
@@ -308,11 +321,11 @@ SC['PlacementCheck'] = obj({
     'quota_after': arr(ref('QuotaLine'), 'Project usage if this went ahead (C5 summary).'),
     'candidate_nodes': arr(ref('NodeFit'), 'Nodes in N\' (Section 7.2 of the design doc), best first.'),
     'chosen_node': nullable(ref('Ref'))}, ['fits', 'violations', 'candidate_nodes'])
-SC['NodeFit'] = obj({'node': ref('Ref'), 'up': b(), 'free_vcpu': n(), 'free_ram_mib': i(), 'free_disk_gib': i(),
+SC['NodeFit'] = obj({'node': ref('Ref'), 'up': b(), 'free_millivcpu': i(), 'free_ram_mib': i(), 'free_disk_gib': i(),
                      'fits': b(), 'reason': nullable(s(examples=['Too little RAM']))}, ['node', 'up', 'fits'])
 SC['StopRequest'] = obj({'force': b('Pull the plug now (C25 "Force off now").', default=False),
                          'timeout_s': i('Graceful shutdown wait before forcing off.', default=120, minimum=0, maximum=3600)})
-SC['ResizeRequest'] = obj({'size': ref('SizeChoice'),
+SC['ResizeRequest'] = obj({'size': ref('OrbSizeChoice'),
                            'allow_restart': b('Allow a restart when the new size is past the live limit.', default=False),
                            'allow_cold_move': b('Allow a cold move to a node with free RAM (D-71).', default=False),
                            'target_node_id': UUID}, ['size'])
@@ -322,11 +335,12 @@ SC['ResizePlan'] = obj({'mode': enum(['live', 'restart', 'stop_required', 'cold_
 SC['MoveRequest'] = obj({'node_id': UUID}, ['node_id'])
 SC['MovePlan'] = obj({'targets': arr(ref('NodeFit')), 'copy_bytes': i(), 'estimated_downtime_s': i(),
                       'public_ip_kept': b(), 'violations': arr(ref('Violation'))}, ['targets', 'violations'])
-SC['RetryRequest'] = obj({'size': ref('SizeChoice')}, desc='Retry a failed create, optionally with a smaller size (C31).')
+SC['RetryRequest'] = obj({'size': ref('OrbSizeChoice')}, desc='Retry a failed create, optionally with a smaller size (C31).')
 SC['DeleteOrbRequest'] = obj({'keep_volume_ids': arr(UUID, 'Volumes to keep as detached volumes; others follow delete_with_workload (D-28, D-74).')})
 SC['InterfaceUpdate'] = obj({'security_group_ids': arr(UUID)}, ['security_group_ids'], 'Replaces the NIC\'s security groups (C22).')
 
 SC['Spark'] = {'allOf': [ref('Workload'), obj({
+    'kind': {'const': 'spark'},
     'image': ref('Ref'), 'command': nullable(s('Optional command run at boot (M2.9).')),
     'booted_in_ms': nullable(i('Boot time shown in the list (M2.8).')), 'started_at': nullable(TS), 'ssh_keys': arr(ref('Ref'))})],
     'description': 'MVP 2. A Spark (microVM on Cloud Hypervisor): one root disk, no snapshots, backups or pseudo public IP (M2.10).'}
@@ -338,6 +352,7 @@ SC['PortMapping'] = obj({'container_port': i(minimum=1, maximum=65535), 'protoco
 SC['EnvVar'] = obj({'name': s(pattern='^[A-Za-z_][A-Za-z0-9_]*$'), 'value': s()}, ['name', 'value'])
 SC['VolumeMount'] = obj({'volume_id': UUID, 'path': s(examples=['/var/lib/grafana']), 'read_only': b(default=False)}, ['volume_id', 'path'])
 SC['Cube'] = {'allOf': [ref('Workload'), obj({
+    'kind': {'const': 'cube'},
     'oci_image': s(examples=['grafana/grafana:11.3']), 'command': nullable(arr(s())), 'ports': arr(ref('PortMapping')),
     'env': arr(ref('EnvVar')), 'mounts': arr(ref('VolumeMount')),
     'restart_policy': enum(['always', 'on-failure', 'never'])})],
@@ -544,12 +559,12 @@ SC['Node'] = obj({'id': UUID, 'name': s(), 'role': enum(['voter', 'learner', 'co
                   'health': enum(['ready', 'unreachable', 'upgrading', 'joining']), 'down_since': nullable(TS),
                   'stand_in_at': nullable(s('When Strata would promote a stand-in if the node stays down (A6, D-59).', format='date-time')),
                   'cpu_threads': i(), 'ram_mib': i(), 'disk_device': s(),
-                  'allocated': obj({'vcpu': n(), 'vcpu_limit': n('cpu_threads × cpu_overcommit.'), 'ram_mib': i(), 'ram_limit_mib': i('M_n − H_n.'),
+                  'allocated': obj({'millivcpu': i(minimum=0), 'millivcpu_limit': i('floor(cpu_threads × 1000 × cpu_overcommit).', minimum=0), 'ram_mib': i(), 'ram_limit_mib': i('M_n − H_n.'),
                                     'disk_gib': i(), 'disk_limit_gib': i('2 × P_n.'), 'running_workloads': i()}),
                   'certificate': obj({'serial': s(), 'not_after': TS, 'renews_at': TS}),
                   'strata_version': nullable(s()), 'joined_at': TS, 'etag': ETAG},
                  ['id', 'name', 'role', 'is_leader', 'health', 'cpu_threads', 'ram_mib', 'joined_at'])
-SC['NodeSummary'] = obj({'id': UUID, 'name': s(), 'up': b(), 'free_vcpu': n(), 'free_ram_mib': i()}, ['id', 'name', 'up'],
+SC['NodeSummary'] = obj({'id': UUID, 'name': s(), 'up': b(), 'free_millivcpu': i(), 'free_ram_mib': i()}, ['id', 'name', 'up'],
                         'What any signed-in user may see about a node, for pickers (C7, C27, S2).')
 SC['NodeUpdate'] = obj({'preferred_control': b(), 'leader_rank': i(minimum=0)}, desc='JSON Merge Patch; written to Strata\'s half of the Raft log.')
 SC['JoinTokenCreate'] = obj({'node_name': NAME, 'disk_device': s(examples=['/dev/nvme1n1']), 'ttl_s': i(default=3600, minimum=60)}, ['disk_device'])
@@ -577,7 +592,8 @@ SC['Settings'] = obj({
     'backups': obj({'folder': nullable(s()), 'bandwidth_bps': i(default=1000000000),
                     'db_copy': obj({'enabled': b(default=False), 'folder': nullable(s()), 'cron': nullable(s())})}),
     'etag': ETAG}, desc='Nephos\'s cluster_settings row. PATCH is JSON Merge Patch.')
-SC['QuotaDefaults'] = obj({r: nullable(i(minimum=0)) for r in QRES} | {'etag': ETAG}, desc='quota_default rows; null = no default cap.')
+SC['QuotaDefaults'] = obj({r: nullable(i(minimum=0)) for r in QRES} | {'etag': ETAG}, extra={'additionalProperties': False},
+                          desc='CPU caps use integer millicores. A null value removes the default cap.')
 SC['AdminUser'] = {'allOf': [ref('Account'), obj({'projects_created': i(), 'max_projects': nullable(i()), 'over_limit': b()})]}
 SC['AdminUserCreate'] = obj({'username': s(maxLength=64), 'display_name': s(), 'email': s(format='email'), 'password': s(format='password', writeOnly=True, minLength=12),
                              'is_admin': b(default=False), 'max_projects': nullable(i(minimum=0))}, ['username', 'display_name', 'password'])
@@ -621,7 +637,7 @@ SC['BackupRun'] = obj({'id': UUID, 'kind': enum(['workload', 'db_copy']), 'what'
                        'state': s(), 'started_at': nullable(TS), 'finished_at': nullable(TS), 'size_bytes': nullable(i()), 'error': nullable(s())},
                       ['id', 'kind', 'what', 'state'], 'A21 recent runs: workload backups and database copies (D-92).')
 SC['ClusterOverview'] = obj({'status': ref('ClusterStatus'),
-                             'capacity': obj({'vcpu_allocated': n(), 'vcpu_limit': n(), 'ram_allocated_mib': i(), 'ram_limit_mib': i(),
+                             'capacity': obj({'millivcpu_allocated': i(minimum=0), 'millivcpu_limit': i(minimum=0), 'ram_allocated_mib': i(), 'ram_limit_mib': i(),
                                               'disk_promised_gib': i(), 'disk_limit_gib': i(), 'public_ips_used': i(), 'public_ips_total': i()}),
                              'pools': arr(ref('StoragePool')), 'nodes': arr(ref('Node')), 'open_incidents': arr(ref('Incident'))},
                             ['status', 'capacity'], 'A1, M2.16.')
@@ -918,7 +934,7 @@ op('delete', '/projects/{project}/members/{account}', 'removeMember', 'Remove a 
 op('get', '/projects/{project}/quotas', 'getQuotas', 'Usage against caps', ['Projects'], ok=ref('Quotas'), etag_read=True, db=['v_project_usage', 'v_effective_quota'], ui=['O13', 'M2.14', 'C5'])
 op('patch', '/projects/{project}/quotas', 'setQuotas', 'Set the project\'s caps', ['Projects'], role='owner', body=json_body(ref('QuotaCaps'), merge=True), ok=ref('Quotas'), etag_write=True, db=['project_quota'], ui=['O14'])
 op('get', '/projects/{project}/placement-candidates', 'checkPlacement', 'Which nodes fit a size', ['Projects'], ok=ref('PlacementCheck'),
-   params=[{'name': 'vcpu', 'in': 'query', 'required': True, 'schema': i(minimum=1)}, {'name': 'ram_mib', 'in': 'query', 'required': True, 'schema': i(minimum=1)},
+   params=[{'name': 'millivcpu', 'in': 'query', 'required': True, 'schema': CPU}, {'name': 'ram_mib', 'in': 'query', 'required': True, 'schema': i(minimum=1)},
            {'name': 'disk_gib', 'in': 'query', 'schema': i(minimum=0)}, {'name': 'ip_pool', 'in': 'query', 'schema': UUID}, {'name': 'device', 'in': 'query', 'schema': UUID}],
    db=['v_node_commitment', 'cluster_settings', 'ip_pool_node', 'device'], ui=['C5', 'C7', 'S2'],
    desc='Runs the placement filter N\' and the quota check without creating anything (H-29, H-35, D-49, D-109).')
@@ -1236,7 +1252,7 @@ op('patch', '/admin/quota-defaults', 'setQuotaDefaults', 'Set default quotas', [
 
 tag('Admin: catalog', 'Admins only: sizes, images, recipes and devices.')
 op('post', '/admin/sizes', 'createSize', 'Add a size or series', ['Admin: catalog'], role='admin', body=json_body(ref('SizeCreate')), ok=ref('Size'), ok_code='201', create=True, db=['size'], ui=['A15'])
-op('patch', '/admin/sizes/{size}', 'updateSize', 'Edit a size', ['Admin: catalog'], role='admin', body=json_body(obj({'vcpu': i(minimum=1), 'ram_mib': i(minimum=1)}), merge=True), ok=ref('Size'), etag_write=True,
+op('patch', '/admin/sizes/{size}', 'updateSize', 'Edit a size', ['Admin: catalog'], role='admin', body=json_body(obj({'millivcpu': CPU, 'ram_mib': i(minimum=1)}, extra={'additionalProperties': False}), merge=True), ok=ref('Size'), etag_write=True,
    db=['size'], ui=['A15'], desc='Workloads already using it keep their numbers (A15).')
 op('delete', '/admin/sizes/{size}', 'deleteSize', 'Delete a size', ['Admin: catalog'], role='admin', etag_write=True, db=['size'], ui=['A15'])
 op('get', '/admin/image-catalog', 'listCatalogReleases', 'List catalog versions', ['Admin: catalog'], role='admin',

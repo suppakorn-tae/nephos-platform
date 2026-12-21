@@ -1429,12 +1429,14 @@ paths:
       - S2
       parameters:
       - $ref: '#/components/parameters/ProjectId'
-      - name: vcpu
+      - name: millivcpu
         in: query
         required: true
         schema:
           type: integer
+          description: Integer millicores (1000 = 1 vCPU).
           minimum: 1
+          maximum: 4294967295
       - name: ram_mib
         in: query
         required: true
@@ -8951,12 +8953,15 @@ paths:
             schema:
               type: object
               properties:
-                vcpu:
+                millivcpu:
                   type: integer
+                  description: Integer millicores (1000 = 1 vCPU).
                   minimum: 1
+                  maximum: 4294967295
                 ram_mib:
                   type: integer
                   minimum: 1
+              additionalProperties: false
       responses:
         '200':
           description: OK.
@@ -11369,7 +11374,7 @@ components:
       properties:
         field:
           type: string
-          description: JSON Pointer into the request body, e.g. /vcpu. Absent for problems with no single field.
+          description: JSON Pointer into the request body, e.g. /millivcpu. Absent for problems with no single field.
         code:
           $ref: '#/components/schemas/ErrorCode'
         message:
@@ -12004,14 +12009,14 @@ components:
     QuotaResource:
       type: string
       enum:
-      - vcpu
+      - millivcpu
       - ram_mib
       - disk_gib
       - public_ip
       - orbs
       - sparks
       - cubes
-      description: Quota resources. orbs, sparks and cubes are counts the dashboard shows (O13, M2.14) and have no cap in schema.sql.
+      description: CPU caps and usage are in millicores (1000 = 1 vCPU). orbs, sparks and cubes are counts the dashboard shows (O13, M2.14) and have no cap in schema.sql.
     QuotaLine:
       type: object
       properties:
@@ -12059,7 +12064,7 @@ components:
     QuotaCaps:
       type: object
       properties:
-        vcpu:
+        millivcpu:
           type:
           - integer
           - 'null'
@@ -12080,6 +12085,7 @@ components:
           - 'null'
           minimum: 0
       description: JSON Merge Patch on project_quota. null removes the project's own cap (falls back to the cluster default); 0 = none allowed.
+      additionalProperties: false
     Size:
       type: object
       properties:
@@ -12100,9 +12106,11 @@ components:
           type: string
           examples:
           - n1.medium
-        vcpu:
+        millivcpu:
           type: integer
+          description: Integer millicores (1000 = 1 vCPU).
           minimum: 1
+          maximum: 4294967295
         ram_mib:
           type: integer
           minimum: 1
@@ -12114,7 +12122,7 @@ components:
       - series
       - name
       - full_name
-      - vcpu
+      - millivcpu
       - ram_mib
     SizeCreate:
       type: object
@@ -12125,16 +12133,18 @@ components:
         name:
           type: string
           pattern: ^[a-z][a-z0-9]*$
-        vcpu:
+        millivcpu:
           type: integer
+          description: Integer millicores (1000 = 1 vCPU).
           minimum: 1
+          maximum: 4294967295
         ram_mib:
           type: integer
           minimum: 1
       required:
       - series
       - name
-      - vcpu
+      - millivcpu
       - ram_mib
     CatalogRelease:
       type: object
@@ -12577,14 +12587,36 @@ components:
           format: uuid
           examples:
           - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
-        vcpu:
+        millivcpu:
           type: integer
+          description: Integer millicores (1000 = 1 vCPU).
           minimum: 1
-          maximum: 256
+          maximum: 256000
         ram_mib:
           type: integer
           minimum: 128
-      description: Either size_id (a catalog size) or vcpu + ram_mib (custom, H-45).
+      description: Choose a catalog size or supply both custom amounts (H-45).
+      additionalProperties: false
+      oneOf:
+      - required:
+        - size_id
+        maxProperties: 1
+      - required:
+        - millivcpu
+        - ram_mib
+        maxProperties: 2
+    OrbSizeChoice:
+      description: Orbs require whole vCPUs. Validate the resolved catalog size with the same rule.
+      allOf:
+      - $ref: '#/components/schemas/SizeChoice'
+      - type: object
+        properties:
+          millivcpu:
+            type: integer
+            description: Integer millicores (1000 = 1 vCPU).
+            minimum: 1
+            maximum: 4294967295
+            multipleOf: 1000
     Interface:
       type: object
       properties:
@@ -12718,13 +12750,18 @@ components:
           oneOf:
           - $ref: '#/components/schemas/Ref'
           - type: 'null'
-        vcpu:
+        millivcpu:
           type: integer
+          description: Integer millicores (1000 = 1 vCPU).
+          minimum: 1
+          maximum: 4294967295
         ram_mib:
           type: integer
-        max_vcpu:
+        max_millivcpu:
           type: integer
-          description: Live growth limit c_max = k·c (D-50).
+          description: Live growth limit in millicores (D-50).
+          minimum: 1
+          maximum: 4294967295
         max_ram_mib:
           type: integer
           description: r + r_hot = k·r (D-50).
@@ -12771,16 +12808,37 @@ components:
       - name
       - state
       - desired_power
-      - vcpu
+      - millivcpu
       - ram_mib
       - home_node
       - generation
       - created_at
+      if:
+        properties:
+          kind:
+            const: orb
+      then:
+        type: object
+        properties:
+          millivcpu:
+            type: integer
+            description: Integer millicores (1000 = 1 vCPU).
+            minimum: 1
+            maximum: 4294967295
+            multipleOf: 1000
+          max_millivcpu:
+            type: integer
+            description: Integer millicores (1000 = 1 vCPU).
+            minimum: 1
+            maximum: 4294967295
+            multipleOf: 1000
     Orb:
       allOf:
       - $ref: '#/components/schemas/Workload'
       - type: object
         properties:
+          kind:
+            const: orb
           image:
             oneOf:
             - $ref: '#/components/schemas/Ref'
@@ -12844,7 +12902,7 @@ components:
           examples:
           - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
         size:
-          $ref: '#/components/schemas/SizeChoice'
+          $ref: '#/components/schemas/OrbSizeChoice'
         root_disk_gib:
           type: integer
           description: Root volume size; grows later, never shrinks (H-46).
@@ -13025,8 +13083,8 @@ components:
           $ref: '#/components/schemas/Ref'
         up:
           type: boolean
-        free_vcpu:
-          type: number
+        free_millivcpu:
+          type: integer
         free_ram_mib:
           type: integer
         free_disk_gib:
@@ -13060,7 +13118,7 @@ components:
       type: object
       properties:
         size:
-          $ref: '#/components/schemas/SizeChoice'
+          $ref: '#/components/schemas/OrbSizeChoice'
         allow_restart:
           type: boolean
           description: Allow a restart when the new size is past the live limit.
@@ -13133,7 +13191,7 @@ components:
       type: object
       properties:
         size:
-          $ref: '#/components/schemas/SizeChoice'
+          $ref: '#/components/schemas/OrbSizeChoice'
       description: Retry a failed create, optionally with a smaller size (C31).
     DeleteOrbRequest:
       type: object
@@ -13164,6 +13222,8 @@ components:
       - $ref: '#/components/schemas/Workload'
       - type: object
         properties:
+          kind:
+            const: spark
           image:
             $ref: '#/components/schemas/Ref'
           command:
@@ -13286,6 +13346,8 @@ components:
       - $ref: '#/components/schemas/Workload'
       - type: object
         properties:
+          kind:
+            const: cube
           oci_image:
             type: string
             examples:
@@ -15574,11 +15636,13 @@ components:
         allocated:
           type: object
           properties:
-            vcpu:
-              type: number
-            vcpu_limit:
-              type: number
-              description: cpu_threads × cpu_overcommit.
+            millivcpu:
+              type: integer
+              minimum: 0
+            millivcpu_limit:
+              type: integer
+              description: floor(cpu_threads × 1000 × cpu_overcommit).
+              minimum: 0
             ram_mib:
               type: integer
             ram_limit_mib:
@@ -15637,8 +15701,8 @@ components:
           type: string
         up:
           type: boolean
-        free_vcpu:
-          type: number
+        free_millivcpu:
+          type: integer
         free_ram_mib:
           type: integer
       required:
@@ -15899,7 +15963,7 @@ components:
     QuotaDefaults:
       type: object
       properties:
-        vcpu:
+        millivcpu:
           type:
           - integer
           - 'null'
@@ -15923,7 +15987,8 @@ components:
           type: string
           description: Strong entity tag of this representation; send it back in If-Match.
           readOnly: true
-      description: quota_default rows; null = no default cap.
+      description: CPU caps use integer millicores. A null value removes the default cap.
+      additionalProperties: false
     AdminUser:
       allOf:
       - $ref: '#/components/schemas/Account'
@@ -16033,7 +16098,7 @@ components:
           caps:
             type: object
             properties:
-              vcpu:
+              millivcpu:
                 type:
                 - integer
                 - 'null'
@@ -16378,10 +16443,12 @@ components:
         capacity:
           type: object
           properties:
-            vcpu_allocated:
-              type: number
-            vcpu_limit:
-              type: number
+            millivcpu_allocated:
+              type: integer
+              minimum: 0
+            millivcpu_limit:
+              type: integer
+              minimum: 0
             ram_allocated_mib:
               type: integer
             ram_limit_mib:

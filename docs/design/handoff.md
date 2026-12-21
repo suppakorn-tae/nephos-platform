@@ -31,6 +31,10 @@ Use Next.js static export with trailing slashes and unoptimized images. Each pat
 
 Axum serves public sign-in and static assets, checks sessions on protected pages and routes the root to projects or sign-in. Keep API, streams and socket routes separate. After authentication restore only a validated local dashboard destination. Preserve query parameters on reload. Use `?project=<uuid>&id=<uuid>&tab=activity` for a project resource, omitting id and tab on lists. Use `view=create` for creation. Keep dialogs, secrets and draft data out of URLs. Opening a confirmation or reloading a page must never execute a mutation. Reset resource selection, cached responses and streams on project change. Test direct loads, back/forward, expired sessions, invalid IDs, cross-project access and disabled MVP routes. Render T11 or T12 according to the API response.
 
+## CPU input and display
+
+Label CPU amounts in vCPUs. Orbs take positive whole vCPUs. Filter out fractional catalog sizes for Orbs and check the resolved size again on create, retry and resize. Spark and Cube inputs allow up to three decimal places in steps of 0.001 vCPU. Reject excess precision without rounding. Parse the decimal text exactly, padding fractional digits to three places. Send integer `millivcpu` and show 2000 as 2, 250 as 0.25 and 1 as 0.001. Apply the same conversion to quotas, usage and placement. Keep physical threads, utilization and overcommit ratios in their own units.
+
 ## Lifecycle rules and regression cases
 
 - **Device reservation (D-116).** C12 and C51 expose Detach device for a member with a confirmed stopped Orb and a reservation. Show device and Orb names, explain that restart loses access, and require confirmation. PATCH the Orb with `{"device":null}` and its ETag. Omitted device preserves the reservation. Serialize against start, move and deletion. Reject running, unknown or busy with 409, stale ETag with 412. Refresh Orb and device after success. Keep the project assignment. Test competing claims, stop/start retaining the same PCI address, blocked reassignment and move, explicit detach and completed deletion. Never free hardware on a timeout.
