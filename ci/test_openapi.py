@@ -57,3 +57,17 @@ class CpuSizing(unittest.TestCase):
                     self.assertTrue(self.accepts(name, {'millivcpu': cap}))
                 for invalid in [{'vcpu': 2}, {'millivcpu': -1}, {'millivcpu': 0.5}]:
                     self.assertFalse(self.accepts(name, invalid))
+
+    def test_host_cpu_policy(self):
+        placement = self.components['schemas']['Settings']['properties']['placement']['properties']
+        for field, default in [('control_plane_cpu_weight', 300), ('system_cpu_weight', 200),
+                               ('workload_cpu_weight', 100)]:
+            self.assertEqual(placement[field]['default'], default)
+            for value in [1, 10000, 0, 10001, 2.5, True]:
+                self.assertEqual(self.accepts('Settings', {'placement': {field: value}}),
+                                 type(value) is int and 1 <= value <= 10000)
+        self.assertEqual(placement['host_reserve_millivcpu']['default'], 500)
+        self.assertEqual(placement['cpu_overcommit']['default'], 1.5)
+        for value in [-1, 0, 500, 0.5]:
+            self.assertEqual(self.accepts('Settings', {'placement': {'host_reserve_millivcpu': value}}),
+                             type(value) is int and value >= 0)

@@ -7999,7 +7999,7 @@ paths:
       - 'Admin: cluster'
       x-mvp: 1
       x-min-role: admin
-      description: Pool thresholds are pushed to every node (thin_pool.warn_pct, block_pct).
+      description: Push CPU weights and pool thresholds to every node via NodeConfig. Reserve and overcommit affect new admissions only.
       x-write: true
       x-db:
       - cluster_settings
@@ -15641,7 +15641,7 @@ components:
               minimum: 0
             millivcpu_limit:
               type: integer
-              description: floor(cpu_threads × 1000 × cpu_overcommit).
+              description: floor(max(0, cpu_threads × 1000 − host_reserve_millivcpu) × cpu_overcommit).
               minimum: 0
             ram_mib:
               type: integer
@@ -15884,6 +15884,29 @@ components:
               type: number
               minimum: 1
               default: 2.0
+            host_reserve_millivcpu:
+              type: integer
+              description: Per node, before CPU overcommit. Zero disables the reserve.
+              minimum: 0
+              default: 500
+            control_plane_cpu_weight:
+              type: integer
+              description: Relative weight of control.slice.
+              minimum: 1
+              maximum: 10000
+              default: 300
+            system_cpu_weight:
+              type: integer
+              description: Relative weight of system.slice.
+              minimum: 1
+              maximum: 10000
+              default: 200
+            workload_cpu_weight:
+              type: integer
+              description: Relative weight of strata.slice for all workloads together.
+              minimum: 1
+              maximum: 10000
+              default: 100
             host_reserve_base_mib:
               type: integer
               default: 1024
