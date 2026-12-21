@@ -559,7 +559,7 @@ SC['Node'] = obj({'id': UUID, 'name': s(), 'role': enum(['voter', 'learner', 'co
                   'health': enum(['ready', 'unreachable', 'upgrading', 'joining']), 'down_since': nullable(TS),
                   'stand_in_at': nullable(s('When Strata would promote a stand-in if the node stays down (A6, D-59).', format='date-time')),
                   'cpu_threads': i(), 'ram_mib': i(), 'disk_device': s(),
-                  'allocated': obj({'millivcpu': i(minimum=0), 'millivcpu_limit': i('floor(cpu_threads × 1000 × cpu_overcommit).', minimum=0), 'ram_mib': i(), 'ram_limit_mib': i('M_n − H_n.'),
+                  'allocated': obj({'millivcpu': i(minimum=0), 'millivcpu_limit': i('floor(max(0, cpu_threads × 1000 − host_reserve_millivcpu) × cpu_overcommit).', minimum=0), 'ram_mib': i(), 'ram_limit_mib': i('M_n − H_n.'),
                                     'disk_gib': i(), 'disk_limit_gib': i('2 × P_n.'), 'running_workloads': i()}),
                   'certificate': obj({'serial': s(), 'not_after': TS, 'renews_at': TS}),
                   'strata_version': nullable(s()), 'joined_at': TS, 'etag': ETAG},
@@ -584,6 +584,10 @@ SC['ClusterConfig'] = obj({
     desc='Strata\'s cluster settings (strata-cluster.sql cluster). lease_ms + drift_margin_ms < election_timeout_ms, else 422 UNSAFE_LEASE_TIMING (D-104).')
 SC['Settings'] = obj({
     'placement': obj({'cpu_overcommit': n(minimum=1, default=1.5), 'disk_overcommit': n(minimum=1, default=2.0),
+                      'host_reserve_millivcpu': i('Per node, before CPU overcommit. Zero disables the reserve.', minimum=0, default=500),
+                      'control_plane_cpu_weight': i('Relative weight of control.slice.', minimum=1, maximum=10000, default=300),
+                      'system_cpu_weight': i('Relative weight of system.slice.', minimum=1, maximum=10000, default=200),
+                      'workload_cpu_weight': i('Relative weight of strata.slice for all workloads together.', minimum=1, maximum=10000, default=100),
                       'host_reserve_base_mib': i(default=1024), 'host_reserve_per_vm_mib': i(default=50), 'live_growth_factor': n(minimum=1, default=2.0)}),
     'pools': obj({'warn_pct': i(default=80), 'block_pct': i(default=90)}),
     'metrics': obj({'full_days': i(default=7), 'hourly_days': i(default=365)}),
@@ -1221,7 +1225,7 @@ op('patch', '/admin/cluster/config', 'updateClusterConfig', 'Change Strata\'s cl
    desc='Validated by Nephos and again by Strata: 422 UNSAFE_LEASE_TIMING unless lease_ms + drift_margin_ms < election_timeout_ms (D-104). Written as a Strata-owned Raft entry.')
 op('get', '/admin/settings', 'getSettings', 'Nephos cluster settings', ['Admin: cluster'], role='admin', ok=ref('Settings'), etag_read=True, db=['cluster_settings'], ui=['A9', 'A10', 'A14', 'A21', 'A8'])
 op('patch', '/admin/settings', 'updateSettings', 'Change Nephos cluster settings', ['Admin: cluster'], role='admin', body=json_body(ref('Settings'), merge=True), ok=ref('Settings'), etag_write=True,
-   db=['cluster_settings'], ui=['A9', 'A10', 'A14', 'A21', 'A8', 'A17'], strata=['OrderService.Apply'], desc='Pool thresholds are pushed to every node (thin_pool.warn_pct, block_pct).')
+   db=['cluster_settings'], ui=['A9', 'A10', 'A14', 'A21', 'A8', 'A17'], strata=['OrderService.Apply'], desc='Push CPU weights and pool thresholds to every node via NodeConfig. Reserve and overcommit affect new admissions only.')
 op('get', '/admin/nodes', 'listNodes', 'List nodes', ['Admin: cluster'], role='admin', list_of='Node', db=['node', 'v_node_commitment'], strata=['ClusterService.GetStatus'], ui=['A3', 'A1'])
 op('get', '/admin/nodes/{node}', 'getNode', 'Get a node', ['Admin: cluster'], role='admin', ok=ref('Node'), etag_read=True, db=['node', 'v_node_commitment'], ui=['A5', 'A6'])
 op('patch', '/admin/nodes/{node}', 'updateNode', 'Set preferred control node and leader rank', ['Admin: cluster'], role='admin', body=json_body(ref('NodeUpdate'), merge=True),

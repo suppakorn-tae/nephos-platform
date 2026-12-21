@@ -245,6 +245,10 @@ CREATE TABLE sealed_secret (
 CREATE TABLE cluster_settings (
     id                       INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
     cpu_overcommit           REAL    NOT NULL DEFAULT 1.5  CHECK (cpu_overcommit >= 1),        -- H-28
+    host_reserve_millivcpu   INTEGER NOT NULL DEFAULT 500 CHECK (host_reserve_millivcpu >= 0),
+    control_plane_cpu_weight INTEGER NOT NULL DEFAULT 300 CHECK (control_plane_cpu_weight BETWEEN 1 AND 10000),
+    system_cpu_weight        INTEGER NOT NULL DEFAULT 200 CHECK (system_cpu_weight BETWEEN 1 AND 10000),
+    workload_cpu_weight      INTEGER NOT NULL DEFAULT 100 CHECK (workload_cpu_weight BETWEEN 1 AND 10000),
     disk_overcommit          REAL    NOT NULL DEFAULT 2.0  CHECK (disk_overcommit >= 1),       -- H-34
     host_reserve_base_mib    INTEGER NOT NULL DEFAULT 1024 CHECK (host_reserve_base_mib >= 0), -- H_0 (D-49)
     host_reserve_per_vm_mib  INTEGER NOT NULL DEFAULT 50   CHECK (host_reserve_per_vm_mib >= 0), -- h (D-49)
@@ -1295,13 +1299,15 @@ WHERE a.kind <> 'iam';
 -- What is already promised on each node: C_n, R_n, D_n and running v_n (D-49, H-28..H-34).
 CREATE VIEW v_node_commitment AS
 SELECT n.id AS node_id,
+       -- Subtract the host reserve first. A small node can have zero capacity.
+       CAST(max(0, n.cpu_threads * 1000 - s.host_reserve_millivcpu) * s.cpu_overcommit AS INTEGER) AS millivcpu_limit,
        (SELECT coalesce(sum(w.millivcpu), 0)    FROM workload w WHERE w.home_node_id = n.id AND w.deleted_at IS NULL) AS millivcpu_promised,
        (SELECT coalesce(sum(w.ram_mib), 0) FROM workload w WHERE w.home_node_id = n.id AND w.deleted_at IS NULL) AS ram_mib_promised,
        (SELECT coalesce(sum(v.size_gib), 0) FROM volume v JOIN storage_pool sp ON sp.id = v.pool_id
          WHERE sp.node_id = n.id AND v.deleted_at IS NULL) AS disk_gib_promised,
        (SELECT count(*) FROM workload w JOIN workload_status st ON st.workload_id = w.id
          WHERE w.home_node_id = n.id AND st.state = 'running') AS running_workloads
-FROM node n WHERE n.removed_at IS NULL;
+FROM node n JOIN cluster_settings s ON s.id = 1 WHERE n.removed_at IS NULL;
 
 CREATE VIEW v_device_state AS
 SELECT d.id AS device_id,
