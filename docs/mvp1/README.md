@@ -8,7 +8,7 @@ Milestone | Focus | Tasks here
 ---|---|---:
 [v0.1.0](v0.1.0/README.md) | Standalone cluster | 27
 [v0.2.0](v0.2.0/README.md) | First managed cluster | 328
-[v0.3.0](v0.3.0/README.md) | Provisioning prerequisites | 434
+[v0.3.0](v0.3.0/README.md) | Provisioning prerequisites | 446
 [v0.4.0](v0.4.0/README.md) | First Orb | 207
 [v0.5.0](v0.5.0/README.md) | Data recovery | 116
 [v0.6.0](v0.6.0/README.md) | Feature complete | 125

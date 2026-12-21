@@ -920,7 +920,8 @@ CREATE TABLE metric_series (
     id           INTEGER PRIMARY KEY,
     node_id      TEXT    REFERENCES node (id) ON DELETE CASCADE,
     workload_id  TEXT    REFERENCES workload (id) ON DELETE CASCADE,
-    metric       TEXT    NOT NULL CHECK (metric IN ('cpu', 'memory', 'disk', 'cpu_steal', 'disk_read_bytes', 'disk_write_bytes', 'disk_read_ops', 'disk_write_ops', 'net_rx_bytes', 'net_tx_bytes', 'uptime')),
+    metric       TEXT    NOT NULL CHECK (metric IN ('cpu', 'memory', 'disk', 'cpu_steal', 'disk_read_bytes', 'disk_write_bytes', 'disk_read_ops', 'disk_write_ops', 'net_rx_bytes', 'net_tx_bytes', 'uptime', 'load_1m', 'load_5m', 'load_15m')),
+    CHECK (metric NOT IN ('load_1m', 'load_5m', 'load_15m') OR node_id IS NOT NULL),
     CHECK ((node_id IS NULL) <> (workload_id IS NULL))
 ) STRICT;
 CREATE UNIQUE INDEX metric_series_node_ux ON metric_series (node_id, metric) WHERE node_id IS NOT NULL;
@@ -974,7 +975,7 @@ CREATE TABLE alert_policy (
     name         TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 100),
     built_in     TEXT    CHECK (built_in IN ('node_down', 'pool_warn', 'pool_block', 'workload_crashed', 'range_reserved', 'backup_failed', 'quota_near_cap')),
     enabled      INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-    metric       TEXT    CHECK (metric IN ('cpu', 'memory', 'disk', 'cpu_steal', 'disk_read_bytes', 'disk_write_bytes', 'disk_read_ops', 'disk_write_ops', 'net_rx_bytes', 'net_tx_bytes', 'uptime')),  -- same list as metric_series
+    metric       TEXT    CHECK (metric IN ('cpu', 'memory', 'disk', 'cpu_steal', 'disk_read_bytes', 'disk_write_bytes', 'disk_read_ops', 'disk_write_ops', 'net_rx_bytes', 'net_tx_bytes', 'uptime')),  -- workload metrics only
     aggregation  TEXT    CHECK (aggregation IN ('mean', 'max', 'min')),
     comparison   TEXT    CHECK (comparison IN ('above', 'below')),
     threshold    REAL,

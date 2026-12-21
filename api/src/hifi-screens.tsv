@@ -91,6 +91,9 @@ A2	Cluster menu	8 · Administration	1
 A3	Nodes	8 · Administration	1
 A4	Add node	8 · Administration	1
 A5	Node details	8 · Administration	1
+A75	Node workloads	Node details	1
+A76	Node storage	Node details	1
+A77	Node activity	Node details	1
 A6	Node down	8 · Administration	1
 A7	Remove node	8 · Administration	1
 A8	Storage pools	8 · Administration	1
@@ -236,13 +239,13 @@ O28	Remove member	Monitoring and project actions	1
 O29	Last owner	Monitoring and project actions	1
 O30	Project still in use	Monitoring and project actions	1
 A39	Node actions	Cluster administration	1
-A40	Control preferences	Cluster administration	1
+A40	Node settings	Cluster administration	1
 A41	Node certificate	Cluster administration	1
 A42	Join token expired	Cluster administration	1
 A43	Removal progress	Cluster administration	1
 A44	Removal blocked	Cluster administration	1
 A45	Pool actions	Cluster administration	1
-A46	Pool thresholds	Cluster administration	1
+A46	Pool limits	Cluster administration	1
 A47	Invalid pool limits	Cluster administration	1
 A48	Unsafe lease timing	Cluster administration	1
 A49	Local user actions	Cluster administration	1
