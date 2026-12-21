@@ -1416,13 +1416,14 @@ paths:
       - Projects
       x-mvp: 1
       x-min-role: viewer
-      description: Runs the placement filter N' and the quota check without creating anything (H-29, H-35, D-49, D-109).
+      description: Runs the placement filter N' and the quota check without reserving capacity. A disk must fit one eligible pool on the node. Supplying pool_id restricts the check to that storage pool.
       x-write: false
       x-db:
       - v_node_commitment
       - cluster_settings
       - ip_pool_node
       - device
+      - v_pool_commitment
       x-ui:
       - C5
       - C7
@@ -1443,6 +1444,13 @@ paths:
         schema:
           type: integer
           minimum: 1
+      - name: pool_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
       - name: disk_gib
         in: query
         schema:
@@ -1906,6 +1914,8 @@ paths:
       - vpc
       - subnet
       - job
+      - v_node_commitment
+      - v_pool_commitment
       - device
       - workload_label
       - idempotency_key
@@ -2295,6 +2305,8 @@ paths:
       x-db:
       - workload
       - job
+      - v_node_commitment
+      - v_pool_commitment
       - idempotency_key
       x-ui:
       - C31
@@ -2351,6 +2363,7 @@ paths:
       x-db:
       - workload
       - job
+      - v_node_commitment
       - idempotency_key
       x-ui:
       - C26
@@ -2420,6 +2433,8 @@ paths:
       x-db:
       - workload
       - job
+      - v_node_commitment
+      - v_pool_commitment
       - idempotency_key
       x-ui:
       - C27
@@ -2485,7 +2500,7 @@ paths:
       - Snapshots
       x-mvp: 1
       x-min-role: member
-      description: One snapshot per chosen volume, same name. The Orb keeps running. Blocked at 90 % pool use (H-36).
+      description: One snapshot per chosen volume, same name. The Orb keeps running. Blocked at the effective pool threshold (H-36).
       x-write: true
       x-db:
       - snapshot
@@ -2724,6 +2739,8 @@ paths:
       - nic
       - volume
       - job
+      - v_node_commitment
+      - v_pool_commitment
       - idempotency_key
       x-ui:
       - M2.9
@@ -3092,6 +3109,8 @@ paths:
       - nic
       - public_ip
       - job
+      - v_node_commitment
+      - v_pool_commitment
       - idempotency_key
       x-ui:
       - M2.12
@@ -3557,11 +3576,12 @@ paths:
       - Volumes
       x-mvp: 1
       x-min-role: member
-      description: Blocked at 90 % pool use (422 POOL_FULL, H-36). Counts against the disk cap.
+      description: Reject if the requested pool is blocked or lacks logical headroom (422 POOL_FULL, H-34, H-36). Counts against the disk cap.
       x-write: true
       x-db:
       - volume
       - job
+      - v_pool_commitment
       - idempotency_key
       x-ui:
       - S2
@@ -3870,10 +3890,11 @@ paths:
       - Volumes
       x-mvp: 1
       x-min-role: member
-      description: Only grows (H-46); a smaller size is 422.
+      description: Check the increase against free_disk_gib in the current pool. Reject shrink or insufficient space with 422.
       x-write: true
       x-db:
       - volume
+      - v_pool_commitment
       - job
       - idempotency_key
       x-ui:
@@ -8135,13 +8156,16 @@ paths:
           $ref: '#/components/responses/ServerError'
     patch:
       operationId: updateNode
-      summary: Set preferred control node and leader rank
+      summary: Set node CPU overcommit or control preferences
       tags:
       - 'Admin: cluster'
       x-mvp: 1
       x-min-role: admin
-      description: D-57, D-58; written to Strata's member table.
+      description: Nephos stores CPU overrides locally. Only preference and rank changes call UpdateMember (D-57, D-58).
       x-write: true
+      x-db:
+      - node
+      - v_node_commitment
       x-ui:
       - A3
       - A9
@@ -8299,6 +8323,7 @@ paths:
       x-write: false
       x-db:
       - storage_pool
+      - v_pool_commitment
       x-ui:
       - A8
       - A1
@@ -8329,14 +8354,16 @@ paths:
   /admin/storage-pools/{pool}:
     patch:
       operationId: updateStoragePool
-      summary: Override a pool's thresholds
+      summary: Set pool disk overcommit and thresholds
       tags:
       - 'Admin: cluster'
       x-mvp: 1
       x-min-role: admin
+      description: Nephos applies the disk ratio to new commitments. Only threshold changes go to Strata.
       x-write: true
       x-db:
       - storage_pool
+      - v_pool_commitment
       x-ui:
       - A8
       - A46
@@ -13089,6 +13116,13 @@ components:
           type: integer
         free_disk_gib:
           type: integer
+          description: Headroom in the requested pool or the largest eligible single pool. Zero when blocked.
+          minimum: 0
+        pool_id:
+          type: string
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
         fits:
           type: boolean
         reason:
@@ -15633,6 +15667,16 @@ components:
           type: integer
         disk_device:
           type: string
+        cpu_overcommit:
+          type:
+          - number
+          - 'null'
+          description: Node override. Null inherits the cluster CPU ratio.
+          minimum: 1
+        effective_cpu_overcommit:
+          type: number
+          minimum: 1
+          readOnly: true
         allocated:
           type: object
           properties:
@@ -15641,7 +15685,7 @@ components:
               minimum: 0
             millivcpu_limit:
               type: integer
-              description: floor(max(0, cpu_threads × 1000 − host_reserve_millivcpu) × cpu_overcommit).
+              description: floor(max(0, cpu_threads × 1000 − host_reserve_millivcpu) × effective_cpu_overcommit).
               minimum: 0
             ram_mib:
               type: integer
@@ -15652,7 +15696,7 @@ components:
               type: integer
             disk_limit_gib:
               type: integer
-              description: 2 × P_n.
+              description: Sum of pool limits for reporting only.
             running_workloads:
               type: integer
         certificate:
@@ -15718,7 +15762,21 @@ components:
         leader_rank:
           type: integer
           minimum: 0
-      description: JSON Merge Patch; written to Strata's half of the Raft log.
+        cpu_overcommit:
+          type:
+          - number
+          - 'null'
+          minimum: 1
+      description: Send CPU separately from control preferences. Null restores inheritance. Omitted fields stay unchanged.
+      additionalProperties: false
+      not:
+        required:
+        - cpu_overcommit
+        anyOf:
+        - required:
+          - preferred_control
+        - required:
+          - leader_rank
     JoinTokenCreate:
       type: object
       properties:
@@ -15794,6 +15852,26 @@ components:
           type:
           - integer
           - 'null'
+        disk_overcommit:
+          type:
+          - number
+          - 'null'
+          description: Pool override. Null inherits the cluster disk ratio.
+          minimum: 1
+        effective_disk_overcommit:
+          type: number
+          minimum: 1
+          readOnly: true
+        disk_limit_gib:
+          type: integer
+          description: Physical GiB times effective disk ratio, rounded down.
+          minimum: 0
+          readOnly: true
+        free_disk_gib:
+          type: integer
+          description: Remaining logical GiB, zero at the physical block threshold.
+          minimum: 0
+          readOnly: true
         effective_warn_pct:
           type: integer
         effective_block_pct:
@@ -15823,6 +15901,11 @@ components:
     StoragePoolUpdate:
       type: object
       properties:
+        disk_overcommit:
+          type:
+          - number
+          - 'null'
+          minimum: 1
         warn_pct:
           type:
           - integer
@@ -15835,7 +15918,8 @@ components:
           - 'null'
           minimum: 1
           maximum: 100
-      description: JSON Merge Patch; null = cluster default (H-36).
+      description: Null restores the cluster default. Omitted fields stay unchanged (H-34, H-36).
+      additionalProperties: false
     ClusterConfig:
       type: object
       properties:
@@ -15878,10 +15962,12 @@ components:
           properties:
             cpu_overcommit:
               type: number
+              description: Default for nodes.
               minimum: 1
               default: 1.5
             disk_overcommit:
               type: number
+              description: Default for storage pools.
               minimum: 1
               default: 2.0
             host_reserve_millivcpu:
