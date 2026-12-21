@@ -64,9 +64,9 @@ refused("negative cap", "INSERT INTO project_quota VALUES (?,?,?)", U(10), "ram_
 
 # cluster
 for i, name in ((20, "forge-1"), (21, "forge-2"), (22, "atlas")):
-    good("INSERT INTO node VALUES (?,?,?,?,?,?,?)", U(i), name, 8, 32768, "/dev/nvme1n1", T, None)
-    good("INSERT INTO storage_pool VALUES (?,?,?,?,?,?,?,?)", U(i + 10), U(i), "vmpool", 1 << 40, 0, T, None, None)
-refused("warn above block", "INSERT INTO storage_pool VALUES (?,?,?,?,?,?,?,?)", U(39), U(20), "p2", 1, 0, T, 95, 90)
+    good("INSERT INTO node (id, name, cpu_threads, ram_mib, disk_device, joined_at, removed_at) VALUES (?,?,?,?,?,?,?)", U(i), name, 8, 32768, "/dev/nvme1n1", T, None)
+    good("INSERT INTO storage_pool (id, node_id, name, size_bytes, used_bytes, reported_at, warn_pct, block_pct) VALUES (?,?,?,?,?,?,?,?)", U(i + 10), U(i), "vmpool", 1 << 40, 0, T, None, None)
+refused("warn above block", "INSERT INTO storage_pool (id, node_id, name, size_bytes, used_bytes, reported_at, warn_pct, block_pct) VALUES (?,?,?,?,?,?,?,?)", U(39), U(20), "p2", 1, 0, T, 95, 90)
 assert db.execute("SELECT count(*) FROM image").fetchone() == (0,)
 release = "INSERT INTO catalog_release (id,family,version,architecture,source_url,sha256,size_bytes,cloud_init,refreshed_at) VALUES (?,?,?,?,?,?,?,?,?)"
 good(release, U(300), "debian", "13", "amd64", "https://example.test/base", "a"*64, 1<<31, 1, T)
@@ -262,6 +262,55 @@ limit_sql = "SELECT millivcpu_limit, millivcpu_promised FROM v_node_commitment W
 assert db.execute(limit_sql, (U(20),)).fetchone() == (11250, 2000)
 assert db.execute("""SELECT host_reserve_millivcpu, control_plane_cpu_weight, system_cpu_weight,
                      workload_cpu_weight FROM cluster_settings""").fetchone() == (500, 300, 200, 100)
+db.execute("SAVEPOINT overrides")
+refused("invalid CPU ratio", "UPDATE node SET cpu_overcommit = 0.9 WHERE id = ?", U(20))
+good("UPDATE node SET cpu_overcommit = 1 WHERE id = ?", U(20))
+good("UPDATE cluster_settings SET cpu_overcommit = 2")
+assert db.execute(limit_sql, (U(20),)).fetchone() == (7500, 2000)
+assert db.execute(limit_sql, (U(21),)).fetchone()[0] == 15000
+refused("resize beyond node limit", "UPDATE workload SET millivcpu=8000, max_millivcpu=8000 WHERE id=?", U(70))
+insert_cpu = """INSERT INTO workload (id, project_id, name, millivcpu, ram_mib, max_millivcpu,
+                max_ram_mib, home_node_id, created_at, updated_at) VALUES (?,?, 'batch',6000,512,6000,512,?,?,?)"""
+refused("new workload exceeds node limit", insert_cpu, U(391), U(10), U(20), T, T)
+good(insert_cpu, U(391), U(10), U(21), T, T)
+refused("move exceeds node limit", "UPDATE workload SET home_node_id=? WHERE id=?", U(20), U(391))
+good("DELETE FROM workload WHERE id=?", U(391))
+good("UPDATE node SET cpu_overcommit = NULL WHERE id = ?", U(20))
+assert db.execute(limit_sql, (U(20),)).fetchone()[0] == 15000
+good("UPDATE cluster_settings SET host_reserve_millivcpu=8000")
+good("UPDATE workload SET millivcpu=1000 WHERE id=?", U(70))
+refused("no CPU left", "UPDATE workload SET millivcpu=2000 WHERE id=?", U(70))
+
+# Two pools on one node have 1 and 3 GiB available. No 4 GiB disk fits.
+pool_sql = """SELECT effective_disk_overcommit, disk_limit_gib, disk_gib_promised, free_disk_gib
+              FROM v_pool_commitment WHERE pool_id=?"""
+good("UPDATE storage_pool SET size_bytes=?, disk_overcommit=1 WHERE id=?", 41 << 30, U(30))
+good("INSERT INTO storage_pool (id,node_id,name,size_bytes,reported_at) VALUES (?,?,?,?,?)",
+     U(39), U(20), "other", 3 << 29, T)
+refused("invalid disk ratio", "UPDATE storage_pool SET disk_overcommit=0.5 WHERE id=?", U(39))
+assert db.execute(pool_sql, (U(30),)).fetchone() == (1, 41, 40, 1)
+assert db.execute(pool_sql, (U(39),)).fetchone() == (2, 3, 0, 3)
+assert db.execute("SELECT disk_limit_gib, free_disk_gib FROM v_node_commitment WHERE node_id=?",
+                  (U(20),)).fetchone() == (44, 3)
+insert_disk = """INSERT INTO volume (id,project_id,name,kind,size_gib,pool_id,created_at)
+                 VALUES (?,?,'extra','data',?,?,?)"""
+refused("no pooling across disks", insert_disk, U(390), U(10), 4, U(39), T)
+refused("wrong pool for growth", "UPDATE volume SET size_gib=42 WHERE id=?", U(73))
+good("UPDATE volume SET size_gib=41 WHERE id=?", U(73))
+good(insert_disk, U(390), U(10), 3, U(39), T)
+refused("move to full pool", "UPDATE volume SET pool_id=? WHERE id=?", U(30), U(390))
+good("UPDATE cluster_settings SET disk_overcommit=1.5")
+assert db.execute(pool_sql, (U(39),)).fetchone() == (1.5, 2, 3, 0)
+assert db.execute(pool_sql, (U(30),)).fetchone() == (1, 41, 41, 0)
+good("UPDATE volume SET deleted_at=? WHERE id=?", T, U(390))
+refused("restore over limit", "UPDATE volume SET deleted_at=NULL WHERE id=?", U(390))
+good("UPDATE storage_pool SET disk_overcommit=NULL WHERE id=?", U(30))
+assert db.execute(pool_sql, (U(30),)).fetchone() == (1.5, 61, 41, 20)
+good("UPDATE storage_pool SET block_pct=85, used_bytes=size_bytes*85/100+1 WHERE id=?", U(30))
+assert db.execute(pool_sql, (U(30),)).fetchone()[-1] == 0
+refused("physical block overrides free logical space", "UPDATE volume SET size_gib=42 WHERE id=?", U(73))
+db.execute("ROLLBACK TO overrides")
+db.execute("RELEASE overrides")
 db.execute("SAVEPOINT cpu_policy")
 for reserve, expected in [(0, 12000), (501, 11248), (8000, 0), (9000, 0)]:
     good("UPDATE cluster_settings SET host_reserve_millivcpu = ?", reserve)

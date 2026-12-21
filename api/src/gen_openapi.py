@@ -321,7 +321,8 @@ SC['PlacementCheck'] = obj({
     'quota_after': arr(ref('QuotaLine'), 'Project usage if this went ahead (C5 summary).'),
     'candidate_nodes': arr(ref('NodeFit'), 'Nodes in N\' (Section 7.2 of the design doc), best first.'),
     'chosen_node': nullable(ref('Ref'))}, ['fits', 'violations', 'candidate_nodes'])
-SC['NodeFit'] = obj({'node': ref('Ref'), 'up': b(), 'free_millivcpu': i(), 'free_ram_mib': i(), 'free_disk_gib': i(),
+SC['NodeFit'] = obj({'node': ref('Ref'), 'up': b(), 'free_millivcpu': i(), 'free_ram_mib': i(), 'free_disk_gib': i('Headroom in the requested pool or the largest eligible single pool. Zero when blocked.', minimum=0),
+                     'pool_id': UUID,
                      'fits': b(), 'reason': nullable(s(examples=['Too little RAM']))}, ['node', 'up', 'fits'])
 SC['StopRequest'] = obj({'force': b('Pull the plug now (C25 "Force off now").', default=False),
                          'timeout_s': i('Graceful shutdown wait before forcing off.', default=120, minimum=0, maximum=3600)})
@@ -559,31 +560,42 @@ SC['Node'] = obj({'id': UUID, 'name': s(), 'role': enum(['voter', 'learner', 'co
                   'health': enum(['ready', 'unreachable', 'upgrading', 'joining']), 'down_since': nullable(TS),
                   'stand_in_at': nullable(s('When Strata would promote a stand-in if the node stays down (A6, D-59).', format='date-time')),
                   'cpu_threads': i(), 'ram_mib': i(), 'disk_device': s(),
-                  'allocated': obj({'millivcpu': i(minimum=0), 'millivcpu_limit': i('floor(max(0, cpu_threads × 1000 − host_reserve_millivcpu) × cpu_overcommit).', minimum=0), 'ram_mib': i(), 'ram_limit_mib': i('M_n − H_n.'),
-                                    'disk_gib': i(), 'disk_limit_gib': i('2 × P_n.'), 'running_workloads': i()}),
+                  'cpu_overcommit': nullable(n('Node override. Null inherits the cluster CPU ratio.', minimum=1)),
+                  'effective_cpu_overcommit': n(minimum=1, readOnly=True),
+                  'allocated': obj({'millivcpu': i(minimum=0), 'millivcpu_limit': i('floor(max(0, cpu_threads × 1000 − host_reserve_millivcpu) × effective_cpu_overcommit).', minimum=0), 'ram_mib': i(), 'ram_limit_mib': i('M_n − H_n.'),
+                                    'disk_gib': i(), 'disk_limit_gib': i('Sum of pool limits for reporting only.'), 'running_workloads': i()}),
                   'certificate': obj({'serial': s(), 'not_after': TS, 'renews_at': TS}),
                   'strata_version': nullable(s()), 'joined_at': TS, 'etag': ETAG},
                  ['id', 'name', 'role', 'is_leader', 'health', 'cpu_threads', 'ram_mib', 'joined_at'])
 SC['NodeSummary'] = obj({'id': UUID, 'name': s(), 'up': b(), 'free_millivcpu': i(), 'free_ram_mib': i()}, ['id', 'name', 'up'],
                         'What any signed-in user may see about a node, for pickers (C7, C27, S2).')
-SC['NodeUpdate'] = obj({'preferred_control': b(), 'leader_rank': i(minimum=0)}, desc='JSON Merge Patch; written to Strata\'s half of the Raft log.')
+SC['NodeUpdate'] = obj({'preferred_control': b(), 'leader_rank': i(minimum=0), 'cpu_overcommit': nullable(n(minimum=1))},
+                       desc='Send CPU separately from control preferences. Null restores inheritance. Omitted fields stay unchanged.',
+                       extra={'additionalProperties': False, 'not': {'required': ['cpu_overcommit'],
+                              'anyOf': [{'required': ['preferred_control']}, {'required': ['leader_rank']}]}})
 SC['JoinTokenCreate'] = obj({'node_name': NAME, 'disk_device': s(examples=['/dev/nvme1n1']), 'ttl_s': i(default=3600, minimum=60)}, ['disk_device'])
 SC['JoinToken'] = obj({'id': UUID, 'token': s('Shown once; only its hash is kept (H-26).', examples=['njt_4fQ9...k2Lx']),
                        'command': s(examples=['sudo stratad join --token njt_... --disk /dev/nvme1n1']), 'ca_sha256': s('Pins the CA during join.'),
                        'expires_at': TS}, ['id', 'token', 'command', 'expires_at'])
 SC['StoragePool'] = obj({'id': UUID, 'node': ref('Ref'), 'name': s(), 'size_bytes': i(), 'used_bytes': i(), 'promised_bytes': i(),
                          'usage': n('u = used / size.'), 'warn_pct': nullable(i()), 'block_pct': nullable(i()),
+                         'disk_overcommit': nullable(n('Pool override. Null inherits the cluster disk ratio.', minimum=1)),
+                         'effective_disk_overcommit': n(minimum=1, readOnly=True),
+                         'disk_limit_gib': i('Physical GiB times effective disk ratio, rounded down.', minimum=0, readOnly=True),
+                         'free_disk_gib': i('Remaining logical GiB, zero at the physical block threshold.', minimum=0, readOnly=True),
                          'effective_warn_pct': i(), 'effective_block_pct': i(), 'state': enum(['healthy', 'warning', 'blocked', 'unknown']),
                          'reported_at': TS, 'etag': ETAG}, ['id', 'node', 'name', 'size_bytes', 'used_bytes', 'state'])
-SC['StoragePoolUpdate'] = obj({'warn_pct': nullable(i(minimum=1, maximum=100)), 'block_pct': nullable(i(minimum=1, maximum=100))},
-                              desc='JSON Merge Patch; null = cluster default (H-36).')
+SC['StoragePoolUpdate'] = obj({'disk_overcommit': nullable(n(minimum=1)),
+                               'warn_pct': nullable(i(minimum=1, maximum=100)), 'block_pct': nullable(i(minimum=1, maximum=100))},
+                              desc='Null restores the cluster default. Omitted fields stay unchanged (H-34, H-36).', extra={'additionalProperties': False})
 SC['ClusterConfig'] = obj({
     'voter_target': i(minimum=1, default=3), 'promotion_wait_s': i(minimum=1, default=300),
     'lease_ms': i(default=4000), 'election_timeout_ms': i(default=6000), 'drift_margin_ms': i(default=500),
     'underlay_mtu': i(enum=[1500, 9000], default=1500), 'vip_address': s(readOnly=True), 'etag': ETAG},
     desc='Strata\'s cluster settings (strata-cluster.sql cluster). lease_ms + drift_margin_ms < election_timeout_ms, else 422 UNSAFE_LEASE_TIMING (D-104).')
 SC['Settings'] = obj({
-    'placement': obj({'cpu_overcommit': n(minimum=1, default=1.5), 'disk_overcommit': n(minimum=1, default=2.0),
+    'placement': obj({'cpu_overcommit': n('Default for nodes.', minimum=1, default=1.5),
+                      'disk_overcommit': n('Default for storage pools.', minimum=1, default=2.0),
                       'host_reserve_millivcpu': i('Per node, before CPU overcommit. Zero disables the reserve.', minimum=0, default=500),
                       'control_plane_cpu_weight': i('Relative weight of control.slice.', minimum=1, maximum=10000, default=300),
                       'system_cpu_weight': i('Relative weight of system.slice.', minimum=1, maximum=10000, default=200),
@@ -784,6 +796,11 @@ def op(method, path, op_id, summary, tags, *, mvp=1, role='viewer', params=(), b
     if desc: o['description'] = desc
     o['x-write'] = write
     tables = list(db)
+    if op_id in {'createOrb', 'resizeOrb', 'moveOrb', 'retryOrb', 'createSpark', 'createCube'}:
+        tables.append('v_node_commitment')
+    if op_id in {'checkPlacement', 'createOrb', 'moveOrb', 'retryOrb', 'createSpark', 'createCube',
+                 'createVolume', 'growVolume', 'listStoragePools', 'updateStoragePool'}:
+        tables.append('v_pool_commitment')
     if lro and 'job' not in tables:
         tables.append('job')
     if op_id in {'listOrbs', 'getOrb', 'createOrb', 'updateOrb', 'deleteOrb'}:
@@ -939,9 +956,10 @@ op('get', '/projects/{project}/quotas', 'getQuotas', 'Usage against caps', ['Pro
 op('patch', '/projects/{project}/quotas', 'setQuotas', 'Set the project\'s caps', ['Projects'], role='owner', body=json_body(ref('QuotaCaps'), merge=True), ok=ref('Quotas'), etag_write=True, db=['project_quota'], ui=['O14'])
 op('get', '/projects/{project}/placement-candidates', 'checkPlacement', 'Which nodes fit a size', ['Projects'], ok=ref('PlacementCheck'),
    params=[{'name': 'millivcpu', 'in': 'query', 'required': True, 'schema': CPU}, {'name': 'ram_mib', 'in': 'query', 'required': True, 'schema': i(minimum=1)},
+           {'name': 'pool_id', 'in': 'query', 'schema': UUID},
            {'name': 'disk_gib', 'in': 'query', 'schema': i(minimum=0)}, {'name': 'ip_pool', 'in': 'query', 'schema': UUID}, {'name': 'device', 'in': 'query', 'schema': UUID}],
    db=['v_node_commitment', 'cluster_settings', 'ip_pool_node', 'device'], ui=['C5', 'C7', 'S2'],
-   desc='Runs the placement filter N\' and the quota check without creating anything (H-29, H-35, D-49, D-109).')
+   desc='Runs the placement filter N\' and the quota check without reserving capacity. A disk must fit one eligible pool on the node. Supplying pool_id restricts the check to that storage pool.')
 
 # ================================================================ CATALOG (read)
 tag('Catalog', 'Sizes, images, recipes and devices a project can use.')
@@ -987,7 +1005,7 @@ op('post', '/projects/{project}/orbs/{orb}/move', 'moveOrb', 'Move an Orb to ano
    desc='D-71: stop, pull the base image on the target, ship the thin layer, start. Refused without quorum (503 CLUSTER_READ_ONLY, D-97), with a device attached (409 DEVICE_PINNED, H-47), or to a node outside the public IP pool (422).')
 op('post', '/projects/{project}/orbs/{orb}/snapshots', 'takeOrbSnapshot', 'Snapshot an Orb\'s disks', ['Orbs', 'Snapshots'], role='member', lro=True,
    body=json_body(ref('TakeSnapshotRequest')), db=['snapshot'], ui=['C2', 'C23'], strata=['OrderService.RunTask'],
-   desc='One snapshot per chosen volume, same name. The Orb keeps running. Blocked at 90 % pool use (H-36).')
+   desc='One snapshot per chosen volume, same name. The Orb keeps running. Blocked at the effective pool threshold (H-36).')
 op('get', '/projects/{project}/orbs/{orb}/ssh-config', 'getOrbSshConfig', 'Download an SSH config entry', ['Orbs'], write=False,
    extra_responses={'200': {'description': 'A Host block for ~/.ssh/config.', 'content': {'text/plain': {'schema': s()}}}}, db=['workload', 'public_ip', 'image'], ui=['C13'])
 op('patch', '/projects/{project}/orbs/{orb}/interfaces/{nic}', 'updateOrbInterface', 'Change an Orb\'s security groups', ['Orbs'], role='member',
@@ -1042,7 +1060,7 @@ op('get', '/projects/{project}/volumes', 'listVolumes', 'List volumes', ['Volume
    {'name': 'attachment', 'in': 'query', 'schema': enum(['in_use', 'detached'])}, {'name': 'workload', 'in': 'query', 'schema': UUID}],
    db=['volume', 'volume_status', 'v_volume_attachment'], ui=['S1', 'C21'])
 op('post', '/projects/{project}/volumes', 'createVolume', 'Create a volume', ['Volumes'], role='member', body=json_body(ref('VolumeCreate')), lro=True, ok=ref('CreateResult'), validate=True,
-   db=['volume', 'job'], ui=['S2', 'S6', 'C21'], strata=['OrderService.Apply'], desc='Blocked at 90 % pool use (422 POOL_FULL, H-36). Counts against the disk cap.')
+   db=['volume', 'job'], ui=['S2', 'S6', 'C21'], strata=['OrderService.Apply'], desc='Reject if the requested pool is blocked or lacks logical headroom (422 POOL_FULL, H-34, H-36). Counts against the disk cap.')
 op('get', '/projects/{project}/volumes/{volume}', 'getVolume', 'Get a volume', ['Volumes'], ok=ref('Volume'), etag_read=True, db=['volume', 'volume_status'], ui=['S3'])
 op('patch', '/projects/{project}/volumes/{volume}', 'updateVolume', 'Rename a volume or change delete-with-Orb', ['Volumes'], role='member', body=json_body(ref('VolumeUpdate'), merge=True), ok=ref('Volume'), etag_write=True, db=['volume'], ui=['S3', 'C21'])
 op('delete', '/projects/{project}/volumes/{volume}', 'deleteVolume', 'Delete a detached volume', ['Volumes'], role='member', lro=True, etag_write=True, db=['volume'], ui=['S1'], strata=['OrderService.Apply'],
@@ -1051,7 +1069,7 @@ op('post', '/projects/{project}/volumes/{volume}/attach', 'attachVolume', 'Attac
    db=['volume'], ui=['S4', 'C21'], strata=['OrderService.Apply'], desc='Hot attach to a running Orb on the same node (S4).')
 op('post', '/projects/{project}/volumes/{volume}/detach', 'detachVolume', 'Detach a data volume', ['Volumes'], role='member', lro=True, etag_write=True, db=['volume'], ui=['S3'], strata=['OrderService.Apply'])
 op('post', '/projects/{project}/volumes/{volume}/grow', 'growVolume', 'Grow a volume', ['Volumes'], role='member', lro=True, etag_write=True, body=json_body(ref('GrowRequest')),
-   db=['volume'], ui=['S5', 'C21'], strata=['OrderService.Apply'], desc='Only grows (H-46); a smaller size is 422.')
+   db=['volume'], ui=['S5', 'C21'], strata=['OrderService.Apply'], desc='Check the increase against free_disk_gib in the current pool. Reject shrink or insufficient space with 422.')
 
 tag('Snapshots', 'Local copy-on-write snapshots (H-22).')
 op('get', '/projects/{project}/snapshots', 'listSnapshots', 'List snapshots', ['Snapshots'], list_of='Snapshot',
@@ -1228,15 +1246,16 @@ op('patch', '/admin/settings', 'updateSettings', 'Change Nephos cluster settings
    db=['cluster_settings'], ui=['A9', 'A10', 'A14', 'A21', 'A8', 'A17'], strata=['OrderService.Apply'], desc='Push CPU weights and pool thresholds to every node via NodeConfig. Reserve and overcommit affect new admissions only.')
 op('get', '/admin/nodes', 'listNodes', 'List nodes', ['Admin: cluster'], role='admin', list_of='Node', db=['node', 'v_node_commitment'], strata=['ClusterService.GetStatus'], ui=['A3', 'A1'])
 op('get', '/admin/nodes/{node}', 'getNode', 'Get a node', ['Admin: cluster'], role='admin', ok=ref('Node'), etag_read=True, db=['node', 'v_node_commitment'], ui=['A5', 'A6'])
-op('patch', '/admin/nodes/{node}', 'updateNode', 'Set preferred control node and leader rank', ['Admin: cluster'], role='admin', body=json_body(ref('NodeUpdate'), merge=True),
-   ok=ref('Node'), etag_write=True, strata=['ClusterService.UpdateMember'], ui=['A3', 'A9'], desc='D-57, D-58; written to Strata\'s member table.')
+op('patch', '/admin/nodes/{node}', 'updateNode', 'Set node CPU overcommit or control preferences', ['Admin: cluster'], role='admin', body=json_body(ref('NodeUpdate'), merge=True),
+   ok=ref('Node'), etag_write=True, db=['node', 'v_node_commitment'], strata=['ClusterService.UpdateMember'], ui=['A3', 'A9'], desc='Nephos stores CPU overrides locally. Only preference and rank changes call UpdateMember (D-57, D-58).')
 op('delete', '/admin/nodes/{node}', 'removeNode', 'Remove a node', ['Admin: cluster'], role='admin', lro=True, etag_write=True, db=['node'],
    strata=['ClusterService.RemoveMember'], ui=['A7'], desc='Revokes its certificate (H-27); its workloads and disks are lost unless backed up. Refused without quorum.')
 op('post', '/admin/join-tokens', 'createJoinToken', 'Make a one-time join token', ['Admin: cluster'], role='admin', body=json_body(ref('JoinTokenCreate')), ok=ref('JoinToken'), ok_code='201',
    create=True, strata=['ClusterService.CreateJoinToken'], ui=['A4'], desc='The token and command are shown once (H-26). For keyed requests commit a 409 CONFLICT replay marker before issuing the RPC once. A matching retry returns that marker even if delivery was uncertain. Explicitly request a new token with a fresh key after a lost response.')
 op('get', '/admin/storage-pools', 'listStoragePools', 'List thin pools', ['Admin: cluster'], role='admin', list_of='StoragePool', params=[pref('NodeFilter')], db=['storage_pool'], ui=['A8', 'A1'])
-op('patch', '/admin/storage-pools/{pool}', 'updateStoragePool', 'Override a pool\'s thresholds', ['Admin: cluster'], role='admin', body=json_body(ref('StoragePoolUpdate'), merge=True),
-   ok=ref('StoragePool'), etag_write=True, db=['storage_pool'], ui=['A8'], strata=['OrderService.Apply'])
+op('patch', '/admin/storage-pools/{pool}', 'updateStoragePool', 'Set pool disk overcommit and thresholds', ['Admin: cluster'], role='admin', body=json_body(ref('StoragePoolUpdate'), merge=True),
+   ok=ref('StoragePool'), etag_write=True, db=['storage_pool'], ui=['A8'], strata=['OrderService.Apply'],
+   desc='Nephos applies the disk ratio to new commitments. Only threshold changes go to Strata.')
 
 tag('Admin: people', 'Admins only: users, sign-in and projects.')
 op('get', '/admin/users', 'listUsers', 'List users', ['Admin: people'], role='admin', list_of='AdminUser', params=[pref('Q'), {'name': 'kind', 'in': 'query', 'schema': enum(['local', 'sso', 'iam'])}],

@@ -193,7 +193,8 @@ CREATE TABLE node (
     ram_mib      INTEGER NOT NULL CHECK (ram_mib > 0),            -- M_n
     disk_device  TEXT    NOT NULL,                                -- disk or partition for VM disks (D-51)
     joined_at    INTEGER NOT NULL,
-    removed_at   INTEGER                                          -- removed by admin; certificate revoked (H-27)
+    removed_at   INTEGER,                                         -- removed by admin; certificate revoked (H-27)
+    cpu_overcommit REAL CHECK (cpu_overcommit >= 1)               -- NULL inherits cluster_settings (H-28)
 ) STRICT;
 
 -- LVM thin pools; a node can have several (H-36). Sizes are reported by Strata.
@@ -206,6 +207,7 @@ CREATE TABLE storage_pool (
     reported_at  INTEGER NOT NULL,
     warn_pct     INTEGER CHECK (warn_pct BETWEEN 1 AND 100),      -- NULL = cluster default (80)
     block_pct    INTEGER CHECK (block_pct BETWEEN 1 AND 100),     -- NULL = cluster default (90)
+    disk_overcommit REAL CHECK (disk_overcommit >= 1),            -- NULL inherits cluster_settings (H-34)
     UNIQUE (node_id, name),
     CHECK (warn_pct IS NULL OR block_pct IS NULL OR warn_pct < block_pct)
 ) STRICT;
@@ -1296,18 +1298,77 @@ SELECT a.id AS account_id,
 FROM account a CROSS JOIN cluster_settings s
 WHERE a.kind <> 'iam';
 
--- What is already promised on each node: C_n, R_n, D_n and running v_n (D-49, H-28..H-34).
+-- Logical commitments include detached volumes. Physical use independently
+-- blocks new allocations. Round down to whole GiB only after applying the ratio.
+CREATE VIEW v_pool_commitment AS
+WITH limits AS (
+    SELECT p.id AS pool_id, p.node_id,
+           coalesce(p.disk_overcommit, s.disk_overcommit) AS effective_disk_overcommit,
+           coalesce(p.block_pct, s.pool_block_pct) AS effective_block_pct,
+           p.size_bytes, p.used_bytes,
+           (SELECT coalesce(sum(v.size_gib), 0) FROM volume v
+            WHERE v.pool_id = p.id AND v.deleted_at IS NULL) AS disk_gib_promised
+    FROM storage_pool p JOIN node n ON n.id = p.node_id
+    JOIN cluster_settings s ON s.id = 1
+    WHERE n.removed_at IS NULL
+), capacity AS (
+    SELECT *, CAST(size_bytes * effective_disk_overcommit / 1073741824 AS INTEGER) AS disk_limit_gib,
+           used_bytes * 100 >= size_bytes * effective_block_pct AS blocked
+    FROM limits
+)
+SELECT *, CASE WHEN blocked THEN 0 ELSE max(0, disk_limit_gib - disk_gib_promised) END AS free_disk_gib
+FROM capacity;
+
+-- Disk totals are for reporting only. A single disk must fit one eligible pool.
 CREATE VIEW v_node_commitment AS
 SELECT n.id AS node_id,
-       -- Subtract the host reserve first. A small node can have zero capacity.
-       CAST(max(0, n.cpu_threads * 1000 - s.host_reserve_millivcpu) * s.cpu_overcommit AS INTEGER) AS millivcpu_limit,
-       (SELECT coalesce(sum(w.millivcpu), 0)    FROM workload w WHERE w.home_node_id = n.id AND w.deleted_at IS NULL) AS millivcpu_promised,
+       coalesce(n.cpu_overcommit, s.cpu_overcommit) AS effective_cpu_overcommit,
+       CAST(max(0, n.cpu_threads * 1000 - s.host_reserve_millivcpu)
+            * coalesce(n.cpu_overcommit, s.cpu_overcommit) AS INTEGER) AS millivcpu_limit,
+       (SELECT coalesce(sum(w.millivcpu), 0) FROM workload w WHERE w.home_node_id = n.id AND w.deleted_at IS NULL) AS millivcpu_promised,
        (SELECT coalesce(sum(w.ram_mib), 0) FROM workload w WHERE w.home_node_id = n.id AND w.deleted_at IS NULL) AS ram_mib_promised,
-       (SELECT coalesce(sum(v.size_gib), 0) FROM volume v JOIN storage_pool sp ON sp.id = v.pool_id
-         WHERE sp.node_id = n.id AND v.deleted_at IS NULL) AS disk_gib_promised,
+       (SELECT coalesce(sum(p.disk_gib_promised), 0) FROM v_pool_commitment p WHERE p.node_id = n.id) AS disk_gib_promised,
+       (SELECT coalesce(sum(p.disk_limit_gib), 0) FROM v_pool_commitment p WHERE p.node_id = n.id) AS disk_limit_gib,
+       (SELECT coalesce(max(p.free_disk_gib), 0) FROM v_pool_commitment p WHERE p.node_id = n.id) AS free_disk_gib,
        (SELECT count(*) FROM workload w JOIN workload_status st ON st.workload_id = w.id
          WHERE w.home_node_id = n.id AND st.state = 'running') AS running_workloads
 FROM node n JOIN cluster_settings s ON s.id = 1 WHERE n.removed_at IS NULL;
+
+-- Evaluate the resulting commitment on admission. Lowering a limit never
+-- evicts a workload or prevents a release, a shrink or a metadata-only edit.
+CREATE TRIGGER volume_capacity_insert AFTER INSERT ON volume
+WHEN NEW.deleted_at IS NULL
+BEGIN
+    SELECT RAISE(ABORT, 'storage pool capacity exceeded') WHERE NOT EXISTS (
+        SELECT 1 FROM v_pool_commitment
+        WHERE pool_id = NEW.pool_id AND NOT blocked AND disk_gib_promised <= disk_limit_gib);
+END;
+
+CREATE TRIGGER volume_capacity_update AFTER UPDATE OF pool_id, size_gib, deleted_at ON volume
+WHEN NEW.deleted_at IS NULL
+ AND (OLD.deleted_at IS NOT NULL OR NEW.pool_id <> OLD.pool_id OR NEW.size_gib > OLD.size_gib)
+BEGIN
+    SELECT RAISE(ABORT, 'storage pool capacity exceeded') WHERE NOT EXISTS (
+        SELECT 1 FROM v_pool_commitment
+        WHERE pool_id = NEW.pool_id AND NOT blocked AND disk_gib_promised <= disk_limit_gib);
+END;
+
+CREATE TRIGGER workload_capacity_insert AFTER INSERT ON workload
+WHEN NEW.deleted_at IS NULL
+BEGIN
+    SELECT RAISE(ABORT, 'node CPU capacity exceeded') WHERE NOT EXISTS (
+        SELECT 1 FROM v_node_commitment
+        WHERE node_id = NEW.home_node_id AND millivcpu_promised <= millivcpu_limit);
+END;
+
+CREATE TRIGGER workload_capacity_update AFTER UPDATE OF home_node_id, millivcpu, deleted_at ON workload
+WHEN NEW.deleted_at IS NULL
+ AND (OLD.deleted_at IS NOT NULL OR NEW.home_node_id <> OLD.home_node_id OR NEW.millivcpu > OLD.millivcpu)
+BEGIN
+    SELECT RAISE(ABORT, 'node CPU capacity exceeded') WHERE NOT EXISTS (
+        SELECT 1 FROM v_node_commitment
+        WHERE node_id = NEW.home_node_id AND millivcpu_promised <= millivcpu_limit);
+END;
 
 CREATE VIEW v_device_state AS
 SELECT d.id AS device_id,

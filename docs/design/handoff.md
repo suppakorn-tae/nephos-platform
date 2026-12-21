@@ -37,7 +37,11 @@ See the [CPU sizing examples](cpu/README.md). Label CPU amounts in vCPUs. Orbs t
 
 ### Host CPU protection
 
-In A10 (Placement), expose the per-node host reserve in vCPUs (default 0.5, zero allowed) and overcommit (default 1.5). Use `v_node_commitment.millivcpu_limit` for node fit and sum per-node limits for cluster totals. Recheck at commit. Preserve workloads when limits decrease. Show control, system and workload CPU weights as integers from 1 through 10000, defaulting to 300, 200 and 100. Send all three weights in each node configuration. A weight sets relative priority under contention. It cannot guarantee a minimum CPU allocation.
+In A10 (Placement), expose the per-node host reserve in vCPUs (default 0.5, zero allowed) and cluster defaults for CPU (1.5×) and disk (2×). Use `v_node_commitment.millivcpu_limit` for node fit and sum per-node limits for cluster totals. Recheck at commit. Preserve workloads when limits decrease. Show control, system and workload CPU weights as integers from 1 through 10000, defaulting to 300, 200 and 100. Send all three weights in each node configuration. A weight sets relative priority under contention. It cannot guarantee a minimum CPU allocation.
+
+A40 saves the node CPU ratio separately from Strata membership preferences. A46 sets the disk ratio per storage pool. Show the effective value and distinguish inheritance from an explicit value equal to the default. Accept ratios ≥ 1, omit unchanged fields and send null to inherit. Refresh the ETag after each save.
+
+Use v_pool_commitment for disk admission. Assign each new disk to one eligible pool, group increases by pool and recheck inside the write transaction. A blocked pool has zero headroom. Two pools with 1 and 3 GiB free cannot fit a 4 GiB volume. Node and cluster disk totals are for reporting only. Preserve overrides when refreshing Strata inventory.
 
 ## Lifecycle rules and regression cases
 
