@@ -33,7 +33,7 @@ Availability also accounts for holds, prerequisite changes and shared locks. Sta
 
 For hosted updates, configure an Actions secret named `MVP1_PROJECT_TOKEN` in both repositories. Use a dedicated [user Project token](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/automating-projects-using-actions) with Project write access and read access to both repositories. Never commit credentials. The built-in workflow token cannot edit this user-owned Project.
 
-The MVP 1 Project workflow reads main on issue and PR events. Nephos also reconciles both repositories hourly to catch missed events and manual PR links. Only planned issues are managed. The workflow skips fork PRs. Manual dispatch, `activity.py sync` and `github_board.py --refresh` all reconcile both fields without changing assignments.
+The MVP 1 Project workflow reads main on issue events and after the MVP 1 PR event workflow succeeds. The PR job has no token permissions and checks out no code. The project job uses only trusted main code and never consumes PR artifacts or caches. Nephos also reconciles both repositories hourly to catch missed events and manual PR links. Only planned issues are managed. The workflow skips fork PRs. Manual dispatch, `activity.py sync` and `github_board.py --refresh` all reconcile both fields without changing assignments.
 
 ## Native GitHub dependencies
 
