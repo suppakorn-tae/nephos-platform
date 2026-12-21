@@ -33,11 +33,11 @@ Axum serves public sign-in and static assets, checks sessions on protected pages
 
 ## CPU input and display
 
-Label CPU amounts in vCPUs. Orbs take positive whole vCPUs. Filter out fractional catalog sizes for Orbs and check the resolved size again on create, retry and resize. Spark and Cube inputs allow up to three decimal places in steps of 0.001 vCPU. Reject excess precision without rounding. Parse the decimal text exactly, padding fractional digits to three places. Send integer `millivcpu` and show 2000 as 2, 250 as 0.25 and 1 as 0.001. Apply the same conversion to quotas, usage and placement. Keep physical threads, utilization and overcommit ratios in their own units.
+See the [CPU sizing examples](cpu/README.md). Label CPU amounts in vCPUs. Orbs take positive whole vCPUs. Filter out fractional catalog sizes for Orbs and check the resolved size again on create, retry and resize. Spark and Cube inputs allow up to three decimal places in steps of 0.001 vCPU. Reject excess precision without rounding. Parse the decimal text exactly, padding fractional digits to three places. Send integer `millivcpu` and show 2000 as 2, 250 as 0.25 and 1 as 0.001. Apply the same conversion to quotas, usage and placement. Keep physical threads, utilization and overcommit ratios in their own units.
 
 ### Host CPU protection
 
-In A9, expose the per-node host reserve in vCPUs (default 0.5, zero allowed) and overcommit (default 1.5). Use `v_node_commitment.millivcpu_limit` for node fit and sum per-node limits for cluster totals. Recheck at commit. Preserve workloads when limits decrease. Show control, system and workload CPU weights as integers from 1 through 10000, defaulting to 300, 200 and 100. Send all three weights in each node configuration. A weight sets relative priority under contention. It cannot guarantee a minimum CPU allocation.
+In A10 (Placement), expose the per-node host reserve in vCPUs (default 0.5, zero allowed) and overcommit (default 1.5). Use `v_node_commitment.millivcpu_limit` for node fit and sum per-node limits for cluster totals. Recheck at commit. Preserve workloads when limits decrease. Show control, system and workload CPU weights as integers from 1 through 10000, defaulting to 300, 200 and 100. Send all three weights in each node configuration. A weight sets relative priority under contention. It cannot guarantee a minimum CPU allocation.
 
 ## Lifecycle rules and regression cases
 
