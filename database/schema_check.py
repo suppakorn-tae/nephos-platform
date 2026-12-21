@@ -257,6 +257,23 @@ usage = db.execute("SELECT millivcpu, ram_mib, disk_gib, public_ip FROM v_projec
 assert usage == (2000, 4096, 40, 1), usage
 caps = dict(db.execute("SELECT resource, cap FROM v_effective_quota WHERE project_id = ?", (U(10),)).fetchall())
 assert caps == {"millivcpu": 32000, "ram_mib": None, "disk_gib": None, "public_ip": 5}, caps
+# A reserve limits new placements without changing existing commitments.
+limit_sql = "SELECT millivcpu_limit, millivcpu_promised FROM v_node_commitment WHERE node_id = ?"
+assert db.execute(limit_sql, (U(20),)).fetchone() == (11250, 2000)
+assert db.execute("""SELECT host_reserve_millivcpu, control_plane_cpu_weight, system_cpu_weight,
+                     workload_cpu_weight FROM cluster_settings""").fetchone() == (500, 300, 200, 100)
+db.execute("SAVEPOINT cpu_policy")
+for reserve, expected in [(0, 12000), (501, 11248), (8000, 0), (9000, 0)]:
+    good("UPDATE cluster_settings SET host_reserve_millivcpu = ?", reserve)
+    assert db.execute(limit_sql, (U(20),)).fetchone() == (expected, 2000)
+refused("negative reserve", "UPDATE cluster_settings SET host_reserve_millivcpu = -1")
+for column in ("control_plane_cpu_weight", "system_cpu_weight", "workload_cpu_weight"):
+    for weight in (1, 10000):
+        good(f"UPDATE cluster_settings SET {column} = ?", weight)
+    for weight in (0, 10001, 1.5):
+        refused("invalid CPU weight", f"UPDATE cluster_settings SET {column} = ?", weight)
+db.execute("ROLLBACK TO cpu_policy")
+db.execute("RELEASE cpu_policy")
 assert sorted(db.execute("SELECT millivcpu FROM size")) == [(1000,), (2000,), (4000,)]
 refused("fractional Orb", "UPDATE workload SET millivcpu = 1500 WHERE id = ?", U(70))
 refused("fractional Orb maximum", "UPDATE workload SET max_millivcpu = 2500 WHERE id = ?", U(70))
