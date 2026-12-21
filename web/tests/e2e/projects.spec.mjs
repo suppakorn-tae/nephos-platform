@@ -40,7 +40,7 @@ test("a failed refresh clears private rows and retry handles an empty page", asy
   await page.goto("/projects/");
   await expect(page.getByText("lab")).toBeVisible();
   await page.getByRole("button", { name: "Refresh" }).click();
-  await expect(page.getByRole("alert")).toContainText("Sign in again");
+  await expect(page.getByRole("region", { name: "Your projects" }).getByRole("alert")).toContainText("Sign in again");
   await expect(page.getByText("lab")).toHaveCount(0);
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("No projects yet.")).toBeVisible();

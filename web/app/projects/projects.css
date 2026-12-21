@@ -38,7 +38,7 @@
 .projects section > p { text-align: center; padding: 2rem 1rem; }
 .projects [role="alert"] { color: #a6222d; }
 .projects ul { list-style: none; padding: 0; margin: 0; }
-.projects :is(.columns, li) {
+.projects :where(.columns, li) {
   display: grid;
   grid-template-columns: 2fr 1fr 1.3fr 1.2fr;
   gap: 1rem;
@@ -64,7 +64,7 @@
 }
 @media (max-width: 63.999rem) {
   .projects main { padding: 1.25rem 1rem; }
-  .projects :is(.columns, li) { gap: .625rem; }
+  .projects :where(.columns, li) { gap: .625rem; }
 }
 @media (max-width: 47.999rem) {
   .projects .columns { display: none; }
