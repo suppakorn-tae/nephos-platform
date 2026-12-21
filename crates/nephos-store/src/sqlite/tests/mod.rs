@@ -1,0 +1,70 @@
+//! Exercise snapshot isolation and access changes against the real schema.
+use super::*;
+use crate::store::Store;
+use sqlx::sqlite::SqliteJournalMode;
+
+#[tokio::test]
+async fn removal_is_visible_at_the_next_snapshot() -> Result<(), Box<dyn std::error::Error>> {
+    let file = std::env::temp_dir().join(format!(
+        "nephos-read-{}-{}.db",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let pool = SqlitePool::connect_with(
+        SqliteConnectOptions::new()
+            .filename(&file)
+            .create_if_missing(true)
+            .journal_mode(SqliteJournalMode::Wal),
+    )
+    .await?;
+    sqlx::raw_sql(include_str!("../../../../../database/schema.sql"))
+        .execute(&pool)
+        .await?;
+    sqlx::raw_sql(include_str!("fixtures.sql"))
+        .execute(&pool)
+        .await?;
+    let project = "00000000-0000-4000-8000-000000000002";
+    let private = "00000000-0000-4000-8000-000000000003";
+    let store = SqliteStore::open(&file).await?;
+    let id = "00000000-0000-4000-8000-000000000001";
+    let mut first = store.snapshot().await?;
+    assert_eq!(first.raft_index(), 0);
+    let rows = first.projects_for(id).await?;
+    assert_eq!(rows.len(), 1);
+    let summary = Some(ProjectSummary {
+        orbs: 1,
+        volumes: 1,
+        vpcs: 1,
+        last_activity_ms: Some(42),
+    });
+    assert_eq!(first.project_summary(id, project).await?, summary);
+    assert_eq!(first.project_summary(id, private).await?, None);
+    assert_eq!(first.project_summary("unknown", project).await?, None);
+    assert_eq!(rows[0].name, "lab");
+    assert!(first.projects_for("unknown").await?.is_empty());
+    sqlx::raw_sql(
+        "BEGIN; DELETE FROM project_member; UPDATE store_applied SET raft_index=1; COMMIT;",
+    )
+    .execute(&pool)
+    .await?;
+    assert_eq!(first.projects_for(id).await?, rows);
+    let mut second = store.snapshot().await?;
+    assert_eq!(second.raft_index(), 1);
+    assert!(second.projects_for(id).await?.is_empty());
+    assert_eq!(first.project_summary(id, project).await?, summary);
+    assert_eq!(second.project_summary(id, project).await?, None);
+    assert!(
+        sqlx::query("UPDATE store_applied SET raft_index=2")
+            .execute(&store.pool)
+            .await
+            .is_err()
+    );
+    drop((first, second));
+    store.pool.close().await;
+    pool.close().await;
+    std::fs::remove_file(file)?;
+    Ok(())
+}

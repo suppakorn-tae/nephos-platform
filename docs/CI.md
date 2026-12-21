@@ -2,6 +2,10 @@
 
 # Nephos and Strata CI
 
+## Data access
+
+Run `python3 ci/data_access.py` to check the application boundaries. Hosted CI runs this during job selection, including Rust-only and web-only changes. It checks Cargo dependencies, common SQL and driver references outside the SQLite adapter, and direct dashboard HTTP calls outside `web/data/`. Schema tooling and browser tests are separate from application code. Review dynamic calls and new dependencies because static patterns cannot detect every alias.
+
 ## Local feedback
 
 Run focused tests for the behavior you changed. Before committing, use `ci/check --quick`. It examines staged, unstaged and untracked files relative to HEAD. A clean checkout reports that nothing ran. For an already committed change, run the relevant test or the full suite.

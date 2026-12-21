@@ -1,4 +1,9 @@
-//! Strata RPC clients and messages generated from contracts/strata.pb into Cargo's OUT_DIR.
+//! Provides local snapshot reads and generated Strata RPC bindings.
+
+pub mod error;
+pub mod snapshot;
+mod sqlite;
+pub mod store;
 
 pub mod strata {
     #[allow(

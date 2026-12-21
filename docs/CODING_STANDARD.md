@@ -49,6 +49,8 @@ Inside a file, comment on why an invariant, ordering requirement, or workaround 
 - Keep each function focused and keep the normal path easy to trace. Extract a function when its name explains a distinct job.
 - Put dependencies and fallible operations in view. In Rust, use typed errors where callers need to distinguish outcomes, and add context when propagating I/O failures. Keep blocking work off async executor threads.
 - In the dashboard, keep data access and shared state separate from the components that render them. Keep loading, empty, error, and success states visible in the feature's code.
+- Use one responsive reading order from phone through desktop. Verify long content at 320px and keyboard access at each breakpoint. Opt into animation only when the user permits motion. Keep state changes independent of animation timing.
+- Route browser requests through typed OpenAPI bindings. Cancel obsolete reads and discard stale results. Keep Nephos runtime SQL and database drivers inside `crates/nephos-store/src/sqlite/`. Expose typed operations through `Store` and `Snapshot`. Keep connections, transactions and query builders private. Check authorization and read resources in the same request-scoped snapshot.
 - Give anything that can partially fail a clear owner for cleanup and recovery. For retries and concurrent mutations, define when work commits and how callers recognize a repeated request.
 - Edit OpenAPI and SQL in the repo that owns the API or store. Regenerate derived artifacts after a contract change, and review changes through the actual caller or entry point.
 

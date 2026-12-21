@@ -16,6 +16,8 @@ Reject mismatched kind and runtime pairs on writes. An unknown observed kind mus
 
 ## Browser routes
 
+Apply the [dashboard layout, motion and data access rules](dashboard.md) to every route.
+
 Use Next.js static export with trailing slashes and unoptimized images. Each path below has a built index.html. Braces denote a finite list of pages, expanded at build time. Resource IDs are query parameters read by client components under Suspense.
 
 | Path | Scope |
