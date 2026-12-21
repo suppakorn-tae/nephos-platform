@@ -1,0 +1,22 @@
+# Persistence dependencies for the Nephos control plane.
+[package]
+name = "nephos-store"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+prost.workspace = true
+prost-types.workspace = true
+tonic.workspace = true
+tonic-prost.workspace = true
+
+[build-dependencies]
+nephos-contracts = { path = "../nephos-contracts" }
+prost.workspace = true
+prost-types.workspace = true
+tonic-prost-build.workspace = true
+
+[lints]
+workspace = true

@@ -5,12 +5,26 @@
   "engines": {
     "node": "26.15.1"
   },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test tests/toolchain.test.mjs",
+    "build": "next build",
+    "test:e2e": "playwright install --only-shell chromium && playwright test"
+  },
   "dependencies": {
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.17.0",
+    "serve": "14.2.8",
     "shadcn": "4.24.1",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2"

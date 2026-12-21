@@ -1,0 +1,3 @@
+# Skips Next.js's optional sharp binary, which the static export does not use.
+ignoredOptionalDependencies:
+  - sharp

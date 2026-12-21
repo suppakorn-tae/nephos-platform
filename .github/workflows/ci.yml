@@ -16,8 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      scope: ${{ steps.select.outputs.scope }}
-      web: ${{ steps.web.outputs.enabled }}
+      checks: ${{ steps.select.outputs.checks }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,26 +25,18 @@ jobs:
       - name: Select checks
         id: select
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
-          scope=$(python3 ci/quality.py --pr-base "$PR_BASE")
-          case "$scope" in
-            docs|full) echo "scope=$scope" >> "$GITHUB_OUTPUT" ;;
-            *) exit 1 ;;
-          esac
+          checks=$(python3 ci/quality.py --base "$BASE")
+          echo "Selected jobs: $checks"
+          echo "checks=$checks" >> "$GITHUB_OUTPUT"
       - name: Validate documentation
-        if: steps.select.outputs.scope == 'docs'
+        if: "!contains(fromJSON(steps.select.outputs.checks), 'quality')"
         run: python3 ci/quality.py --docs
-      - name: Select dashboard checks
-        if: steps.select.outputs.scope == 'full'
-        id: web
-        run: |
-          enabled=$(python3 ci/quality.py --dashboard)
-          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
 
   rust:
     needs: select
-    if: needs.select.outputs.scope == 'full'
+    if: contains(fromJSON(needs.select.outputs.checks), 'rust')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -56,7 +47,7 @@ jobs:
 
   contracts:
     needs: select
-    if: needs.select.outputs.scope == 'full'
+    if: contains(fromJSON(needs.select.outputs.checks), 'contracts')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -83,7 +74,7 @@ jobs:
 
   quality:
     needs: select
-    if: needs.select.outputs.scope == 'full'
+    if: contains(fromJSON(needs.select.outputs.checks), 'quality')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -99,7 +90,7 @@ jobs:
 
   dependencies:
     needs: select
-    if: needs.select.outputs.scope == 'full'
+    if: contains(fromJSON(needs.select.outputs.checks), 'dependencies')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -111,14 +102,15 @@ jobs:
         # OSV returns a nonzero status for lower-severity findings too.
         # The required step below rejects missing reports and blocking findings.
         continue-on-error: true
-        uses: google/osv-scanner-action/osv-scanner-action@9bb69575e74019c2ad085a1860787043adf47ccb # v2.2.4
+        uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
         with:
+          # caniuse-lite uses CC-BY-4.0; minimatch and glob use BlueOak-1.0.0.
           scan-args: |-
             --format=json
             --output=osv-report-${{ github.run_id }}-${{ github.run_attempt }}.json
             --all-packages
             --recursive
-            --licenses=MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,0BSD,Zlib,Unicode-3.0,MPL-2.0,Python-2.0,PSF-2.0,AGPL-3.0-only
+            --licenses=MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,0BSD,Zlib,Unicode-3.0,MPL-2.0,Python-2.0,PSF-2.0,AGPL-3.0-only,CC-BY-4.0,BlueOak-1.0.0
             ./
       - name: Enforce dependency policy
         env:
@@ -127,7 +119,7 @@ jobs:
 
   workflows:
     needs: select
-    if: needs.select.outputs.scope == 'full'
+    if: contains(fromJSON(needs.select.outputs.checks), 'workflows')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -143,17 +135,17 @@ jobs:
 
   web:
     needs: select
-    if: needs.select.outputs.web == 'true'
+    if: contains(fromJSON(needs.select.outputs.checks), 'web')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.node-version
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
       - name: Test and export dashboard
@@ -183,16 +175,12 @@ jobs:
           import os
 
           jobs = json.loads(os.environ["JOBS"])
-          scope = jobs["select"]["outputs"].get("scope")
-          if jobs["select"]["result"] != "success" or scope not in ("docs", "full"):
+          if jobs["select"]["result"] != "success":
               raise SystemExit("Check selection failed")
-          web = jobs["select"]["outputs"].get("web")
-          if scope == "full" and web not in ("true", "false"):
-              raise SystemExit("Missing dashboard selection")
+          checks = json.loads(jobs["select"]["outputs"]["checks"])
+          if not isinstance(checks, list) or "select" not in checks or set(checks) - jobs.keys():
+              raise SystemExit("Invalid job selection")
           for name, job in jobs.items():
-              required = name == "select" or scope == "full"
-              if name == "web":
-                  required = scope == "full" and web == "true"
-              expected = "success" if required else "skipped"
+              expected = "success" if name in checks else "skipped"
               if job["result"] != expected:
                   raise SystemExit(f"{name} returned {job['result']}, expected {expected}")
