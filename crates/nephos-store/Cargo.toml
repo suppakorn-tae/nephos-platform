@@ -7,10 +7,14 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+sqlx.workspace = true
 prost.workspace = true
 prost-types.workspace = true
 tonic.workspace = true
 tonic-prost.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [build-dependencies]
 nephos-contracts = { path = "../nephos-contracts" }

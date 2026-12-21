@@ -1,0 +1,13 @@
+/* Shared dashboard spacing, focus and opt-in motion. */
+:root {
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --feedback: 120ms;
+  --enter: 180ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+}
+body { margin: 0; }
+:focus-visible { outline: 3px solid #3158e8; outline-offset: 3px; }
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
