@@ -6570,13 +6570,18 @@ paths:
       - 'Admin: cluster'
       x-mvp: 1
       x-min-role: admin
+      description: Filter by node_ids. Node load_1m, load_5m and load_15m are gauges in tasks. Compare with physical CPU threads. For disk_read_ops and disk_write_ops use the rate aligner for IOPS. Skip
+        resets and gaps. Missing live data stays unknown.
       x-write: false
       x-db:
       - metric_series
       - metric_point
       - metric_hourly
       x-ui:
+      - A1
+      - A3
       - A5
+      - M2.16
       requestBody:
         required: true
         content:
@@ -7704,11 +7709,13 @@ paths:
       - Audit log
       x-mvp: 1
       x-min-role: admin
+      description: With node set, return only events with resource_type node and the exact resource_id, newest first. Include system events and configuration changes.
       x-write: false
       x-db:
       - audit_event
       x-ui:
       - A22
+      - A77
       - A72
       parameters:
       - $ref: '#/components/parameters/PageSize'
@@ -7725,6 +7732,7 @@ paths:
           examples:
           - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
       - $ref: '#/components/parameters/Q'
+      - $ref: '#/components/parameters/NodeFilter'
       responses:
         '200':
           description: One page of results.
@@ -8126,6 +8134,9 @@ paths:
       x-ui:
       - A5
       - A6
+      - A75
+      - A76
+      - A77
       - A41
       parameters:
       - $ref: '#/components/parameters/NodeId'
@@ -8256,6 +8267,91 @@ paths:
           $ref: '#/components/responses/Unavailable'
         default:
           $ref: '#/components/responses/ServerError'
+  /admin/nodes/{node}/workloads:
+    get:
+      operationId: listNodeWorkloads
+      summary: List workloads on a node across projects
+      tags:
+      - 'Admin: cluster'
+      x-mvp: 1
+      x-min-role: admin
+      description: Filter by home node and exclude deleted workloads. Include stopped allocations. Report unknown when unreachable. MVP 1 returns Orbs only.
+      x-write: false
+      x-db:
+      - node
+      - workload
+      - workload_status
+      - project
+      x-ui:
+      - A75
+      - A6
+      parameters:
+      - $ref: '#/components/parameters/NodeId'
+      - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/PageToken'
+      - $ref: '#/components/parameters/OrderBy'
+      responses:
+        '200':
+          description: One page of results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeWorkloadList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        default:
+          $ref: '#/components/responses/ServerError'
+  /admin/nodes/{node}/volumes:
+    get:
+      operationId: listNodeVolumes
+      summary: List volumes on a node across projects
+      tags:
+      - 'Admin: cluster'
+      x-mvp: 1
+      x-min-role: admin
+      description: Only live volumes whose pool belongs to this node. Include detached volumes with a null workload.
+      x-write: false
+      x-db:
+      - node
+      - storage_pool
+      - volume
+      - v_volume_attachment
+      - workload
+      - project
+      x-ui:
+      - A76
+      parameters:
+      - $ref: '#/components/parameters/NodeId'
+      - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/PageToken'
+      - $ref: '#/components/parameters/OrderBy'
+      responses:
+        '200':
+          description: One page of results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeVolumeList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        default:
+          $ref: '#/components/responses/ServerError'
   /admin/join-tokens:
     post:
       operationId: createJoinToken
@@ -8327,6 +8423,7 @@ paths:
       x-ui:
       - A8
       - A1
+      - A76
       parameters:
       - $ref: '#/components/parameters/PageSize'
       - $ref: '#/components/parameters/PageToken'
@@ -14860,6 +14957,8 @@ components:
           - '%'
           - MiB/s
           - Mbit/s
+          - tasks
+          - ops/s
         kind:
           type: string
           enum:
@@ -14873,7 +14972,7 @@ components:
           description: Labels to group by, e.g. device, interface.
         stored:
           type: boolean
-          description: False when schema.sql keeps no series for it yet (metric_series.metric is cpu, memory or disk).
+          description: False when no series is stored for this metric.
         mvp:
           $ref: '#/components/schemas/MVP'
       required:
@@ -15617,6 +15716,76 @@ components:
       - counts
       - quotas
       description: Everything the project dashboard needs in one read (G6, M2.7).
+    NodeWorkload:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+        name:
+          type: string
+        project:
+          $ref: '#/components/schemas/Ref'
+        kind:
+          type: string
+          enum:
+          - orb
+          - spark
+          - cube
+        state:
+          $ref: '#/components/schemas/WorkloadState'
+        millivcpu:
+          type: integer
+          description: Integer millicores (1000 = 1 vCPU).
+          minimum: 1
+          maximum: 4294967295
+        ram_mib:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - name
+      - project
+      - kind
+      - state
+      - millivcpu
+      - ram_mib
+    NodeVolume:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+        name:
+          type: string
+        project:
+          $ref: '#/components/schemas/Ref'
+        pool:
+          $ref: '#/components/schemas/Ref'
+        size_gib:
+          type: integer
+          minimum: 1
+        workload:
+          oneOf:
+          - $ref: '#/components/schemas/Ref'
+          - type: 'null'
+        attachment:
+          type: string
+          enum:
+          - in_use
+          - detached
+      required:
+      - id
+      - name
+      - project
+      - pool
+      - size_gib
+      - workload
+      - attachment
     Node:
       type: object
       properties:
@@ -17342,6 +17511,28 @@ components:
             type: array
             items:
               $ref: '#/components/schemas/Node'
+        required:
+        - items
+    NodeWorkloadList:
+      allOf:
+      - $ref: '#/components/schemas/Page'
+      - type: object
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/NodeWorkload'
+        required:
+        - items
+    NodeVolumeList:
+      allOf:
+      - $ref: '#/components/schemas/Page'
+      - type: object
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/NodeVolume'
         required:
         - items
     AdminUserList:

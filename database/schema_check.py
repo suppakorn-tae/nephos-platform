@@ -262,6 +262,10 @@ limit_sql = "SELECT millivcpu_limit, millivcpu_promised FROM v_node_commitment W
 assert db.execute(limit_sql, (U(20),)).fetchone() == (11250, 2000)
 assert db.execute("""SELECT host_reserve_millivcpu, control_plane_cpu_weight, system_cpu_weight,
                      workload_cpu_weight FROM cluster_settings""").fetchone() == (500, 300, 200, 100)
+for metric in ("load_1m", "load_5m", "load_15m"):
+    good("INSERT INTO metric_series (node_id, metric) VALUES (?,?)", U(20), metric)
+    refused("load is node-only", "INSERT INTO metric_series (workload_id, metric) VALUES (?,?)", U(70), metric)
+
 db.execute("SAVEPOINT overrides")
 refused("invalid CPU ratio", "UPDATE node SET cpu_overcommit = 0.9 WHERE id = ?", U(20))
 good("UPDATE node SET cpu_overcommit = 1 WHERE id = ?", U(20))

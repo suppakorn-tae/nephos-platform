@@ -45,7 +45,7 @@ python3 tools/mvp1/dependencies.py --apply
 
 Omit `--apply` for a read-only audit. Rerun the same command after an interruption. Each run reads live links in batches of 50 and writes only changes. After a transient timeout or throttle, it rechecks live links before retrying the current batch. The final audit checks all 4,925 planned native links and fails on missing links, superseded direct links or stale coordination states.
 
-GitHub limits a prerequisite to 100 dependents. Eight automated Nephos issues distribute the 738 affected tasks across groups of at most 95. Two groups track N01-06 for API contracts, three track N02-07 for dashboard screens and three track both N07-04 and Q01-04 for integration checks. The original 1,349 tasks, their briefs and the picker retain all original prerequisites.
+GitHub limits a prerequisite to 100 dependents. Eight automated Nephos issues distribute the 746 affected tasks across groups of at most 96. Two groups track N01-06 for API contracts, three track N02-07 for dashboard screens and three track both N07-04 and Q01-04 for integration checks. The original 1,349 tasks, their briefs and the picker retain all original prerequisites.
 
 The first run creates the `mvp1-coordination` label and any missing coordination issues. Keep their labels and hidden markers intact. The script verifies each replacement blocker before removing a direct link. For a full prerequisite, it frees only the slots needed to connect the groups first. It then verifies the group prerequisites, removes the remaining superseded links and fills gaps across both repositories. Unrelated manual links remain in place.
 

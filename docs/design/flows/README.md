@@ -188,6 +188,10 @@ A74 Interface unavailable · Refresh inventory and select again. | refresh | A73
 
 [7 · Admin and Strata](07-admin-and-strata.png)
 
+Open a node from A1 or A3. Switching tabs keeps the node selected. Workloads and storage span projects and are read-only. For an offline node (A6), keep allocations visible and mark live data unavailable.
+
+[Overview](../screens/admin/README.md#a5) · [Workloads](../screens/admin/README.md#a75) · [Storage](../screens/admin/README.md#a76) · [Activity](../screens/admin/README.md#a77)
+
 From | Label | To
 ---|---|---
 A3 A4 Add node · pick the disk for Orbs | — | Run the join command · one-time token
