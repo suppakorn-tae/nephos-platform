@@ -124,16 +124,17 @@ CREATE TABLE project_member (
 ) STRICT;
 CREATE INDEX project_member_account_ix ON project_member (account_id);
 
+-- CPU sizes, headroom, commitments and quota caps use integer millicores (1000 = 1 vCPU).
 -- Quota caps (H-35, D-34, D-88, D-90). A missing row is an empty cap.
 -- Effective limit: project row, else default row, else unlimited. 0 = none allowed.
 CREATE TABLE quota_default (
-    resource  TEXT    NOT NULL PRIMARY KEY CHECK (resource IN ('vcpu', 'ram_mib', 'disk_gib', 'public_ip')),
+    resource  TEXT    NOT NULL PRIMARY KEY CHECK (resource IN ('millivcpu', 'ram_mib', 'disk_gib', 'public_ip')),
     cap       INTEGER NOT NULL CHECK (cap >= 0)
 ) STRICT;
 
 CREATE TABLE project_quota (
     project_id  TEXT    NOT NULL REFERENCES project (id) ON DELETE CASCADE,
-    resource    TEXT    NOT NULL CHECK (resource IN ('vcpu', 'ram_mib', 'disk_gib', 'public_ip')),
+    resource    TEXT    NOT NULL CHECK (resource IN ('millivcpu', 'ram_mib', 'disk_gib', 'public_ip')),
     cap         INTEGER NOT NULL CHECK (cap >= 0),
     PRIMARY KEY (project_id, resource)
 ) STRICT;
@@ -275,7 +276,7 @@ CREATE TABLE size (
     id       TEXT    NOT NULL PRIMARY KEY CHECK (length(id) = 36),
     series   TEXT    NOT NULL CHECK (series GLOB '[a-z]*' AND series NOT GLOB '*[^a-z0-9]*'),
     name     TEXT    NOT NULL CHECK (name GLOB '[a-z]*' AND name NOT GLOB '*[^a-z0-9]*'),
-    vcpu     INTEGER NOT NULL CHECK (vcpu > 0),
+    millivcpu INTEGER NOT NULL CHECK (millivcpu BETWEEN 1 AND 4294967295),
     ram_mib  INTEGER NOT NULL CHECK (ram_mib > 0),
     UNIQUE (series, name)
 ) STRICT;
@@ -349,9 +350,9 @@ CREATE TABLE workload (
     kind                 TEXT    NOT NULL DEFAULT 'orb' CHECK (kind IN ('orb', 'spark', 'cube')),
     name                 TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 63 AND name GLOB '[a-z]*' AND name NOT GLOB '*[^a-z0-9-]*'),
     size_id              TEXT    REFERENCES size (id) ON DELETE SET NULL,     -- NULL = custom size
-    vcpu                 INTEGER NOT NULL CHECK (vcpu > 0),
+    millivcpu            INTEGER NOT NULL CHECK (millivcpu BETWEEN 1 AND 4294967295),
     ram_mib              INTEGER NOT NULL CHECK (ram_mib > 0),
-    max_vcpu             INTEGER NOT NULL,                                    -- c_max = k * c at boot (D-50)
+    max_millivcpu        INTEGER NOT NULL,                                    -- c_max = k * c at boot (D-50)
     max_ram_mib          INTEGER NOT NULL,                                    -- r + r_hot = k * r at boot (D-50)
     home_node_id         TEXT    NOT NULL REFERENCES node (id) ON DELETE RESTRICT,  -- no failover (H-5)
     node_picked_by_user  INTEGER NOT NULL DEFAULT 0 CHECK (node_picked_by_user IN (0, 1)),  -- H-49
@@ -365,7 +366,9 @@ CREATE TABLE workload (
     deleted_at           INTEGER,                                             -- spec deleted; final (H-11)
     UNIQUE (project_id, name),
     UNIQUE (id, kind),
-    CHECK (max_vcpu >= vcpu AND max_ram_mib >= ram_mib)
+    CHECK (kind <> 'orb' OR (millivcpu % 1000 = 0 AND max_millivcpu % 1000 = 0)),
+    CHECK (max_millivcpu <= 4294967295),
+    CHECK (max_millivcpu >= millivcpu AND max_ram_mib >= ram_mib)
 ) STRICT;
 CREATE INDEX workload_node_ix ON workload (home_node_id);
 CREATE INDEX workload_size_ix ON workload (size_id);
@@ -1263,7 +1266,7 @@ BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 -- and every pseudo public IP held, from every pool (H-35, D-88, D-109).
 CREATE VIEW v_project_usage AS
 SELECT p.id AS project_id,
-       (SELECT coalesce(sum(w.vcpu), 0)    FROM workload w WHERE w.project_id = p.id AND w.deleted_at IS NULL) AS vcpu,
+       (SELECT coalesce(sum(w.millivcpu), 0)    FROM workload w WHERE w.project_id = p.id AND w.deleted_at IS NULL) AS millivcpu,
        (SELECT coalesce(sum(w.ram_mib), 0) FROM workload w WHERE w.project_id = p.id AND w.deleted_at IS NULL) AS ram_mib,
        (SELECT coalesce(sum(v.size_gib), 0) FROM volume v WHERE v.project_id = p.id AND v.deleted_at IS NULL) AS disk_gib,
        (SELECT count(*) FROM public_ip ip WHERE ip.project_id = p.id) AS public_ip
@@ -1274,7 +1277,7 @@ CREATE VIEW v_effective_quota AS
 SELECT p.id AS project_id, r.resource,
        coalesce(pq.cap, qd.cap) AS cap
 FROM project p
-CROSS JOIN (SELECT 'vcpu' AS resource UNION ALL SELECT 'ram_mib' UNION ALL SELECT 'disk_gib' UNION ALL SELECT 'public_ip') r
+CROSS JOIN (SELECT 'millivcpu' AS resource UNION ALL SELECT 'ram_mib' UNION ALL SELECT 'disk_gib' UNION ALL SELECT 'public_ip') r
 LEFT JOIN project_quota pq ON pq.project_id = p.id AND pq.resource = r.resource
 LEFT JOIN quota_default qd ON qd.resource = r.resource;
 
@@ -1292,7 +1295,7 @@ WHERE a.kind <> 'iam';
 -- What is already promised on each node: C_n, R_n, D_n and running v_n (D-49, H-28..H-34).
 CREATE VIEW v_node_commitment AS
 SELECT n.id AS node_id,
-       (SELECT coalesce(sum(w.vcpu), 0)    FROM workload w WHERE w.home_node_id = n.id AND w.deleted_at IS NULL) AS vcpu_promised,
+       (SELECT coalesce(sum(w.millivcpu), 0)    FROM workload w WHERE w.home_node_id = n.id AND w.deleted_at IS NULL) AS millivcpu_promised,
        (SELECT coalesce(sum(w.ram_mib), 0) FROM workload w WHERE w.home_node_id = n.id AND w.deleted_at IS NULL) AS ram_mib_promised,
        (SELECT coalesce(sum(v.size_gib), 0) FROM volume v JOIN storage_pool sp ON sp.id = v.pool_id
          WHERE sp.node_id = n.id AND v.deleted_at IS NULL) AS disk_gib_promised,
@@ -1320,10 +1323,10 @@ FROM volume v WHERE v.deleted_at IS NULL;
 INSERT INTO cluster_settings (id, updated_at) VALUES (1, 0);
 INSERT INTO store_applied (id, raft_index, raft_term) VALUES (1, 0, 0);
 
-INSERT INTO size (id, series, name, vcpu, ram_mib) VALUES
-    ('00000000-0000-7000-8000-000000000001', 'n1', 'small',  1, 1024),
-    ('00000000-0000-7000-8000-000000000002', 'n1', 'medium', 2, 4096),
-    ('00000000-0000-7000-8000-000000000003', 'n1', 'large',  4, 8192);
+INSERT INTO size (id, series, name, millivcpu, ram_mib) VALUES
+    ('00000000-0000-7000-8000-000000000001', 'n1', 'small',  1000, 1024),
+    ('00000000-0000-7000-8000-000000000002', 'n1', 'medium', 2000, 4096),
+    ('00000000-0000-7000-8000-000000000003', 'n1', 'large',  4000, 8192);
 
 INSERT INTO rule_preset (id, name, description) VALUES
     ('00000000-0000-7000-8000-000000000101', 'web', 'Inbound TCP 80 and 443 from anywhere'),

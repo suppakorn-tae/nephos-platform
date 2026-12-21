@@ -58,7 +58,7 @@ good("INSERT INTO project VALUES (?,?,?,?,?)", U(11), "web", None, U(1), T)
 good("INSERT INTO project_member VALUES (?,?,?,?,?)", U(10), U(1), "owner", None, T)
 good("INSERT INTO project_member VALUES (?,?,?,?,?)", U(10), U(2), "member", U(1), T)
 refused("unknown role", "INSERT INTO project_member VALUES (?,?,?,?,?)", U(11), U(2), "admin", None, T)
-good("INSERT INTO project_quota VALUES (?,?,?)", U(10), "vcpu", 32)
+good("INSERT INTO project_quota VALUES (?,?,?)", U(10), "millivcpu", 32000)
 good("INSERT INTO quota_default VALUES (?,?)", "public_ip", 5)
 refused("negative cap", "INSERT INTO project_quota VALUES (?,?,?)", U(10), "ram_mib", -1)
 
@@ -99,14 +99,14 @@ good("INSERT INTO ip_pool_node VALUES (?,?,?)", U(61), U(21), "enp2s0")
 
 refused("blank interface", "INSERT INTO ip_pool_node VALUES (?,?,?)", U(61), U(20), " ")
 # an Orb on forge-1 with its root volume, NIC and public IP
-good("""INSERT INTO workload (id, project_id, name, size_id, vcpu, ram_mib, max_vcpu, max_ram_mib, home_node_id,
+good("""INSERT INTO workload (id, project_id, name, size_id, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
         created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-     U(70), U(10), "web-1", "00000000-0000-7000-8000-000000000002", 2, 4096, 4, 8192, U(20), U(1), T, T)
+     U(70), U(10), "web-1", "00000000-0000-7000-8000-000000000002", 2000, 4096, 4000, 8192, U(20), U(1), T, T)
 good("INSERT INTO workload_status VALUES (?,?,?,?,?)", U(70), "running", 1, None, T)
-refused("bad name", """INSERT INTO workload (id, project_id, name, vcpu, ram_mib, max_vcpu, max_ram_mib, home_node_id,
-        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)""", U(71), U(10), "Web_1", 1, 1024, 2, 2048, U(20), T, T)
-refused("headroom below size", """INSERT INTO workload (id, project_id, name, vcpu, ram_mib, max_vcpu, max_ram_mib, home_node_id,
-        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)""", U(72), U(10), "w2", 4, 1024, 2, 2048, U(20), T, T)
+refused("bad name", """INSERT INTO workload (id, project_id, name, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
+        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)""", U(71), U(10), "Web_1", 1000, 1024, 2000, 2048, U(20), T, T)
+refused("headroom below size", """INSERT INTO workload (id, project_id, name, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
+        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)""", U(72), U(10), "w2", 4000, 1024, 2000, 2048, U(20), T, T)
 good("""INSERT INTO volume (id, project_id, name, kind, size_gib, pool_id, image_id, attached_workload_id, created_at)
         VALUES (?,?,?,?,?,?,?,?,?)""", U(73), U(10), "web-1-root", "root", 20, U(30), U(40), U(70), T)
 refused("root volume without image", """INSERT INTO volume (id, project_id, name, kind, size_gib, pool_id, created_at)
@@ -125,8 +125,8 @@ refused("move off the pool's nodes", "UPDATE workload SET home_node_id = ? WHERE
 
 # a second workload with the same name in the same VPC (other project, shared VPC)
 good("INSERT INTO vpc_share VALUES (?,?,?,?)", U(50), U(11), U(1), T)
-good("""INSERT INTO workload (id, project_id, name, vcpu, ram_mib, max_vcpu, max_ram_mib, home_node_id,
-        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)""", U(81), U(11), "web-1", 1, 1024, 2, 2048, U(20), T, T)
+good("""INSERT INTO workload (id, project_id, name, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
+        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)""", U(81), U(11), "web-1", 1000, 1024, 2000, 2048, U(20), T, T)
 refused("same DNS name in one VPC", "INSERT INTO nic VALUES (?,?,?,?,?)", U(82), U(81), U(53), "10.20.1.11", "52:54:00:00:00:02")
 good("DELETE FROM workload WHERE id = ?", U(81))
 good("DELETE FROM vpc_share WHERE project_id = ?", U(11))
@@ -253,10 +253,22 @@ good("INSERT INTO vpc_tailscale_route (subnet_id, advertised, approved, reported
 refused("enable vpc_tailscale without auth_key or machine_name", "INSERT INTO vpc_tailscale (vpc_id, enabled, updated_at) VALUES (?, 1, 1)", U(50))
 
 # derived views
-usage = db.execute("SELECT vcpu, ram_mib, disk_gib, public_ip FROM v_project_usage WHERE project_id = ?", (U(10),)).fetchone()
-assert usage == (2, 4096, 40, 1), usage
+usage = db.execute("SELECT millivcpu, ram_mib, disk_gib, public_ip FROM v_project_usage WHERE project_id = ?", (U(10),)).fetchone()
+assert usage == (2000, 4096, 40, 1), usage
 caps = dict(db.execute("SELECT resource, cap FROM v_effective_quota WHERE project_id = ?", (U(10),)).fetchall())
-assert caps == {"vcpu": 32, "ram_mib": None, "disk_gib": None, "public_ip": 5}, caps
+assert caps == {"millivcpu": 32000, "ram_mib": None, "disk_gib": None, "public_ip": 5}, caps
+assert sorted(db.execute("SELECT millivcpu FROM size")) == [(1000,), (2000,), (4000,)]
+refused("fractional Orb", "UPDATE workload SET millivcpu = 1500 WHERE id = ?", U(70))
+refused("fractional Orb maximum", "UPDATE workload SET max_millivcpu = 2500 WHERE id = ?", U(70))
+for kind, cpu in (("spark", 250), ("cube", 1)):
+    good("""INSERT INTO workload (id, project_id, kind, name, millivcpu, ram_mib, max_millivcpu,
+            max_ram_mib, home_node_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+         U(200 + cpu), U(10), kind, kind, cpu, 128, cpu * 2, 256, U(20), T, T)
+refused("sub-millicore", "UPDATE workload SET millivcpu = 0.5 WHERE kind = 'cube'")
+refused("zero CPU", "UPDATE workload SET millivcpu = 0 WHERE kind = 'spark'")
+assert db.execute("SELECT millivcpu FROM v_project_usage WHERE project_id = ?", (U(10),)).fetchone() == (2251,)
+assert db.execute("SELECT millivcpu_promised FROM v_node_commitment WHERE node_id = ?", (U(20),)).fetchone() == (2251,)
+good("DELETE FROM workload WHERE kind IN ('spark', 'cube')")
 db.execute("UPDATE cluster_settings SET default_max_projects = 1")
 assert db.execute("SELECT over_limit FROM v_account_project_limit WHERE account_id = ?", (U(1),)).fetchone()[0] == 1
 assert db.execute("SELECT state FROM v_device_state WHERE device_id = ?", (U(90),)).fetchone()[0] == "assigned"
