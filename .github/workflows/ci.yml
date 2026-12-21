@@ -104,12 +104,13 @@ jobs:
         continue-on-error: true
         uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
         with:
+          # caniuse-lite uses CC-BY-4.0; minimatch and glob use BlueOak-1.0.0.
           scan-args: |-
             --format=json
             --output=osv-report-${{ github.run_id }}-${{ github.run_attempt }}.json
             --all-packages
             --recursive
-            --licenses=MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,0BSD,Zlib,Unicode-3.0,MPL-2.0,Python-2.0,PSF-2.0,AGPL-3.0-only
+            --licenses=MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,0BSD,Zlib,Unicode-3.0,MPL-2.0,Python-2.0,PSF-2.0,AGPL-3.0-only,CC-BY-4.0,BlueOak-1.0.0
             ./
       - name: Enforce dependency policy
         env:
