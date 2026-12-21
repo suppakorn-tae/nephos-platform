@@ -30,6 +30,6 @@ The TeX and PDF are snapshots of the shared design. To rebuild locally, run `lat
 
 ## Dashboard
 
-[Screen directory](../README.md#dashboard) · [Flow transitions](flows/README.md) · [Implementation rules](handoff.md)
+[Screen directory](../README.md#dashboard) · [Flow transitions](flows/README.md) · [Implementation rules](handoff.md) · [CPU sizing examples](cpu/README.md)
 
 Use the screen ID to locate the matching Markdown heading and PNG. A screen transcript includes example data and may include obscured elements. The OpenAPI contract determines permissions and errors.
