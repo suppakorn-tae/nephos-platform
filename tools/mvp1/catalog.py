@@ -16,7 +16,7 @@ releases = [
 ('v0.3.0','Provisioning prerequisites','Enroll a worker, configure storage, enable a verified image and select placement. Race allocations. Confirm isolated networks, VIP takeover, nested reservation recovery and device inventory.'),
 ('v0.4.0','First Orb','Create through the exported dashboard. Boot on KVM, test watcher and writer permissions, attach and grow a disk, cold move, detach hardware and delete. Verify zero leaked allocations.'),
 ('v0.5.0','Data recovery','Snapshot, roll back, back up and restore a known file. Compare its digest. Recover an independent database copy with correct ownership and pending operations.'),
-('v0.6.0','Feature complete','Trigger an incident from a real workload, acknowledge it and trace activity. Require passing evidence for all 190 operations and 274 screens, including C1–C53. Freeze MVP 1 scope.'),
+('v0.6.0','Feature complete','Trigger an incident from a real workload, acknowledge it and trace activity. Require passing evidence for all 192 operations and 277 screens, including C1–C53. Freeze MVP 1 scope.'),
 ('v1.0.0-rc.1','Release candidate','Run every previous demonstration on a clean install and an upgrade. Repeat under faults. Record artifacts, checksums, performance and unresolved defects. Any release fix requires another tested candidate.'),
 ('v1.0.0','MVP 1','Verify the approved candidate hashes, final contract pin and release evidence. Promote unchanged builds, publish compatibility and recovery instructions and verify a fresh install from published artifacts.')]
 cards={}
@@ -52,8 +52,8 @@ for line in (HERE/'source/features.txt').read_text().splitlines():
     if names:
         add('B'+i,m,title,deps,'Rust feature module '+i,test,names,'API')
     add('U'+i,m,title,'N02','web feature '+i,test,codes,'UI')
-assert Counter(owned)==Counter(ops.keys()) and len(ops)==190
-assert Counter(shown)==Counter(screens.keys()) and len(screens)==274
+assert Counter(owned)==Counter(ops.keys()) and len(ops)==192
+assert Counter(shown)==Counter(screens.keys()) and len(screens)==277
 cards['N07']['deps'].append('B01')
 # Give each team a live integration gate independent of the full release.
 for idx,(m,group,topic,extra,scenario) in enumerate([

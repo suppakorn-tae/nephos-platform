@@ -482,9 +482,9 @@ SC['DnsRecordUpdate'] = obj({'value': s(), 'ttl': i(minimum=1, maximum=86400)}, 
 # ---------------------------------------------------------------- monitoring
 SC['MetricDescriptor'] = obj({'name': s(examples=['orb.cpu.utilization']), 'resource_type': enum(['orb', 'spark', 'cube', 'volume', 'node', 'pool', 'project']),
                               'category': enum(['cpu', 'memory', 'disk', 'network', 'uptime']), 'title': s(examples=['CPU utilization']),
-                              'unit': s(examples=['%', 'MiB/s', 'Mbit/s']), 'kind': enum(['gauge', 'rate', 'counter']),
+                              'unit': s(examples=['%', 'MiB/s', 'Mbit/s', 'tasks', 'ops/s']), 'kind': enum(['gauge', 'rate', 'counter']),
                               'labels': arr(s(), 'Labels to group by, e.g. device, interface.'),
-                              'stored': b('False when schema.sql keeps no series for it yet (metric_series.metric is cpu, memory or disk).'),
+                              'stored': b('False when no series is stored for this metric.'),
                               'mvp': ref('MVP')}, ['name', 'resource_type', 'category', 'title', 'unit', 'kind'])
 SC['MetricQuery'] = obj({
     'metric': s(examples=['orb.cpu.utilization']),
@@ -555,6 +555,12 @@ SC['ProjectSummary'] = obj({'project': ref('Project'), 'counts': obj({k: obj({'t
                            ['project', 'counts', 'quotas'], 'Everything the project dashboard needs in one read (G6, M2.7).')
 
 # ---------------------------------------------------------------- admin
+SC['NodeWorkload'] = obj({'id': UUID, 'name': s(), 'project': ref('Ref'), 'kind': enum(['orb', 'spark', 'cube']),
+                          'state': ref('WorkloadState'), 'millivcpu': CPU, 'ram_mib': i(minimum=1)},
+                         ['id', 'name', 'project', 'kind', 'state', 'millivcpu', 'ram_mib'])
+SC['NodeVolume'] = obj({'id': UUID, 'name': s(), 'project': ref('Ref'), 'pool': ref('Ref'), 'size_gib': i(minimum=1),
+                        'workload': nullable(ref('Ref')), 'attachment': enum(['in_use', 'detached'])},
+                       ['id', 'name', 'project', 'pool', 'size_gib', 'workload', 'attachment'])
 SC['Node'] = obj({'id': UUID, 'name': s(), 'role': enum(['voter', 'learner', 'compute'], 'Strata member.role (D-54).'),
                   'is_leader': b(), 'preferred_control': b('D-57.'), 'leader_rank': i('Lower leads first (D-58).'),
                   'health': enum(['ready', 'unreachable', 'upgrading', 'joining']), 'down_since': nullable(TS),
@@ -1174,7 +1180,8 @@ op('post', '/projects/{project}/metrics/query', 'queryMetrics', 'Query a metric 
    db=['metric_series', 'metric_point', 'metric_hourly'], ui=['O1', 'O3', 'O4', 'C12', 'C15', 'C17', 'C18', 'S3', 'G6'],
    desc='POST because a query has nested filters; it changes nothing. Ranges inside the full-detail window read metric_point; longer ones read metric_hourly. Points are capped at 2 000 per series; alignment_period_s grows to fit.')
 op('post', '/admin/metrics/query', 'queryClusterMetrics', 'Query node and pool metrics', ['Admin: cluster'], role='admin', body=json_body(ref('MetricQuery')), ok=ref('MetricResult'), write=False,
-   db=['metric_series', 'metric_point', 'metric_hourly'], ui=['A5'])
+   db=['metric_series', 'metric_point', 'metric_hourly'], ui=['A1', 'A3', 'A5', 'M2.16'],
+   desc='Filter by node_ids. Node load_1m, load_5m and load_15m are gauges in tasks. Compare with physical CPU threads. For disk_read_ops and disk_write_ops use the rate aligner for IOPS. Skip resets and gaps. Missing live data stays unknown.')
 crud('/projects/{project}/dashboards', '/projects/{project}/dashboards/{dashboard}', 'Dashboard', 'Monitoring',
      schema='Dashboard', create_schema='DashboardCreate', update_schema='DashboardUpdate', role_write='member',
      db=['dashboard'], ui_list=['O1'], ui_create=['O1', 'M2.15'], ui_get=['O1'], ui_update=['O1'], ui_delete=['O1'])
@@ -1222,7 +1229,8 @@ op('get', '/projects/{project}/audit-events', 'listAuditEvents', 'List a project
            {'name': 'resource_type', 'in': 'query', 'schema': s()}, {'name': 'resource_id', 'in': 'query', 'schema': s()}, pref('Q')],
    db=['audit_event'], ui=['O9', 'C24', 'G6'])
 op('get', '/admin/audit-events', 'listClusterAuditEvents', 'List the whole audit log', ['Audit log'], role='admin', list_of='AuditEvent',
-   params=[pref('Since'), pref('Until'), pref('ProjectQuery'), {'name': 'actor', 'in': 'query', 'schema': UUID}, pref('Q')], db=['audit_event'], ui=['A22'])
+   params=[pref('Since'), pref('Until'), pref('ProjectQuery'), {'name': 'actor', 'in': 'query', 'schema': UUID}, pref('Q'), pref('NodeFilter')],
+   db=['audit_event'], ui=['A22', 'A77'], desc='With node set, return only events with resource_type node and the exact resource_id, newest first. Include system events and configuration changes.')
 
 tag('Search', 'One search box for resources, charts and services (G10).')
 op('get', '/search', 'search', 'Search resources', ['Search'], role='self', ok=obj({'hits': arr(ref('SearchHit'))}, ['hits']),
@@ -1245,14 +1253,20 @@ op('get', '/admin/settings', 'getSettings', 'Nephos cluster settings', ['Admin: 
 op('patch', '/admin/settings', 'updateSettings', 'Change Nephos cluster settings', ['Admin: cluster'], role='admin', body=json_body(ref('Settings'), merge=True), ok=ref('Settings'), etag_write=True,
    db=['cluster_settings'], ui=['A9', 'A10', 'A14', 'A21', 'A8', 'A17'], strata=['OrderService.Apply'], desc='Push CPU weights and pool thresholds to every node via NodeConfig. Reserve and overcommit affect new admissions only.')
 op('get', '/admin/nodes', 'listNodes', 'List nodes', ['Admin: cluster'], role='admin', list_of='Node', db=['node', 'v_node_commitment'], strata=['ClusterService.GetStatus'], ui=['A3', 'A1'])
-op('get', '/admin/nodes/{node}', 'getNode', 'Get a node', ['Admin: cluster'], role='admin', ok=ref('Node'), etag_read=True, db=['node', 'v_node_commitment'], ui=['A5', 'A6'])
+op('get', '/admin/nodes/{node}', 'getNode', 'Get a node', ['Admin: cluster'], role='admin', ok=ref('Node'), etag_read=True, db=['node', 'v_node_commitment'], ui=['A5', 'A6', 'A75', 'A76', 'A77'])
+op('get', '/admin/nodes/{node}/workloads', 'listNodeWorkloads', 'List workloads on a node across projects', ['Admin: cluster'],
+   role='admin', list_of='NodeWorkload', db=['node', 'workload', 'workload_status', 'project'], ui=['A75', 'A6'],
+   desc='Filter by home node and exclude deleted workloads. Include stopped allocations. Report unknown when unreachable. MVP 1 returns Orbs only.')
+op('get', '/admin/nodes/{node}/volumes', 'listNodeVolumes', 'List volumes on a node across projects', ['Admin: cluster'],
+   role='admin', list_of='NodeVolume', db=['node', 'storage_pool', 'volume', 'v_volume_attachment', 'workload', 'project'], ui=['A76'],
+   desc='Only live volumes whose pool belongs to this node. Include detached volumes with a null workload.')
 op('patch', '/admin/nodes/{node}', 'updateNode', 'Set node CPU overcommit or control preferences', ['Admin: cluster'], role='admin', body=json_body(ref('NodeUpdate'), merge=True),
    ok=ref('Node'), etag_write=True, db=['node', 'v_node_commitment'], strata=['ClusterService.UpdateMember'], ui=['A3', 'A9'], desc='Nephos stores CPU overrides locally. Only preference and rank changes call UpdateMember (D-57, D-58).')
 op('delete', '/admin/nodes/{node}', 'removeNode', 'Remove a node', ['Admin: cluster'], role='admin', lro=True, etag_write=True, db=['node'],
    strata=['ClusterService.RemoveMember'], ui=['A7'], desc='Revokes its certificate (H-27); its workloads and disks are lost unless backed up. Refused without quorum.')
 op('post', '/admin/join-tokens', 'createJoinToken', 'Make a one-time join token', ['Admin: cluster'], role='admin', body=json_body(ref('JoinTokenCreate')), ok=ref('JoinToken'), ok_code='201',
    create=True, strata=['ClusterService.CreateJoinToken'], ui=['A4'], desc='The token and command are shown once (H-26). For keyed requests commit a 409 CONFLICT replay marker before issuing the RPC once. A matching retry returns that marker even if delivery was uncertain. Explicitly request a new token with a fresh key after a lost response.')
-op('get', '/admin/storage-pools', 'listStoragePools', 'List thin pools', ['Admin: cluster'], role='admin', list_of='StoragePool', params=[pref('NodeFilter')], db=['storage_pool'], ui=['A8', 'A1'])
+op('get', '/admin/storage-pools', 'listStoragePools', 'List thin pools', ['Admin: cluster'], role='admin', list_of='StoragePool', params=[pref('NodeFilter')], db=['storage_pool'], ui=['A8', 'A1', 'A76'])
 op('patch', '/admin/storage-pools/{pool}', 'updateStoragePool', 'Set pool disk overcommit and thresholds', ['Admin: cluster'], role='admin', body=json_body(ref('StoragePoolUpdate'), merge=True),
    ok=ref('StoragePool'), etag_write=True, db=['storage_pool'], ui=['A8'], strata=['OrderService.Apply'],
    desc='Nephos applies the disk ratio to new commitments. Only threshold changes go to Strata.')

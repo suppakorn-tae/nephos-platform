@@ -6,7 +6,7 @@ Enroll a worker, configure storage, enable a verified image and select placement
 
 Area | Package | Tasks
 ---|---|---:
-API | [B12 · Node enrollment](B12.md) | 22
+API | [B12 · Node enrollment](B12.md) | 28
 API | [B13 · Pool configuration](B13.md) | 9
 API | [B14 · Sizes and recipes](B14.md) | 27
 API | [B15 · Image catalog](B15.md) | 22
@@ -19,8 +19,8 @@ API | [B21 · Security groups](B21.md) | 27
 API | [B22 · Pseudo public IPs](B22.md) | 18
 API | [B23 · Virtual IPs and DNS](B23.md) | 27
 API | [B24 · Placement](B24.md) | 3
-UI | [U12 · Node enrollment](U12.md) | 13
-QA | [I05 · Fleet integration](I05.md) | 23
+UI | [U12 · Node enrollment](U12.md) | 16
+QA | [I05 · Fleet integration](I05.md) | 26
 UI | [U13 · Pool configuration](U13.md) | 5
 UI | [U14 · Sizes and recipes](U14.md) | 8
 QA | [I06 · Catalog integration](I06.md) | 28

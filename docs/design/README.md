@@ -1,5 +1,7 @@
 # Architecture guide
 
+[Open the clickable node preview](node.html) in a browser. Select Overview (A5), Workloads (A75), Storage (A76) or Activity (A77) to inspect the same node.
+
 [Searchable TeX](architecture.tex) · [Rendered diagrams and document](architecture.pdf) · [Documentation](../README.md)
 
 Strata runs the nodes and owns Raft. Nephos provides the control plane, API and dashboard. The two repositories exchange a versioned gRPC descriptor. MVP 1 includes Orbs and stratactl. Check the milestone before using sections on later products.
