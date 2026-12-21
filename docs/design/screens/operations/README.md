@@ -84,7 +84,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Edit quotas](O14-edit-quotas.png) · [Flow 3](../../flows/README.md#flow-3)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Project · Quotas · Edit quotas · Caps for ml. Nephos checks them when something is created. · Resource · Used · Cap · Cap comes from · vCPU · 12 of 32 · 32 · Set for ml · RAM · 22 of 64 GiB · 64 GiB · Disk · 870 GiB · no cap · No cap · Cluster default (none) · Pseudo public IPs · 3 of 5 · 5 · Cluster default · Orbs · 6 · no cap · Edit quotas for ml · Only owners can change these. · Save · Cancel · 64 · GiB · Empty: use the cluster default, no cap. · Empty: use the cluster default, 5. · Empty: no cap. · Empty means no cap of its own. 0 means none. With 0 pseudo public IPs, new Orbs in ml get none.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Project · Quotas · Edit quotas · Caps for ml. Nephos checks them when something is created. · Resource · Used · Cap · Cap comes from · vCPU · 12 of 32 · 32 · Set for ml · RAM · 22 of 64 GiB · 64 GiB · Disk · 870 GiB · no cap · No cap · Cluster default (none) · Pseudo public IPs · 3 of 5 · 5 · Cluster default · Orbs · 6 · no cap · Edit quotas for ml · Only owners can change these. · Save · Cancel · vCPU · up to 3 decimal places · 64 · GiB · Empty: use the cluster default, no cap. · Empty: use the cluster default, 5. · Empty: no cap. · Empty means no cap of its own. 0 means none. With 0 pseudo public IPs, new Orbs in ml get none.
 
 ## O15
 
