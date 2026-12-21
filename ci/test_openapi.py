@@ -28,6 +28,18 @@ class CpuSizing(unittest.TestCase):
         schema = {'components': self.components, '$ref': f'#/components/schemas/{name}'}
         return Draft202012Validator(schema).is_valid(value)
 
+    def test_overcommit_overrides(self):
+        for schema, field in [('NodeUpdate', 'cpu_overcommit'), ('StoragePoolUpdate', 'disk_overcommit')]:
+            for value in [None, 1, 1.25, 3, 0.99, 0, -1, '2', True]:
+                with self.subTest(schema=schema, value=value):
+                    self.assertEqual(self.accepts(schema, {field: value}), value in (None, 1, 1.25, 3) and value is not True)
+            self.assertTrue(self.accepts(schema, {}))
+            self.assertFalse(self.accepts(schema, {'effective_' + field: 2}))
+        for preference in [{'leader_rank': 1}, {'preferred_control': False}]:
+            self.assertTrue(self.accepts('NodeUpdate', preference))
+            self.assertFalse(self.accepts('NodeUpdate', dict(preference, cpu_overcommit=None)))
+        self.assertTrue(self.accepts('StoragePoolUpdate', {'disk_overcommit': 1.5, 'block_pct': 85}))
+
     def test_create(self):
         for kind, image in [('Orb', 'image_id'), ('Spark', 'image_id'), ('Cube', 'oci_image')]:
             for cpu in [0, 0.5, 1, 250, 1000, 1500, 256000, 256001]:
