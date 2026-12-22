@@ -13,6 +13,6 @@ Chromium and checks the export using a temporary loopback server.
 ## Projects and the API client
 
 See [dashboard behavior](../docs/design/dashboard.md) for breakpoints, reduced motion and data ownership.
-The static route `/projects/` expects the same-origin projects endpoint. The browser tests intercept that request with synthetic results.
+The static route `/projects/` uses the same-origin session and projects endpoints. The browser tests intercept both requests with synthetic results.
 
-From the repository root run `python3 ci/dashboard_client.py` after changing the login or listProjects contract. Commit the regenerated `web/data/contract.ts`. The quality suite checks it against OpenAPI. The wordmark in `public/nephos.svg` comes from `brand/logo/nephos-logo-dark.svg`.
+From the repository root run `python3 ci/dashboard_client.py` after changing the login, getSession or listProjects contract. Commit the regenerated `web/data/contract.ts`. The quality suite checks it against OpenAPI. The wordmark in `public/nephos.svg` comes from `brand/logo/nephos-logo-dark.svg`.

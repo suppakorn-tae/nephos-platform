@@ -34,7 +34,7 @@
 -- =====================================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;
 
 -- ---------------------------------------------------------------------
 -- 1. Identity, projects and access
@@ -107,12 +107,12 @@ CREATE INDEX session_expires_ix ON session (expires_at);
 
 CREATE TABLE project (
     id           TEXT    NOT NULL PRIMARY KEY CHECK (length(id) = 36),
-    name         TEXT    NOT NULL UNIQUE CHECK (length(name) BETWEEN 1 AND 63),
+    name         TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 63),
     description  TEXT,
     created_by   TEXT    REFERENCES account (id) ON DELETE SET NULL,  -- counts toward D-66
-    created_at   INTEGER NOT NULL
+    created_at   INTEGER NOT NULL,
+    UNIQUE (created_by, name)
 ) STRICT;
-CREATE INDEX project_created_by_ix ON project (created_by);
 
 -- Roles are kept in Nephos, never taken from OIDC groups (D-75). Rights per D-77.
 CREATE TABLE project_member (

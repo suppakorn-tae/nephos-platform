@@ -6,7 +6,8 @@ import sqlite3
 
 HERE = Path(__file__).resolve().parent
 MIGRATIONS = HERE / 'migrations'
-STEPS = ('001_workload_hostname.sql', '002_vpc_hostname_guards.sql', '003_vpc_attachments.sql')
+STEPS = ('001_workload_hostname.sql', '002_vpc_hostname_guards.sql', '003_vpc_attachments.sql',
+         '004_project_names.sql')
 
 
 def objects(db):

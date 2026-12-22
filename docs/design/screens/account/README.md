@@ -2,6 +2,8 @@
 
 Text extracted from design cells, including sample data and background layers. Check the linked image for visibility, position, state and icons.
 
+[Project sharing guide and contact sheet](project-sharing.pdf) · [Editable screens](project-sharing.drawio)
+
 ## G1
 
 [Sign in](G1-sign-in.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 2](../../flows/README.md#flow-2) · [Flow 8](../../flows/README.md#flow-8) · [Flow 10](../../flows/README.md#flow-10)
@@ -18,19 +20,19 @@ Sign in to Nephos · cluster homelab · Wrong username or password. · Username 
 
 [Projects](G3-projects.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 2](../../flows/README.md#flow-2) · [Flow 3](../../flows/README.md#flow-3)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · course-sen201 · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · scratch · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Shared · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1
 
 ## G4
 
 [Create project](G4-create-project.png) · [Flow 3](../../flows/README.md#flow-3)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · course-sen201 · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1 · You become its owner. You have created 4 of 5. · Cancel · robotics · Lowercase letters, digits and dashes. Used in DNS names. · Description · optional · Arm control experiments · Quotas · vCPU · 16 (cluster default) · RAM · 32 GiB (cluster default) · Disk · No cap · Pseudo public IPs · 5 (cluster default) · An owner can change these later on the Quotas page.
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · scratch · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Shared · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1 · You become its owner. You have created 4 of 5. · Cancel · robotics · Lowercase letters, digits and dashes. Unique among projects you create. · Description · optional · Arm control experiments · Quotas · vCPU · 16 (cluster default) · RAM · 32 GiB (cluster default) · Disk · No cap · Pseudo public IPs · 5 (cluster default) · An owner can change these later on the Quotas page.
 
 ## G5
 
 [Projects · over limit](G5-projects-over-limit.png) · [Flow 3](../../flows/README.md#flow-3)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 3. · You’re over your project limit (4 of 3). You keep every project, but you can’t create one until you delete one you created or an admin raises your limit. · (6) · Create project · Filter by name or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · course-sen201 · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 3. · You’re over your project limit (4 of 3). You keep every project, but you can’t create one until you delete one you created or an admin raises your limit. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · scratch · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Shared · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1
 
 ## G6
 
@@ -54,7 +56,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Project switcher](G9-project-switcher.png) · [Flow 8](../../flows/README.md#flow-8)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Dashboard · Create Orb · ml · Model training · you’re an owner · Orbs · 6 · 3 running, 1 unknown, 1 stopped, 1 failed · Volumes · 5 · 870 GiB · VPC · 3 · 1 in conflict · Backups · 2 Orbs · 1 failed last run · Alerts · 2 open · node, network · vCPU and RAM in use · Last 7 days · ml · Open in Metrics explorer · 100% · 75% · 50% · 25% · 0% · 11 Dec · 12 Dec · 13 Dec · 14 Dec · 15 Dec · 16 Dec · 17 Dec · 18 Dec · vCPU · of 32 cap · RAM · of 64 GiB cap · Quota · Quotas · vCPU · 12 of 32 · RAM · 22 of 64 GiB · Disk · 870 GiB · no cap · Pseudo public IPs · 3 of 5 · Recent activity · View all · Tae resized train-3 to n1.large · 8 h ago · Tae took snapshots of dev-1’s disks · 10 h ago · Tae added DNS record api.train-net · yesterday · MA · Mai took snapshot nightly-1217 of db-1-data · Cluster · Status · Degraded · Quorum · Holds · atlas stands in · Leader · forge-1 · Nodes · 3 of 4 up · forge-2 down · Version · Nephos 1.0.0 · Find a project · YOUR PROJECTS · Model training · Owner · web · Sites and APIs · Owner · lab · Experiments · Owner · scratch · Throwaway Orbs · Owner · course-sen201 · Team project · Member · shared-dns · Cluster services · Viewer · All projects · Create project
+Services · S · scratch · Shared · Mai · Search resources, services and docs · / · 1 node down · TK · Dashboard · Create Orb · scratch · Team project · you’re a member · Orbs · 6 · 3 running, 1 unknown, 1 stopped, 1 failed · Volumes · 5 · 870 GiB · VPC · 3 · 1 in conflict · Backups · 2 Orbs · 1 failed last run · Alerts · 2 open · node, network · vCPU and RAM in use · Last 7 days · ml · Open in Metrics explorer · 100% · 75% · 50% · 25% · 0% · 11 Dec · 12 Dec · 13 Dec · 14 Dec · 15 Dec · 16 Dec · 17 Dec · 18 Dec · vCPU · of 32 cap · RAM · of 64 GiB cap · Quota · Quotas · vCPU · 12 of 32 · RAM · 22 of 64 GiB · Disk · 870 GiB · no cap · Pseudo public IPs · 3 of 5 · Recent activity · View all · Tae resized train-3 to n1.large · 8 h ago · Tae took snapshots of dev-1’s disks · 10 h ago · Tae added DNS record api.train-net · yesterday · MA · Mai took snapshot nightly-1217 of db-1-data · Cluster · Status · Degraded · Quorum · Holds · atlas stands in · Leader · forge-1 · Nodes · 3 of 4 up · forge-2 down · Version · Nephos 1.0.0 · Find a project · YOUR PROJECTS · ml · Model training · Owner · web · Sites and APIs · Owner · lab · Experiments · Owner · scratch · Throwaway Orbs · Owner · SHARED WITH YOU · scratch · Mai · Team project · Member · shared-dns · Pim · Cluster services · Viewer · All projects · Create project
 
 ## G10
 
@@ -132,7 +134,7 @@ Services · Select a project · Search resources, services and docs · / · 1 no
 
 [Project name unavailable](G22-project-name-unavailable.png)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · course-sen201 · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1 · Project name unavailable · Account / Review · Close · Project name · Description · Action unavailable · The project name ml is already in use. Choose a different name and try again.
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · scratch · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Shared · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1 · Project name unavailable · Account / Review · Close · Project name · Description · Action unavailable · You already have a project named ml. Choose a different name.
 
 ## G23
 

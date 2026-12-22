@@ -1,6 +1,6 @@
 // Owns same-origin JSON requests, cancellation and response checks for the static dashboard.
 import { operations } from "./contract.ts";
-import type { LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput } from "./contract.ts";
+import type { GetSessionOutput, LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput } from "./contract.ts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -64,6 +64,12 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
   }
 
   return {
+    async getSession(signal?: AbortSignal): Promise<GetSessionOutput> {
+      const { url, method } = operations.getSession;
+      const result = await request(url, { method, signal });
+      if (!isSession(result)) throw new ApiError(0);
+      return result;
+    },
     async login(input: LoginInput, signal?: AbortSignal): Promise<LoginOutput> {
       const { url, method } = operations.login;
       const result = await request(url, {

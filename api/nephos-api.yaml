@@ -12137,7 +12137,7 @@ components:
           - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
         name:
           type: string
-          description: Lowercase letters, digits and dashes; starts with a letter.
+          description: Lowercase letters, digits and dashes; starts with a letter. Unique per creator. Sharing does not reserve the name for members.
           pattern: ^[a-z][a-z0-9-]{0,62}$
         description:
           type:
@@ -12168,7 +12168,7 @@ components:
       properties:
         name:
           type: string
-          description: Lowercase letters, digits and dashes; starts with a letter.
+          description: Lowercase letters, digits and dashes; starts with a letter. Unique per creator. Sharing does not reserve the name for members.
           pattern: ^[a-z][a-z0-9-]{0,62}$
         description:
           type: string
@@ -12179,7 +12179,7 @@ components:
       properties:
         name:
           type: string
-          description: Lowercase letters, digits and dashes; starts with a letter.
+          description: Lowercase letters, digits and dashes; starts with a letter. Unique per creator. Sharing does not reserve the name for members.
           pattern: ^[a-z][a-z0-9-]{0,62}$
         description:
           type:

@@ -4,17 +4,18 @@
 import { useState } from "react";
 import type { Project } from "../../data/contract";
 import { useProjects } from "./use-projects";
+import { identity, ProjectName, ProjectSwitcher } from "./project-switcher";
 import "./projects.css";
 
-function ProjectRow({ project }: { project: Project }) {
+function ProjectRow({ project, accountId, active }: { project: Project; accountId: string; active: boolean }) {
   return (
-    <li>
+    <li id={project.id} aria-current={active || undefined}>
       <div>
-        <strong>{project.name}</strong>
+        <ProjectName project={project} accountId={accountId} />
         {project.description && <small>{project.description}</small>}
       </div>
       <div><span className="field">Your role</span><span className="role">{project.my_role ?? "—"}</span></div>
-      <div><span className="field">Created by</span>{project.created_by?.name ?? "—"}</div>
+      <div><span className="field">Created by</span>{identity(project, accountId).label}</div>
       <div>
         <span className="field">Created</span>
         <time dateTime={project.created_at}>{new Date(project.created_at).toLocaleDateString(undefined, {
@@ -28,9 +29,18 @@ function ProjectRow({ project }: { project: Project }) {
 export default function Projects() {
   const { state, number, refresh, previous, next } = useProjects();
   const [filter, setFilter] = useState("");
+  const [selected, setSelected] = useState("");
   const query = filter.trim().toLowerCase();
   const page = state.kind === "ready" ? state.page : undefined;
-  const items = page?.items.filter(p => p.name.includes(query) || p.my_role?.includes(query));
+  const accountId = state.kind === "ready" ? state.accountId : "";
+  const active = page?.items.find(p => p.id === selected);
+  function select(id: string) {
+    setFilter("");
+    setSelected(id);
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "nearest" }));
+  }
+  const items = page?.items.filter(p => p.name.includes(query) || p.my_role?.includes(query)
+    || p.created_by?.name.toLowerCase().includes(query));
   const token = page?.next_page_token;
   const message = state.kind === "error" && state.status === 401 ? "Sign in again to view projects."
     : state.kind === "error" && state.status === 403 ? "You don’t have access to these projects."
@@ -38,14 +48,17 @@ export default function Projects() {
 
   return (
     <div className="projects">
-      <header><img src="/nephos.svg" width="108" height="24" alt="Nephos" /></header>
+      <header><img src="/nephos.svg" width="108" height="24" alt="Nephos" />
+        {page && page.items.length > 0 && <ProjectSwitcher projects={page.items} accountId={accountId}
+          active={active} select={select} pageNumber={page.total_size > page.items.length ? number : undefined} />}
+      </header>
       <main>
         <h1>Projects</h1>
         <p>Projects you belong to</p>
         <section aria-label="Your projects" aria-busy={state.kind === "loading"}>
           <div className="tools">
-            <input type="search" aria-label="Filter this page by name or role"
-              placeholder="Filter this page by name or role" value={filter}
+            <input type="search" aria-label="Filter this page by name, creator or role"
+              placeholder="Filter this page by name, creator or role" value={filter}
               onChange={event => setFilter(event.target.value)} />
             <button onClick={refresh} disabled={state.kind === "loading"}>
               {state.kind === "error" ? "Retry" : "Refresh"}
@@ -58,7 +71,7 @@ export default function Projects() {
               <div className="columns" aria-hidden="true">
                 <span>Name</span><span>Your role</span><span>Created by</span><span>Created</span>
               </div>
-              <ul aria-label="Projects">{items.map(p => <ProjectRow key={p.id} project={p} />)}</ul>
+              <ul aria-label="Projects">{items.map(p => <ProjectRow key={p.id} project={p} accountId={accountId} active={active?.id === p.id} />)}</ul>
             </> : <p role="status">{page.total_size ? "No matches on this page." : "No projects yet."}</p>}
             <footer>
               <span role="status">{page.total_size} total · Page {number}</span>

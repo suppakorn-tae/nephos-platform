@@ -61,7 +61,7 @@ class HostnameMigration(unittest.TestCase):
         self.assertEqual(migration.upgrade(self.path), 0)
         with closing(sqlite3.connect(self.path)) as db:
             db.execute('PRAGMA foreign_keys=ON')
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (3,))
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (4,))
             self.assertEqual(db.execute('SELECT raft_index,raft_term FROM store_applied').fetchone(), (42, 3))
             rows = db.execute('SELECT id,name,hostname,generation,user_data FROM workload ORDER BY id')
             self.assertEqual(rows.fetchall(), [(uid(i), 'api', 'api', 5, 'preserve me') for i in (1,2)])
@@ -75,8 +75,38 @@ class HostnameMigration(unittest.TestCase):
             db.execute('UPDATE nic SET subnet_id=? WHERE id=?', (uid(1), uid(2)))
             db.commit()
         before = self.snapshot()
-        self.assertEqual(migration.upgrade(self.path), 3)
+        self.assertEqual(migration.upgrade(self.path), 4)
         self.assertEqual(before, self.snapshot())
+
+    def test_version_three_shared_project_names(self):
+        self.populate(hostname=True)
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+            for step in migration.STEPS[1:3]:
+                db.executescript((migration.MIGRATIONS / step).read_text())
+            db.execute('PRAGMA user_version=3')
+            for n in (1, 2):
+                db.execute("""INSERT INTO account(id,kind,username,display_name,is_admin,created_at)
+                              VALUES (?,'local',?,?,0,1)""", (uid(n), f'user{n}', f'User {n}'))
+                db.execute('UPDATE project SET created_by=? WHERE id=?', (uid(n), uid(n)))
+                db.execute("INSERT INTO project_member VALUES (?,?,'owner',NULL,1)", (uid(n), uid(n)))
+            db.execute("UPDATE project SET name='scratch', description='Shared' WHERE id=?", (uid(1),))
+            db.execute("INSERT INTO project_member VALUES (?,?,'member',?,1)", (uid(1), uid(2), uid(1)))
+
+        self.assertEqual(migration.upgrade(self.path), 3)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute('PRAGMA foreign_keys=ON')
+            create = "INSERT INTO project(id,name,created_by,created_at) VALUES (?,'scratch',?,1)"
+            db.execute(create, (uid(3), uid(2)))
+            db.execute("INSERT INTO project_member VALUES (?,?,'owner',NULL,1)", (uid(3), uid(2)))
+            rows = db.execute("""SELECT p.id, p.description, m.role FROM project p
+                                 JOIN project_member m ON m.project_id=p.id
+                                 WHERE m.account_id=? AND p.name='scratch' ORDER BY p.id""", (uid(2),))
+            self.assertEqual(rows.fetchall(), [(uid(1), 'Shared', 'member'), (uid(3), None, 'owner')])
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'UNIQUE'):
+                db.execute(create, (uid(4), uid(2)))
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'UNIQUE'):
+                db.execute("UPDATE project SET name='scratch' WHERE id=?", (uid(2),))
+            db.execute("UPDATE project SET name='p2' WHERE id=?", (uid(1),))
 
     def test_previous_unversioned_hostname_survives(self):
         self.populate(hostname=True)
@@ -156,7 +186,7 @@ class HostnameMigration(unittest.TestCase):
             db.execute('UPDATE nic SET workload_id=? WHERE id=?', (uid(1), uid(2)))
             with self.assertRaisesRegex(sqlite3.IntegrityError, 'in use'):
                 db.execute('DELETE FROM vpc_share WHERE vpc_id=?', (uid(2),))
-        self.assertEqual(migration.upgrade(self.path), 3)
+        self.assertEqual(migration.upgrade(self.path), 4)
 
     def test_version_two_bad_attachments_rollback(self):
         for reason, sql in [

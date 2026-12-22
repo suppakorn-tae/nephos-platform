@@ -5,7 +5,7 @@ import type { ProjectList } from "../../data/contract";
 
 const api = createClient();
 type State = { kind: "loading" } | { kind: "error"; status: number }
-  | { kind: "ready"; page: ProjectList };
+  | { kind: "ready"; accountId: string; page: ProjectList };
 
 export function useProjects() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -14,9 +14,12 @@ export function useProjects() {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    api.listProjects({ page_size: 25, page_token: tokens.at(-1) }, signal).then(
-      page => {
-        if (!signal.aborted) setState({ kind: "ready", page });
+    Promise.all([
+      api.getSession(signal),
+      api.listProjects({ page_size: 25, page_token: tokens.at(-1) }, signal),
+    ]).then(
+      ([session, page]) => {
+        if (!signal.aborted) setState({ kind: "ready", accountId: session.account.id, page });
       },
       error => {
         if (!signal.aborted) setState({ kind: "error", status: error instanceof ApiError ? error.status : 0 });
