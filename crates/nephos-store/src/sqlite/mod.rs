@@ -1,6 +1,7 @@
 //! SQLite read adapter. Connections and transactions stay private to this module.
 mod accounts;
 mod audit;
+mod naming;
 mod networking;
 mod projects;
 mod storage;

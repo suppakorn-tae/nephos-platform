@@ -77,8 +77,18 @@ Use v_pool_commitment for disk admission. Assign each new disk to one eligible p
 
 ## Resource names and identity
 
-Use `nephos_contracts::naming::ResourceIdentity` on the leader after checking
-idempotency. Keep the original UUIDv7 and resolved name on retries and Raft
+Call `SqliteStore::create_named` on the leader with an authorized, validated
+request and the creation timestamp in UTC milliseconds. The store checks the
+idempotency key and resolves names at one applied index. Inside the serialized
+write transaction, call `Proposal::identity_at` with the current applied index.
+If it returns `None`, abort without writes and return `Applied::Stale`. Only
+that outcome permits another attempt. Recheck authorization and commit the
+resource, idempotency response and applied index atomically. Replicate the
+resulting changeset. Never retry an ambiguous transport failure automatically.
+The test transport exercises this contract against disposable SQLite stores.
+Live submission belongs to the Strata transport and API handlers.
+
+Keep the original UUIDv7 and resolved name on retries and Raft
 replay. Use UTC minute precision, for example `orb-20260731-1950`. Prefixes
 are `orb`, `spark`, `cube`, `vpc`, `subnet` and `sg`. Show an editable
 suggestion in the dashboard. Omit the field for untouched suggestions and

@@ -30,7 +30,7 @@ pub const DEFAULT_SUBNET: &str = "default-a";
 pub const DEFAULT_SECURITY_GROUP: &str = "default";
 
 /// Allocate once on the leader after checking idempotency. Replicate both values.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ResourceIdentity {
     pub id: Uuid,
     pub name: String,
@@ -44,14 +44,56 @@ impl ResourceIdentity {
         requested: Option<String>,
         occupied: impl Fn(&str) -> bool,
     ) -> Self {
-        let id = Uuid::now_v7();
-        let name = requested.unwrap_or_else(|| {
-            let (seconds, _) = id.get_timestamp().expect("UUIDv7 timestamp").to_unix();
-            let utc =
-                OffsetDateTime::from_unix_timestamp(seconds as i64).expect("current UTC time");
-            available_name(kind, utc, occupied)
-        });
-        Self { id, name }
+        Self::resolve(Uuid::now_v7(), kind, requested, occupied)
+    }
+
+    /// Use the leader's request timestamp for both the UUID and the name.
+    pub fn at_millis(
+        ms: i64,
+        kind: ResourceKind,
+        requested: Option<String>,
+        occupied: impl Fn(&str) -> bool,
+    ) -> Option<Self> {
+        if !(0..1 << 48).contains(&ms) {
+            return None;
+        }
+        let timestamp = uuid::Timestamp::from_unix_time(
+            (ms / 1000) as u64,
+            (ms % 1000) as u32 * 1_000_000,
+            0,
+            0,
+        );
+        Some(Self::resolve(
+            Uuid::new_v7(timestamp),
+            kind,
+            requested,
+            occupied,
+        ))
+    }
+
+    fn resolve(
+        id: Uuid,
+        kind: ResourceKind,
+        requested: Option<String>,
+        occupied: impl Fn(&str) -> bool,
+    ) -> Self {
+        let mut identity = Self {
+            id,
+            name: String::new(),
+        };
+        match requested {
+            Some(name) => identity.name = name,
+            None => identity.resolve_generated(kind, occupied),
+        }
+        identity
+    }
+
+    /// Re-evaluate an uncommitted generated name after a version rejection.
+    /// The original UUID fixes the minute even if the clock has advanced.
+    pub fn resolve_generated(&mut self, kind: ResourceKind, occupied: impl Fn(&str) -> bool) {
+        let (seconds, _) = self.id.get_timestamp().expect("UUIDv7 timestamp").to_unix();
+        let utc = OffsetDateTime::from_unix_timestamp(seconds as i64).expect("UUIDv7 time");
+        self.name = available_name(kind, utc, occupied);
     }
 }
 

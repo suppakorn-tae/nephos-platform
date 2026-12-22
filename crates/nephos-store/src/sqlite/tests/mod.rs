@@ -68,3 +68,4 @@ async fn removal_is_visible_at_the_next_snapshot() -> Result<(), Box<dyn std::er
     std::fs::remove_file(file)?;
     Ok(())
 }
+mod naming;
