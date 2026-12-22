@@ -111,13 +111,14 @@ fn available_name(
         utc.hour(),
         utc.minute()
     );
-    let mut candidate = base.clone();
-    let mut suffix = 0_u64;
-    while occupied(&candidate) {
-        suffix += 1;
-        candidate = format!("{base}-{suffix}");
-    }
-    candidate
+    name_candidates(&base)
+        .find(|name| !occupied(name))
+        .expect("finite occupied names")
+}
+
+/// Probe the base first, then numeric suffixes in order, including any gaps.
+pub fn name_candidates(base: &str) -> impl Iterator<Item = String> + '_ {
+    std::iter::once(base.to_owned()).chain((1_u64..).map(move |suffix| format!("{base}-{suffix}")))
 }
 
 #[cfg(test)]

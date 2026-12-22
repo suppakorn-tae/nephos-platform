@@ -6,7 +6,8 @@ use crate::{
     store::Store,
     strata::v1::{ProposeRequest, ProposeResponse, store_service_client::StoreServiceClient},
 };
-use std::{collections::HashSet, future::Future};
+use nephos_contracts::naming::name_candidates;
+use std::future::Future;
 use tonic::{
     Code, Status,
     codegen::{Body, Bytes, StdError},
@@ -58,35 +59,40 @@ impl SqliteStore {
             if let Some(response) = snapshot.response(request).await? {
                 return Ok(response);
             }
-            let (kind, names) = snapshot
-                .occupied(request.scope)
-                .await
-                .map_err(|e| CreateError::Store(e.into()))?;
-            if request.name.is_some_and(|name| names.contains(name)) {
-                return Err(CreateError::NameConflict);
-            }
-            let identity = match &mut previous {
-                Some(identity) => {
-                    if request.name.is_none() {
-                        identity.resolve_generated(kind, |n| names.contains(n));
-                    }
-                    identity
-                }
+            // Keep the original unsuffixed name across retries. A competing
+            // write may have released an earlier suffix since the last attempt.
+            let base = match &previous {
+                Some(identity) => identity,
                 None => previous.insert(
                     ResourceIdentity::at_millis(
                         request.now_ms,
-                        kind,
+                        request.scope.kind(),
                         request.name.map(str::to_owned),
-                        |n| names.contains(n),
+                        |_| false,
                     )
                     .ok_or(CreateError::InvalidTimestamp)?,
                 ),
             };
+            let base_id = base.id;
+            let mut identity = base.clone();
+            for candidate in name_candidates(&base.name) {
+                if !snapshot
+                    .occupied(request.scope, &candidate)
+                    .await
+                    .map_err(|e| CreateError::Store(e.into()))?
+                {
+                    identity.name = candidate;
+                    break;
+                }
+                if request.name.is_some() {
+                    return Err(CreateError::NameConflict);
+                }
+            }
             let index = snapshot.index;
             drop(snapshot);
             let proposal = Proposal {
                 expected_index: index,
-                identity: identity.clone(),
+                identity,
             };
             let Capture::Ready {
                 base_index,
@@ -105,7 +111,7 @@ impl SqliteStore {
             let wire = ProposeRequest {
                 leader_term,
                 changeset,
-                request_id: identity.id.to_string(),
+                request_id: base_id.to_string(),
                 base_applied_index: Some(base),
             };
             // Only ABORTED guarantees that the base lost the compare-and-append.
@@ -164,49 +170,37 @@ impl SqliteSnapshot {
         .await
     }
 
-    async fn occupied(
-        &mut self,
-        scope: Scope<'_>,
-    ) -> Result<(ResourceKind, HashSet<String>), sqlx::Error> {
+    async fn occupied(&mut self, scope: Scope<'_>, candidate: &str) -> Result<bool, sqlx::Error> {
         use Scope::*;
-        let (kind, query) = match scope {
+        let query = match scope {
             Orb { project, vpc } | Spark { project, vpc } | Cube { project, vpc } => {
-                let kind = match scope {
-                    Orb { .. } => ResourceKind::Orb,
-                    Spark { .. } => ResourceKind::Spark,
-                    _ => ResourceKind::Cube,
-                };
-                (
-                    kind,
-                    sqlx::query_scalar(
-                        "SELECT name FROM workload WHERE project_id=?
-                    UNION ALL SELECT w.hostname FROM workload w JOIN nic n ON n.workload_id=w.id
-                    JOIN subnet s ON s.id=n.subnet_id WHERE s.vpc_id=?",
-                    )
-                    .bind(project)
-                    .bind(vpc),
+                sqlx::query_scalar(
+                    "SELECT EXISTS (
+                    SELECT 1 FROM workload WHERE project_id=?1 AND name=?2
+                    UNION ALL
+                    SELECT 1 FROM workload w JOIN nic n ON n.workload_id=w.id
+                    JOIN subnet s ON s.id=n.subnet_id WHERE s.vpc_id=?3 AND w.hostname=?2)",
                 )
+                .bind(project)
+                .bind(candidate)
+                .bind(vpc)
             }
-            Vpc { project } => (
-                ResourceKind::Vpc,
-                sqlx::query_scalar("SELECT name FROM vpc WHERE project_id=?").bind(project),
-            ),
-            Subnet { vpc } => (
-                ResourceKind::Subnet,
-                sqlx::query_scalar("SELECT name FROM subnet WHERE vpc_id=?").bind(vpc),
-            ),
-            SecurityGroup { vpc } => (
-                ResourceKind::SecurityGroup,
-                sqlx::query_scalar("SELECT name FROM security_group WHERE vpc_id=?").bind(vpc),
-            ),
+            Vpc { project } => sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM vpc WHERE project_id=? AND name=?)",
+            )
+            .bind(project)
+            .bind(candidate),
+            Subnet { vpc } => {
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM subnet WHERE vpc_id=? AND name=?)")
+                    .bind(vpc)
+                    .bind(candidate)
+            }
+            SecurityGroup { vpc } => sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM security_group WHERE vpc_id=? AND name=?)",
+            )
+            .bind(vpc)
+            .bind(candidate),
         };
-        Ok((
-            kind,
-            query
-                .fetch_all(&mut *self.transaction)
-                .await?
-                .into_iter()
-                .collect(),
-        ))
+        query.fetch_one(&mut *self.transaction).await
     }
 }
