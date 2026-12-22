@@ -1,0 +1,131 @@
+"""Exercise the offline runner on populated, on-disk Nephos stores."""
+from contextlib import closing
+import importlib.util
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('migrate', ROOT / 'database/migrate.py')
+migration = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(migration)
+
+
+def uid(n):
+    return f'00000000-0000-7000-9000-{n:012d}'
+
+
+class HostnameMigration(unittest.TestCase):
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / 'offline copy.sqlite'
+
+    def populate(self, hostname=False):
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+            db.executescript((migration.MIGRATIONS / '000_legacy.sql').read_text())
+            if hostname:
+                db.executescript((migration.MIGRATIONS / '001_workload_hostname.sql').read_text())
+            db.execute("UPDATE store_applied SET raft_index=42, raft_term=3")
+            db.execute("""INSERT INTO node(id,name,cpu_threads,ram_mib,disk_device,joined_at)
+                          VALUES (?,'forge',8,4096,'disk',0)""", (uid(30),))
+            for n in (1, 2):
+                db.execute("INSERT INTO project(id,name,created_at) VALUES (?,?,1)", (uid(n), f'p{n}'))
+                db.execute("""INSERT INTO vpc(id,project_id,name,cidr,vni,created_at)
+                              VALUES (?,?,'default','10.0.0.0/16',?,1)""", (uid(n), uid(n), n))
+                db.execute("INSERT INTO subnet VALUES (?,?,?,'10.0.0.0/24','10.0.0.1',1)",
+                           (uid(n), uid(n), f'subnet-{n}'))
+                columns = 'name,hostname' if hostname else 'name'
+                names = "'renamed','api'" if hostname else "'api'"
+                db.execute(f"""INSERT INTO workload
+                    (id,project_id,{columns},millivcpu,ram_mib,max_millivcpu,max_ram_mib,
+                     home_node_id,user_data,generation,created_at,updated_at)
+                    VALUES (?,?,{names},1000,512,2000,1024,?,'preserve me',5,2,3)""",
+                           (uid(n), uid(n), uid(30)))
+                db.execute("INSERT INTO nic VALUES (?,?,?,?,?)",
+                           (uid(n), uid(n), uid(n), f'10.0.0.{n+1}', f'52:54:00:00:00:0{n}'))
+                db.execute("INSERT INTO workload_label VALUES (?,'env','test')", (uid(n),))
+                db.execute("INSERT INTO workload_status VALUES (?,'running',5,NULL,4)", (uid(n),))
+            db.execute("INSERT INTO vpc_share VALUES (?,?,NULL,1)", (uid(1), uid(2)))
+
+    def snapshot(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            return (db.execute('PRAGMA user_version').fetchone(),
+                    db.execute('PRAGMA schema_version').fetchone(), list(db.iterdump()))
+
+    def test_backfill_preserves_rows_and_is_repeatable(self):
+        self.populate()
+        self.assertEqual(migration.upgrade(self.path), 0)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute('PRAGMA foreign_keys=ON')
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (2,))
+            self.assertEqual(db.execute('SELECT raft_index,raft_term FROM store_applied').fetchone(), (42, 3))
+            rows = db.execute('SELECT id,name,hostname,generation,user_data FROM workload ORDER BY id')
+            self.assertEqual(rows.fetchall(), [(uid(i), 'api', 'api', 5, 'preserve me') for i in (1,2)])
+            for table in ('nic', 'workload_label', 'workload_status'):
+                self.assertEqual(db.execute(f'SELECT count(*) FROM {table}').fetchone(), (2,))
+            db.execute("UPDATE workload SET name='prod' WHERE id=?", (uid(1),))
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'hostname'):
+                db.execute('UPDATE nic SET subnet_id=? WHERE id=?', (uid(1), uid(2)))
+            self.assertEqual(db.execute('SELECT subnet_id FROM nic WHERE id=?', (uid(2),)).fetchone(), (uid(2),))
+            db.execute("UPDATE workload SET hostname='other' WHERE id=?", (uid(2),))
+            db.execute('UPDATE nic SET subnet_id=? WHERE id=?', (uid(1), uid(2)))
+            db.commit()
+        before = self.snapshot()
+        self.assertEqual(migration.upgrade(self.path), 2)
+        self.assertEqual(before, self.snapshot())
+
+    def test_previous_unversioned_hostname_survives(self):
+        self.populate(hostname=True)
+        self.assertEqual(migration.upgrade(self.path), 1)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('SELECT DISTINCT name,hostname FROM workload').fetchall(),
+                             [('renamed', 'api')])
+
+    def test_fresh_database_and_missing_path(self):
+        command = [sys.executable, str(ROOT / 'database/migrate.py'), str(self.path)]
+        result = subprocess.run(command, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.path.exists())
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript((ROOT / 'database/schema.sql').read_text())
+        before = self.snapshot()
+        subprocess.run(command, check=True, capture_output=True)
+        self.assertEqual(before, self.snapshot())
+
+    def test_nic_reassignment_cannot_duplicate_hostname(self):
+        self.populate()
+        migration.upgrade(self.path)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute('PRAGMA foreign_keys=ON')
+            db.execute('DELETE FROM nic WHERE id=?', (uid(2),))
+            db.execute("""INSERT INTO workload
+                        (id,project_id,name,hostname,millivcpu,ram_mib,max_millivcpu,max_ram_mib,
+                         home_node_id,created_at,updated_at)
+                        VALUES (?,?,'worker','worker',1000,512,2000,1024,?,1,2)""",
+                       (uid(3), uid(2), uid(30)))
+            db.execute("INSERT INTO nic VALUES (?,?,?,'10.0.0.5','52:54:00:00:00:03')",
+                       (uid(3), uid(3), uid(1)))
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'hostname'):
+                db.execute('UPDATE nic SET workload_id=? WHERE id=?', (uid(2), uid(3)))
+
+    def test_preexisting_conflict_rolls_back_rebuild(self):
+        self.populate()
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+            db.execute('UPDATE nic SET subnet_id=? WHERE id=?', (uid(1), uid(2)))
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, 'Duplicate hostname api'):
+            migration.upgrade(self.path)
+        self.assertEqual(before, self.snapshot())
+
+    def test_unknown_schema_refused_without_erasing_extensions(self):
+        self.populate()
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute('CREATE INDEX sqliteCustom ON workload(generation)')
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, 'Unrecognized'):
+            migration.upgrade(self.path)
+        self.assertEqual(before, self.snapshot())
