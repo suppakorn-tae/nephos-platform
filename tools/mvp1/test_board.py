@@ -23,6 +23,25 @@ class BoardTest(unittest.TestCase):
                     path = generated.relative_to(output)
                     self.assertEqual(generated.read_bytes(), (HERE.parents[1] / path).read_bytes(), str(path))
 
+    def test_dashboard_feedback_precedes_every_screen(self):
+        screens = [k for k, task in b.cards.items() if task['lane'] == 'UI']
+        self.assertTrue(screens)
+        for key in screens:
+            self.assertIn('N02-07', ancestors[key], key)
+            self.assertIn('docs/CODING_STANDARD.md', b.body(key), key)
+        self.assertIn('N02-04', ancestors['N02-07'])
+        for task, terms in {
+            'N02-04': ('Button', 'FormField', 'inline errors', 'duplicate clicks'),
+            'N02-06': ('one Toast provider', 'Skeleton', 'ErrorState'),
+            'N02-07': ('six seconds', 'until dismissed', 'reduced motion'),
+            'T01-01': ('programmatic field errors', 'live announcements'),
+            'U11-T14': ('existing Toast provider',),
+            'U25-C9': ('simultaneous server violations',),
+            'I01-T14': ('started from finished',),
+        }.items():
+            for term in terms:
+                self.assertIn(term, b.body(task), task)
+
     def test_graph(self):
         self.assertEqual(len(groups),159)
         self.assertEqual(len(b.cards),1391)

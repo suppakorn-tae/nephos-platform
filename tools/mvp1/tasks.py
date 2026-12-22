@@ -72,14 +72,34 @@ def api(name):
             'Assert a terminal outcome, no duplicate side effect and no leaked reservations. Test dry run where supported.',[implement]))
     return checks
 
+# These screens exercise the foundation components in product context.
+feedback_checks = {
+    'G1': 'Use the shared Button. Repeated clicks and Enter while signing in must send one request.',
+    'G2': 'Use FormField for invalid input and Alert for generic authentication failure. Restore the submit action.',
+    'C9': 'Map simultaneous server violations to FormField messages, focus the first invalid field and preserve the draft. Show unmapped errors in Alert.',
+    'T7': 'Use Skeleton and announce loading once without shifting the layout.',
+    'T8': 'Use EmptyState with the permitted first action.',
+    'T9': 'Use EmptyState with clear filters for no matches.',
+    'T10': 'Use ErrorState with a safe read retry and request ID when available.',
+    'T14': 'Use the existing Toast provider. Check six-second success dismissal, persistent errors and one announcement per action outcome.',
+    'T15': 'Reuse ConfirmDialog. Check cancel, Escape and focus restoration without losing the draft.',
+}
+
+live_feedback_checks = {
+    'T14': ' Verify the real operation distinguishes started from finished. Check success dismissal and persistent errors without duplicate announcements.',
+    'C9': ' Check real field violations, retained input and focus recovery after a rejected create.',
+    'G1': ' Verify a repeated submit while pending sends one login request.',
+}
+
 def ui(code):
     path=images[code].relative_to(HERE.parents[1])
     calls=[n for n,(_,_,o) in ops.items() if code in o['x-ui']]
     text=', '.join(calls) or 'local UI state, no dedicated endpoint'
     area=f'web feature {group[1:]} · {code} component and focused test'
+    feedback = (' Follow docs/design/dashboard.md. ' + feedback_checks[code]) if code in feedback_checks else ''
     return emit(code,'Render '+code+' '+screens[code],'web-'+group[1:],'feat',area,
         f'Read section {code} in `{path.parent}/README.md` and check `{path}`. Search docs/design/flows/README.md for transitions. Reproduce only this state using the shared shell and typed fixtures for {text}. Wire the entry and next action through callbacks. Keep other screens out of scope.',
-        f"Mount {code} from its entry action. Assert visible controls, keyboard focus, exit or failure, both themes and narrow layout. No mutation on reload. Compare against the PNG. Live verification is a separate task.")
+        f"Mount {code} from its entry action. Assert visible controls, keyboard focus, exit or failure, both themes and narrow layout. No mutation on reload. Compare against the PNG.{feedback} Live verification is a separate task.")
 
 def runtime():
     scope, units=steps[group]
@@ -113,9 +133,10 @@ def integration():
                     owner=api_owner[n]
                     if groups[owner]['m']<=g['m']:
                         deps.append(owner+'-'+n+'-handler')
+            feedback = live_feedback_checks.get(code, '')
             checks.append(emit(code,'Exercise '+code+' '+screens[code],'e2e','test','Playwright case '+code,
                 f'Use the built export through axum, real store and pinned RPC. Compare with `{images[code].relative_to(HERE.parents[1])}`. Exercise entry, permitted action, denied or exit path and direct reload. Reset disposable test data.',
-                'Record screen ID, operation IDs, commit and redacted traces. Verify permissions, navigation and persisted effects. Do not use mocked results.',deps,live=True))
+                'Record screen ID, operation IDs, commit and redacted traces. Verify permissions, navigation and persisted effects.' + feedback + ' Do not use mocked results.',deps,live=True))
     return [emit('flow','Verify '+g['title'],'e2e','test',g['area'],g['test'].split(' Run every linked')[0],
                  'Collect each linked live case and trace the full transition across features. Reopen failures with a reproducible example.',checks+base,live=True)]
 
