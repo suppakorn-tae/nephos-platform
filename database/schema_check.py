@@ -99,14 +99,14 @@ good("INSERT INTO ip_pool_node VALUES (?,?,?)", U(61), U(21), "enp2s0")
 
 refused("blank interface", "INSERT INTO ip_pool_node VALUES (?,?,?)", U(61), U(20), " ")
 # an Orb on forge-1 with its root volume, NIC and public IP
-good("""INSERT INTO workload (id, project_id, name, size_id, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
-        created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-     U(70), U(10), "web-1", "00000000-0000-7000-8000-000000000002", 2000, 4096, 4000, 8192, U(20), U(1), T, T)
+good("""INSERT INTO workload (id, project_id, name, hostname, size_id, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
+        created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+     U(70), U(10), "web-1", "web-1", "00000000-0000-7000-8000-000000000002", 2000, 4096, 4000, 8192, U(20), U(1), T, T)
 good("INSERT INTO workload_status VALUES (?,?,?,?,?)", U(70), "running", 1, None, T)
-refused("bad name", """INSERT INTO workload (id, project_id, name, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
-        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)""", U(71), U(10), "Web_1", 1000, 1024, 2000, 2048, U(20), T, T)
-refused("headroom below size", """INSERT INTO workload (id, project_id, name, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
-        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)""", U(72), U(10), "w2", 4000, 1024, 2000, 2048, U(20), T, T)
+refused("bad name", """INSERT INTO workload (id, project_id, name, hostname, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
+        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)""", U(71), U(10), "Web_1", "web-1", 1000, 1024, 2000, 2048, U(20), T, T)
+refused("headroom below size", """INSERT INTO workload (id, project_id, name, hostname, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
+        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)""", U(72), U(10), "w2", "w2", 4000, 1024, 2000, 2048, U(20), T, T)
 good("""INSERT INTO volume (id, project_id, name, kind, size_gib, pool_id, image_id, attached_workload_id, created_at)
         VALUES (?,?,?,?,?,?,?,?,?)""", U(73), U(10), "web-1-root", "root", 20, U(30), U(40), U(70), T)
 refused("root volume without image", """INSERT INTO volume (id, project_id, name, kind, size_gib, pool_id, created_at)
@@ -125,9 +125,15 @@ refused("move off the pool's nodes", "UPDATE workload SET home_node_id = ? WHERE
 
 # a second workload with the same name in the same VPC (other project, shared VPC)
 good("INSERT INTO vpc_share VALUES (?,?,?,?)", U(50), U(11), U(1), T)
-good("""INSERT INTO workload (id, project_id, name, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
-        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)""", U(81), U(11), "web-1", 1000, 1024, 2000, 2048, U(20), T, T)
+good("""INSERT INTO workload (id, project_id, name, hostname, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
+        created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)""", U(81), U(11), "web-1", "web-1", 1000, 1024, 2000, 2048, U(20), T, T)
+good("UPDATE workload SET name='prod' WHERE id=?", U(70))
+assert db.execute("SELECT hostname FROM workload WHERE id=?", (U(70),)).fetchone() == ("web-1",)
 refused("same DNS name in one VPC", "INSERT INTO nic VALUES (?,?,?,?,?)", U(82), U(81), U(53), "10.20.1.11", "52:54:00:00:00:02")
+good("UPDATE workload SET hostname='other' WHERE id=?", U(81))
+good("INSERT INTO nic VALUES (?,?,?,?,?)", U(82), U(81), U(53), "10.20.1.11", "52:54:00:00:00:02")
+refused("hostname already in VPC", "UPDATE workload SET hostname='web-1' WHERE id=?", U(81))
+good("DELETE FROM nic WHERE id=?", U(82))
 good("DELETE FROM workload WHERE id = ?", U(81))
 good("DELETE FROM vpc_share WHERE project_id = ?", U(11))
 
@@ -273,8 +279,8 @@ good("UPDATE cluster_settings SET cpu_overcommit = 2")
 assert db.execute(limit_sql, (U(20),)).fetchone() == (7500, 2000)
 assert db.execute(limit_sql, (U(21),)).fetchone()[0] == 15000
 refused("resize beyond node limit", "UPDATE workload SET millivcpu=8000, max_millivcpu=8000 WHERE id=?", U(70))
-insert_cpu = """INSERT INTO workload (id, project_id, name, millivcpu, ram_mib, max_millivcpu,
-                max_ram_mib, home_node_id, created_at, updated_at) VALUES (?,?, 'batch',6000,512,6000,512,?,?,?)"""
+insert_cpu = """INSERT INTO workload (id, project_id, name, hostname, millivcpu, ram_mib, max_millivcpu,
+                max_ram_mib, home_node_id, created_at, updated_at) VALUES (?,?, 'batch','batch',6000,512,6000,512,?,?,?)"""
 refused("new workload exceeds node limit", insert_cpu, U(391), U(10), U(20), T, T)
 good(insert_cpu, U(391), U(10), U(21), T, T)
 refused("move exceeds node limit", "UPDATE workload SET home_node_id=? WHERE id=?", U(20), U(391))
@@ -331,9 +337,9 @@ assert sorted(db.execute("SELECT millivcpu FROM size")) == [(1000,), (2000,), (4
 refused("fractional Orb", "UPDATE workload SET millivcpu = 1500 WHERE id = ?", U(70))
 refused("fractional Orb maximum", "UPDATE workload SET max_millivcpu = 2500 WHERE id = ?", U(70))
 for kind, cpu in (("spark", 250), ("cube", 1)):
-    good("""INSERT INTO workload (id, project_id, kind, name, millivcpu, ram_mib, max_millivcpu,
-            max_ram_mib, home_node_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
-         U(200 + cpu), U(10), kind, kind, cpu, 128, cpu * 2, 256, U(20), T, T)
+    good("""INSERT INTO workload (id, project_id, kind, name, hostname, millivcpu, ram_mib, max_millivcpu,
+            max_ram_mib, home_node_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+         U(200 + cpu), U(10), kind, kind, kind, cpu, 128, cpu * 2, 256, U(20), T, T)
 refused("sub-millicore", "UPDATE workload SET millivcpu = 0.5 WHERE kind = 'cube'")
 refused("zero CPU", "UPDATE workload SET millivcpu = 0 WHERE kind = 'spark'")
 assert db.execute("SELECT millivcpu FROM v_project_usage WHERE project_id = ?", (U(10),)).fetchone() == (2251,)

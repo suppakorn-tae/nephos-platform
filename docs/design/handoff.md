@@ -72,3 +72,28 @@ Use v_pool_commitment for disk admission. Assign each new disk to one eligible p
 2. Fail over before proposal, after commit, during dispatch and after Strata applies an order. Recover by operation ID and generation. Verify no duplicate disk, IP or VM. A disconnected node must stay unknown until fresh observation. Confirm stale leaders cannot mutate state.
 3. Interrupt image download, move, backup and restore. Verify digest rejection, rollback or resumable progress, source preservation until destination confirmation, and cleanup after restart. Restore a database copy and check resource ownership and outstanding jobs.
 4. Exercise every MVP 1 flow against the static export through axum, including cross-project navigation, keyboard access, theme switching, reload and stream reconnection. Record evidence against each screen and operation ID.
+
+## Resource names and identity
+
+Use `nephos_contracts::naming::ResourceIdentity` on the leader after checking
+idempotency. Keep the original UUIDv7 and resolved name on retries and Raft
+replay. Use UTC minute precision, for example `orb-20260731-1950`. Prefixes
+are `orb`, `spark`, `cube`, `vpc`, `subnet` and `sg`. Show an editable
+suggestion in the dashboard. Omit the field for untouched suggestions and
+cleared inputs so the server resolves concurrent creates. Show the final name
+from the response. Explicit duplicates conflict.
+
+Allocate the first available name (base, then -1, -2, …) in the same
+serialized operation as creation. Check all workloads in a project together
+and also check hostnames in the target VPC, including shared networks. VPC
+names are unique per project. Subnet and security group names each have
+their own scope within a VPC. For automatic networking use the constants
+`default`, `default-a` and `default` respectively. Identify defaults by
+their persisted role, never by comparing display names.
+
+Copy the resolved workload name into hostname on creation. Use hostname
+for guest initialization and automatic DNS. A name-only PATCH checks the
+ETag and updates display metadata without changing IDs, hostname, DNS,
+attachments or power state. No Strata operation is needed. Before upgrading
+an existing database, backfill workload.hostname from the existing name
+and replace the DNS uniqueness triggers with the current schema definitions.

@@ -83,3 +83,23 @@ class CpuSizing(unittest.TestCase):
         for value in [-1, 0, 500, 0.5]:
             self.assertEqual(self.accepts('Settings', {'placement': {'host_reserve_millivcpu': value}}),
                              type(value) is int and value >= 0)
+
+
+class ResourceNames(unittest.TestCase):
+    def test_optional_create_and_editable_name(self):
+        import yaml
+        from contract import API
+        from jsonschema import Draft202012Validator
+        doc = yaml.safe_load((API / 'nephos-api.yaml').read_text())
+        schemas = doc['components']['schemas']
+        patches = {path['patch']['operationId'] for path in doc['paths'].values() if 'patch' in path}
+        for kind in ('Orb', 'Spark', 'Cube', 'Vpc', 'Subnet', 'SecurityGroup'):
+            with self.subTest(kind=kind):
+                create = schemas[kind + 'Create']
+                self.assertNotIn('name', create['required'])
+                self.assertIn('update' + kind, patches)
+                update = Draft202012Validator({'components': doc['components'],
+                                               '$ref': '#/components/schemas/' + kind + 'Update'})
+                self.assertTrue(update.is_valid({'name': 'prod'}))
+                self.assertFalse(update.is_valid({'name': ''}))
+                self.assertFalse(update.is_valid({'name': None}))

@@ -14,7 +14,7 @@ INSERT INTO storage_pool(id,node_id,name,size_bytes,reported_at)
 SELECT id,id,'pool',10737418240,0 FROM node;
 INSERT INTO volume(id,project_id,name,kind,size_gib,pool_id,created_at)
 SELECT p.id,p.id,'data','data',1,s.id,1 FROM project p CROSS JOIN storage_pool s;
-INSERT INTO workload(id,project_id,name,millivcpu,ram_mib,max_millivcpu,max_ram_mib,home_node_id,created_at,updated_at)
-SELECT p.id,p.id,'test',1000,512,1000,512,n.id,1,1 FROM project p CROSS JOIN node n;
+INSERT INTO workload(id,project_id,name,hostname,millivcpu,ram_mib,max_millivcpu,max_ram_mib,home_node_id,created_at,updated_at)
+SELECT p.id,p.id,'test','test',1000,512,1000,512,n.id,1,1 FROM project p CROSS JOIN node n;
 INSERT INTO audit_event(at,project_id,action,resource_type,resource_id)
 SELECT CASE name WHEN 'lab' THEN 42 ELSE 99 END,id,'create','project',id FROM project;

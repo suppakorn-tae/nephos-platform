@@ -13,7 +13,7 @@ API | [B15 · Image catalog](B15.md) | 22
 API | [B16 · Custom image import](B16.md) | 14
 API | [B17 · Device assignment](B17.md) | 9
 API | [B18 · Reserved ranges and IP pools](B18.md) | 30
-API | [B19 · VPCs and subnets](B19.md) | 27
+API | [B19 · VPCs and subnets](B19.md) | 30
 API | [B20 · VPC sharing](B20.md) | 9
 API | [B21 · Security groups](B21.md) | 27
 API | [B22 · Pseudo public IPs](B22.md) | 18
