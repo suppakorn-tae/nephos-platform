@@ -1,6 +1,7 @@
 //! Provides local snapshot reads and generated Strata RPC bindings.
 
 pub mod error;
+pub mod naming;
 pub mod snapshot;
 mod sqlite;
 pub mod store;
