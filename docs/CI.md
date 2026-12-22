@@ -67,7 +67,7 @@ Nephos fetches the artifact, checks the digest and compares it with the current 
 
 ## Runtime activation
 
-The contract crates exercise their embedded artifacts. When a service crate joins the workspace, add a Cargo integration test target outside the contract crates. The full suite runs these tests. Adding SQL under `database/migrations/` requires discoverable upgrade tests in `ci/test_migrations.py`. Use the last shipped schema, real migration code and populated fixtures to prove data preservation. Current backup tests exercise the bootstrap schemas only.
+The contract crates exercise their embedded artifacts. When a service crate joins the workspace, add a Cargo integration test target outside the contract crates. The full suite runs these tests. Adding SQL under `database/migrations/` requires discoverable upgrade tests in `ci/test_migrations.py`. Use the last shipped schema, real migration code and populated fixtures to prove data preservation. Run `python3 -m unittest discover -s ci -p test_migrations.py` for the [offline upgrade and rollback checks](../database/migrations/README.md).
 
 Nephos starts the dashboard job steps when a tracked web file appears beyond the version pin, package manifest and README. Commit the lockfile and provide `lint`, `typecheck`, `test`, `build` and `test:e2e` scripts. CI installs with frozen pnpm, requires the static export and runs the browser suite. The e2e script must provision its browser and start an isolated test server.
 

@@ -130,10 +130,21 @@ good("""INSERT INTO workload (id, project_id, name, hostname, millivcpu, ram_mib
 good("UPDATE workload SET name='prod' WHERE id=?", U(70))
 assert db.execute("SELECT hostname FROM workload WHERE id=?", (U(70),)).fetchone() == ("web-1",)
 refused("same DNS name in one VPC", "INSERT INTO nic VALUES (?,?,?,?,?)", U(82), U(81), U(53), "10.20.1.11", "52:54:00:00:00:02")
+# Two projects may reuse a hostname in isolated VPCs. Moving either the
+# NIC or its subnet into the shared VPC must preserve DNS uniqueness.
+good("INSERT INTO vpc VALUES (?,?,?,?,?,?,?,?)", U(51), U(11), "second", "10.20.0.0/16", 1002, 0, U(1), T)
+good("INSERT INTO subnet VALUES (?,?,?,?,?,?)", U(52), U(51), "isolated", "10.20.2.0/24", "10.20.2.1", T)
+good("INSERT INTO nic VALUES (?,?,?,?,?)", U(82), U(81), U(52), "10.20.2.11", "52:54:00:00:00:02")
+refused("duplicate hostname after NIC move",
+        "UPDATE nic SET subnet_id=?,private_ip='10.20.1.11' WHERE id=?", U(53), U(82))
+refused("duplicate hostname after subnet move", "UPDATE subnet SET vpc_id=? WHERE id=?", U(50), U(52))
+assert db.execute("SELECT subnet_id,private_ip FROM nic WHERE id=?", (U(82),)).fetchone() == (U(52), "10.20.2.11")
 good("UPDATE workload SET hostname='other' WHERE id=?", U(81))
-good("INSERT INTO nic VALUES (?,?,?,?,?)", U(82), U(81), U(53), "10.20.1.11", "52:54:00:00:00:02")
+good("UPDATE nic SET subnet_id=?,private_ip='10.20.1.11' WHERE id=?", U(53), U(82))
 refused("hostname already in VPC", "UPDATE workload SET hostname='web-1' WHERE id=?", U(81))
 good("DELETE FROM nic WHERE id=?", U(82))
+good("DELETE FROM subnet WHERE id=?", U(52))
+good("DELETE FROM vpc WHERE id=?", U(51))
 good("DELETE FROM workload WHERE id = ?", U(81))
 good("DELETE FROM vpc_share WHERE project_id = ?", U(11))
 

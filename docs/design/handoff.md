@@ -96,6 +96,8 @@ their persisted role, never by comparing display names.
 Copy the resolved workload name into hostname on creation. Use hostname
 for guest initialization and automatic DNS. A name-only PATCH checks the
 ETag and updates display metadata without changing IDs, hostname, DNS,
-attachments or power state. No Strata operation is needed. Before upgrading
-an existing database, backfill workload.hostname from the existing name
-and replace the DNS uniqueness triggers with the current schema definitions.
+attachments or power state. No Strata operation is needed. For existing snapshots, follow
+the [offline hostname migration](../../database/migrations/README.md).
+Before applying a NIC move or subnet reassignment, check for conflicts
+against hostnames throughout the destination VPC, including shared projects.
+A database conflict aborts the statement. Roll back the whole proposal.
