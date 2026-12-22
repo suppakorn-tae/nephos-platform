@@ -1,5 +1,8 @@
 name: MVP 1 Project
 on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/project.yml, tools/mvp1/index.json, tools/mvp1/dependencies.py]
   issues:
     types: [assigned, unassigned, closed, reopened, labeled, unlabeled]
   workflow_run:
@@ -40,3 +43,14 @@ jobs:
             exit 1
           fi
           python3 tools/mvp1/activity.py sync
+
+      - name: Prepare the plan reader
+        if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --only-binary=:all: -r ci/requirements.txt
+      - name: Restore missing planned blockers and audit both repositories
+        if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.MVP1_PROJECT_TOKEN }}
+        run: .venv/bin/python tools/mvp1/dependencies.py --fill-missing
