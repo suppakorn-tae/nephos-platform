@@ -114,6 +114,19 @@ class DependencyTest(unittest.TestCase):
                 live[path] = {99}
             d.run(True)
             self.assertEqual(writes.call_count, first_run + sum(map(len, native.values())))
+            first_run = writes.call_count
+            counts.clear()
+            for path in live:
+                live[path] = {99}
+            published = rows[f'repos/{d.OWNER}/nephos-platform/issues'][0]
+            with patch.dict(published, user=dict(login='unexpected')):
+                with self.assertRaises(SystemExit):
+                    d.run(False, fill_missing=True)
+            self.assertEqual(writes.call_count, first_run)
+            with patch.object(d.Writer, 'remove', side_effect=AssertionError('add only')):
+                d.run(False, fill_missing=True)
+                d.run(False, fill_missing=True)
+            self.assertEqual(writes.call_count, first_run + sum(map(len, native.values())))
         for key, deps in native.items():
             self.assertEqual(live[paths['I_'+str(ids[key])]], {ids[d] for d in deps} | {99}, key)
 

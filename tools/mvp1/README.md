@@ -35,7 +35,11 @@ For hosted updates, configure an Actions secret named `MVP1_PROJECT_TOKEN` in bo
 
 The MVP 1 Project workflow reads main on issue events and after the MVP 1 PR event workflow succeeds. The PR job has no token permissions and checks out no code. The project job uses only trusted main code and never consumes PR artifacts or caches. Nephos also reconciles both repositories hourly to catch missed events and manual PR links. Only planned issues are managed. The workflow skips fork PRs. Manual dispatch, `activity.py sync` and `github_board.py --refresh` all reconcile both fields without changing assignments.
 
+Each sync adds missing Project items for published tasks after checking the owner, task ID and marker. It reloads the Project before updating fields. Unrelated issues stay outside the plan. An incomplete issue inventory still stops sync. Publish missing issues from the generated plan first.
+
 ## Native GitHub dependencies
+
+The Nephos Project workflow runs `python3 tools/mvp1/dependencies.py --fill-missing` hourly, on manual dispatch and after changes to the main plan index, dependency script or workflow. It adds missing links from the projected graph, verifies both repositories and preserves existing links. Use the full migration below for initial setup, missing coordination issues or superseded direct links.
 
 Merge the coordination workflow and publish the task issues first. Stop any previous backfill with Ctrl+C. Run one copy from nephos-platform with issue write access to both repositories.
 
@@ -43,9 +47,9 @@ Merge the coordination workflow and publish the task issues first. Stop any prev
 python3 tools/mvp1/dependencies.py --apply
 ```
 
-Omit `--apply` for a read-only audit. Rerun the same command after an interruption. Each run reads live links in batches of 50 and writes only changes. After a transient timeout or throttle, it rechecks live links before retrying the current batch. The final audit checks all 4,925 planned native links and fails on missing links, superseded direct links or stale coordination states.
+Omit `--apply` for a read-only audit. Rerun the same command after an interruption. Each run reads live links in batches of 50 and writes only changes. After a transient timeout or throttle, it rechecks live links before retrying the current batch. The final audit checks all 5,067 planned native links and fails on missing links, superseded direct links or stale coordination states.
 
-GitHub limits a prerequisite to 100 dependents. Eight automated Nephos issues distribute the 746 affected tasks across groups of at most 96. Two groups track N01-06 for API contracts, three track N02-07 for dashboard screens and three track both N07-04 and Q01-04 for integration checks. The original 1,349 tasks, their briefs and the picker retain all original prerequisites.
+GitHub limits a prerequisite to 100 dependents. Eight automated Nephos issues distribute the 747 affected tasks across groups of at most 97. Two groups track N01-06 for API contracts, three track N02-07 for dashboard screens and three track both N07-04 and Q01-04 for integration checks. The original 1,391 tasks, their briefs and the picker retain all original prerequisites.
 
 The first run creates the `mvp1-coordination` label and any missing coordination issues. Keep their labels and hidden markers intact. The script verifies each replacement blocker before removing a direct link. For a full prerequisite, it frees only the slots needed to connect the groups first. It then verifies the group prerequisites, removes the remaining superseded links and fills gaps across both repositories. Unrelated manual links remain in place.
 
@@ -78,6 +82,6 @@ python3 -u tools/mvp1/dependencies.py --apply
 python3 -u tools/mvp1/activity.py sync
 ```
 
-The import reuses existing issue markers. The dependency run adds the new release blockers and verifies all 4,925 links. Use this checkout for the expanded plan so the migration recognizes both the original tasks and the additions.
+The import reuses existing issue markers. The dependency run adds the new release blockers and verifies all 5,067 links. Use this checkout for the expanded plan so the migration recognizes both the original tasks and the additions.
 
 To update published briefs after a deliberate scope change, use `python3 tools/mvp1/github_board.py --update-briefs TASK [TASK ...]`. It replaces the generated portion of each selected issue, preserves appended prerequisite links and notes, and removes `requires:live` when the updated brief uses local verification.

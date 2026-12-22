@@ -276,7 +276,7 @@ def audit(issues, native, via):
     return missing == extra == 0
 
 
-def run(apply):
+def run(apply, fill_missing=False):
     if read(gh, 'api', 'user')['login'] != OWNER:
         raise SystemExit('Check gh account')
     native, via = projection()
@@ -298,7 +298,14 @@ def run(apply):
     if missing:
         raise SystemExit('Missing coordination issues: ' + ', '.join(sorted(missing)) +
                          '. Run with --apply to provision them.')
+    if fill_missing:
+        for key, issue in issues.items():
+            if (issue['user']['login'] != OWNER or
+                    not (issue['body'] or '').startswith(f'<!-- nx-mvp1:{key} -->')):
+                raise SystemExit(f'Unexpected publisher or marker for {key}. No writes made.')
     issues.update(coordination)
+    if fill_missing:
+        change(issues, Writer(), {k: deps for k, deps in native.items() if deps})
     if apply:
         gates.sync(coordination, read(gates.sources), True)
         migrate(issues, Writer(), native, via)
@@ -312,11 +319,14 @@ def run(apply):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--apply', action='store_true', help='Create coordination issues and migrate native links')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--fill-missing', action='store_true',
+                      help='Add missing planned blockers without deleting links or changing issues')
+    mode.add_argument('--apply', action='store_true', help='Create coordination issues and migrate native links')
     parser.add_argument('--strict', action='store_true', help='Retained for compatibility. All audits are strict.')
     args = parser.parse_args()
     try:
-        run(args.apply)
+        run(args.apply, args.fill_missing)
     except subprocess.CalledProcessError as error:
         print(error.stderr or '')
         raise SystemExit('GitHub request failed. Rerun to resume from live relationships.')
