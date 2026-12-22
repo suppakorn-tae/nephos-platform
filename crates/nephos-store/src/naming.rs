@@ -12,6 +12,19 @@ pub enum Scope<'a> {
     SecurityGroup { vpc: &'a str },
 }
 
+impl Scope<'_> {
+    pub(crate) fn kind(self) -> ResourceKind {
+        match self {
+            Self::Orb { .. } => ResourceKind::Orb,
+            Self::Spark { .. } => ResourceKind::Spark,
+            Self::Cube { .. } => ResourceKind::Cube,
+            Self::Vpc { .. } => ResourceKind::Vpc,
+            Self::Subnet { .. } => ResourceKind::Subnet,
+            Self::SecurityGroup { .. } => ResourceKind::SecurityGroup,
+        }
+    }
+}
+
 /// Inputs from the authorized request, including the hash of method, path and body.
 #[derive(Clone, Copy)]
 pub struct CreateRequest<'a> {

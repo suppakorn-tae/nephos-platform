@@ -454,3 +454,33 @@ mod rpc {
         Ok(())
     }
 }
+
+#[tokio::test]
+async fn large_scope_reuses_first_gap_and_preserves_explicit_names()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (store, pool, file) = fixture().await?;
+    sqlx::query(
+        "WITH RECURSIVE seq(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM seq WHERE i<10000)
+        INSERT INTO security_group(id,vpc_id,name,created_at)
+        SELECT printf('%036d', i), ?, CASE WHEN i=0 THEN 'sg-20260731-1950'
+        WHEN i<5 THEN 'sg-20260731-1950-'||i ELSE 'unrelated-'||i END, 1 FROM seq WHERE i<>2",
+    )
+    .bind(PROJECT)
+    .execute(&pool)
+    .await?;
+    let response = store
+        .create_with(request("gap"), 7, capture, |wire| apply(&pool, "gap", wire))
+        .await
+        .unwrap();
+    assert!(response.body.ends_with(b" sg-20260731-1950-2"));
+    let mut explicit = request("duplicate");
+    explicit.name = Some("unrelated-9999");
+    assert!(matches!(
+        store.create_with(explicit, 7, capture, never).await,
+        Err(CreateError::NameConflict)
+    ));
+    store.pool.close().await;
+    pool.close().await;
+    std::fs::remove_file(file)?;
+    Ok(())
+}
