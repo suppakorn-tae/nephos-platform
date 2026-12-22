@@ -25,7 +25,7 @@ class BoardTest(unittest.TestCase):
 
     def test_graph(self):
         self.assertEqual(len(groups),159)
-        self.assertEqual(len(b.cards),1388)
+        self.assertEqual(len(b.cards),1391)
         self.assertEqual(list(picker.tasks),b.order)
         self.assertEqual(len(ancestors['R8-ship']),len(b.cards)-1)
         for k,c in b.cards.items():
@@ -37,7 +37,7 @@ class BoardTest(unittest.TestCase):
                 self.assertIn('## '+k+'\n',(picker.BRIEFS/picker.tasks[k]['file']).read_text())
 
     def test_coverage(self):
-        self.assertEqual(len(ops),192)
+        self.assertEqual(len(ops),193)
         self.assertEqual(len(screens),277)
         for n in ops:
             for suffix in ['-contract','-handler','-errors']:

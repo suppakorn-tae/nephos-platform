@@ -7,3 +7,4 @@ pub const OPENAPI: &str = include_str!("../../../api/nephos-api.yaml");
 pub const NEPHOS_SCHEMA: &str = include_str!("../../../database/schema.sql");
 
 pub mod cpu;
+pub mod naming;

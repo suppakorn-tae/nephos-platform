@@ -2022,7 +2022,7 @@ paths:
           $ref: '#/components/responses/ServerError'
     patch:
       operationId: updateOrb
-      summary: Edit labels or detach device
+      summary: Rename, edit labels or detach device
       tags:
       - Orbs
       x-mvp: 1
@@ -2834,6 +2834,58 @@ paths:
           $ref: '#/components/responses/TooMany'
         default:
           $ref: '#/components/responses/ServerError'
+    patch:
+      operationId: updateSpark
+      summary: Rename a Spark
+      tags:
+      - Sparks
+      x-mvp: 2
+      x-min-role: member
+      x-write: true
+      x-db:
+      - workload
+      x-ui:
+      - M2.10
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/SparkId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/SparkUpdate'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Spark'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
     delete:
       operationId: deleteSpark
       summary: Delete a Spark
@@ -3207,7 +3259,7 @@ paths:
           $ref: '#/components/responses/ServerError'
     patch:
       operationId: updateCube
-      summary: Edit a Cube's labels
+      summary: Rename a Cube or edit labels
       tags:
       - Cubes
       x-mvp: 2
@@ -4987,6 +5039,59 @@ paths:
         default:
           $ref: '#/components/responses/ServerError'
   /projects/{project}/vpcs/{vpc}/subnets/{subnet}:
+    patch:
+      operationId: updateSubnet
+      summary: Rename a Subnet
+      tags:
+      - VPCs
+      x-mvp: 1
+      x-min-role: member
+      x-write: true
+      x-db:
+      - subnet
+      x-ui:
+      - N3
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/VpcId'
+      - $ref: '#/components/parameters/SubnetId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/SubnetUpdate'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subnet'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
     delete:
       operationId: deleteSubnet
       summary: Delete an empty subnet
@@ -12858,8 +12963,13 @@ components:
           - cube
         name:
           type: string
-          description: Lowercase letters, digits and dashes; starts with a letter.
+          description: Editable even while running. Renaming preserves the UUIDv7, hostname, DNS and runtime.
           pattern: ^[a-z][a-z0-9-]{0,62}$
+        hostname:
+          type: string
+          description: Initial workload name, stable across display name changes.
+          pattern: ^[a-z][a-z0-9-]{0,62}$
+          readOnly: true
         labels:
           $ref: '#/components/schemas/Labels'
         state:
@@ -13016,7 +13126,7 @@ components:
       properties:
         name:
           type: string
-          description: Lowercase letters, digits and dashes; starts with a letter.
+          description: Omit to generate orb-YYYYMMDD-HHmm in UTC. On collision append -1, -2 and so on. Explicit names are never suffixed.
           pattern: ^[a-z][a-z0-9-]{0,62}$
         labels:
           $ref: '#/components/schemas/Labels'
@@ -13124,18 +13234,25 @@ components:
           type: string
           description: Extra cloud-init user-data (D-13, D-52).
       required:
-      - name
       - image_id
       - size
     CubeUpdate:
       type: object
       properties:
+        name:
+          type: string
+          description: Editable even while running. Renaming preserves the UUIDv7, hostname, DNS and runtime.
+          pattern: ^[a-z][a-z0-9-]{0,62}$
         labels:
           $ref: '#/components/schemas/Labels'
       additionalProperties: false
     OrbUpdate:
       type: object
       properties:
+        name:
+          type: string
+          description: Editable even while running. Renaming preserves the UUIDv7, hostname, DNS and runtime.
+          pattern: ^[a-z][a-z0-9-]{0,62}$
         labels:
           type:
           - object
@@ -13378,12 +13495,22 @@ components:
             items:
               $ref: '#/components/schemas/Ref'
       description: 'MVP 2. A Spark (microVM on Cloud Hypervisor): one root disk, no snapshots, backups or pseudo public IP (M2.10).'
+    SparkUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Editable even while running. Renaming preserves the UUIDv7, hostname, DNS and runtime.
+          pattern: ^[a-z][a-z0-9-]{0,62}$
+      required:
+      - name
+      additionalProperties: false
     SparkCreate:
       type: object
       properties:
         name:
           type: string
-          description: Lowercase letters, digits and dashes; starts with a letter.
+          description: Omit to generate spark-YYYYMMDD-HHmm in UTC. On collision append -1, -2 and so on. Explicit names are never suffixed.
           pattern: ^[a-z][a-z0-9-]{0,62}$
         labels:
           $ref: '#/components/schemas/Labels'
@@ -13421,7 +13548,6 @@ components:
         command:
           type: string
       required:
-      - name
       - image_id
       - size
     PortMapping:
@@ -13513,7 +13639,7 @@ components:
       properties:
         name:
           type: string
-          description: Lowercase letters, digits and dashes; starts with a letter.
+          description: Omit to generate cube-YYYYMMDD-HHmm in UTC. On collision append -1, -2 and so on. Explicit names are never suffixed.
           pattern: ^[a-z][a-z0-9-]{0,62}$
         labels:
           $ref: '#/components/schemas/Labels'
@@ -13572,7 +13698,6 @@ components:
           examples:
           - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
       required:
-      - name
       - oci_image
       - size
     Volume:
@@ -14056,7 +14181,9 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
           maxLength: 63
+          description: Omit to generate vpc-YYYYMMDD-HHmm in UTC. On collision append -1, -2 and so on. Explicit names are never suffixed.
         cidr:
           type: string
           description: IPv4 range in CIDR form.
@@ -14067,6 +14194,9 @@ components:
           properties:
             name:
               type: string
+              minLength: 1
+              maxLength: 63
+              description: Omit to generate subnet-YYYYMMDD-HHmm in UTC. On collision append -1, -2 and so on. Explicit names are never suffixed.
             cidr:
               type: string
               description: IPv4 range in CIDR form.
@@ -14079,13 +14209,13 @@ components:
           description: Outbound NAT to the internet.
           default: true
       required:
-      - name
       - cidr
     VpcUpdate:
       type: object
       properties:
         name:
           type: string
+          minLength: 1
           maxLength: 63
       description: JSON Merge Patch.
     RangeSuggestion:
@@ -14150,19 +14280,30 @@ components:
       - cidr
       - gateway_ip
       - created_at
+    SubnetUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 63
+      required:
+      - name
+      additionalProperties: false
     SubnetCreate:
       type: object
       properties:
         name:
           type: string
+          minLength: 1
           maxLength: 63
+          description: Omit to generate subnet-YYYYMMDD-HHmm in UTC. On collision append -1, -2 and so on. Explicit names are never suffixed.
         cidr:
           type: string
           description: IPv4 range in CIDR form.
           examples:
           - 10.20.0.0/16
       required:
-      - name
       - cidr
     Peering:
       type: object
@@ -14400,7 +14541,9 @@ components:
           - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
         name:
           type: string
+          minLength: 1
           maxLength: 63
+          description: Omit to generate sg-YYYYMMDD-HHmm in UTC. On collision append -1, -2 and so on. Explicit names are never suffixed.
         description:
           type: string
         from_preset_ids:
@@ -14413,12 +14556,12 @@ components:
           description: Rules are copied in and stay unlinked (D-67).
       required:
       - vpc_id
-      - name
     SecurityGroupUpdate:
       type: object
       properties:
         name:
           type: string
+          minLength: 1
           maxLength: 63
         description:
           type:

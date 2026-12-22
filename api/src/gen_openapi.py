@@ -267,8 +267,15 @@ SC['Interface'] = obj({'id': UUID, 'vpc': ref('Ref'), 'subnet': ref('Ref'), 'pri
 SC['AttachedVolume'] = obj({'id': UUID, 'name': s(), 'kind': enum(['root', 'data']), 'size_gib': i(), 'device_name': nullable(s(examples=['vda'])),
                             'delete_with_workload': b()}, ['id', 'name', 'kind', 'size_gib'])
 SC['RecipeChoice'] = obj({'recipe_id': UUID, 'version': s()}, ['recipe_id', 'version'])
+NETWORK_NAME = s(minLength=1, maxLength=63)
+DISPLAY_NAME = {**NAME, 'description': 'Editable even while running. Renaming preserves the UUIDv7, hostname, DNS and runtime.'}
+
+def initial_name(prefix, schema=NETWORK_NAME):
+    return {**schema, 'description': f'Omit to generate {prefix}-YYYYMMDD-HHmm in UTC. On collision append -1, -2 and so on. Explicit names are never suffixed.'}
+
 SC['Workload'] = obj({
-    'id': UUID, 'project_id': UUID, 'kind': enum(['orb', 'spark', 'cube']), 'name': NAME, 'labels': ref('Labels'),
+    'id': UUID, 'project_id': UUID, 'kind': enum(['orb', 'spark', 'cube']), 'name': DISPLAY_NAME,
+    'hostname': {**NAME, 'readOnly': True, 'description': 'Initial workload name, stable across display name changes.'}, 'labels': ref('Labels'),
     'state': ref('WorkloadState'), 'state_message': nullable(s()), 'desired_power': ref('Power'),
     'size': nullable(ref('Ref')), 'millivcpu': CPU, 'ram_mib': i(),
     'max_millivcpu': {**CPU, 'description': 'Live growth limit in millicores (D-50).'}, 'max_ram_mib': i('r + r_hot = k·r (D-50).'),
@@ -288,7 +295,7 @@ SC['Orb'] = {'allOf': [ref('Workload'), obj({
     'connect': obj({'ssh_command': nullable(s(examples=['ssh ubuntu@10.10.40.121'])), 'inside_vpc_ip': IPV4})})],
     'description': 'An Orb (VM on Cloud Hypervisor, D-08, D-24).'}
 SC['OrbCreate'] = obj({
-    'name': NAME, 'labels': ref('Labels'), 'image_id': UUID,
+    'name': initial_name('orb', NAME), 'labels': ref('Labels'), 'image_id': UUID,
     'size': ref('OrbSizeChoice'),
     'root_disk_gib': i('Root volume size; grows later, never shrinks (H-46).', minimum=1, default=20),
     'full_clone': b('D-69. Default false: linked clone (H-31).', default=False),
@@ -305,12 +312,12 @@ SC['OrbCreate'] = obj({
     'recipes': arr(ref('RecipeChoice'), 'D-29, D-91.'),
     'data_volumes': arr(obj({'name': s(), 'size_gib': i(minimum=1), 'delete_with_workload': b(default=True)}, ['name', 'size_gib'])),
     'user_data': s('Extra cloud-init user-data (D-13, D-52).'),
-}, ['name', 'image_id', 'size'])
-SC['CubeUpdate'] = obj({'labels': ref('Labels')}, extra={'additionalProperties': False})
+}, ['image_id', 'size'])
+SC['CubeUpdate'] = obj({'name': DISPLAY_NAME, 'labels': ref('Labels')}, extra={'additionalProperties': False})
 label_patch = {**SC['Labels'], 'additionalProperties': nullable(SC['Labels']['additionalProperties']),
                'description': 'Null removes a key. Enforce the 64-label limit on the merged result.'}
 label_patch.pop('maxProperties')
-SC['OrbUpdate'] = obj({'labels': nullable(label_patch), 'device': {'type': 'null', 'description': 'Explicit detach. Omission preserves the reservation.'}},
+SC['OrbUpdate'] = obj({'name': DISPLAY_NAME, 'labels': nullable(label_patch), 'device': {'type': 'null', 'description': 'Explicit detach. Omission preserves the reservation.'}},
                       desc='JSON Merge Patch. A stopped Orb retains its device until explicit detach or deletion (D-116).',
                       extra={'additionalProperties': False})
 SC['CreateResult'] = obj({'operation': ref('Operation'), 'resource': obj({}, extra={'additionalProperties': True}),
@@ -345,9 +352,10 @@ SC['Spark'] = {'allOf': [ref('Workload'), obj({
     'image': ref('Ref'), 'command': nullable(s('Optional command run at boot (M2.9).')),
     'booted_in_ms': nullable(i('Boot time shown in the list (M2.8).')), 'started_at': nullable(TS), 'ssh_keys': arr(ref('Ref'))})],
     'description': 'MVP 2. A Spark (microVM on Cloud Hypervisor): one root disk, no snapshots, backups or pseudo public IP (M2.10).'}
-SC['SparkCreate'] = obj({'name': NAME, 'labels': ref('Labels'), 'image_id': UUID, 'size': ref('SizeChoice'),
+SC['SparkUpdate'] = obj({'name': DISPLAY_NAME}, ['name'], extra={'additionalProperties': False})
+SC['SparkCreate'] = obj({'name': initial_name('spark', NAME), 'labels': ref('Labels'), 'image_id': UUID, 'size': ref('SizeChoice'),
                          'subnet_id': UUID, 'security_group_ids': arr(UUID), 'ssh_key_ids': arr(UUID), 'node_id': UUID,
-                         'command': s()}, ['name', 'image_id', 'size'])
+                         'command': s()}, ['image_id', 'size'])
 SC['PortMapping'] = obj({'container_port': i(minimum=1, maximum=65535), 'protocol': enum(['tcp', 'udp']),
                          'publish': b('Also on the pseudo public IP.', default=False)}, ['container_port', 'protocol'])
 SC['EnvVar'] = obj({'name': s(pattern='^[A-Za-z_][A-Za-z0-9_]*$'), 'value': s()}, ['name', 'value'])
@@ -358,10 +366,10 @@ SC['Cube'] = {'allOf': [ref('Workload'), obj({
     'env': arr(ref('EnvVar')), 'mounts': arr(ref('VolumeMount')),
     'restart_policy': enum(['always', 'on-failure', 'never'])})],
     'description': 'MVP 2. A Cube (container on Podman, D-09).'}
-SC['CubeCreate'] = obj({'name': NAME, 'labels': ref('Labels'), 'oci_image': s(), 'command': arr(s()), 'size': ref('SizeChoice'),
+SC['CubeCreate'] = obj({'name': initial_name('cube', NAME), 'labels': ref('Labels'), 'oci_image': s(), 'command': arr(s()), 'size': ref('SizeChoice'),
                         'subnet_id': UUID, 'security_group_ids': arr(UUID), 'public_ip': obj({'enabled': b(default=False), 'pool_id': UUID}),
                         'ports': arr(ref('PortMapping')), 'env': arr(ref('EnvVar')), 'mounts': arr(ref('VolumeMount')),
-                        'restart_policy': enum(['always', 'on-failure', 'never']), 'node_id': UUID}, ['name', 'oci_image', 'size'])
+                        'restart_policy': enum(['always', 'on-failure', 'never']), 'node_id': UUID}, ['oci_image', 'size'])
 
 # ---------------------------------------------------------------- storage
 SC['Volume'] = obj({'id': UUID, 'project_id': UUID, 'name': s(), 'kind': enum(['root', 'data']),
@@ -406,16 +414,17 @@ SC['Vpc'] = obj({'id': UUID, 'project_id': UUID, 'name': s(), 'cidr': CIDR, 'vni
                  'owner_project': ref('Ref'), 'shared_with': arr(ref('Ref')), 'peered_with': arr(ref('Ref'), 'MVP 2 only.'),
                  'subnet_count': i(), 'created_by': nullable(ref('Ref')), 'created_at': TS, 'etag': ETAG},
                 ['id', 'project_id', 'name', 'cidr', 'state', 'owner_project', 'created_at'])
-SC['VpcCreate'] = obj({'name': s(maxLength=63), 'cidr': CIDR, 'first_subnet': obj({'name': s(), 'cidr': CIDR}, ['cidr']),
-                       'nat': b('Outbound NAT to the internet.', default=True)}, ['name', 'cidr'])
-SC['VpcUpdate'] = obj({'name': s(maxLength=63)}, desc='JSON Merge Patch.')
+SC['VpcCreate'] = obj({'name': initial_name('vpc'), 'cidr': CIDR, 'first_subnet': obj({'name': initial_name('subnet'), 'cidr': CIDR}, ['cidr']),
+                       'nat': b('Outbound NAT to the internet.', default=True)}, ['cidr'])
+SC['VpcUpdate'] = obj({'name': NETWORK_NAME}, desc='JSON Merge Patch.')
 SC['RangeSuggestion'] = obj({'cidr': CIDR, 'first_subnet_cidr': CIDR,
                              'reason': s(examples=['Free: no reserved range or visible VPC uses it.'])}, ['cidr'],
                             'H-15: r with r ∩ s = ∅ for every reserved range and visible VPC s.')
 SC['Subnet'] = obj({'id': UUID, 'vpc_id': UUID, 'name': s(), 'cidr': CIDR, 'gateway_ip': IPV4,
                     'free_addresses': i(), 'total_addresses': i(), 'created_at': TS, 'etag': ETAG},
                    ['id', 'vpc_id', 'name', 'cidr', 'gateway_ip', 'created_at'])
-SC['SubnetCreate'] = obj({'name': s(maxLength=63), 'cidr': CIDR}, ['name', 'cidr'])
+SC['SubnetUpdate'] = obj({'name': NETWORK_NAME}, ['name'], extra={'additionalProperties': False})
+SC['SubnetCreate'] = obj({'name': initial_name('subnet'), 'cidr': CIDR}, ['cidr'])
 SC['Peering'] = obj({'id': UUID, 'vpc': ref('Ref'), 'peer_vpc': ref('Ref'), 'peer_project': ref('Ref'),
                      'state': enum(['active']), 'created_by': nullable(ref('Ref')), 'created_at': TS},
                     ['id', 'vpc', 'peer_vpc', 'state', 'created_at'], 'H-14: only non-overlapping ranges; routes both ways.')
@@ -436,9 +445,9 @@ SC['SecurityRuleCreate'] = obj({'direction': enum(['ingress', 'egress']), 'proto
 SC['SecurityGroup'] = obj({'id': UUID, 'vpc': ref('Ref'), 'name': s(), 'description': nullable(s()), 'is_default': b(),
                            'rules': arr(ref('SecurityRule')), 'used_by': arr(ref('Ref')), 'created_at': TS, 'etag': ETAG},
                           ['id', 'vpc', 'name', 'is_default', 'rules', 'created_at'])
-SC['SecurityGroupCreate'] = obj({'vpc_id': UUID, 'name': s(maxLength=63), 'description': s(),
-                                 'from_preset_ids': arr(UUID, 'Rules are copied in and stay unlinked (D-67).')}, ['vpc_id', 'name'])
-SC['SecurityGroupUpdate'] = obj({'name': s(maxLength=63), 'description': nullable(s())}, desc='JSON Merge Patch.')
+SC['SecurityGroupCreate'] = obj({'vpc_id': UUID, 'name': initial_name('sg'), 'description': s(),
+                                 'from_preset_ids': arr(UUID, 'Rules are copied in and stay unlinked (D-67).')}, ['vpc_id'])
+SC['SecurityGroupUpdate'] = obj({'name': NETWORK_NAME, 'description': nullable(s())}, desc='JSON Merge Patch.')
 SC['RulePreset'] = obj({'id': UUID, 'name': s(examples=['web']), 'description': nullable(s()),
                         'rules': arr(obj({'direction': s(), 'protocol': s(), 'port_from': nullable(i()), 'port_to': nullable(i()), 'remote_cidr': CIDR}))},
                        ['id', 'name', 'rules'])
@@ -988,7 +997,7 @@ op('post', '/projects/{project}/orbs', 'createOrb', 'Create an Orb', ['Orbs'], r
    ui=['C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11'], strata=['OrderService.Apply'],
    desc='Checks the quota first (H-35), then places (H-29, D-49, D-109), saves the spec through Raft (D-61) and orders Strata. Refuses rather than queues: 422 QUOTA_EXCEEDED or NO_CAPACITY with every violation listed (C9). With ssh.generate return the private key only on first success (C10). Persist only the sanitized result. Replay the original operation and resource without generated_private_key. Never generate a replacement on retry.')
 op('get', '/projects/{project}/orbs/{orb}', 'getOrb', 'Get an Orb', ['Orbs'], ok=ref('Orb'), etag_read=True, db=['workload', 'workload_status'], ui=['C12', 'C30', 'C31'])
-op('patch', '/projects/{project}/orbs/{orb}', 'updateOrb', 'Edit labels or detach device', ['Orbs'], role='member', body=json_body(ref('OrbUpdate'), merge=True), ok=ref('Orb'), etag_write=True, db=['workload', 'device', 'workload_status'], ui=['C12'], desc='Detach with device: null only for a confirmed stopped Orb with no competing operation. Otherwise 409 RESOURCE_IN_USE. Check If-Match and atomically clear the attachment, retain project assignment and advance generation.')
+op('patch', '/projects/{project}/orbs/{orb}', 'updateOrb', 'Rename, edit labels or detach device', ['Orbs'], role='member', body=json_body(ref('OrbUpdate'), merge=True), ok=ref('Orb'), etag_write=True, db=['workload', 'device', 'workload_status'], ui=['C12'], desc='Detach with device: null only for a confirmed stopped Orb with no competing operation. Otherwise 409 RESOURCE_IN_USE. Check If-Match and atomically clear the attachment, retain project assignment and advance generation.')
 op('delete', '/projects/{project}/orbs/{orb}', 'deleteOrb', 'Delete an Orb', ['Orbs'], role='member', lro=True, etag_write=True,
    body={'required': False, 'content': {'application/json': {'schema': ref('DeleteOrbRequest')}}}, db=['workload', 'volume', 'public_ip'], ui=['C29'], strata=['OrderService.Apply'],
    desc='Final, also for a node that is cut off: it runs when the node reconnects (H-11). Volumes go unless kept (D-28, D-74).')
@@ -1030,6 +1039,8 @@ op('get', '/projects/{project}/sparks', 'listSparks', 'List Sparks', ['Sparks'],
 op('post', '/projects/{project}/sparks', 'createSpark', 'Create a Spark', ['Sparks'], mvp=2, role='member', body=json_body(ref('SparkCreate')), lro=True, ok=ref('CreateResult'), validate=True,
    db=['workload', 'nic', 'volume', 'job'], ui=['M2.9'], strata=['OrderService.Apply'])
 op('get', '/projects/{project}/sparks/{spark}', 'getSpark', 'Get a Spark', ['Sparks'], mvp=2, ok=ref('Spark'), etag_read=True, db=['workload'], ui=['M2.10'])
+op('patch', '/projects/{project}/sparks/{spark}', 'updateSpark', 'Rename a Spark', ['Sparks'], mvp=2, role='member',
+   body=json_body(ref('SparkUpdate'), merge=True), ok=ref('Spark'), etag_write=True, db=['workload'], ui=['M2.10'])
 op('delete', '/projects/{project}/sparks/{spark}', 'deleteSpark', 'Delete a Spark', ['Sparks'], mvp=2, role='member', lro=True, etag_write=True, db=['workload'], ui=['M2.10'], strata=['OrderService.Apply'])
 for verb in ['start', 'stop']:
     op('post', f'/projects/{{project}}/sparks/{{spark}}/{verb}', f'{verb}Spark', f'{verb.capitalize()} a Spark', ['Sparks'], mvp=2, role='member', lro=True, etag_write=True,
@@ -1048,7 +1059,7 @@ op('get', '/projects/{project}/cubes', 'listCubes', 'List Cubes', ['Cubes'], mvp
 op('post', '/projects/{project}/cubes', 'createCube', 'Create a Cube', ['Cubes'], mvp=2, role='member', body=json_body(ref('CubeCreate')), lro=True, ok=ref('CreateResult'), validate=True,
    db=['workload', 'cube_spec', 'nic', 'public_ip', 'job'], ui=['M2.12'], strata=['OrderService.Apply'])
 op('get', '/projects/{project}/cubes/{cube}', 'getCube', 'Get a Cube', ['Cubes'], mvp=2, ok=ref('Cube'), etag_read=True, db=['workload', 'cube_spec'], ui=['M2.13'])
-op('patch', '/projects/{project}/cubes/{cube}', 'updateCube', 'Edit a Cube\'s labels', ['Cubes'], mvp=2, role='member', body=json_body(ref('CubeUpdate'), merge=True), ok=ref('Cube'), etag_write=True, db=['workload'], ui=['M2.13'])
+op('patch', '/projects/{project}/cubes/{cube}', 'updateCube', 'Rename a Cube or edit labels', ['Cubes'], mvp=2, role='member', body=json_body(ref('CubeUpdate'), merge=True), ok=ref('Cube'), etag_write=True, db=['workload'], ui=['M2.13'])
 op('delete', '/projects/{project}/cubes/{cube}', 'deleteCube', 'Delete a Cube', ['Cubes'], mvp=2, role='member', lro=True, etag_write=True, db=['workload'], ui=['M2.13'], strata=['OrderService.Apply'])
 for verb in ['start', 'stop', 'restart']:
     op('post', f'/projects/{{project}}/cubes/{{cube}}/{verb}', f'{verb}Cube', f'{verb.capitalize()} a Cube', ['Cubes'], mvp=2, role='member', lro=True, etag_write=True,
@@ -1117,6 +1128,8 @@ op('patch', '/projects/{project}/vpcs/{vpc}', 'updateVpc', 'Rename a VPC', ['VPC
 op('delete', '/projects/{project}/vpcs/{vpc}', 'deleteVpc', 'Delete an empty VPC', ['VPCs'], role='member', etag_write=True, db=['vpc'], ui=['N1'], desc='409 RESOURCE_IN_USE while any workload uses it. Owner project only.')
 op('get', '/projects/{project}/vpcs/{vpc}/subnets', 'listSubnets', 'List subnets', ['VPCs'], list_of='Subnet', db=['subnet', 'nic'], ui=['N3', 'C6'])
 op('post', '/projects/{project}/vpcs/{vpc}/subnets', 'createSubnet', 'Add a subnet', ['VPCs'], role='member', body=json_body(ref('SubnetCreate')), ok=ref('Subnet'), ok_code='201', create=True, db=['subnet'], ui=['N3'])
+op('patch', '/projects/{project}/vpcs/{vpc}/subnets/{subnet}', 'updateSubnet', 'Rename a Subnet', ['VPCs'], role='member',
+   body=json_body(ref('SubnetUpdate'), merge=True), ok=ref('Subnet'), etag_write=True, db=['subnet'], ui=['N3'])
 op('delete', '/projects/{project}/vpcs/{vpc}/subnets/{subnet}', 'deleteSubnet', 'Delete an empty subnet', ['VPCs'], role='member', etag_write=True, db=['subnet'], ui=['N3'])
 op('get', '/projects/{project}/vpcs/{vpc}/peerings', 'listPeerings', 'List peerings', ['VPCs'], list_of='Peering', db=['vpc_peering'], mvp=2)
 op('get', '/projects/{project}/vpcs/{vpc}/peering-candidates', 'listPeeringCandidates', 'VPCs this one can peer with', ['VPCs'], list_of='PeeringCandidate', db=['vpc', 'project_member'], mvp=2)

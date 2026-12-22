@@ -355,6 +355,7 @@ CREATE TABLE workload (
     project_id           TEXT    NOT NULL REFERENCES project (id) ON DELETE RESTRICT,
     kind                 TEXT    NOT NULL DEFAULT 'orb' CHECK (kind IN ('orb', 'spark', 'cube')),
     name                 TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 63 AND name GLOB '[a-z]*' AND name NOT GLOB '*[^a-z0-9-]*'),
+    hostname             TEXT    NOT NULL CHECK (length(hostname) BETWEEN 1 AND 63 AND hostname GLOB '[a-z]*' AND hostname NOT GLOB '*[^a-z0-9-]*'),
     size_id              TEXT    REFERENCES size (id) ON DELETE SET NULL,     -- NULL = custom size
     millivcpu            INTEGER NOT NULL CHECK (millivcpu BETWEEN 1 AND 4294967295),
     ram_mib              INTEGER NOT NULL CHECK (ram_mib > 0),
@@ -1176,20 +1177,20 @@ WHEN NOT EXISTS (
            OR EXISTS (SELECT 1 FROM vpc_share vs WHERE vs.vpc_id = v.id AND vs.project_id = w.project_id)))
 BEGIN SELECT RAISE(ABORT, 'subnet is not in a VPC owned by or shared with the workload''s project'); END;
 
--- A workload's name is its DNS name in the VPC (H-43), so it must be unique
+-- Hostnames start as the display name and stay stable on rename. DNS must be unique
 -- there, also across projects sharing the VPC.
 CREATE TRIGGER nic_name_unique_in_vpc BEFORE INSERT ON nic
 WHEN EXISTS (
     SELECT 1 FROM nic o JOIN subnet os ON os.id = o.subnet_id JOIN workload ow ON ow.id = o.workload_id
     JOIN subnet ns ON ns.id = NEW.subnet_id JOIN workload nw ON nw.id = NEW.workload_id
-    WHERE os.vpc_id = ns.vpc_id AND ow.name = nw.name AND o.id <> NEW.id)
-BEGIN SELECT RAISE(ABORT, 'another workload in this VPC already has that name'); END;
-CREATE TRIGGER workload_rename_unique_in_vpc BEFORE UPDATE OF name ON workload
+    WHERE os.vpc_id = ns.vpc_id AND ow.hostname = nw.hostname AND o.id <> NEW.id)
+BEGIN SELECT RAISE(ABORT, 'another workload in this VPC already has that hostname'); END;
+CREATE TRIGGER workload_hostname_unique_in_vpc BEFORE UPDATE OF hostname ON workload
 WHEN EXISTS (
     SELECT 1 FROM nic n JOIN subnet s ON s.id = n.subnet_id
     JOIN subnet s2 ON s2.vpc_id = s.vpc_id JOIN nic n2 ON n2.subnet_id = s2.id JOIN workload w2 ON w2.id = n2.workload_id
-    WHERE n.workload_id = NEW.id AND w2.id <> NEW.id AND w2.name = NEW.name)
-BEGIN SELECT RAISE(ABORT, 'another workload in this VPC already has that name'); END;
+    WHERE n.workload_id = NEW.id AND w2.id <> NEW.id AND w2.hostname = NEW.hostname)
+BEGIN SELECT RAISE(ABORT, 'another workload in this VPC already has that hostname'); END;
 
 -- Security groups on a NIC come from the NIC's own VPC.
 CREATE TRIGGER nic_sg_same_vpc BEFORE INSERT ON nic_security_group
