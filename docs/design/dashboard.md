@@ -20,6 +20,35 @@ Use one DOM order across widths. Keep touch targets at least 44px tall and prese
 
 Use the [shared CSS tokens](../../web/app/dashboard.css). Apply motion only inside the no-preference media query. Hover and press feedback takes 120ms. A newly loaded list or panel may fade in over 180ms with up to 4px of travel. Avoid per-row delays, animating live counters and layout shifts. Never delay focus, announcements or completion until an animation ends. With reduced motion, change state immediately and retain textual loading, error and success feedback.
 
+## Shared controls and feedback
+
+Build these once in N02, before screen work. Use [F3 Controls](screens/foundations/F3-controls.png), [F7 Feedback](screens/foundations/F7-feedback.png), [T14 Toasts](screens/shared/T14-toasts.png) and [Flow 10](flows/README.md#flow-10) as references. Use shadcn/ui primitives and the shared dashboard tokens. Keep request lifetime, permission checks and field rules in the feature. Components receive state and callbacks. They never submit a request on mount.
+
+| Shared component | Behavior to implement and test |
+| --- | --- |
+| `ui/Button` | For an action awaiting a response, keep the button width stable, show a busy ring and a verb such as “Saving…”, and expose `aria-busy`. Guard the submit handler as well as the control so rapid clicks and Enter send one request. Restore the action after failure. Ordinary navigation needs no busy indicator. |
+| `forms/FormField` and `ValidationMessage` | Associate the label, hint and inline error with the input. Use `aria-invalid` and `aria-describedby`. Validate touched fields on blur, recheck on correction and validate all fields on submit. Keep the draft and focus the first invalid control after a failed submit. |
+| `feedback/Toast` | Mount one provider in the shared shell. Stack action results at the bottom right without covering mobile controls. Announce each once without stealing focus. Dismiss success after six seconds. Pause the timer on hover or focus. Errors stay until dismissed and include a safe reason, recovery action and request ID when available. Provide a keyboard-accessible close control. |
+| `ui/ConfirmDialog` | Name the action and target. Reserve danger styling for final confirmation. Keep focus inside while open and restore it on close. Cancel and Escape before submission leave data unchanged. Reuse the pending button for confirmation. |
+| `feedback/Alert` | Keep page-wide conditions and form-level problems visible near the affected content. Provide recovery instructions. |
+| `feedback/Skeleton` | Reserve the final layout during loading. Hide decorative shapes from assistive technology and announce loading once for the region. |
+| `feedback/EmptyState` | Distinguish an empty collection from a filter with no matches. Offer the permitted first action or clear filters respectively. |
+| `feedback/ErrorState` | Explain failed reads, include a request ID when available and expose a safe retry. Never repeat a mutation automatically. |
+| `ui/StatusBadge` | Pair a status word with an icon or dot. Preserve meaning without color or motion. |
+
+### Choosing the feedback
+
+- For correctable input, map every OpenAPI `violations[].field` JSON Pointer to the matching field, including nested and repeated inputs. Show all messages together. Put unmapped or fieldless problems in a form alert. Clear obsolete errors on correction and ignore late validation results. Keep credentials and raw payloads out of feedback.
+- Give each outcome one announcement. An inline validation error needs no duplicate toast. Use a toast for the result of an action, a persistent notice for an ongoing condition and the page error state for a failed read.
+- For an asynchronous operation, distinguish “started” from “finished”. Once the request is accepted, show operation progress, keep duplicate actions unavailable as appropriate and announce the terminal result once per operation. A timeout leaves the outcome unknown. Check status before offering another submission.
+- Clear scoped feedback when the account or project changes. Ignore late results from the previous scope. Never carry a previous user's toast or form errors into a new session.
+
+### Foundation and screen tests
+
+N02-04 owns the shared controls and field errors. N02-05 applies theme and motion tokens. N02-06 mounts the provider once and integrates the shared states into the shell. N02-07 proves the components work together before screen tasks begin. T01-01 checks accessibility. The T7–T10, T14 and T15 tasks compose these components in context.
+
+Exercise duplicate click and Enter, failed submission and recovery, simultaneous field errors, unmapped violations, keyboard focus, timed and persistent toasts, stale results and scope changes. Use controlled time for expiration tests. Run the exported shell in both themes at phone and desktop widths with reduced motion. Each screen tests the relevant states with typed fixtures. Live integration tasks verify the same outcomes through the real API.
+
 ## Data access
 
 1. The route renders the current state. A feature hook owns the request lifetime, pagination, refresh and cancellation. On identity or project change, discard the previous result and page tokens, abort requests and close streams. Ignore late completions.
