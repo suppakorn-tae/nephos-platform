@@ -39,7 +39,7 @@ Each sync adds missing Project items for published tasks after checking the owne
 
 ## Native GitHub dependencies
 
-The Nephos Project workflow runs `python3 tools/mvp1/dependencies.py --fill-missing` hourly, on manual dispatch and after changes to the main plan index, dependency script or workflow. It adds missing links from the projected graph, verifies both repositories and preserves existing links. Use the full migration below for initial setup, missing coordination issues or superseded direct links.
+The Nephos Project workflow runs `python3 tools/mvp1/dependencies.py --sync` hourly, on manual dispatch and after changes to the main plan index, dependency script or workflow. It restores missing links, verifies the replacement blocker and removes obsolete coordination links only within the same prerequisite group. Manual dependencies outside that group are preserved. Use `--fill-missing` for additive repairs only. Use the full migration below for initial setup, missing coordination issues or superseded direct links.
 
 Merge the coordination workflow and publish the task issues first. Stop any previous backfill with Ctrl+C. Run one copy from nephos-platform with issue write access to both repositories.
 

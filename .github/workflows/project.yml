@@ -49,8 +49,8 @@ jobs:
         run: |
           python3 -m venv .venv
           .venv/bin/pip install --only-binary=:all: -r ci/requirements.txt
-      - name: Restore missing planned blockers and audit both repositories
+      - name: Reconcile planned blockers and audit both repositories
         if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.MVP1_PROJECT_TOKEN }}
-        run: .venv/bin/python tools/mvp1/dependencies.py --fill-missing
+        run: .venv/bin/python tools/mvp1/dependencies.py --sync
