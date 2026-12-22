@@ -1,5 +1,7 @@
 # MVP 1 implementation rules
 
+[Resource naming flows and acceptance checks](naming/README.md) · [Interactive preview](naming/index.html)
+
 See [architecture](architecture.pdf) and [CI](../CI.md). The application contracts are authoritative. The Nephos CLI is deferred.
 
 ## Strata workload mapping

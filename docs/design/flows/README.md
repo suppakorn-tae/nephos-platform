@@ -86,6 +86,8 @@ A12 Edit user · project limit for one user | sets the limit | G5 Over limit · 
 
 ## Flow 4
 
+[Resource names and rename outcomes](#resource-names)
+
 [4 · Create an Orb](04-create-an-orb.png)
 
 From | Label | To
@@ -110,6 +112,8 @@ A19 IP pools · which nodes serve each pool | pools | C6 Network and access · I
 A10 A17 Placement and recipes · overcommit, headroom, recipes | rules, recipes | C7 C8 Advanced · node, device, recipes; a GPU ticks CUDA
 
 ## Flow 5
+
+[Resource names and rename outcomes](#resource-names)
 
 [5 · Manage an Orb](05-manage-an-orb.png)
 
@@ -150,6 +154,8 @@ Node back? | yes | Real status again · it kept running if the node did
 Node back? | no | No failover · restore a backup, or wait (H-5)
 
 ## Flow 6
+
+[Resource names and rename outcomes](#resource-names)
 
 [6 · Network and access](06-network-and-access.png)
 
@@ -341,3 +347,27 @@ A35 · Delete image · Check current disk references | — | No linked disks?
 No linked disks? | Yes | A33 · Confirm deletion · Type the image name
 A33 · Confirm deletion · Type the image name | — | Original removed · Catalog version stays listed
 No linked disks? | No | A32 · Still in use · Keep the file and review linked Orbs
+
+## Resource names
+
+[Screen map and acceptance checks](../naming/README.md) · [Try the flow](../naming/index.html)
+
+```mermaid
+flowchart TD
+  A[Create form] --> B{Edit suggestion?}
+  B -->|Keep or clear| C[Omit name]
+  B -->|Replace| D[Validate explicit name]
+  C --> E[Allocate first free UTC name]
+  E --> F[Show returned name and ID]
+  D -->|Available| F
+  D -->|Invalid or taken| A
+  F -->|Member chooses Rename| G[Select current name]
+  G -->|Save changed name| H[PATCH with If-Match]
+  H -->|Conflict| G
+  H -->|Stale| I[Show latest name with draft]
+  I -->|Review and save| H
+  H -->|Success| J[Update references and announce]
+  G -->|Cancel or Escape| K[Return focus without changes]
+```
+
+The same rename flow starts from existing resource details or row actions. A viewer can inspect the name and stable identity. Keep workload hostnames and automatic DNS entries unchanged.

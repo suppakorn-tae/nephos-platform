@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resource names · Nephos design preview</title>
+<style>
+:root{color-scheme:light dark;--paper:#fff;--bg:#f4f5f7;--line:#d7dce5;--ink:#141820;--sub:#526178;--blue:#254fd0;--tint:#edf2ff;--bad:#b42318;--ok:#146b48}
+@media(prefers-color-scheme:dark){:root{--paper:#192232;--bg:#101620;--line:#3b495e;--ink:#f1f5fb;--sub:#bbc8db;--blue:#9bb8ff;--tint:#243656;--bad:#ffaca5;--ok:#82e1bb}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header,footer,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#101827;color:white;padding:14px 5vw;font-size:14px}
+header strong{font-size:19px;letter-spacing:-.5px;border-right:1px solid #445069;padding-right:18px}
+header small{margin-left:auto;color:#cedaff}
+main{max-width:1060px;padding:36px 20px;margin:auto}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:28px;letter-spacing:-.7px}h2{font-size:21px}h3{font-size:16px}
+p,dt,small{color:var(--sub)}nav{margin:22px 0;gap:6px}
+button,input,select{font:inherit;min-height:44px;background:var(--paper);border:1px solid var(--line);border-radius:6px;color:inherit;padding:8px 14px;max-width:100%}
+button{cursor:pointer;font-weight:600;font-size:14px}button:hover,button[aria-pressed=true]{color:var(--blue);background:var(--tint);border-color:var(--blue)}
+button.primary{background:#2855d9;color:white;border-color:transparent}
+button.primary:hover{background:#1741b8}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+article,aside{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:24px;min-width:0}
+.row{justify-content:space-between}aside{margin-top:20px}aside p{margin:4px 0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,32%);gap:20px;align-items:start}
+.grid aside{margin:0}
+dl{margin:0;display:grid;gap:16px}dt{font-size:13px}dd{margin:2px 0 0;font-weight:550}
+dd,h2,code,p,output{overflow-wrap:anywhere}code{font:14px/1.6 "IBM Plex Mono",monospace}
+hr{border:none;border-top:1px solid var(--line);margin:20px 0}
+dialog{background:var(--paper);color:var(--ink);height:100dvh;max-height:100%;width:min(520px,100%);overflow-wrap:anywhere;max-width:100%;margin:0 0 0 auto;border:none;padding:0}
+dialog::backdrop{background:#0f162369}
+form{min-height:100%;display:flex;flex-direction:column;padding:24px;gap:16px}
+label{font-weight:600;display:block}input{width:100%;margin:6px 0 10px}
+footer{margin-top:auto;border-top:1px solid var(--line);padding-top:18px;justify-content:flex-end}
+[role=alert]{color:var(--bad);margin:0}input[aria-invalid=true]{border-color:var(--bad)}
+output{display:block;color:var(--ok);margin:18px 0;font-weight:600}
+@media(max-width:700px){.grid{grid-template-columns:100%}main,article,aside,form{padding:16px}header small{margin-left:0}nav button{flex:1 0 40%}}
+</style>
+<header><strong>nephos</strong> ml / Model training <small>Design preview · Local examples only</small></header>
+<main>
+<h1>Resource names</h1>
+<p>Try creating a resource and renaming it. Refresh to reset the examples.</p>
+<nav aria-label="Resource type"></nav>
+<div class="grid">
+<article>
+<div class="row"><h2 id="title"></h2><button id="create" class="primary"></button></div>
+<hr>
+<dl><dt>Display name</dt><dd id="current"></dd><dt id="fixed"></dt><dd id="value"></dd>
+<dt>Resource ID · UUIDv7</dt><dd><code id="uuid"></code></dd></dl>
+<hr><div class="row"><small id="state"></small><button id="rename">Rename</button></div>
+</article>
+<aside><h3>Preview settings</h3><p>Choose the next response to test the form.</p>
+<label for="scenario">Response</label>
+<select id="scenario"><option value="ok">Success</option><option value="collision">Name already taken</option><option value="stale">Changed by a teammate</option><option value="viewer">Viewer access</option></select>
+<hr><p id="context"></p></aside>
+</div>
+<output id="notice" aria-live="polite"></output>
+<dialog aria-labelledby="heading" aria-describedby="help">
+<form novalidate>
+<div class="row"><h2 id="heading"></h2><button type="button" id="close" aria-label="Close">×</button></div>
+<p id="previous"></p>
+<div><label id="label" for="field">Name</label><input id="field" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="help error" autofocus>
+<p id="help"></p><p role="alert" id="error"></p></div>
+<p id="effect"></p>
+<footer><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save name</button></footer>
+</form></dialog>
+</main>
+<script>
+const $=id=>document.getElementById(id), modal=document.querySelector('dialog')
+const kinds=[
+ ['Orb','orb','dev-1'],['Spark','spark','build-07'],['Cube','cube','grafana'],
+ ['VPC','vpc','train-net','Network range','10.20.0.0/16'],
+ ['Subnet','subnet','train-a','Subnet range','10.20.1.0/24'],
+ ['Security group','sg','web','VPC','default']
+]
+let serial=0, index=0, creating, opener, suggestion, automatic
+const id=()=> '0193e0a4-7c1e-7b2a-9f61-'+String(++serial).padStart(12,'0')
+const rows=kinds.map(([,prefix,name,key,value])=>({name,key:key||'Hostname',value:value||name,id:id(),used:new Set([name])}))
+const scenario=$('scenario'),field=$('field')
+function show(){
+ const row=rows[index], type=kinds[index][0], viewer=scenario.value==='viewer'
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
+ $('title').textContent=type
+ $('create').textContent='Create '+type
+ $('current').textContent=row.name
+ $('fixed').textContent=row.key
+ $('value').textContent=row.value
+ $('uuid').textContent=row.id
+ $('rename').hidden=$('create').hidden=viewer
+ $('state').textContent=viewer?'Viewer · Read only':index<3?'Running':'Active'
+ $('context').textContent=index<3?'The hostname stays the same after a rename.':index===3?'Renaming keeps subnets and network ranges intact.':index===4?'Renaming keeps the gateway and addresses intact.':'Renaming preserves rules and assignments.'
+ $('notice').textContent=''
+}
+kinds.forEach(([kind],i)=>{
+ const b=document.createElement('button')
+ b.textContent=kind
+ b.onclick=()=>{index=i;show()}
+ document.querySelector('nav').append(b)
+})
+scenario.onchange=show
+function openForm(create){
+ creating=create
+ opener=$(create?'create':'rename')
+ const row=rows[index]
+ suggestion=kinds[index][1]+'-20260731-1950'
+ automatic=create
+ field.value=create?suggestion:row.name
+ $('heading').textContent=(create?'Create ':'Rename ')+kinds[index][0]
+ $('previous').textContent=create?'Suggested for 31 July 2026, 19:50 UTC.':'Current name · '+row.name
+ $('label').textContent=create?'Name':'New name'
+ $('help').textContent=(index<3?'Start with a lowercase letter. Use lowercase letters, digits and dashes, up to 63 characters.':'Use 1 to 63 characters.')+(create?' Clear to use an automatic name.':'')
+ $('effect').textContent=create?(index<3?'The final name sets the initial hostname.':'The final name appears after creation.'):row.key+' stays '+row.value+'. '+$('context').textContent
+ $('save').textContent=create?'Create':'Save name'
+ clearError()
+ modal.showModal()
+ field.select()
+}
+function clearError(){
+ if(creating) $('previous').textContent=field.value?'Suggested for 31 July 2026, 19:50 UTC.':'A name will be assigned when you create this resource.'
+ $('error').textContent=''
+ field.removeAttribute('aria-invalid')
+ $('save').disabled=!creating && field.value===rows[index].name
+}
+function fail(message){
+ $('error').textContent=message
+ field.setAttribute('aria-invalid','true')
+ field.focus()
+}
+field.oninput=()=>{automatic=creating && !field.value;clearError()}
+$('create').onclick=()=>openForm(true)
+$('rename').onclick=()=>openForm(false)
+$('cancel').onclick=$('close').onclick=()=>modal.close()
+modal.onclose=()=>opener.focus()
+modal.querySelector('form').onsubmit=event=>{
+ event.preventDefault()
+ const row=rows[index], v=automatic?suggestion:field.value
+ if(!v.trim()||[...v].length>63)return fail('Enter a name between 1 and 63 characters.')
+ if(index<3&&!/^[a-z][a-z0-9-]*$/.test(v))return fail('Start with a lowercase letter and use only lowercase letters, digits and dashes.')
+ if(!creating && v===row.name)return fail('Enter a different name.')
+ if(!creating && scenario.value==='stale'){
+  scenario.value='ok'
+  if(index>=3||row.value!==row.name)row.used.delete(row.name)
+  row.name='team-'+kinds[index][1]
+  row.used.add(row.name)
+  show()
+  $('previous').textContent='Current name · '+row.name
+  return fail('A teammate changed the name to '+row.name+'. Review your draft before saving again.')
+ }
+ if(scenario.value==='collision'){row.used.add(v);scenario.value='ok'}
+ let name=v
+ if(automatic){for(let n=1;row.used.has(name);n++)name=v+'-'+n}
+ else if(row.used.has(name))return fail('This name is already in use. Choose another name.')
+ if(creating){row.id=id();if(index<3)row.value=name}
+ else if(index>=3||row.name!==row.value)row.used.delete(row.name)
+ row.name=name
+ row.used.add(name)
+ modal.close()
+ show()
+ $('notice').textContent=creating?'Created '+name+'.':'Renamed to '+name+'. '+row.key+' unchanged.'
+}
+show()
+</script>
+</html>
