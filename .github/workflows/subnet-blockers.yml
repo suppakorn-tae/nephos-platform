@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
-      - name: Add missing native blockers and verify all 51 links
+      - name: Add missing native blockers and verify 50 same-repository links
         shell: python
         env:
           GH_TOKEN: ${{ github.token }}
@@ -24,7 +24,7 @@ jobs:
               return json.loads(response or b'null')
 
           targets = [544,546,548,550,552,554,556,558,560,562,564,566,568,570,572,574,576,578,580,582,584,586,588,590,592,594,596,710,712,714,716,718,720,722,724,726,728]
-          external = [7135903859,7135909086,7135914414,7135919318,7135923835,7135928644,7135933886,7135939335,7135944719,7135950115,7136132017]
+          external = [7135903859,7135909086,7135914414,7135919318,7135923835,7135928644,7135933886,7135939335,7135944719,7135950115]
           expected = {
               1318: {7139136161},
               1319: {7177286635, *external},
