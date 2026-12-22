@@ -38,19 +38,19 @@ def generate(doc):
 
     operations = []
     base = doc["servers"][0]["url"].split("{cluster}")[1]
-    for path, method in [("/auth/login", "post"), ("/projects", "get")]:
+    for path, method in [("/auth/login", "post"), ("/auth/session", "get"), ("/projects", "get")]:
         op = doc["paths"][path][method]
         name = op["operationId"]
         if "requestBody" in op:
             request = render(op["requestBody"]["content"]["application/json"]["schema"])
         else:
             properties = {}
-            for param in op["parameters"]:
+            for param in op.get("parameters", []):
                 if "$ref" in param:
                     param = components["parameters"][param["$ref"].split("/")[-1]]
                 assert param["in"] == "query" and not param.get("required")
                 properties[param["name"]] = param["schema"]
-            request = render({"type": "object", "properties": properties})
+            request = render({"type": "object", "properties": properties}) if properties else "void"
         response = render(op["responses"]["200"]["content"]["application/json"]["schema"])
         operations.append(f'  {name}: {{ method: "{method.upper()}", url: "{base}{path}" }},')
         types[name[0].upper() + name[1:] + "Input"] = request

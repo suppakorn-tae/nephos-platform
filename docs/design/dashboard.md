@@ -6,6 +6,12 @@
 
 Use [G3 Projects](screens/account/G3-projects.png) and the [read-only directory](../../web/app/projects/page.tsx) as the first example. The desktop guide sets the visual hierarchy. Keep all core actions and information reachable at every width.
 
+## Shared projects
+
+Compare the signed-in account ID with the project creator ID. Show **Shared** next to the name when another account created the project, including when the viewer is a co-owner. Keep the role separate. Show **You** for the creator’s own projects and **Creator unavailable** for a missing creator.
+
+Group switcher entries under **Your projects** and **Shared with you**. Show the creator alongside shared names in the switcher and active header. Select by project UUID, even when names match or descriptions are empty.
+
 ## Layout
 
 | Viewport | Navigation and forms | Lists and details |

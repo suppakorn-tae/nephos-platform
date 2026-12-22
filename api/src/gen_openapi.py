@@ -174,10 +174,11 @@ SC['SshKey'] = obj({'id': UUID, 'name': s(), 'public_key': s(), 'fingerprint': s
 SC['SshKeyCreate'] = obj({'name': s(maxLength=64), 'public_key': s('Starts with ssh-ed25519, ssh-rsa, ecdsa-sha2 or sk-.')}, ['name', 'public_key'])
 
 # ---------------------------------------------------------------- projects
-SC['Project'] = obj({'id': UUID, 'name': NAME, 'description': nullable(s()), 'created_by': nullable(ref('Ref')),
+PROJECT_NAME = {**NAME, 'description': NAME['description'] + ' Unique per creator. Sharing does not reserve the name for members.'}
+SC['Project'] = obj({'id': UUID, 'name': PROJECT_NAME, 'description': nullable(s()), 'created_by': nullable(ref('Ref')),
                      'created_at': TS, 'my_role': nullable(ref('Role')), 'etag': ETAG}, ['id', 'name', 'created_at'])
-SC['ProjectCreate'] = obj({'name': NAME, 'description': s()}, ['name'])
-SC['ProjectUpdate'] = obj({'name': NAME, 'description': nullable(s())}, desc='JSON Merge Patch. Renaming doesn\'t rename Orbs (O15).')
+SC['ProjectCreate'] = obj({'name': PROJECT_NAME, 'description': s()}, ['name'])
+SC['ProjectUpdate'] = obj({'name': PROJECT_NAME, 'description': nullable(s())}, desc='JSON Merge Patch. Renaming doesn\'t rename Orbs (O15).')
 SC['Member'] = obj({'account': ref('AccountSummary'), 'role': ref('Role'), 'added_by': nullable(ref('Ref')), 'added_at': TS,
                     'last_active_at': nullable(TS), 'etag': ETAG}, ['account', 'role', 'added_at'])
 SC['MemberCreate'] = obj({'account_id': UUID, 'role': ref('Role')}, ['account_id', 'role'])
