@@ -37,6 +37,19 @@ The MVP 1 Project workflow reads main on issue events and after the MVP 1 PR eve
 
 Each sync adds missing Project items for published tasks after checking the owner, task ID and marker. It reloads the Project before updating fields. Unrelated issues stay outside the plan. An incomplete issue inventory still stops sync. Publish missing issues from the generated plan first.
 
+## Shared Project tools
+
+Edit `activity.py`, `next.py` and `test_activity.py` here in Nephos.
+Strata carries generated copies so its CLI works in a standalone checkout.
+Run `python3 tools/mvp1/shared.py --export ../strata` to refresh only those
+files. Review and test both repositories before publishing. A full plan
+export uses the same file list.
+
+Run `python3 tools/mvp1/shared.py --check` to compare with Strata main.
+The Project workflow checks the published files hourly and after changes
+to these tools on main. A mismatch fails a separate job so issue and board
+reconciliation can continue. Review any Strata-only changes before exporting.
+
 ## Native GitHub dependencies
 
 The Nephos Project workflow runs `python3 tools/mvp1/dependencies.py --sync` hourly, on manual dispatch and after changes to the main plan index, dependency script or workflow. It restores missing links, verifies the replacement blocker and removes obsolete coordination links only within the same prerequisite group. Manual dependencies outside that group are preserved. Use `--fill-missing` for additive repairs only. Use the full migration below for initial setup, missing coordination issues or superseded direct links.
