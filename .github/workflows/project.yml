@@ -2,7 +2,7 @@ name: MVP 1 Project
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/project.yml, tools/mvp1/index.json, tools/mvp1/dependencies.py]
+    paths: [.github/workflows/project.yml, tools/mvp1/index.json, tools/mvp1/dependencies.py, tools/mvp1/activity.py, tools/mvp1/next.py, tools/mvp1/test_activity.py, tools/mvp1/shared.py]
   issues:
     types: [assigned, unassigned, closed, reopened, labeled, unlabeled]
   workflow_run:
@@ -14,6 +14,23 @@ on:
 permissions:
   contents: read
 jobs:
+  shared-tools:
+    if: >-
+      github.repository == 'suppakorn-tae/nephos-platform' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Verify the published Strata copies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/mvp1/shared.py --check
+
   reconcile:
     if: >-
       github.repository == 'suppakorn-tae/nephos-platform' &&

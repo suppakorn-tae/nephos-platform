@@ -1,17 +1,14 @@
 """Export compact, independently usable repository guides."""
 import json
-import shutil
+from shared import export_tools
 from pathlib import Path
 from tasks import HERE, releases, cards, groups, order, members, rank, body, locks
 
 def export(repo_root,repo):
     root=repo_root/"docs/mvp1"
     tools=repo_root/"tools/mvp1"
-    tools.mkdir(parents=True,exist_ok=True)
+    export_tools(tools)
     root.mkdir(parents=True,exist_ok=True)
-    if tools.resolve()!=HERE:
-        for script in ('next.py', 'activity.py'):
-            shutil.copyfile(HERE/script,tools/script)
     items={}
     for k in order:
         c=cards[k]
