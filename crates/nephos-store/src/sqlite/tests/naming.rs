@@ -1,7 +1,11 @@
 //! Force competing requests to read the same index before either can write.
 use super::*;
-use crate::naming::*;
+use crate::{
+    naming::*,
+    strata::v1::{ProposeRequest, ProposeResponse},
+};
 use tokio::sync::Barrier;
+use tonic::{Code, Status};
 
 const PROJECT: &str = "00000000-0000-4000-8000-000000000002";
 const OTHER: &str = "00000000-0000-4000-8000-000000000003";
@@ -18,29 +22,46 @@ fn request(key: &str) -> CreateRequest<'_> {
     }
 }
 
-// The fake transport performs a real conditional commit on a disposable database.
-// Only the leader chooses the UUID and name. Replay uses the exact proposal.
-async fn apply(pool: &SqlitePool, key: &str, p: &Proposal) -> Result<Applied, sqlx::Error> {
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let index = sqlx::query_scalar("SELECT raft_index FROM store_applied WHERE id=1")
+// Only this test double treats the name bytes as a changeset. The real
+// StoreService takes sqlite3session bytes captured by the resource writer.
+async fn capture(p: Proposal) -> Result<Capture, ()> {
+    Ok(Capture::Ready {
+        base_index: p.expected_index,
+        changeset: p.identity.name.into_bytes(),
+    })
+}
+
+async fn apply(
+    pool: &SqlitePool,
+    key: &str,
+    wire: ProposeRequest,
+) -> Result<ProposeResponse, Status> {
+    assert_eq!(wire.leader_term, 7);
+    let base = wire.base_applied_index.expect("required even at zero");
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let index: i64 = sqlx::query_scalar("SELECT raft_index FROM store_applied WHERE id=1")
         .fetch_one(&mut *tx)
-        .await?;
-    let Some(identity) = p.identity_at(index) else {
-        tx.rollback().await?;
-        return Ok(Applied::Stale);
-    };
-    sqlx::query("UPDATE store_applied SET raft_index=raft_index+1 WHERE id=1")
+        .await
+        .unwrap();
+    if base != index as u64 {
+        tx.rollback().await.unwrap();
+        return Err(Status::aborted("base changed"));
+    }
+    let id = wire.request_id;
+    let name = String::from_utf8(wire.changeset).unwrap();
+    sqlx::query("UPDATE store_applied SET raft_index=raft_index+1, raft_term=7 WHERE id=1")
         .execute(&mut *tx)
-        .await?;
-    let id = identity.id.to_string();
+        .await
+        .unwrap();
     sqlx::query("INSERT INTO security_group(id,vpc_id,name,created_at) VALUES(?,?,?,?)")
         .bind(&id)
         .bind(PROJECT)
-        .bind(&identity.name)
+        .bind(&name)
         .bind(NOW)
         .execute(&mut *tx)
-        .await?;
-    let body = format!("{} {}", id, identity.name).into_bytes();
+        .await
+        .unwrap();
+    let body = format!("{id} {name}").into_bytes();
     sqlx::query("INSERT INTO idempotency_key VALUES(?,?,?,201,?,?,?)")
         .bind(request(key).account)
         .bind(key)
@@ -49,22 +70,29 @@ async fn apply(pool: &SqlitePool, key: &str, p: &Proposal) -> Result<Applied, sq
         .bind(NOW)
         .bind(NOW + 60000)
         .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    Ok(Applied::Committed(Response { status: 201, body }))
+        .await
+        .map_err(|_| Status::invalid_argument("key rejected"))?;
+    tx.commit().await.unwrap();
+    Ok(ProposeResponse {
+        log_index: base + 1,
+        term: 7,
+    })
 }
 
 async fn compete(store: &SqliteStore, pool: &SqlitePool, barrier: &Barrier, key: &str) -> Response {
     let mut id = None;
     store
-        .create_named(request(key), |p| {
+        .create_with(request(key), 7, capture, |wire| {
             let first = id.is_none();
-            assert_eq!(*id.get_or_insert(p.identity.id), p.identity.id);
+            assert_eq!(
+                *id.get_or_insert_with(|| wire.request_id.clone()),
+                wire.request_id
+            );
             async move {
                 if first {
                     barrier.wait().await;
                 }
-                apply(pool, key, &p).await
+                apply(pool, key, wire).await
             }
         })
         .await
@@ -115,11 +143,11 @@ async fn simultaneous_creates_and_lost_response() -> Result<(), Box<dyn std::err
     for (key, expected) in [("a", a), ("b", b), ("c", c)] {
         let mut retry = request(key);
         retry.now_ms += 2000;
-        let cached = store.create_named(retry, never).await.unwrap();
+        let cached = store.create_with(retry, 7, capture, never).await.unwrap();
         assert_eq!(cached, expected);
         retry.request_sha256 = &[2; 32];
         assert!(matches!(
-            store.create_named(retry, never).await,
+            store.create_with(retry, 7, capture, never).await,
             Err(CreateError::KeyConflict)
         ));
     }
@@ -136,7 +164,7 @@ async fn simultaneous_creates_and_lost_response() -> Result<(), Box<dyn std::err
     Ok(())
 }
 
-async fn never(_: Proposal) -> Result<Applied, ()> {
+async fn never(_: ProposeRequest) -> Result<ProposeResponse, Status> {
     panic!("unexpected submission")
 }
 
@@ -192,24 +220,27 @@ async fn project_names_and_shared_dns_are_independent() -> Result<(), Box<dyn st
         req.scope = scope;
         req.name = Some(name);
         assert!(matches!(
-            store.create_named(req, never).await,
+            store.create_with(req, 7, capture, never).await,
             Err(CreateError::NameConflict)
         ));
     }
     req.scope = Scope::SecurityGroup { vpc: PROJECT };
-    let mut calls = 0;
-    let result = store
-        .create_named(req, |p| {
-            calls += 1;
-            assert_eq!(p.identity.name, "sub");
-            async { Err("lost response") }
-        })
-        .await;
-    assert!(matches!(
-        result,
-        Err(CreateError::Transport("lost response"))
-    ));
-    assert_eq!(calls, 1);
+    for code in [
+        Code::DeadlineExceeded,
+        Code::FailedPrecondition,
+        Code::Unavailable,
+    ] {
+        let mut calls = 0;
+        let result = store
+            .create_with(req, 7, capture, |wire| {
+                calls += 1;
+                assert_eq!(wire.changeset, b"sub");
+                async move { Err(Status::new(code, "ambiguous or fenced")) }
+            })
+            .await;
+        assert!(matches!(result,Err(CreateError::Transport(status)) if status.code()==code));
+        assert_eq!(calls, 1);
+    }
     store.pool.close().await;
     pool.close().await;
     std::fs::remove_file(file)?;
@@ -222,30 +253,30 @@ async fn failed_create_rolls_back_and_replay_uses_the_leader_identity()
     let (store, pool, file) = fixture().await?;
     let (replica, other, path) = fixture().await?;
     let mut saved = None;
-    let _ = store
-        .create_named(request("replay"), |p| {
-            saved = Some(p);
-            async { Err(()) }
+    let result = store
+        .create_with(request("replay"), 7, capture, |wire| {
+            saved = Some(wire.clone());
+            apply(&pool, "", wire)
         })
         .await;
-    let proposal = saved.unwrap();
-    // An invalid key fails after the resource and index were written.
-    assert!(apply(&pool, "", &proposal).await.is_err());
+    assert!(
+        matches!(result,Err(CreateError::Transport(status)) if status.code()==Code::InvalidArgument)
+    );
+    let wire = saved.unwrap();
     assert_eq!(store.snapshot().await?.index, 0);
-    let Applied::Committed(first) = apply(&pool, "replay", &proposal).await? else {
-        panic!("stale first write")
-    };
-    let Applied::Committed(second) = apply(&other, "replay", &proposal).await? else {
-        panic!("stale replay")
-    };
-    assert_eq!(first, second);
-    assert!(matches!(
-        apply(&other, "replay", &proposal).await?,
-        Applied::Stale
-    ));
+    apply(&pool, "replay", wire.clone()).await.unwrap();
+    apply(&other, "replay", wire.clone()).await.unwrap();
+    assert_eq!(
+        apply(&other, "replay", wire).await.unwrap_err().code(),
+        Code::Aborted
+    );
+    let first = store
+        .create_with(request("replay"), 7, capture, never)
+        .await
+        .unwrap();
     assert_eq!(
         replica
-            .create_named(request("replay"), never)
+            .create_with(request("replay"), 7, capture, never)
             .await
             .unwrap(),
         first
@@ -256,4 +287,170 @@ async fn failed_create_rolls_back_and_replay_uses_the_leader_identity()
         std::fs::remove_file(db)?;
     }
     Ok(())
+}
+
+#[tokio::test]
+async fn verify_receipts_and_recover_after_ambiguous_commit()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (store, pool, file) = fixture().await?;
+    let req = request("lost");
+    let invalid = store
+        .create_with(
+            req,
+            7,
+            |_| async {
+                Ok::<_, ()>(Capture::Ready {
+                    base_index: 0,
+                    changeset: vec![],
+                })
+            },
+            never,
+        )
+        .await;
+    assert!(matches!(invalid, Err(CreateError::EmptyChangeset)));
+    let stale = store
+        .create_with(
+            req,
+            7,
+            |_| async {
+                Ok::<_, ()>(Capture::Ready {
+                    base_index: 9,
+                    changeset: vec![1],
+                })
+            },
+            never,
+        )
+        .await;
+    assert!(matches!(stale, Err(CreateError::Contention)));
+    for (term, log_index) in [(7, 0), (6, 1), (7, 1)] {
+        let unconfirmed = store
+            .create_with(req, 7, capture, |_| async move {
+                Ok(ProposeResponse { term, log_index })
+            })
+            .await;
+        assert!(matches!(unconfirmed, Err(CreateError::UnverifiedCommit)));
+    }
+    let writer = &pool;
+    let lost = store
+        .create_with(req, 7, capture, |wire| async move {
+            apply(writer, "lost", wire).await?;
+            Err(Status::deadline_exceeded("response lost"))
+        })
+        .await;
+    assert!(matches!(lost, Err(CreateError::Transport(_))));
+    let recovered = store.create_with(req, 7, capture, never).await.unwrap();
+    assert_eq!(recovered.status, 201);
+    assert_eq!(store.snapshot().await?.index, 1);
+    let missing = store
+        .create_with(request("missing"), 7, capture, |wire| {
+            apply(&pool, "another", wire)
+        })
+        .await;
+    assert!(matches!(missing, Err(CreateError::UnverifiedCommit)));
+    store.pool.close().await;
+    pool.close().await;
+    std::fs::remove_file(file)?;
+    Ok(())
+}
+
+// Exercise tonic framing and the pinned StoreService route without opening
+// a listener. The server deliberately rejects the first base as stale.
+mod rpc {
+    use super::*;
+    use crate::strata::v1::store_service_client::StoreServiceClient;
+    use std::{
+        convert::Infallible,
+        sync::{Arc, Mutex},
+    };
+    use tonic::{
+        body::Body,
+        codegen::{BoxFuture, Context, Poll, Service, http},
+    };
+
+    #[derive(Clone)]
+    struct Endpoint {
+        pool: SqlitePool,
+        ids: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl Service<http::Request<Body>> for Endpoint {
+        type Response = http::Response<Body>;
+        type Error = Infallible;
+        type Future = BoxFuture<Self::Response, Self::Error>;
+
+        fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn call(&mut self, request: http::Request<Body>) -> Self::Future {
+            assert_eq!(request.uri().path(), "/strata.v1.StoreService/Propose");
+            assert!(request.headers().contains_key("grpc-timeout"));
+            let service = self.clone();
+            Box::pin(async move {
+                let codec = tonic_prost::ProstCodec::default();
+                Ok(tonic::server::Grpc::new(codec)
+                    .unary(service, request)
+                    .await)
+            })
+        }
+    }
+
+    impl tonic::server::UnaryService<ProposeRequest> for Endpoint {
+        type Response = ProposeResponse;
+        type Future = BoxFuture<tonic::Response<ProposeResponse>, Status>;
+        fn call(&mut self, request: tonic::Request<ProposeRequest>) -> Self::Future {
+            let wire = request.into_inner();
+            let pool = self.pool.clone();
+            let mut ids = self.ids.lock().unwrap();
+            ids.push(wire.request_id.clone());
+            let first = ids.len() == 1;
+            Box::pin(async move {
+                if first {
+                    assert_eq!(wire.base_applied_index, Some(0));
+                    assert_eq!(wire.changeset, b"sg-20260731-1950");
+                    let mut other = wire;
+                    other.request_id = OTHER.to_string();
+                    apply(&pool, "competing", other).await?;
+                    return Err(Status::aborted("base changed"));
+                }
+                assert_eq!(wire.base_applied_index, Some(1));
+                assert_eq!(wire.changeset, b"sg-20260731-1950-1");
+                apply(&pool, "rpc", wire).await.map(tonic::Response::new)
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn pinned_rpc_rebuilds_on_conflict_and_reads_the_applied_result()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (store, pool, file) = fixture().await?;
+        let ids = Arc::new(Mutex::new(Vec::new()));
+        let client = StoreServiceClient::new(Endpoint {
+            pool: pool.clone(),
+            ids: ids.clone(),
+        });
+        let response = store
+            .create_named(request("rpc"), 7, &client, capture)
+            .await
+            .unwrap();
+        let calls = ids.lock().unwrap().clone();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0], calls[1]);
+        assert_eq!(
+            response.body,
+            format!("{} sg-20260731-1950-1", calls[0]).as_bytes()
+        );
+        assert_eq!(
+            store
+                .create_named(request("rpc"), 7, &client, capture)
+                .await
+                .unwrap(),
+            response
+        );
+        assert_eq!(ids.lock().unwrap().len(), 2);
+        store.pool.close().await;
+        pool.close().await;
+        std::fs::remove_file(file)?;
+        Ok(())
+    }
 }

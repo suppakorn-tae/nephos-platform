@@ -39,15 +39,17 @@ pub struct Proposal {
 
 impl Proposal {
     /// Call inside the serialized write transaction, before building the
-    /// changeset. Return Applied::Stale if the pinned view has been superseded.
+    /// changeset. Return Capture::Stale if the private copy is out of date.
     pub fn identity_at(&self, applied_index: i64) -> Option<&ResourceIdentity> {
         (self.expected_index == applied_index).then_some(&self.identity)
     }
 }
 
-pub enum Applied {
-    Committed(Response),
-    /// The version check rejected the command before any mutation.
+/// A single sqlite3session changeset captured on a private copy. The caller
+/// builds the resource and its idempotency record together, without touching
+/// store_applied. Only Strata advances that marker.
+pub enum Capture {
+    Ready { base_index: i64, changeset: Vec<u8> },
     Stale,
 }
 
@@ -58,5 +60,8 @@ pub enum CreateError<E> {
     KeyConflict,
     Contention,
     Store(StoreError),
-    Transport(E),
+    Capture(E),
+    EmptyChangeset,
+    Transport(tonic::Status),
+    UnverifiedCommit,
 }
