@@ -1,0 +1,35 @@
+# One-time repair for the dependency that needs access to both repositories.
+name: Link the Strata prerequisite for subnet rename
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/subnet-blocker.yml]
+permissions: {}
+jobs:
+  link:
+    if: github.repository == 'suppakorn-tae/nephos-platform' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify the task IDs and add only the missing cross-repository blocker
+        env:
+          GH_TOKEN: ${{ secrets.MVP1_PROJECT_TOKEN }}
+        run: |
+          set -euo pipefail
+          issue=repos/suppakorn-tae/nephos-platform/issues/1319
+          source=repos/suppakorn-tae/strata/issues/70
+          target_marker='<!-- nx-mvp1:B19-updateSubnet-handler -->'
+          source_marker='<!-- nx-mvp1:S11-06 -->'
+          [[ "$(gh api "$issue" --jq .body)" == "$target_marker"* ]]
+          upstream=$(gh api "$source")
+          jq -e --arg marker "$source_marker" '.body | startswith($marker)' <<<"$upstream" >/dev/null
+          id=$(jq -er .id <<<"$upstream")
+          linked() {
+            gh api "$issue/dependencies/blocked_by?per_page=100" |
+              jq -e --argjson id "$id" 'any(.[]; .id == $id)' >/dev/null
+          }
+          existing=$(gh api "$issue/dependencies/blocked_by?per_page=100")
+          if jq -e --argjson id "$id" 'all(.[]; .id != $id)' <<<"$existing" >/dev/null; then
+            gh api --silent -X POST "$issue/dependencies/blocked_by" -F "issue_id=$id"
+          fi
+          linked
