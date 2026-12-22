@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
-      - name: Add missing native blockers and verify naming tracker dependencies
+      - name: Remove only the links added to duplicate tracker 1316
         shell: python
         env:
           GH_TOKEN: ${{ github.token }}
@@ -23,20 +23,15 @@ jobs:
               response = subprocess.check_output(['gh', 'api', root + path, *options])
               return json.loads(response or b'null')
 
-          tasks = {"526":"B19-createSubnet-handler","528":"B19-createVpc-handler","542":"B19-updateVpc-handler","554":"B21-createSecurityGroup-handler","566":"B21-updateSecurityGroup-handler","713":"U19-N14","719":"U19-N17","725":"U19-N2","727":"U19-N3","735":"U21-N22","737":"U21-N23","826":"B25-createOrb-handler","845":"B27-updateOrb-handler","874":"U25-C12","882":"U25-C5","892":"U26-C2","930":"U29-C14","1319":"B19-updateSubnet-handler"}
           if not api('1316')['title'].startswith('[TRACK-1316] '):
               raise SystemExit('Unexpected tracker')
-          wanted = set()
-          for n, key in tasks.items():
-              issue = api(n)
-              if not issue['body'].startswith(f'<!-- nx-mvp1:{key} -->'):
-                  raise SystemExit(f'Unexpected task #{n}')
-              wanted.add(issue['id'])
+          added = set([7177287111,7136180584,7136160721,7136137042,7136133682,7136199378,7136449673,7136460204,7136470410,7136473695,7136490308,7136666378,7136762541,7136486918,7136699288,7136859979,7136776188,7136794471])
+          path = '1316/dependencies/blocked_by'
           def current():
-              return {i['id'] for i in api('1316/dependencies/blocked_by?per_page=100')}
-          for blocker in sorted(wanted - current()):
-              api('1316/dependencies/blocked_by', '-X', 'POST', '-F', f'issue_id={blocker}')
+              return {i['id'] for i in api(path+'?per_page=100')}
+          before = current()
+          for blocker in sorted(before & added):
+              api(f'{path}/{blocker}', '-X', 'DELETE')
               time.sleep(1)
-          if wanted - current():
-              raise SystemExit('Incomplete tracker dependencies')
-          print('Verified all 18 implementation blockers for #1316')
+          if current() != before - added:
+              raise SystemExit('Check remaining tracker dependencies')
