@@ -257,7 +257,20 @@ def migrate(issues, writer, native, via):
     print('Removing superseded direct links', flush=True)
     change(issues, writer, {k: v for k, v in obsolete.items() if v}, replacements=via)
     print('Checking the remaining task dependencies', flush=True)
-    change(issues, writer, {k: native[k] for k in order if native[k]})
+    live = change(issues, writer, {k: native[k] for k in order if native[k]})
+    prune_partitions(issues, writer, via, live)
+
+
+def superseded(issues, gate, links):
+    # Only sibling partitions with identical prerequisites are interchangeable.
+    return {other for other, sources in gates.GATES.items()
+            if other != gate and sources == gates.GATES[gate]
+            and issues[other]['node_id'] in links}
+
+
+def prune_partitions(issues, writer, via, live):
+    stale = {key: superseded(issues, gate, live[key]) for key, gate in via.items()}
+    change(issues, writer, {key: deps for key, deps in stale.items() if deps}, replacements=via)
 
 
 def audit(issues, native, via):
@@ -271,12 +284,16 @@ def audit(issues, native, via):
             if gaps:
                 print(key, 'missing', ', '.join(sorted(gaps)))
             if key in via:
+                stale = superseded(issues, via[key], links)
+                if stale:
+                    print(key, 'superseded', ', '.join(sorted(stale)))
+                extra += len(stale)
                 extra += sum(issues[d]['node_id'] in links for d in gates.GATES[via[key]])
     print(f'{total - missing}/{total} native links verified, {missing} missing, {extra} superseded.')
     return missing == extra == 0
 
 
-def run(apply, fill_missing=False):
+def run(apply, fill_missing=False, sync=False):
     if read(gh, 'api', 'user')['login'] != OWNER:
         raise SystemExit('Check gh account')
     native, via = projection()
@@ -298,14 +315,17 @@ def run(apply, fill_missing=False):
     if missing:
         raise SystemExit('Missing coordination issues: ' + ', '.join(sorted(missing)) +
                          '. Run with --apply to provision them.')
-    if fill_missing:
+    if fill_missing or sync:
         for key, issue in issues.items():
             if (issue['user']['login'] != OWNER or
                     not (issue['body'] or '').startswith(f'<!-- nx-mvp1:{key} -->')):
                 raise SystemExit(f'Unexpected publisher or marker for {key}. No writes made.')
     issues.update(coordination)
-    if fill_missing:
-        change(issues, Writer(), {k: deps for k, deps in native.items() if deps})
+    if fill_missing or sync:
+        writer = Writer()
+        live = change(issues, writer, {k: deps for k, deps in native.items() if deps})
+        if sync:
+            prune_partitions(issues, writer, via, live)
     if apply:
         gates.sync(coordination, read(gates.sources), True)
         migrate(issues, Writer(), native, via)
@@ -322,11 +342,13 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--fill-missing', action='store_true',
                       help='Add missing planned blockers without deleting links or changing issues')
+    mode.add_argument('--sync', action='store_true',
+                      help='Restore planned links and remove superseded coordination partitions')
     mode.add_argument('--apply', action='store_true', help='Create coordination issues and migrate native links')
     parser.add_argument('--strict', action='store_true', help='Retained for compatibility. All audits are strict.')
     args = parser.parse_args()
     try:
-        run(args.apply, args.fill_missing)
+        run(args.apply, args.fill_missing, args.sync)
     except subprocess.CalledProcessError as error:
         print(error.stderr or '')
         raise SystemExit('GitHub request failed. Rerun to resume from live relationships.')

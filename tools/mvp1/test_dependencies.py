@@ -78,7 +78,9 @@ class DependencyTest(unittest.TestCase):
                 dep = int(id_text)
                 key = next(k for k in via if paths['I_'+str(ids[k])] == path)
                 self.assertIn(ids[via[key]], live[path])
-                self.assertIn(dep, [ids[k] for k in gates.GATES[via[key]]])
+                sources = gates.GATES[via[key]]
+                allowed = set(sources) | {k for k, deps in gates.GATES.items() if deps == sources}
+                self.assertIn(dep, [ids[k] for k in allowed])
                 live[path].remove(dep)
                 counts[dep] -= 1
                 if not interrupted:
@@ -127,6 +129,17 @@ class DependencyTest(unittest.TestCase):
                 d.run(False, fill_missing=True)
                 d.run(False, fill_missing=True)
             self.assertEqual(writes.call_count, first_run + sum(map(len, native.values())))
+            path = paths['I_'+str(ids['U14-A15'])]
+            live[path].remove(ids['UI-2'])
+            live[path].update({ids['UI-1'], ids['LIVE-1']})
+            with self.assertRaises(SystemExit):
+                d.run(False)
+            before = writes.call_count
+            d.run(False, sync=True)
+            d.run(False, sync=True)
+            self.assertEqual(writes.call_count, before + 2)
+            self.assertIn(ids['LIVE-1'], live[path])
+            live[path].remove(ids['LIVE-1'])
         for key, deps in native.items():
             self.assertEqual(live[paths['I_'+str(ids[key])]], {ids[d] for d in deps} | {99}, key)
 
