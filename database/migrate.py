@@ -6,7 +6,7 @@ import sqlite3
 
 HERE = Path(__file__).resolve().parent
 MIGRATIONS = HERE / 'migrations'
-STEPS = ('001_workload_hostname.sql', '002_vpc_hostname_guards.sql')
+STEPS = ('001_workload_hostname.sql', '002_vpc_hostname_guards.sql', '003_vpc_attachments.sql')
 
 
 def objects(db):
@@ -31,9 +31,12 @@ def source_version(db):
             reference.executescript((MIGRATIONS / '000_legacy.sql').read_text())
             if version == 0 and actual == objects(reference):
                 return 0
-            reference.executescript((MIGRATIONS / STEPS[0]).read_text())
+            # Only layouts 0 and 1 were published without a version stamp.
+            target = version or 1
+            for step in STEPS[:target]:
+                reference.executescript((MIGRATIONS / step).read_text())
             if actual == objects(reference):
-                return 1
+                return target
     raise ValueError('Unrecognized Nephos schema. No changes made.')
 
 
@@ -47,6 +50,18 @@ def check_data(db):
     """).fetchone()
     if duplicate:
         raise ValueError(f'Duplicate hostname {duplicate[1]} in VPC {duplicate[0]}')
+    for query, reason in (
+        ('SELECT nic_id FROM v_invalid_nic_access', 'NIC lacks VPC access'),
+        ('SELECT nic_id FROM v_invalid_nic_group', 'NIC has a foreign security group'),
+        ('SELECT s.vpc_id FROM vpc_share s JOIN vpc v ON v.id=s.vpc_id WHERE s.project_id=v.project_id',
+         'VPC shared with its owner'),
+        ('SELECT r.id FROM security_rule r JOIN security_group a ON a.id=r.group_id '
+         'JOIN security_group b ON b.id=r.remote_group_id WHERE a.vpc_id<>b.vpc_id',
+         'Rule references a foreign security group'),
+    ):
+        invalid = db.execute(query).fetchone()
+        if invalid:
+            raise ValueError(f'{reason} for {invalid[0]}')
     if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
         raise ValueError('SQLite integrity check failed')
 

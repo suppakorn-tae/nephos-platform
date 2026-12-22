@@ -61,7 +61,7 @@ class HostnameMigration(unittest.TestCase):
         self.assertEqual(migration.upgrade(self.path), 0)
         with closing(sqlite3.connect(self.path)) as db:
             db.execute('PRAGMA foreign_keys=ON')
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (2,))
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (3,))
             self.assertEqual(db.execute('SELECT raft_index,raft_term FROM store_applied').fetchone(), (42, 3))
             rows = db.execute('SELECT id,name,hostname,generation,user_data FROM workload ORDER BY id')
             self.assertEqual(rows.fetchall(), [(uid(i), 'api', 'api', 5, 'preserve me') for i in (1,2)])
@@ -75,7 +75,7 @@ class HostnameMigration(unittest.TestCase):
             db.execute('UPDATE nic SET subnet_id=? WHERE id=?', (uid(1), uid(2)))
             db.commit()
         before = self.snapshot()
-        self.assertEqual(migration.upgrade(self.path), 2)
+        self.assertEqual(migration.upgrade(self.path), 3)
         self.assertEqual(before, self.snapshot())
 
     def test_previous_unversioned_hostname_survives(self):
@@ -125,6 +125,58 @@ class HostnameMigration(unittest.TestCase):
         self.populate()
         with closing(sqlite3.connect(self.path)) as db:
             db.execute('CREATE INDEX sqliteCustom ON workload(generation)')
+        before = self.snapshot()
+        with self.assertRaisesRegex(ValueError, 'Unrecognized'):
+            migration.upgrade(self.path)
+        self.assertEqual(before, self.snapshot())
+
+    def version_two(self):
+        self.populate(hostname=True)
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+            db.executescript((migration.MIGRATIONS / '002_vpc_hostname_guards.sql').read_text())
+            db.execute('PRAGMA user_version=2')
+            db.execute("UPDATE workload SET hostname='other',name='other' WHERE id=?", (uid(2),))
+            db.execute("INSERT INTO security_group(id,vpc_id,name,created_at) VALUES(?,?,'web',1)",
+                       (uid(3), uid(2)))
+            db.execute('INSERT INTO nic_security_group VALUES(?,?)', (uid(2), uid(3)))
+
+    def test_version_two_enforces_access_and_group_moves(self):
+        self.version_two()
+        self.assertEqual(migration.upgrade(self.path), 2)
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+            db.execute('PRAGMA foreign_keys=ON')
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'another VPC'):
+                db.execute('UPDATE nic SET subnet_id=? WHERE id=?', (uid(1), uid(2)))
+            db.execute('DELETE FROM nic WHERE id=?', (uid(1),))
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'shared'):
+                db.execute('UPDATE nic SET workload_id=? WHERE id=?', (uid(1), uid(2)))
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'access'):
+                db.execute('UPDATE workload SET project_id=? WHERE id=?', (uid(1), uid(2)))
+            db.execute('INSERT INTO vpc_share VALUES(?,?,NULL,1)', (uid(2), uid(1)))
+            db.execute('UPDATE nic SET workload_id=? WHERE id=?', (uid(1), uid(2)))
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'in use'):
+                db.execute('DELETE FROM vpc_share WHERE vpc_id=?', (uid(2),))
+        self.assertEqual(migration.upgrade(self.path), 3)
+
+    def test_version_two_bad_attachments_rollback(self):
+        for reason, sql in [
+            ('foreign security group', 'UPDATE nic SET subnet_id=? WHERE id=?'),
+            ('lacks VPC access', 'UPDATE workload SET project_id=? WHERE id=?'),
+        ]:
+            with self.subTest(reason=reason):
+                self.path = self.path.with_name(reason + '.db')
+                self.version_two()
+                with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+                    db.execute(sql, (uid(1), uid(2)))
+                before = self.snapshot()
+                with self.assertRaisesRegex(ValueError, reason):
+                    migration.upgrade(self.path)
+                self.assertEqual(before, self.snapshot())
+
+    def test_reject_mislabeled_version(self):
+        self.version_two()
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+            db.execute('PRAGMA user_version=1')
         before = self.snapshot()
         with self.assertRaisesRegex(ValueError, 'Unrecognized'):
             migration.upgrade(self.path)
