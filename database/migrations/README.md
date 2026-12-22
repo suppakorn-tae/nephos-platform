@@ -1,6 +1,6 @@
-# Offline hostname upgrade
+# Offline hostname and VPC upgrades
 
-Fresh Nephos stores use `database/schema.sql` with SQLite `user_version` 2.
+Fresh Nephos stores use `database/schema.sql` with SQLite `user_version` 3.
 Use the migration runner on a consistent, offline Nephos snapshot. Keep a
 verified backup at the same Raft index. Never modify a running replica or
 apply a schema change to only one member of a cluster. This tool does not
@@ -15,11 +15,12 @@ unversioned layouts and refuses unknown schemas.
 | --- | --- |
 | Pre-hostname schema | Rebuild workload with the same column order as a fresh store. Copy name to hostname and preserve row IDs, keys and dependent rows. |
 | Separate hostname already present | Preserve the existing hostname even when the display name changed. |
+| Version 2 | Install attachment guards. Resolve invalid VPC access, owner shares and cross-VPC group links in the source before retrying a failed upgrade. |
 | Current schema | Verify integrity and hostname uniqueness without rewriting the store. |
 
 The runner holds a single write transaction. It disables foreign key actions
 on its private connection during the table rebuild to avoid cascading deletes.
-Before commit it verifies foreign keys, SQLite integrity, unique hostnames per
+Before commit it verifies foreign keys, SQLite integrity, valid VPC attachments, unique hostnames per
 VPC and schema parity with a fresh store. Resolve any reported conflict in
 the source data before retrying. The tool never chooses a replacement DNS
 name. On failure the transaction rolls back. For a later rollback restore the
