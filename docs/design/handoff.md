@@ -1,5 +1,7 @@
 # MVP 1 implementation rules
 
+[Mixed disks, backup destinations and offline recovery](backup-recovery.md) · A4, A21, S9, SD01, SD05 and SD08.
+
 [Resource naming flows and acceptance checks](naming/README.md) · [Interactive preview](naming/index.html)
 
 See [architecture](architecture.pdf) and [CI](../CI.md). The application contracts are authoritative. The Nephos CLI is deferred.

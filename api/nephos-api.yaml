@@ -54,7 +54,7 @@ tags:
 - name: Snapshots
   description: Local copy-on-write snapshots (H-22).
 - name: Backups
-  description: Opt-in backups per Orb to the backup folder (H-21, D-92 to D-96).
+  description: Opt-in backups per Orb to approved destinations (H-21, D-92 to D-96).
 - name: VPCs
   description: VPCs, subnets, peering and sharing (H-13 to H-17, H-24).
 - name: Security groups
@@ -4250,6 +4250,8 @@ paths:
       x-min-role: viewer
       x-write: false
       x-db:
+      - backup_binding
+      - backup_destination
       - backup_schedule
       - backup
       x-ui:
@@ -4288,6 +4290,8 @@ paths:
       x-min-role: viewer
       x-write: false
       x-db:
+      - backup_binding
+      - backup_destination
       - backup_schedule
       x-ui:
       - C12
@@ -4330,6 +4334,8 @@ paths:
       description: Off by default (D-94). start_now runs the first backup at once.
       x-write: true
       x-db:
+      - backup_binding
+      - backup_destination
       - backup_schedule
       - idempotency_key
       x-ui:
@@ -4386,6 +4392,8 @@ paths:
       description: Existing backups stay until deleted.
       x-write: true
       x-db:
+      - backup_binding
+      - backup_destination
       - backup_schedule
       x-ui:
       - S8
@@ -4427,6 +4435,8 @@ paths:
       x-min-role: member
       x-write: true
       x-db:
+      - backup_binding
+      - backup_destination
       - backup
       - backup_file
       - job
@@ -4474,6 +4484,8 @@ paths:
       x-min-role: viewer
       x-write: false
       x-db:
+      - backup_binding
+      - backup_destination
       - backup
       - backup_file
       x-ui:
@@ -4531,6 +4543,8 @@ paths:
       x-min-role: viewer
       x-write: false
       x-db:
+      - backup_binding
+      - backup_destination
       - backup
       - backup_file
       x-ui:
@@ -4610,6 +4624,8 @@ paths:
       description: The backup itself never changes (S10).
       x-write: true
       x-db:
+      - backup_binding
+      - backup_destination
       - backup
       - workload
       - volume
@@ -8465,8 +8481,9 @@ paths:
       - 'Admin: cluster'
       x-mvp: 1
       x-min-role: admin
-      description: The token and command are shown once (H-26). For keyed requests commit a 409 CONFLICT replay marker before issuing the RPC once. A matching retry returns that marker even if delivery
-        was uncertain. Explicitly request a new token with a fresh key after a lost response.
+      description: Bind every disk or partition to the token in order. Repeat --disk for each independent pool. Reject overlap, aliases and occupied devices before initialization. The token and command
+        are shown once (H-26). For keyed requests commit a 409 CONFLICT replay marker before issuing the RPC once. A matching retry returns that marker even if delivery was uncertain. Explicitly request
+        a new token with a fresh key after a lost response.
       x-write: true
       x-ui:
       - A4
@@ -10980,17 +10997,429 @@ paths:
           $ref: '#/components/responses/Unavailable'
         default:
           $ref: '#/components/responses/ServerError'
-  /admin/backup-runs:
+  /projects/{project}/backup-destinations:
     get:
-      operationId: listBackupRuns
-      summary: Recent backup runs and database copies
+      operationId: listWorkloadDestinations
+      summary: List approved destination IDs and names only
+      tags:
+      - Backups
+      x-mvp: 1
+      x-min-role: member
+      x-write: false
+      x-db:
+      - backup_destination
+      x-ui:
+      - S9
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/PageToken'
+      - $ref: '#/components/parameters/OrderBy'
+      responses:
+        '200':
+          description: One page of results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        default:
+          $ref: '#/components/responses/ServerError'
+  /admin/backup-destinations:
+    get:
+      operationId: listBackupDestinations
+      summary: List destinations and last connection checks
       tags:
       - 'Admin: backups'
       x-mvp: 1
       x-min-role: admin
       x-write: false
       x-db:
+      - backup_destination
+      x-ui:
+      - A21
+      parameters:
+      - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/PageToken'
+      - $ref: '#/components/parameters/OrderBy'
+      responses:
+        '200':
+          description: One page of results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestinationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        default:
+          $ref: '#/components/responses/ServerError'
+    post:
+      operationId: createBackupDestination
+      summary: Save a tested destination
+      tags:
+      - 'Admin: backups'
+      x-mvp: 1
+      x-min-role: admin
+      description: Require a matching successful probe and mount identity. Seal credentials before persistence.
+      x-write: true
+      x-db:
+      - backup_destination
+      - idempotency_key
+      x-ui:
+      - A21
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DestinationInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestination'
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
+  /admin/backup-destinations/test:
+    post:
+      operationId: testBackupDestination
+      summary: Probe a candidate without saving it
+      tags:
+      - 'Admin: backups'
+      x-mvp: 1
+      x-min-role: admin
+      description: Return observed identity, executor, free bytes or sanitized error in the operation result. Remove probe files.
+      x-write: true
+      x-db:
+      - job
+      - idempotency_key
+      x-ui:
+      - A21
+      x-strata:
+      - OrderService.RunTask
+      x-lro: true
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DestinationInput'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
+  /admin/backup-destinations/{destination}:
+    put:
+      operationId: updateBackupDestination
+      summary: Create a tested revision
+      tags:
+      - 'Admin: backups'
+      x-mvp: 1
+      x-min-role: admin
+      description: Require a fresh probe. Preserve revisions referenced by policies and restore points.
+      x-write: true
+      x-db:
+      - backup_destination
+      - idempotency_key
+      x-ui:
+      - A21
+      parameters:
+      - $ref: '#/components/parameters/DestinationId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DestinationInput'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestination'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
+    delete:
+      operationId: deleteBackupDestination
+      summary: Remove an unused destination
+      tags:
+      - 'Admin: backups'
+      x-mvp: 1
+      x-min-role: admin
+      description: Reject referenced revisions with 409. Never erase stored files.
+      x-write: true
+      x-db:
+      - backup_destination
+      - backup_binding
+      - system_backup_policy
+      - system_backup
+      - job
+      x-ui:
+      - A21
+      parameters:
+      - $ref: '#/components/parameters/DestinationId'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
+  /admin/system-backup-policy:
+    get:
+      operationId: getSystemBackupPolicy
+      summary: Read the optional encrypted backup policy
+      tags:
+      - 'Admin: backups'
+      x-mvp: 1
+      x-min-role: admin
+      x-write: false
+      x-db:
+      - system_backup_policy
+      x-ui:
+      - A21
+      parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/SystemBackupPolicy'
+                - type: 'null'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        default:
+          $ref: '#/components/responses/ServerError'
+    put:
+      operationId: setSystemBackupPolicy
+      summary: Configure encrypted system backups
+      tags:
+      - 'Admin: backups'
+      x-mvp: 1
+      x-min-role: admin
+      description: Require a verified independent destination. Null cron retains manual runs.
+      x-write: true
+      x-db:
+      - system_backup_policy
+      - backup_destination
+      - idempotency_key
+      x-ui:
+      - A21
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SystemBackupPolicy'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemBackupPolicy'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
+  /admin/system-backups:
+    post:
+      operationId: runSystemBackup
+      summary: Create an encrypted cluster recovery archive now
+      tags:
+      - 'Admin: backups'
+      x-mvp: 1
+      x-min-role: admin
+      description: Require configured policy and eligible executor. Publish only a complete verified recovery point. Restore offline.
+      x-write: true
+      x-db:
+      - system_backup_policy
+      - system_backup
+      - backup_destination
+      - job
+      - idempotency_key
+      x-ui:
+      - A21
+      x-strata:
+      - OrderService.RunTask
+      x-lro: true
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
+  /admin/backup-runs:
+    get:
+      operationId: listBackupRuns
+      summary: Recent block, system and database copy runs
+      tags:
+      - 'Admin: backups'
+      x-mvp: 1
+      x-min-role: admin
+      x-write: false
+      x-db:
+      - backup_binding
+      - backup_destination
       - backup
+      - system_backup
       - job
       x-ui:
       - A21
@@ -13916,9 +14345,155 @@ components:
           - string
           - 'null'
           description: Take a snapshot of the current state first (S7).
+    DestinationInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          enum:
+          - nfs4
+          - smb3
+          - usb
+          - path
+        source:
+          type: string
+          description: Server and export/share, filesystem UUID or absolute existing mount.
+          minLength: 1
+        directory:
+          type: string
+          description: Relative to the verified mount.
+        executor_id:
+          type: string
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+        external:
+          type: boolean
+          description: Admin attests independent storage. Reject known cluster storage.
+        mount_identity:
+          type: string
+          description: Observed during the probe. Recheck before every use.
+        username:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          format: password
+          writeOnly: true
+      required:
+      - name
+      - kind
+      - source
+      - external
+      description: USB requires executor_id. SMB3 requires sealed credentials. Reuse existing credentials only for unchanged SMB endpoints. Never accept inline secrets in source.
+      additionalProperties: false
+    BackupDestination:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          enum:
+          - nfs4
+          - smb3
+          - usb
+          - path
+        source:
+          type: string
+          description: Server and export/share, filesystem UUID or absolute existing mount.
+          minLength: 1
+        directory:
+          type: string
+          description: Relative to the verified mount.
+        executor_id:
+          type: string
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+        external:
+          type: boolean
+          description: Admin attests independent storage. Reject known cluster storage.
+        mount_identity:
+          type: string
+          description: Observed during the probe. Recheck before every use.
+        id:
+          type: string
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+        revision:
+          type: integer
+          minimum: 1
+        etag:
+          type: string
+          description: Strong entity tag of this representation; send it back in If-Match.
+          readOnly: true
+        last_test_at:
+          type:
+          - string
+          - 'null'
+          description: RFC 3339 time in UTC, e.g. 2026-12-19T08:22:00Z. Stored as Unix ms (D-111).
+          format: date-time
+        available_bytes:
+          type:
+          - integer
+          - 'null'
+        status:
+          type: string
+      required:
+      - name
+      - kind
+      - source
+      - external
+      - id
+      - revision
+      - etag
+      - mount_identity
+    SystemBackupPolicy:
+      type: object
+      properties:
+        destination_id:
+          type: string
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+        revision:
+          type: integer
+          minimum: 1
+        public_recipient:
+          type: string
+          minLength: 1
+        cron_expr:
+          type:
+          - string
+          - 'null'
+          description: UTC cron. Null disables scheduled runs.
+        keep_last:
+          type: integer
+          minimum: 1
+          default: 7
+      required:
+      - destination_id
+      - revision
+      - public_recipient
+      - cron_expr
+      description: External verified targets only. Encrypt every run. Never supply the offline private key.
+      additionalProperties: false
     BackupPolicy:
       type: object
       properties:
+        destination_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
         workload:
           $ref: '#/components/schemas/Ref'
         mode:
@@ -14003,6 +14578,11 @@ components:
     BackupPolicySet:
       type: object
       properties:
+        destination_id:
+          type: string
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
         mode:
           type: string
           enum:
@@ -14029,9 +14609,17 @@ components:
           default: false
       required:
       - mode
+      - destination_id
     Backup:
       type: object
       properties:
+        destination_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
         id:
           type: string
           format: uuid
@@ -15979,6 +16567,10 @@ components:
           type: integer
         disk_device:
           type: string
+        additional_disk_devices:
+          type: array
+          items:
+            type: string
         cpu_overcommit:
           type:
           - number
@@ -16098,8 +16690,17 @@ components:
           pattern: ^[a-z][a-z0-9-]{0,62}$
         disk_device:
           type: string
+          minLength: 1
           examples:
-          - /dev/nvme1n1
+          - /dev/nvme0n1p3
+        additional_disk_devices:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+          examples:
+          - - /dev/nvme1n1
         ttl_s:
           type: integer
           default: 3600
@@ -16122,7 +16723,7 @@ components:
         command:
           type: string
           examples:
-          - sudo stratad join --token njt_... --disk /dev/nvme1n1
+          - sudo stratad join --token njt_... --disk /dev/nvme0n1p3 --disk /dev/nvme1n1
         ca_sha256:
           type: string
           description: Pins the CA during join.
@@ -16822,6 +17423,23 @@ components:
           enum:
           - workload
           - db_copy
+          - system
+        destination_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          examples:
+          - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+        revision:
+          type: integer
+          minimum: 1
+        verified_at:
+          type:
+          - string
+          - 'null'
+          description: RFC 3339 time in UTC, e.g. 2026-12-19T08:22:00Z. Stored as Unix ms (D-111).
+          format: date-time
         what:
           type: string
         project:
@@ -16855,7 +17473,7 @@ components:
       - kind
       - what
       - state
-      description: 'A21 recent runs: workload backups and database copies (D-92).'
+      description: 'A21 recent runs: workload, encrypted system backups and database copies (D-92).'
     ClusterOverview:
       type: object
       properties:
@@ -17788,6 +18406,28 @@ components:
               $ref: '#/components/schemas/PublishedHostname'
         required:
         - items
+    RefList:
+      allOf:
+      - $ref: '#/components/schemas/Page'
+      - type: object
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Ref'
+        required:
+        - items
+    BackupDestinationList:
+      allOf:
+      - $ref: '#/components/schemas/Page'
+      - type: object
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/BackupDestination'
+        required:
+        - items
     BackupRunList:
       allOf:
       - $ref: '#/components/schemas/Page'
@@ -17922,6 +18562,16 @@ components:
       in: path
       required: true
       description: Backup id.
+      schema:
+        type: string
+        format: uuid
+        examples:
+        - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+    DestinationId:
+      name: destination
+      in: path
+      required: true
+      description: Backup destination id.
       schema:
         type: string
         format: uuid

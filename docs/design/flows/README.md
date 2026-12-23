@@ -138,11 +138,11 @@ Cold move · stop, pull the image, copy the thin layer | — | Running on atlas
 Has a device? | yes | Can’t move · a device ties it to its node (H-47)
 Quorum holds? | no | C28 Refused · no quorum, so risky changes wait
 S8 Backups · per Orb, stored off the node | — | Backups on?
-Backups on? | yes | Backup runs · compressed snapshot in the backup folder; the Orb keeps running
-Backup runs · compressed snapshot in the backup folder; the Orb keeps running | — | S10 Restore · turns a file back into a disk
+Backups on? | yes | Backup runs · verified disk copies on the chosen destination
+Backup runs · verified disk copies on the chosen destination | — | S10 Restore · turns a file back into a disk
 S10 Restore · turns a file back into a disk | — | Disk restored
-Backups on? | no | S9 Turn on backups · daily or weekly, keep N copies
-S9 Turn on backups · daily or weekly, keep N copies | — | Backup runs · compressed snapshot in the backup folder; the Orb keeps running
+Backups on? | no | S9 Turn on backups · destination, schedule, retention
+S9 Turn on backups · destination, schedule, retention | — | Backup runs · verified disk copies on the chosen destination
 C23 S6 Snapshots · local copy-on-write | — | S7 Roll back · disk returns to the snapshot
 S7 Roll back · disk returns to the snapshot | — | Rolled back
 C29 Delete dev-1 · root disk goes unless you keep it | — | dev-1 deleted · data volumes too, unless unticked
@@ -200,7 +200,7 @@ Open a node from A1 or A3. Switching tabs keeps the node selected. Workloads and
 
 From | Label | To
 ---|---|---
-A3 A4 Add node · pick the disk for Orbs | — | Run the join command · one-time token
+A3 A4 Add node · select disks or partitions | — | Run the join command · one-time token
 Run the join command · one-time token | — | Node joins · certificate renews itself; thin pool made
 Node joins · certificate renews itself; thin pool made | — | boreas is up · as a compute node
 boreas is up · as a compute node | — | A5 Node details · CPU, RAM, disk charts; its Orbs
@@ -209,7 +209,7 @@ A9 Cluster settings · control nodes, rank, lease, MTU | — | L + drift below E
 L + drift below E? | yes | Saved · sent to every node
 L + drift below E? | no | Can’t save · two leaders could exist (D-104)
 A7 Remove node · type its name to confirm | — | Node removed · certificate revoked (H-27)
-A21 Backups · folder, speed cap, database copy | — | Ready for backups · members turn them on per Orb; database copy on your cron
+A21 Backups · test target, set cap and schedule | — | Ready for backups · members back up Orbs, admins encrypt system archives
 Control node down | — | Wait 5 minutes · configurable (D-59)
 Wait 5 minutes · configurable (D-59) | — | Back in time?
 Back in time? | no | Promote a stand-in · learner first, then voter
