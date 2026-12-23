@@ -36,3 +36,18 @@ test("malformed records cannot become links or sessions", async () => {
   await assert.rejects(api.listProjects(), { status: 0 });
   await assert.rejects(api.login({ username: "demo", password: "synthetic" }), { status: 0 });
 });
+
+test("safe request IDs survive HTTP and malformed-response errors without exposing problem text", async () => {
+  const unavailable = createClient(async () => globalThis.Response.json({
+    request_id: "req-128", detail: "private service data",
+  }, { status: 503 }));
+  await assert.rejects(unavailable.listProjects(), {
+    status: 503, requestId: "req-128", message: "Request failed (HTTP 503)",
+  });
+  const invalid = createClient(async () => new globalThis.Response("broken", {
+    headers: { "X-Request-Id": "req-129" },
+  }));
+  await assert.rejects(invalid.listProjects(), { status: 0, requestId: "req-129" });
+  const unsafe = createClient(async () => globalThis.Response.json({ request_id: "secret with spaces" }, { status: 403 }));
+  await assert.rejects(unsafe.listProjects(), { status: 403, requestId: undefined });
+});

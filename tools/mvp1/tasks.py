@@ -75,7 +75,10 @@ def api(name):
 # These screens exercise the foundation components in product context.
 feedback_checks = {
     'G1': 'Use the shared Button. Repeated clicks and Enter while signing in must send one request.',
-    'A4': ' Offer Add disk or partition. Show one pool per input and repeat --disk in the command. Reject overlaps.',
+    'A4': ' Show read-only selections and one --disk per input after generation. Clear the command on close or expiry.',
+    'A80': ' Import a read-only lsblk inventory from the new node. Show model, capacity and partition. Require a selection. Generate only after validation. Lock inputs while pending.',
+    'A81': ' Add disk or partition opens a device picker. Preserve selections and derive paths from inventory. Explain unavailable devices.',
+    'A82': ' Disable selected, mounted, formatted, read-only and overlapping devices. Restore eligible options after removal. Check actual devices on the host.',
     'A21': ' Follow docs/design/dashboard.md and docs/design/backup-recovery.md. Use separate buttons to open A78 and A79.',
     'A78': ' Follow docs/design/dashboard.md. Invalidate successful probes after target changes and test cancel and keyboard focus return.',
     'A79': ' Follow docs/design/dashboard.md. Test editable daily, weekly, monthly and custom schedules, next run in UTC, cancel and disabled scheduling.',
@@ -103,8 +106,8 @@ def ui(code):
     area=f'web feature {group[1:]} · {code} component and focused test'
     feedback = (' Follow docs/design/dashboard.md. ' + feedback_checks[code]) if code in feedback_checks else ''
     return emit(code,'Render '+code+' '+screens[code],'web-'+group[1:],'feat',area,
-        f'Read section {code} in `{path.parent}/README.md` and check `{path}`. Search docs/design/flows/README.md for transitions. Reproduce only this state using the shared shell and typed fixtures for {text}. Wire the entry and next action through callbacks. Keep other screens out of scope.',
-        f"Mount {code} from its entry action. Assert visible controls, keyboard focus, exit or failure, both themes and narrow layout. No mutation on reload. Compare against the PNG.{feedback} Live verification is a separate task.")
+        f'Read section {code} in `{path.parent}/README.md` and check `{path}`. Search docs/design/flows/README.md for transitions. Follow docs/design/ux/README.md. Reuse the shared shell, controls and tokens. Render this state from typed inputs for {text}. Keep example values in tests only. Wire the entry and next action through callbacks. Keep other screens out of scope.',
+        f"Mount {code} from its entry action. Assert visible controls, keyboard focus, exit or failure, both themes and narrow layout. No mutation on reload. Compare layout against the PNG. Change fixture values and permissions to prove the UI follows its inputs.{feedback} Live verification is a separate task.")
 
 def runtime():
     scope, units=steps[group]

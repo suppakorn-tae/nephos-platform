@@ -1,6 +1,6 @@
 # MVP 1 user flows
 
-Each row follows one arrow from the source diagram. A dash indicates an unlabeled connection.
+The tables transcribe the source diagrams and include the required handoffs for accepted writes. A dash indicates an unlabeled connection. Use the [transition contracts](transitions.md) for shared tab views, inherited screen states and later milestones.
 
 ## Flow 1
 
@@ -113,7 +113,7 @@ A10 A17 Placement and recipes · overcommit, headroom, recipes | rules, recipes 
 
 ## Flow 5
 
-[Resource names and rename outcomes](#resource-names)
+[C29 confirmation and C47 progress](transitions.md#delete-an-orb) · [Restore review and progress](transitions.md#restore-from-a-backup) · [Resource names and rename outcomes](#resource-names)
 
 [5 · Manage an Orb](05-manage-an-orb.png)
 
@@ -123,7 +123,7 @@ C12 Orb page · tabs: observability, console, disks, snapshots | — | C26 Resiz
 C12 Orb page · tabs: observability, console, disks, snapshots | — | C27 Move to node · pick atlas
 C12 Orb page · tabs: observability, console, disks, snapshots | — | S8 Backups · per Orb, stored off the node
 C12 Orb page · tabs: observability, console, disks, snapshots | — | C23 S6 Snapshots · local copy-on-write
-C12 Orb page · tabs: observability, console, disks, snapshots | — | C29 Delete dev-1 · root disk goes unless you keep it
+C12 Orb page · tabs: observability, console, disks, snapshots | — | C29 Delete dev-1 · Choose disks. Type name to confirm.
 C12 Orb page · tabs: observability, console, disks, snapshots | — | C30 Shows Unknown · its node isn’t answering (H-6)
 C12 Orb page · tabs: observability, console, disks, snapshots | — | C19 Console · serial console, boot messages
 C26 Resize · pick a new size | — | Shrink, or past 2×?
@@ -140,12 +140,20 @@ Quorum holds? | no | C28 Refused · no quorum, so risky changes wait
 S8 Backups · per Orb, stored off the node | — | Backups on?
 Backups on? | yes | Backup runs · verified disk copies on the chosen destination
 Backup runs · verified disk copies on the chosen destination | — | S10 Restore · turns a file back into a disk
-S10 Restore · turns a file back into a disk | — | Disk restored
+S10 Restore · turns a file back into a disk | replace existing disks | S21 Confirm replacement · review the target and lost contents
+S21 Confirm replacement · review the target and lost contents | cancel | S10 Restore · turns a file back into a disk
+S10 Restore · turns a file back into a disk | new Orb accepted | S33 Restore progress
+S21 Confirm replacement · review the target and lost contents | replacement accepted | S33 Restore progress
+S33 Restore progress | succeeds | Restored Orb and volumes
+S33 Restore progress | fails | S34 Restore failed · show failed step and recovery
 Backups on? | no | S9 Turn on backups · destination, schedule, retention
 S9 Turn on backups · destination, schedule, retention | — | Backup runs · verified disk copies on the chosen destination
 C23 S6 Snapshots · local copy-on-write | — | S7 Roll back · disk returns to the snapshot
 S7 Roll back · disk returns to the snapshot | — | Rolled back
-C29 Delete dev-1 · root disk goes unless you keep it | — | dev-1 deleted · data volumes too, unless unticked
+C29 Delete dev-1 · Choose disks. Type name to confirm. | cancel | Orb details or originating Orbs list
+C29 Delete dev-1 · Choose disks. Type name to confirm. | confirmed and accepted | C47 Deleting dev-1 · Track the job. Keep other disks.
+C47 Deleting dev-1 · Track the job. Keep other disks. | succeeds | Orbs list · show retained volumes
+C47 Deleting dev-1 · Track the job. Keep other disks. | fails | Operation details · reconcile actual resource and disk state
 C19 Console · serial console, boot messages | — | Console password set?
 Console password set? | yes | Logs in at the prompt · as the Orb’s own user
 Console password set? | no | C20 SSH keys only · boot messages, but no login
@@ -192,6 +200,8 @@ A74 Interface unavailable · Refresh inventory and select again. | refresh | A73
 
 ## Flow 7
 
+[Backup forms, test and return](transitions.md#backup-administration)
+
 [7 · Admin and Strata](07-admin-and-strata.png)
 
 Open a node from A1 or A3. Switching tabs keeps the node selected. Workloads and storage span projects and are read-only. For an offline node (A6), keep allocations visible and mark live data unavailable.
@@ -200,7 +210,13 @@ Open a node from A1 or A3. Switching tabs keeps the node selected. Workloads and
 
 From | Label | To
 ---|---|---
-A3 A4 Add node · select disks or partitions | — | Run the join command · one-time token
+A3 Nodes | Add node | A80 Select node disks
+A80 Select node disks | Add disk or partition | A81 Choose by model and size
+A81 Choose by model and size | Already selected | A82 Duplicate device disabled
+A82 Duplicate device disabled | Back to selections | A80 Select node disks
+A81 Choose by model and size | Select device | A80 Select node disks
+A80 Select node disks | Generate with valid devices | A4 Join command ready
+A4 Join command ready | — | Run the join command · one-time token
 Run the join command · one-time token | — | Node joins · certificate renews itself; thin pool made
 Node joins · certificate renews itself; thin pool made | — | boreas is up · as a compute node
 boreas is up · as a compute node | — | A5 Node details · CPU, RAM, disk charts; its Orbs
@@ -226,6 +242,8 @@ A21 Backups · select an external destination | — | A79 Edit backup schedule �
 A79 Edit backup schedule · choose a preset or customize | — | Ready for backups · members back up Orbs, admins encrypt system archives
 
 ## Flow 8
+
+[Notifications and Operations](transitions.md#projects-notifications-and-operations)
 
 [8 · Getting around](08-getting-around.png)
 
@@ -259,6 +277,8 @@ T17 Cluster status · pill in the top bar: quorum, leader | admins only | A1 Clu
 
 ## Flow 9
 
+[Metrics Explorer and panel states](transitions.md#metrics-and-failure-scope)
+
 [9 · Charts and alerts](09-charts-and-alerts.png)
 
 From | Label | To
@@ -288,6 +308,8 @@ O9 Activity · project events | — | Pick a time range · the same picker as ch
 Pick a time range · the same picker as charts | — | Events in that range
 
 ## Flow 10
+
+[Panel, page and action failures](transitions.md#metrics-and-failure-scope)
 
 [10 · States and errors](10-states-and-errors.png)
 
@@ -321,6 +343,8 @@ Unsaved changes? | yes | T15 Unsaved changes · stay, or discard and leave
 Unsaved changes? | no | Page closes
 
 ## Flow 11
+
+[Image operations and terminal results](transitions.md#accepted-writes)
 
 [11 · Image catalog](11-image-catalog.png)
 

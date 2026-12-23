@@ -273,6 +273,9 @@ A70	Database copy	Cluster administration	1
 A71	Backup folder full	Cluster administration	1
 A78	Add destination	Cluster administration	1
 A79	Edit backup schedule	Cluster administration	1
+A80	Select node disks	8 · Administration	1
+A81	Add disk or partition	8 · Administration	1
+A82	Duplicate device	8 · Administration	1
 A72	Cluster audit event	Cluster administration	1
 T18	Control plane recovery	Service states	1
 G28	No active operations	Account and operations	1

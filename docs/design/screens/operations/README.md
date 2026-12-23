@@ -96,7 +96,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Delete project](O16-delete-project.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 3](../../flows/README.md#flow-3)
 
-Services · S · scratch · Search resources, services and docs · / · 1 node down · TK · Project · Settings · Only owners can change these. · Delete project · scratch is empty. Deleting it frees one of your 5 projects. · Delete scratch? · Delete scratch · Cancel · This can’t be undone. Members lose access to scratch. · Type scratch to confirm
+Services · S · scratch · Search resources, services and docs · / · 1 node down · TK · Project · Settings · Only owners can change these. · Delete project · scratch is empty. Deleting it frees one of your 5 projects. · Delete scratch? · Delete scratch · Cancel · This can’t be undone. Members lose access to scratch. · Type scratch to confirm · Enter the project name
 
 ## O17
 

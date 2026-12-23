@@ -15,7 +15,7 @@ def text(cell):
 
 NODE_TABS = {'A5': 'Overview', 'A75': 'Workloads', 'A76': 'Storage', 'A77': 'Activity'}
 
-def flows(source):
+def flows(source, flow_draft=None):
     links = defaultdict(set)
     lines = ['# MVP 1 user flows', '', 'Each row follows one arrow from the source diagram. A dash indicates an unlabeled connection.']
     for number, page in enumerate(ET.parse(source).findall('diagram'),1):
@@ -39,7 +39,12 @@ def flows(source):
             lines.append(f"{left} | {text(cell) or '—'} | {right}")
             for code in re.findall(r'\b[A-Z]\d+\b',left+' '+right):
                 links[code].add(number)
-    (DESIGN/'flows/README.md').write_text('\n'.join(lines)+'\n')
+    # The reviewed flow index also contains manual branches, tab links and a naming diagram.
+    # Write the raw edge list separately so a regeneration cannot erase that material.
+    if flow_draft is not None:
+        if flow_draft.resolve() == (DESIGN/'flows/README.md').resolve():
+            raise ValueError('Choose a draft path separate from the reviewed flow index')
+        flow_draft.write_text('\n'.join(lines)+'\n')
     return links
 
 def boards(source):
@@ -65,8 +70,8 @@ def boards(source):
             values=[value for cx,cy,value in cells if x-2<=cx<=x+1442 and y-2<=cy<=y+902]
             yield code,title,list(dict.fromkeys(values))
 
-def generate(source):
-    links=flows(source/'nephos-user-flow-mvp1.drawio')
+def generate(source, flow_draft=None):
+    links=flows(source/'nephos-user-flow-mvp1.drawio', flow_draft)
     images={p.name.split('-')[0]:p for p in (DESIGN/'screens').glob('*/*.png')}
     rows=defaultdict(list)
     for code,title,values in boards(source/'nephos-ui-hifi-mvp1.drawio'):
@@ -79,6 +84,9 @@ def generate(source):
     if images: raise ValueError(f'Unmatched screens: {list(images)}')
     for directory, entries in rows.items():
         lines=['# '+directory.name.title(),'','Text extracted from design cells, including sample data and background layers. Check the linked image for visibility, position, state and icons.']
+        if directory.name == 'account':
+            lines.extend(['', '[Project sharing guide and contact sheet](project-sharing.pdf) · '
+                          '[Editable screens](project-sharing.drawio) · [Guide source](project-sharing.tex)'])
         for _,heading,image,nav,content in sorted(entries):
             lines.extend(['',heading,'',image+(' · '+nav if nav else ''),'',content])
         (directory/'README.md').write_text('\n'.join(lines)+'\n')
@@ -86,4 +94,6 @@ def generate(source):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source',type=Path,help='Directory containing both MVP 1 draw.io files')
-    generate(parser.parse_args().source)
+    parser.add_argument('--flow-draft', type=Path, help='Optional path for the raw diagram transcript')
+    args = parser.parse_args()
+    generate(args.source, args.flow_draft)

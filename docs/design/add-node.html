@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Add node · Nephos design preview</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f4f5f7;
+  --panel: #fff;
+  --subtle: #f8f9fb;
+  --line: #e2e5ea;
+  --control: #758198;
+  --ink: #141820;
+  --muted: #566274;
+  --action: #2f5ce6;
+  --hover: #2449c2;
+  --warning: #8f5600;
+  --warning-bg: #fff6e0;
+  --error: #c9302c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #131416;
+    --panel: #1c1e21;
+    --subtle: #202226;
+    --line: #3c424a;
+    --control: #8394b2;
+    --ink: #e8eaed;
+    --muted: #9aa0a8;
+    --action: #8ab4f8;
+    --hover: #a8c7fa;
+    --warning: #f3be55;
+    --warning-bg: #2c2516;
+    --error: #f28b82;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 0.875rem/1.5 Inter, system-ui, sans-serif; }
+main { margin: auto; max-width: 94rem; padding: 24px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.125rem; }
+h3, legend { font-size: 1rem; }
+p, dt { color: var(--muted); }
+.banner { display: flex; align-items: center; gap: 16px; justify-content: space-between; margin-block-end: 16px; }
+.board { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+button, input, select {
+  min-height: 44px; max-width: 100%; padding: 8px 12px; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--control); border-radius: 4px; font: inherit;
+}
+button { font-weight: 600; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--subtle); }
+button:disabled { opacity: .65; cursor: default; }
+.primary { background: var(--action); border-color: var(--action); color: var(--panel); }
+.primary:hover:not(:disabled) { background: var(--hover); }
+:focus-visible { outline: 3px solid var(--action); outline-offset: 3px; }
+dialog {
+  height: 100dvh; max-height: 100%; width: min(100%, 32.5rem); max-width: 100%;
+  margin: 0 0 0 auto; padding: 0; border: 0; color: var(--ink); background: var(--panel);
+}
+dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+dialog::backdrop { background: rgb(15 22 35 / 55%); }
+.drawer-header, .drawer-actions {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px 24px;
+}
+.drawer-header { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.drawer-actions { justify-content: flex-end; border-top: 1px solid var(--line); }
+#close { min-width: 44px; font-size: 1rem; }
+.drawer-view { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+.drawer-content { overflow: auto; padding: 20px 24px; }
+.drawer-content > * + * { margin-block-start: 16px; }
+.callout {
+  padding: 12px; border-radius: 6px; color: var(--warning); background: var(--warning-bg);
+}
+label, legend { display: block; font-weight: 600; margin-block-end: 4px; }
+input, select { width: 100%; min-width: 0; font-size: 1rem; }
+select { appearance: none; padding-inline-end: 2.5rem; }
+.select { position: relative; }
+.select::after {
+  content: ""; position: absolute; inset-inline-end: 1rem; top: 1rem; width: .5rem; height: .5rem;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none;
+}
+@media (forced-colors: active) { select { appearance: auto; } .select::after { display: none; } }
+fieldset { border: 0; padding: 0; min-width: 0; }
+.hint, .error, .preview-label { font-size: .8125rem; }
+.error { color: var(--error); margin-block-start: 4px; }
+.error:empty { display: none; }
+[aria-invalid="true"] { border-color: var(--error); }
+#disk-rows { display: grid; gap: 12px; margin-block: 12px; }
+.disk-line { display: flex; align-items: start; gap: 8px; }
+.disk-line button { flex: none; }
+details { border: 1px solid var(--line); border-radius: 6px; padding: 0 12px 12px; }
+summary { min-height: 44px; padding-block: 12px; cursor: pointer; color: var(--muted); }
+details:not([open]) { padding-bottom: 0; }
+dl, ol { margin: 0; }
+dt { font-size: .8125rem; }
+dd { margin: 0 0 12px; }
+dl, ol, code, p { overflow-wrap: anywhere; }
+code, pre { font: .75rem/1.5 "IBM Plex Mono", monospace; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 12px; background: var(--subtle); border: 1px solid var(--line); border-radius: 6px; }
+.command-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-block-end: 8px; }
+#copy-status:empty, #pending:empty, #response:empty { margin: 0; }
+@media (width < 48rem) {
+  main, .drawer-content, .drawer-header, .drawer-actions { padding-inline: 16px; }
+  dialog { width: 100%; }
+  .banner { align-items: start; }
+}
+@media (height < 27rem) {
+  dialog[open] { display: block; overflow: auto; }
+  .drawer-view { display: block; }
+  .drawer-content { overflow: visible; }
+}
+
+fieldset { margin-inline:0; }
+legend, h3, label, dt { font-size:.8125rem; font-weight:600; color:var(--ink); }
+#close, .disk-line button { border:0; min-width:36px; color:var(--muted); font-size:1.25rem; }
+#picker { display:grid; gap:12px; margin-top:14px; }
+#choices { border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+#choices button, .disk-line { display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:left; font-size:.8125rem; overflow-wrap:anywhere; }
+#choices button { width:100%; padding:12px; border:0; border-radius:0; }
+#choices button + button, .disk-line + .disk-line { border-top:1px solid var(--line); }
+#choices button:focus-visible { outline-offset:-3px; }
+#choices button:disabled { opacity:1; color:var(--muted); font-weight:400; }
+#choices button span:last-child { text-align:right; font-weight:400; font-size:.75rem; }
+#choices button:enabled span:last-child { padding:6px 12px; border:1px solid var(--control); border-radius:5px; font-weight:600; }
+#choices button:enabled:hover { background:var(--subtle); }
+#choices small, #disk-rows small { display:block; color:var(--muted); font:12px/18px 'IBM Plex Mono',monospace; }
+#disk-rows { gap:0; color:var(--muted); font-size:.8125rem; }
+.disk-line { color:var(--ink); padding:8px 0; }
+#back { justify-self:start; }
+#result-disks { list-style:none; padding:0; }
+#result-disks li, dd { margin-top:8px; }
+#result-disks code, .hint { color:var(--muted); }
+textarea { display:block; width:100%; border:1px solid var(--control); border-radius:5px; padding:10px; margin-bottom:12px; font:12px/18px 'IBM Plex Mono',monospace; }
+#import { padding:0; border:0; border-top:1px solid var(--line); border-radius:0; }
+#import summary { color:var(--ink); font-weight:600; }
+.terminal { position:relative; margin:8px 0 12px; }
+.terminal pre { background:#101724; color:#d5dce6; padding:14px; border:0; border-radius:8px; }
+.terminal pre::before { content:""; float:right; width:28px; height:18px; }
+.terminal button { position:absolute; right:2px; top:2px; width:40px; min-height:40px; display:grid; place-items:center; background:transparent; border:0; color:#d5dce6; }
+.terminal button:hover:not(:disabled) { background:#ffffff18; }
+@media (min-width:48rem) {
+  button, input, select { min-height:32px; padding-block:6px; font-size:.8125rem; }
+  #close { min-width:32px; }
+  .drawer-header { padding-block:16px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="banner">
+    <div>
+      <p class="preview-label">Administration / Design preview</p>
+      <h1>Nodes</h1>
+    </div>
+    <button class="primary" type="button" id="open">Add node</button>
+  </div>
+  <img class="board" src="screens/admin/A3-nodes.png" alt="Reference image of the cluster's node list">
+</main>
+
+<dialog aria-labelledby="drawer-title">
+  <div class="drawer-header">
+    <div>
+
+      <h2 id="drawer-title" tabindex="-1">Add node</h2>
+    </div>
+    <button id="close" type="button" aria-label="Close drawer">×</button>
+  </div>
+
+  <form class="drawer-view" id="editor" novalidate>
+    <div class="drawer-content" id="edit-content">
+      <p>Choose storage for the new compute node.</p>
+      <div>
+        <label for="name">Name (optional)</label>
+        <input id="name" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="name-hint name-error">
+        <p class="hint" id="name-hint">Start with a lowercase letter. Use up to 63 lowercase letters, digits or dashes.</p>
+        <p class="error" id="name-error"></p>
+      </div>
+      <fieldset>
+        <legend>Node storage</legend>
+        <p class="hint" id="source">Example inventory · 2 disks</p>
+        <div id="disk-rows"></div>
+        <button id="add" type="button">+ Add disk or partition</button>
+        <section id="picker" hidden>
+          <h3 tabindex="-1" id="choose">Choose a disk or partition</h3>
+
+          <div id="choices"></div>
+          <button id="back" type="button">Back to selections</button>
+        </section>
+      </fieldset>
+        <details id="import">
+          <summary>Import device inventory</summary>
+          <p>Run this read-only command on the new node.</p>
+          <div class="terminal">
+            <pre><code id="inventory-command">lsblk --json --bytes --output \
+  NAME,PATH,MODEL,SIZE,TYPE,FSTYPE,MOUNTPOINTS,RO,PTTYPE</code></pre>
+            <button type="button" id="copy-inventory" aria-label="Copy inventory command" title="Copy inventory command">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></svg>
+            </button>
+          </div>
+          <p id="inventory-status" role="status"></p>
+          <label for="report">Paste JSON output</label>
+          <textarea id="report" rows="4" spellcheck="false"></textarea>
+          <button type="button" id="load">Load inventory</button> <span class="hint">Replaces current selections.</span>
+          <p id="load-error" class="error" role="alert"></p>
+        </details>
+
+      <p class="hint">Each selection creates one pool. Verify the devices on the new node before joining.</p>
+      <details>
+        <summary>Preview settings</summary>
+        <label for="scenario">Simulated response</label>
+        <div class="select">
+          <select id="scenario">
+            <option value="success">Success</option>
+            <option value="failure">Service unavailable</option>
+            <option value="lost">Response lost</option>
+          </select>
+        </div>
+      </details>
+      <p id="pending" role="status"></p>
+      <p id="response" class="error" role="alert"></p>
+    </div>
+    <div class="drawer-actions">
+      <button id="cancel" type="button">Cancel</button>
+      <button id="generate" class="primary" type="submit" disabled>Generate join command</button>
+      <button id="fresh" class="primary" type="button" hidden>Start fresh attempt</button>
+    </div>
+  </form>
+
+  <section class="drawer-view" id="result" hidden>
+    <div class="drawer-content">
+      <dl>
+        <dt>Node name</dt><dd id="result-name"></dd>
+        <dt>Node storage</dt><dd><ol id="result-disks"></ol></dd>
+        <dt>Token</dt><dd id="result-token"></dd>
+      </dl>
+      <div id="example">
+        <h3>Join command · the token works once</h3>
+        <div class="terminal">
+            <pre><code id="command"></code></pre>
+            <button type="button" id="copy" aria-label="Copy example join command" title="Copy example join command">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></svg>
+            </button>
+          </div>
+        <p class="hint">Preview only. This token is invalid.</p>
+        <p id="copy-status" role="status"></p>
+      </div>
+      <p id="expired" class="callout" hidden>The example token expired. Create a fresh command for a node that has yet to join. Existing members stay connected.</p>
+    </div>
+    <div class="drawer-actions">
+      <button id="expire" type="button">Simulate expiry</button>
+      <button id="restart" type="button" hidden>Create fresh command</button>
+      <button id="done" class="primary" type="button">Done</button>
+    </div>
+  </section>
+</dialog>
+<script>
+const $ = id => document.getElementById(id)
+const modal = document.querySelector('dialog')
+const editor = $('editor')
+const result = $('result')
+const rows = $('disk-rows')
+const nameField = $('name')
+const scenario = $('scenario')
+const generate = $('generate')
+const heading = $('drawer-title')
+
+let busy = false
+let responseLost = false
+let expiryTimer
+let resultVersion = 0
+
+const sample = [
+  {path:'/dev/nvme0n1',title:'Samsung 980 · 512 GiB',reason:'Contains partitions'},
+  {path:'/dev/nvme0n1p1',title:'Samsung 980 · Partition 1 · 1 GiB',reason:'Boot partition'},
+  {path:'/dev/nvme0n1p2',title:'Samsung 980 · Partition 2 · 111 GiB',reason:'Mounted system volume'},
+  {path:'/dev/nvme0n1p3',title:'Samsung 980 · Partition 3 · 400 GiB'},
+  {path:'/dev/nvme1n1',title:'WD Blue · 256 GiB · Whole disk'},
+]
+let devices = sample
+let selected = []
+function parseInventory(text) {
+  const list = JSON.parse(text).blockdevices
+  const items = []
+  const seen = new Set()
+  function visit(item, parent, protectedParent = false) {
+    const {path,size,type,ro,fstype,mountpoints,pttype,children = []} = item
+    if (type !== (parent ? 'part' : 'disk')) return
+    if (!/^\/dev\/[a-zA-Z0-9][a-zA-Z0-9._+-]*$/.test(path) || seen.has(path) ||
+        !Array.isArray(children) || !Array.isArray(mountpoints) ||
+        !Number.isSafeInteger(Number(size)) || Number(size) <= 0 ||
+        ![true,false,0,1].includes(ro) || fstype === undefined || pttype === undefined) {
+      throw Error()
+    }
+    seen.add(path)
+    const model = parent || String(item.model || 'Disk').trim()
+    const title = [model, parent ? 'Partition ' + (path.match(/[0-9]+$/)?.[0] || '') : 'Whole disk',
+      (size / 2**30).toLocaleString(undefined,{maximumFractionDigits:2}) + ' GiB'].join(' · ')
+    const locked = protectedParent || ro || mountpoints.some(Boolean) || fstype
+    const reason = locked ? 'In use, formatted or read-only' :
+      children.length || pttype ? 'Contains partitions or storage mappings' : ''
+    items.push({path,title,reason})
+    for (const child of children) visit(child, model, locked)
+  }
+  for (const disk of list) visit(disk)
+  if (!items.length) throw Error()
+  return items
+}
+function deviceLabel(device, reason) {
+  const box = document.createElement('span')
+  box.textContent = device.title
+  const detail = document.createElement('small')
+  detail.textContent = [device.path, reason].filter(Boolean).join(' · ')
+  box.append(detail)
+  return box
+}
+function pick(open) {
+  $('picker').hidden = !open
+  $('import').hidden = open
+  $('disk-rows').hidden = open
+  $('add').hidden = open
+  $('choices').replaceChildren()
+  if (open) {
+    for (const device of devices) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      const reason = device.reason || (selected.includes(device) ? 'Already selected' : '')
+      button.disabled = Boolean(reason)
+      const action = document.createElement('span')
+      action.textContent = reason || 'Select'
+      button.append(deviceLabel(device), action)
+      button.onclick = () => {
+        selected.push(device)
+        renderSelection()
+        $('add').focus()
+      }
+      $('choices').append(button)
+    }
+    if (!$('choices').querySelector('button:enabled')) $('choices').prepend('No more devices available.')
+    $('choose').focus()
+  }
+  validate()
+}
+function renderSelection() {
+  rows.replaceChildren()
+  for (const device of selected) {
+    const line = document.createElement('div')
+    line.className = 'disk-line'
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.textContent = '×'
+    remove.title = 'Remove device'
+    remove.setAttribute('aria-label', 'Remove ' + device.title + ' ' + device.path)
+    remove.onclick = () => {
+      selected = selected.filter(item => item !== device)
+      renderSelection()
+      $('add').focus()
+    }
+    line.append(deviceLabel(device), remove)
+    rows.append(line)
+  }
+  if (!selected.length) rows.textContent = 'No devices selected'
+  pick(false)
+}
+$('load').onclick = () => {
+  try {
+    devices = parseInventory($('report').value)
+  } catch {
+    $('load-error').textContent = 'Could not read the inventory. Paste the full JSON from the command above.'
+    return
+  }
+  $('load-error').textContent = ''
+  $('source').textContent = 'Imported inventory · ' + devices.length + ' devices'
+  $('import').open = false
+  selected = []
+  renderSelection()
+  pick(true)
+}
+
+function displayError(input, message) {
+  $(input.id + '-error').textContent = message
+  if (message) input.setAttribute('aria-invalid', 'true')
+  else input.removeAttribute('aria-invalid')
+}
+
+function validate() {
+  const invalidName = nameField.value !== '' && !/^[a-z][a-z0-9-]{0,62}$/.test(nameField.value)
+  displayError(nameField, invalidName ? 'Enter a name that follows the rule above.' : '')
+  generate.disabled = busy || responseLost || invalidName || !selected.length || !$('picker').hidden
+  return !generate.disabled
+}
+
+function resetEditor(values = [], name = '') {
+  if (expiryTimer) clearTimeout(expiryTimer)
+  resultVersion++
+  $('inventory-status').textContent = ''
+  $('command').textContent = ''
+  responseLost = false
+  nameField.value = name
+  editor.hidden = false
+  result.hidden = true
+  heading.textContent = 'Add node'
+  $('response').textContent = ''
+  $('pending').textContent = ''
+  $('fresh').hidden = true
+  generate.hidden = false
+  selected = values
+  renderSelection()
+  $('edit-content').scrollTop = 0
+}
+
+function setBusy(value) {
+  busy = value
+  for (const control of [...editor.elements, $('close')]) control.disabled = value
+  generate.textContent = value ? 'Generating…' : 'Generate join command'
+  if (value) generate.setAttribute('aria-busy', 'true')
+  else generate.removeAttribute('aria-busy')
+  $('pending').textContent = value ? 'Generating the example join command…' : ''
+  validate()
+}
+
+function buildExample(payload) {
+  const paths = [payload.disk_device, ...(payload.additional_disk_devices ?? [])]
+  const lines = [
+    'sudo stratad join',
+    '  --token PREVIEW_INVALID_TOKEN',
+    ...paths.map(path => '  --disk ' + path),
+  ]
+  return lines.join(' \\\n')
+}
+
+function expireExample() {
+  clearTimeout(expiryTimer)
+  resultVersion++
+  heading.textContent = 'Join token expired'
+  $('result-token').textContent = 'Expired'
+  $('example').hidden = true
+  $('inventory-status').textContent = ''
+  $('command').textContent = ''
+  $('copy-status').textContent = ''
+  $('expired').hidden = false
+  $('expire').hidden = true
+  $('restart').hidden = false
+  heading.focus()
+}
+
+function showResult(payload) {
+  const paths = [payload.disk_device, ...(payload.additional_disk_devices ?? [])]
+  const issuedAt = new Date()
+  const expiresAt = new Date(issuedAt.getTime() + 3600_000)
+  editor.hidden = true
+  result.hidden = false
+  heading.textContent = 'Join command ready'
+  $('result-name').textContent = payload.node_name ?? 'Assigned when joining'
+  $('result-disks').replaceChildren(...paths.map(path => {
+    const row = document.createElement('li')
+    const code = document.createElement('code')
+    code.textContent = path
+    row.append(selected.find(device => device.path === path).title, document.createElement("br"), code)
+    return row
+  }))
+  $('result-token').textContent = 'One time · Expires ' + expiresAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
+  $('command').textContent = buildExample(payload)
+  $('copy-status').textContent = ''
+  $('example').hidden = false
+  $('expired').hidden = true
+  $('expire').hidden = false
+  $('restart').hidden = true
+  expiryTimer = setTimeout(expireExample, expiresAt - issuedAt)
+  result.scrollTop = 0
+  result.querySelector('.drawer-content').scrollTop = 0
+  heading.focus()
+}
+
+$('add').onclick = () => pick(true)
+$('back').onclick = () => { pick(false); $('add').focus() }
+nameField.oninput = validate
+editor.addEventListener('submit', async event => {
+  event.preventDefault()
+  if (!validate()) return
+
+  const [disk_device, ...additional] = selected.map(device => device.path)
+  const payload = { disk_device }
+  if (additional.length) payload.additional_disk_devices = additional
+  if (nameField.value) payload.node_name = nameField.value
+
+  const response = scenario.value
+  scenario.value = 'success'
+  $('response').textContent = ''
+  setBusy(true)
+  await new Promise(resolve => setTimeout(resolve, 450))
+  setBusy(false)
+
+  if (response === 'failure') {
+    $('response').textContent = 'The service was unavailable. Your selections are ready for another attempt.'
+    generate.focus()
+  } else if (response === 'lost') {
+    responseLost = true
+    validate()
+    $('response').textContent = 'The previous command cannot be recovered. Review your selections and start a fresh attempt.'
+    generate.hidden = true
+    $('fresh').hidden = false
+    $('fresh').focus()
+  } else {
+    showResult(payload)
+  }
+})
+
+$('fresh').addEventListener('click', () => {
+  responseLost = false
+  $('response').textContent = ''
+  $('fresh').hidden = true
+  generate.hidden = false
+  validate()
+  heading.focus()
+})
+
+function enableCopy(button, command, status) {
+  $(button).addEventListener('click', async () => {
+    const version = resultVersion
+    try {
+      await navigator.clipboard.writeText($(command).textContent)
+      if (version === resultVersion) $(status).textContent = 'Command copied.'
+    } catch {
+      if (version === resultVersion) $(status).textContent = 'Clipboard unavailable. Select the command to copy it.'
+    }
+  })
+}
+enableCopy('copy', 'command', 'copy-status')
+enableCopy('copy-inventory', 'inventory-command', 'inventory-status')
+$('expire').addEventListener('click', expireExample)
+$('restart').addEventListener('click', () => {
+  resetEditor(selected, nameField.value)
+  heading.focus()
+})
+function openDrawer() {
+  resetEditor()
+  modal.showModal()
+  heading.focus()
+}
+$('open').addEventListener('click', openDrawer)
+for (const id of ['close', 'cancel', 'done']) {
+  $(id).addEventListener('click', () => modal.close())
+}
+modal.addEventListener('cancel', event => {
+  if (busy) event.preventDefault()
+})
+modal.addEventListener('close', () => {
+  devices = sample
+  $('source').textContent = 'Example inventory · 2 disks'
+  $('report').value = $('load-error').textContent = ''
+  $('import').open = false
+  resetEditor()
+  $('open').focus()
+})
+openDrawer()
+</script>
+</body>
+</html>

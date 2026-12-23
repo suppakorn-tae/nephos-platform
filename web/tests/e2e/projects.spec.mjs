@@ -1,4 +1,5 @@
 // Exercise G3 layout, motion preferences and recovery on the exported dashboard.
+import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
 
 const endpoint = /\/api\/v1\/projects\?.*/;
@@ -58,9 +59,14 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await expect(list).toHaveCSS("animation-name", "reveal");
     await expect(page.locator(".columns")).toHaveCSS("display", width < 768 ? "none" : "grid");
     expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(19, 20, 22)");
+    for (const target of await page.locator("button:visible, input:visible").all()) {
+      expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(list).toHaveCSS("animation-name", "none");
-    await expect(page.getByRole("button", { name: "Refresh" })).toHaveCSS("transition-duration", "0s");
+    await expect(page.getByRole("button", { name: "Refresh", exact: true })).toHaveCSS("transition-duration", "0s");
     await page.getByRole("searchbox").fill("viewer");
     await expect(page.getByText("No matches on this page.")).toBeVisible();
     await page.getByRole("searchbox").fill("owner");
@@ -77,9 +83,181 @@ test("a failed refresh clears private rows and retry handles an empty page", asy
   await page.route(endpoint, route => route.fulfill(responses.shift()));
   await page.goto("/projects/");
   await expect(page.getByRole("listitem").getByText("lab", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Refresh" }).click();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByRole("region", { name: "Your projects" }).getByRole("alert")).toContainText("Sign in again");
   await expect(page.getByText("lab", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("No projects yet.")).toBeVisible();
+});
+
+test("refresh keeps the current cursor, filter, picker and keyboard focus", async ({ page }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  let requestsOnPageTwo = 0;
+  const second = { ...item, id: "00000000-0000-4000-8000-000000000006", name: "production", my_role: "viewer" };
+  await page.route(endpoint, async route => {
+    const cursor = new URL(route.request().url()).searchParams.get("page_token");
+    if (!cursor) return route.fulfill({ json: { items: [item], total_size: 2, next_page_token: "private+cursor" } });
+    expect(cursor).toBe("private+cursor");
+    if (++requestsOnPageTwo === 2) await held;
+    return route.fulfill({ json: { items: [second], total_size: 2 } });
+  });
+
+  await page.goto("/projects/");
+  await page.getByRole("button", { name: "Next" }).click();
+  const row = page.getByRole("listitem");
+  await expect(row).toContainText("production");
+  await page.getByRole("searchbox").fill("viewer");
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+  const width = (await refresh.boundingBox()).width;
+  await refresh.click();
+  const updating = page.getByRole("button", { name: "Updating…" });
+  await expect(updating).toBeFocused();
+  await expect(updating).toHaveAttribute("aria-busy", "true");
+  expect((await updating.boundingBox()).width).toBe(width);
+  await page.keyboard.press("Enter");
+  await expect(row).toContainText("production");
+  const picker = page.getByRole("button", { name: "Switch project" });
+  await picker.focus();
+  await page.keyboard.press("Enter");
+  const entry = page.getByRole("button", { name: /production/ });
+  await expect(entry).toBeFocused();
+  release();
+  await expect(entry).toBeFocused();
+  await expect(page.getByRole("searchbox")).toHaveValue("viewer");
+  await expect(page.getByText("2 total · Page 2")).toBeVisible();
+  expect(requestsOnPageTwo).toBe(2);
+  expect(await page.evaluate(() => JSON.stringify(globalThis.history.state))).not.toContain("private+cursor");
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeFocused();
+  await expect(page.getByRole("complementary", { name: "Notifications" })).toContainText("Projects refreshed.");
+});
+
+test("selection and filtering are restored and a removed ID is revalidated", async ({ page }) => {
+  const second = { ...item, id: "00000000-0000-4000-8000-000000000006", name: "production", my_role: "viewer" };
+  let items = [item, second];
+  await page.route(endpoint, route => route.fulfill({ json: { items, total_size: items.length } }));
+  await page.goto("/projects/");
+  const picker = page.getByRole("button", { name: /^Switch project/ });
+  const filter = page.getByRole("searchbox");
+  await expect(picker).toBeVisible();
+  await filter.fill("owner");
+  await picker.click();
+  await page.getByRole("button", { name: /lab owner/i }).click();
+  await expect(filter).toHaveValue("owner");
+  await expect(picker).toContainText("lab");
+  await picker.click();
+  await page.getByRole("button", { name: /production viewer/i }).click();
+  await expect(filter).toHaveValue("");
+  await expect(picker).toContainText("production");
+
+  await page.goBack();
+  await expect(filter).toHaveValue("owner");
+  await expect(picker).toContainText("lab");
+  await page.reload();
+  await expect(filter).toHaveValue("owner");
+  await expect(picker).toContainText("lab");
+
+  items = [second];
+  await page.reload();
+  await expect(picker).toHaveAccessibleName("Switch project");
+  await expect(page.getByText("No matches on this page.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filter" }).click();
+  await expect(filter).toBeFocused();
+  await expect(page.getByRole("listitem")).toContainText("production");
+});
+
+test("a changed account clears the old rows before requesting the new collection", async ({ page }) => {
+  const nextAccount = { ...account, id: "00000000-0000-4000-8000-000000000007", username: "mina", display_name: "Mina" };
+  let viewer = account;
+  await page.route("**/api/v1/auth/session", route => route.fulfill({ json: {
+    account: viewer, is_admin: false, auth: "session", expires_at: "2030-01-01T00:00:00Z",
+    csrf_token: "private-csrf-material",
+  } }));
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route(endpoint, async route => {
+    if (viewer === account) return route.fulfill({ json: { items: [item], total_size: 1 } });
+    await held;
+    return route.fulfill({ json: { items: [{ ...item, id: "00000000-0000-4000-8000-000000000008",
+      name: "testing", description: null, my_role: "viewer", created_at: "2025-03-02T00:00:00Z",
+      created_by: { id: nextAccount.id, name: "Mina" } }], total_size: 2 } });
+  });
+
+  await page.goto("/projects/");
+  const picker = page.getByRole("button", { name: "Switch project" });
+  await picker.click();
+  await page.getByRole("button", { name: /lab owner/i }).click();
+  await page.getByRole("searchbox").fill("lab");
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByText("Projects refreshed.")).toBeVisible();
+  viewer = nextAccount;
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByText("lab", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+  await expect(page.getByText("Projects refreshed.")).toHaveCount(0);
+  release();
+  await expect(page.getByRole("listitem")).toContainText("testing");
+  await expect(page.getByRole("listitem")).toContainText("You");
+  await expect(page.getByRole("listitem")).toContainText("viewer");
+  expect(await page.evaluate(() => JSON.stringify(globalThis.history.state))).not.toContain("private-csrf-material");
+});
+
+test("read failures expose safe reasons and recovery", async ({ page }) => {
+  const responses = [
+    { json: { items: "malformed" }, headers: { "X-Request-Id": "malformed-01" } },
+    { status: 403, json: { request_id: "denied-02", detail: "private audit information" } },
+    { status: 503, headers: { "X-Request-Id": "unavailable-03" } },
+    { json: { items: [], total_size: 0 } },
+  ];
+  await page.route(endpoint, route => route.fulfill(responses.shift()));
+  await page.goto("/projects/");
+  const alert = page.getByRole("region", { name: "Your projects" }).getByRole("alert");
+  const retry = page.getByRole("button", { name: "Retry" });
+  await expect(alert).toContainText("invalid project directory response");
+  await expect(alert).toContainText("malformed-01");
+  await retry.click();
+  await expect(alert).toContainText("don’t have access");
+  await expect(alert).toContainText("denied-02");
+  await expect(alert).not.toContainText("private audit information");
+  await retry.click();
+  await expect(alert).toContainText("is unavailable");
+  await expect(alert).toContainText("unavailable-03");
+  await retry.click();
+  await expect(page.getByText("No projects yet.")).toBeVisible();
+});
+
+test("the refresh announcement expires after six seconds and pauses on focus", async ({ page }) => {
+  await page.clock.install();
+  await page.route(endpoint, route => route.fulfill({ json: { items: [item], total_size: 1 } }));
+  await page.goto("/projects/");
+  await expect(page.getByRole("listitem")).toBeVisible();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  const notice = page.getByText("Projects refreshed.");
+  await expect(notice).toBeVisible();
+  const dismiss = page.getByRole("button", { name: /Dismiss notification/ });
+  await dismiss.focus();
+  await page.clock.fastForward(7000);
+  await expect(notice).toBeVisible();
+  await page.getByRole("searchbox").focus();
+  await page.clock.fastForward(6000);
+  await expect(notice).toHaveCount(0);
+});
+
+test("Chromium renders the bundled Inter font and the directory fits at 200% text zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 800 });
+  await page.route(endpoint, route => route.fulfill({ json: { items: [item], total_size: 1 } }));
+  await page.goto("/projects/");
+  await expect(page.getByRole("listitem")).toBeVisible();
+  await page.evaluate(() => globalThis.document.fonts.ready);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  const { root } = await cdp.send("DOM.getDocument");
+  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: "h1" });
+  const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+  expect(fonts.some(font => font.familyName.includes("Inter") && font.isCustomFont)).toBe(true);
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(768);
+  await expect(page.getByRole("searchbox")).toBeVisible();
 });
