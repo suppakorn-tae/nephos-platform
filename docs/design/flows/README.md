@@ -210,9 +210,10 @@ From | Label | To
 ---|---|---
 A3 Nodes | Add node | A80 Select node disks
 A80 Select node disks | Add disk or partition | A81 Choose by model and size
-A81 Choose by model and size | Already selected | A82 Duplicate device disabled
-A82 Duplicate device disabled | Back to selections | A80 Select node disks
-A81 Choose by model and size | Select device | A80 Select node disks
+A81 Choose by model and size | Check a device | A82 Selected devices
+A82 Selected devices | Uncheck the last device | A81 Choose by model and size
+A82 Selected devices | Done | A80 Select node disks
+A81 Choose by model and size | Done | A80 Select node disks
 A80 Select node disks | Generate with valid devices | A4 Join command ready
 A4 Join command ready | — | Run the join command · one-time token
 Run the join command · one-time token | — | Node joins · certificate renews itself; thin pool made

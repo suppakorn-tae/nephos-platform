@@ -12,7 +12,7 @@ The first pass flagged 155 potential contrast issues, 20 boards with oversized t
 
 ## Corrections and verification
 
-[Add node](../add-node.html) separates editing (A80), a device picker (A81) and disabled duplicates (A82) from the generated command (A4). The desktop exports preserve the Nodes list and 24 px drawer gutters. The individual draw.io PDF proof passed the IBM Plex Mono command and Inter label checks. Chromium exercised sample and imported inventories, removal, disabled duplicates, mounted devices, generation and expiry at 320, 768 and 1440 px in both themes. The preview simulates issuance. Host device identity and live enrollment remain unverified.
+[Add node](../add-node.html) separates editing (A80), a device picker (A81) and editable checkbox selections (A82) from the generated command (A4). The desktop exports preserve the Nodes list and 24 px drawer gutters. The individual draw.io PDF proof passed the IBM Plex Mono command and Inter label checks. Chromium exercised sample and imported inventories, keyboard toggling, clearing all selections, mounted devices, generation and expiry at 320, 390, 768, 1024 and 1440 px in both themes. The preview simulates issuance. Host device identity and live enrollment remain unverified.
 
 A subsequent review of [A9 and A48](../dashboard.md#cluster-settings) caught a missing bottom gutter inside the control-node panel. The original scan checked the outer board and missed the nested table. The added check detects both original failures and verifies the 16 px inset on the corrected pair. A9 shows valid defaults. A48 alone illustrates the rejected lease draft.
 

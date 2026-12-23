@@ -147,7 +147,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [A38 shared storage](../screens/admin/A38-shared-storage.png) | Edit | 11 | enableImageRelease, listImageDestinations | 202 | 5 9 10 12 17 | —
 [A81 add disk or partition](../screens/admin/A81-add-disk-or-partition.png) | Edit | 7 | createJoinToken | — | 3 4 5 8 10 12 17 | —
 [A80 select node disks](../screens/admin/A80-select-node-disks.png) | Edit | 7 | createJoinToken | — | 3 4 5 8 10 12 17 | —
-[A82 duplicate device](../screens/admin/A82-duplicate-device.png) | Edit | 7 | createJoinToken | — | 3 4 5 8 10 12 17 | —
+[A82 selected devices](../screens/admin/A82-duplicate-device.png) | Edit | 7 | createJoinToken | — | 3 4 5 8 10 12 17 | —
 [T1 side menu rail default](../screens/shared/T1-side-menu-rail-default.png) | Navigate | 1, 8 | — | — | 2 5 8 10 12 17 | —
 [T2 side menu hover](../screens/shared/T2-side-menu-hover.png) | Navigate | 8 | — | — | 2 5 8 10 12 17 | —
 [T3 side menu pin](../screens/shared/T3-side-menu-pin.png) | Navigate | 8 | — | — | 2 5 8 10 12 17 | —
