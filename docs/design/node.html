@@ -1,24 +1,149 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nephos · forge-1</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Node details · Nephos design preview</title>
 <style>
-body{margin:0;background:#f3f5f8}
-main{position:relative;max-width:1444px;margin:auto}
-img{display:block;width:100%}
-nav a{position:absolute;top:16.8%;height:4.7%;border-radius:4px}
-a:hover,a:focus-visible{outline:2px solid #2f5ce6;background:#2f5ce610}
-section{display:none}
-section:target,main:not(:has(:target)) #overview{display:block}
+:root {
+  color-scheme: light dark;
+  --paper: #fff;
+  --background: #f3f5f8;
+  --text: #141820;
+  --muted: #526178;
+  --accent: #254fd0;
+  --selected: #edf2ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #192232;
+    --background: #101620;
+    --text: #f1f5fb;
+    --muted: #bbc8db;
+    --accent: #9bb8ff;
+    --selected: #243656;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font: 1rem/1.5 Inter, system-ui, sans-serif; }
+main { max-width: 94rem; margin: auto; padding: clamp(1rem, 3vw, 2rem); }
+h1 { margin: 0; font-size: 1.75rem; }
+p { margin-block: 0.25rem 1rem; color: var(--muted); }
+nav, .links { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-block: 1rem; }
+a { color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; overflow-wrap: anywhere; }
+nav a { min-width: 44px; padding: 0.5rem 0.75rem; border-radius: 0.375rem; }
+nav a[aria-selected="true"] {
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  background: var(--selected);
+  box-shadow: inset 0 -3px var(--accent);
+}
+nav a:hover { background: var(--selected); }
+section[role="tabpanel"] { scroll-margin-block-start: 100vh; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.board { overflow: auto; background: var(--paper); border-radius: 0.375rem; }
+.board img { display: block; width: 100%; min-width: 72rem; height: auto; }
 </style>
+</head>
+<body>
 <main>
-<section id="overview"><img src="screens/admin/A5-node-details.png" alt="forge-1 · Overview"></section>
-<section id="workloads"><img src="screens/admin/A75-node-workloads.png" alt="forge-1 · Workloads"></section>
-<section id="storage"><img src="screens/admin/A76-node-storage.png" alt="forge-1 · Storage"></section>
-<section id="activity"><img src="screens/admin/A77-node-activity.png" alt="forge-1 · Activity"></section>
+<h1>forge-1</h1>
+<p>Node details design preview. Use the tabs to switch boards. Scroll the board on narrow screens.</p>
 <nav aria-label="Node details">
-<a href="#overview" aria-label="Overview" style="left:6.094%;width:6.233%"></a>
-<a href="#workloads" aria-label="Workloads" style="left:12.881%;width:7.064%"></a>
-<a href="#storage" aria-label="Storage" style="left:20.360%;width:5.679%"></a>
-<a href="#activity" aria-label="Activity" style="left:26.454%;width:5.817%"></a>
-</nav></main></html>
+  <a href="#overview" id="tab-overview">Overview</a>
+  <a href="#workloads" id="tab-workloads">Workloads</a>
+  <a href="#storage" id="tab-storage">Storage</a>
+  <a href="#activity" id="tab-activity">Activity</a>
+</nav>
+<section id="overview" aria-labelledby="tab-overview">
+  <div class="links">
+    <a href="screens/admin/A5-node-details.png">Full-size overview</a>
+    <a href="screens/admin/README.md#a5">Overview design notes</a>
+  </div>
+  <div class="board" role="region" aria-label="Overview board" tabindex="0">
+    <img src="screens/admin/A5-node-details.png" alt="Node overview with resource allocation cards and CPU, memory, load, disk and network charts">
+  </div>
+</section>
+<section id="workloads" aria-labelledby="tab-workloads">
+  <div class="links">
+    <a href="screens/admin/A75-node-workloads.png">Full-size workloads</a>
+    <a href="screens/admin/README.md#a75">Workloads design notes</a>
+  </div>
+  <div class="board" role="region" aria-label="Workloads board" tabindex="0">
+    <img src="screens/admin/A75-node-workloads.png" alt="Node workloads table with status and resource use">
+  </div>
+</section>
+<section id="storage" aria-labelledby="tab-storage">
+  <div class="links">
+    <a href="screens/admin/A76-node-storage.png">Full-size storage</a>
+    <a href="screens/admin/README.md#a76">Storage design notes</a>
+  </div>
+  <div class="board" role="region" aria-label="Storage board" tabindex="0">
+    <img src="screens/admin/A76-node-storage.png" alt="Node storage view with pools and capacity">
+  </div>
+</section>
+<section id="activity" aria-labelledby="tab-activity">
+  <div class="links">
+    <a href="screens/admin/A77-node-activity.png">Full-size activity</a>
+    <a href="screens/admin/README.md#a77">Activity design notes</a>
+  </div>
+  <div class="board" role="region" aria-label="Activity board" tabindex="0">
+    <img src="screens/admin/A77-node-activity.png" alt="Node activity with event history">
+  </div>
+</section>
+</main>
+<script>
+const tablist = document.querySelector('nav')
+const tabs = [...tablist.querySelectorAll('a')]
+const panels = tabs.map(tab => document.querySelector(tab.hash))
+
+tablist.setAttribute('role', 'tablist')
+tabs.forEach((tab, index) => {
+  tab.setAttribute('role', 'tab')
+  tab.setAttribute('aria-controls', panels[index].id)
+  panels[index].setAttribute('role', 'tabpanel')
+  tab.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    activate(tab)
+  })
+  tab.addEventListener('keydown', event => {
+    const last = tabs.length - 1
+    switch (event.key) {
+      case 'ArrowLeft': activate(tabs[index === 0 ? last : index - 1]); break
+      case 'ArrowRight': activate(tabs[index === last ? 0 : index + 1]); break
+      case 'Home': activate(tabs[0]); break
+      case 'End': activate(tabs[last]); break
+      case ' ': activate(tab); break
+      default: return
+    }
+    event.preventDefault()
+  })
+})
+
+function render() {
+  const selected = tabs.find(tab => tab.hash === location.hash) || tabs[0]
+  const focused = document.activeElement
+  const restoreFocus = tabs.includes(focused) || panels.some(panel => panel.contains(focused))
+  tabs.forEach((tab, index) => {
+    tab.setAttribute('aria-selected', String(tab === selected))
+    tab.tabIndex = tab === selected ? 0 : -1
+    panels[index].hidden = tab !== selected
+  })
+  if (restoreFocus && !document.getElementById(selected.getAttribute('aria-controls')).contains(focused)) {
+    selected.focus()
+  }
+}
+
+function activate(tab) {
+  if (location.hash !== tab.hash) history.pushState(null, '', tab.hash)
+  render()
+  tab.focus()
+}
+
+window.addEventListener('hashchange', render)
+render()
+</script>
+</body>
+</html>

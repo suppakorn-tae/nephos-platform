@@ -2,7 +2,7 @@
 
 [18-page guide](resource-names.pdf) · [Try the interactive preview](index.html) · [Editable rename drawers](rename.drawio) · [Dashboard layout and accessibility](../dashboard.md)
 
-The preview isolates the naming step. It uses a fixed clock and synthetic IDs. Each create action shows the newest example for the selected type. Choose a response before opening a form to test a conflict, a concurrent rename or read-only access.
+The preview isolates the naming step. It uses the current UTC minute and synthetic IDs. Choose an example within each resource type to inspect or rename it. Choose a response before opening a form to test a conflict, a concurrent rename or read-only access.
 
 ## Screen map
 

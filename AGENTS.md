@@ -78,6 +78,8 @@ Inherit exact Rust pins from the root Cargo.toml with `workspace = true` and com
 
 ## Nephos
 
+For any dashboard task, including an older issue or a fixture task, start at [the UX implementation guide](docs/design/ux/README.md). Locate the existing component, token, feature owner and operation before editing. Reuse or extend the shared implementation. Record any missing prerequisite instead of shipping a local substitute. Keep fixture data in tests. Screens illustrate states and layout only. Prove the result with different data and report reuse, operation IDs and remaining verification gaps.
+
 Keep screen PNGs and their index in the matching category under `docs/design/screens/`. Keep editable draw.io sources in the shared design workspace. Use `docs/design/flows/` for transitions and the existing dashboard guide for interaction rules.
 
 For dashboard, mockup or screen export work, follow the [visual review checklist](docs/design/ui-review.md) before changing or accepting a reference. Verify the rendered terminal font, compare full-size layouts and adjacent states, and record evidence. Keep unverified exports in staging.

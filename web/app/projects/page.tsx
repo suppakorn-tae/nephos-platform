@@ -1,9 +1,13 @@
-// Renders the read-only G3 project directory across phone, tablet and desktop widths.
+// Renders the read-only G3 directory and its recovery states.
 "use client";
 
-import { useState } from "react";
+import { useRef } from "react";
+import { EmptyState, ErrorState, Skeleton } from "../../components/feedback/read-state";
+import { Button } from "../../components/ui/button";
+import { StatusBadge } from "../../components/ui/status-badge";
+import { ApiError } from "../../data/client";
 import type { Project } from "../../data/contract";
-import { useProjects } from "./use-projects";
+import { matchesProject, useProjects } from "./use-projects";
 import { identity, ProjectName, ProjectSwitcher } from "./project-switcher";
 import "./projects.css";
 
@@ -14,7 +18,9 @@ function ProjectRow({ project, accountId, active }: { project: Project; accountI
         <ProjectName project={project} accountId={accountId} />
         {project.description && <small>{project.description}</small>}
       </div>
-      <div><span className="field">Your role</span><span className="role">{project.my_role ?? "—"}</span></div>
+      <div><span className="field">Your role</span>
+        {project.my_role ? <StatusBadge>{project.my_role}</StatusBadge> : "Role unavailable"}
+      </div>
       <div><span className="field">Created by</span>{identity(project, accountId).label}</div>
       <div>
         <span className="field">Created</span>
@@ -26,59 +32,93 @@ function ProjectRow({ project, accountId, active }: { project: Project; accountI
   );
 }
 
+function readFailure(error: unknown) {
+  const status = error instanceof ApiError ? error.status : undefined;
+  const requestId = error instanceof ApiError ? error.requestId : undefined;
+  if (status === 401) return { title: "Your session ended.", instruction: "Sign in again, then retry.", requestId };
+  if (status === 403) return {
+    title: "You don’t have access to these projects.",
+    instruction: "Ask your administrator to verify your access, then retry.", requestId,
+  };
+  if (status === 0) return {
+    title: "Nephos returned an invalid project directory response.",
+    instruction: "Retry. If the problem persists, contact your administrator.", requestId,
+  };
+  return {
+    title: "The project directory is unavailable.",
+    instruction: "Check your connection to Nephos and retry.", requestId,
+  };
+}
+
 export default function Projects() {
-  const { state, number, refresh, previous, next } = useProjects();
-  const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState("");
-  const query = filter.trim().toLowerCase();
+  const { state, navigation, filterLimit, refresh, setFilter, select, changePage } = useProjects();
+  const { filter, selected, number } = navigation;
+  const search = useRef<HTMLInputElement>(null);
   const page = state.kind === "ready" ? state.page : undefined;
   const accountId = state.kind === "ready" ? state.accountId : "";
-  const active = page?.items.find(p => p.id === selected);
-  function select(id: string) {
-    setFilter("");
-    setSelected(id);
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "nearest" }));
-  }
-  const items = page?.items.filter(p => p.name.includes(query) || p.my_role?.includes(query)
-    || p.created_by?.name.toLowerCase().includes(query));
+  const active = page?.items.find(project => project.id === selected);
+  const items = page?.items.filter(project => matchesProject(project, filter));
   const token = page?.next_page_token;
-  const message = state.kind === "error" && state.status === 401 ? "Sign in again to view projects."
-    : state.kind === "error" && state.status === 403 ? "You don’t have access to these projects."
-    : "Couldn’t load projects.";
+  const pending = state.kind === "ready" && state.pending;
+
+  function selectProject(project: Project) {
+    select(project);
+    requestAnimationFrame(() => document.getElementById(project.id)?.scrollIntoView({ block: "nearest" }));
+  }
 
   return (
     <div className="projects">
       <header><img src="/nephos.svg" width="108" height="24" alt="Nephos" />
         {page && page.items.length > 0 && <ProjectSwitcher projects={page.items} accountId={accountId}
-          active={active} select={select} pageNumber={page.total_size > page.items.length ? number : undefined} />}
+          active={active} select={selectProject} pageNumber={page.total_size > page.items.length ? number : undefined} />}
       </header>
       <main>
         <h1>Projects</h1>
         <p>Projects you belong to</p>
-        <section aria-label="Your projects" aria-busy={state.kind === "loading"}>
+        <section aria-label="Your projects">
           <div className="tools">
-            <input type="search" aria-label="Filter this page by name, creator or role"
-              placeholder="Filter this page by name, creator or role" value={filter}
-              onChange={event => setFilter(event.target.value)} />
-            <button onClick={refresh} disabled={state.kind === "loading"}>
+            <div className="filter">
+              <label htmlFor="projects-filter">Filter this page</label>
+              <input id="projects-filter" ref={search} type="search" aria-describedby="projects-filter-hint"
+                placeholder="Name, creator or role" maxLength={filterLimit} value={filter}
+                onChange={event => setFilter(event.target.value)} />
+              <span id="projects-filter-hint" className="visually-hidden">Filter by project name, creator or role.</span>
+            </div>
+            <Button onClick={refresh} aria-disabled={state.kind === "loading"}
+              pendingLabel={pending ? "Updating…" : undefined}>
               {state.kind === "error" ? "Retry" : "Refresh"}
-            </button>
+            </Button>
           </div>
-          {state.kind === "loading" && <p role="status">Loading projects…</p>}
-          {state.kind === "error" && <p role="alert">{message}</p>}
+          <div className="visually-hidden" role="status">{pending ? "Updating projects…" : ""}</div>
+          {state.kind === "loading" && <Skeleton label="Loading projects…" />}
+          {state.kind === "error" && <>
+            <ErrorState {...readFailure(state.error)} />
+            {number > 1 && <div className="read-state">
+              <Button onClick={() => changePage(1)}>Go to first page</Button>
+            </div>}
+          </>}
           {page && items && <>
             {items.length ? <>
               <div className="columns" aria-hidden="true">
                 <span>Name</span><span>Your role</span><span>Created by</span><span>Created</span>
               </div>
-              <ul aria-label="Projects">{items.map(p => <ProjectRow key={p.id} project={p} accountId={accountId} active={active?.id === p.id} />)}</ul>
-            </> : <p role="status">{page.total_size ? "No matches on this page." : "No projects yet."}</p>}
-            <footer>
-              <span role="status">{page.total_size} total · Page {number}</span>
-              <button disabled={number === 1} onClick={previous}>Previous</button>
-              <button disabled={!token} onClick={() => token && next(token)}>Next</button>
-            </footer>
+              <ul role="list" aria-label="Projects">{items.map(project =>
+                <ProjectRow key={project.id} project={project} accountId={accountId} active={active?.id === project.id} />)}
+              </ul>
+            </> : <EmptyState message={page.items.length ? "No matches on this page."
+              : page.total_size ? "No projects on this page." : "No projects yet."}
+              action={filter && page.items.length > 0 ? <Button onClick={() => {
+                setFilter("");
+                search.current?.focus();
+              }}>Clear filter</Button> : undefined} />}
           </>}
+          <footer>
+            <span role="status">{page ? `${page.total_size} total · Page ${number}` : ""}</span>
+            <Button aria-disabled={!page || pending || number === 1}
+              onClick={() => page && number > 1 && changePage(number - 1)}>Previous</Button>
+            <Button aria-disabled={pending || !token}
+              onClick={() => token && changePage(number + 1, token)}>Next</Button>
+          </footer>
         </section>
       </main>
     </div>

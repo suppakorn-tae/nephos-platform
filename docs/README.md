@@ -14,6 +14,8 @@
 
 ## Dashboard
 
+[Dashboard implementation guide, 20 design rules and screen audit](design/ux/)
+
 [Implementation and acceptance](design/handoff.md) · [User flows](design/flows/)
 
 Screen IDs | Reference

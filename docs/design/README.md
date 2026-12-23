@@ -4,6 +4,8 @@
 
 [Resource naming flows and acceptance checks](naming/README.md) · [Interactive preview](naming/index.html)
 
+[Try Add node](add-node.html). Choose example devices or import a Linux inventory, select storage by model and capacity, then generate a simulated command. A80–A82 cover editing and validation. A4 shows the read-only result.
+
 [Open the clickable node preview](node.html) in a browser. Select Overview (A5), Workloads (A75), Storage (A76) or Activity (A77) to inspect the same node.
 
 [Searchable TeX](architecture.tex) · [Rendered diagrams and document](architecture.pdf) · [Documentation](../README.md)
@@ -35,6 +37,8 @@ Topic | Lines | Includes
 The TeX and PDF are snapshots of the shared design. To rebuild locally, run `latexmk -pdf architecture.tex` from this directory with the bundled logo files.
 
 ## Dashboard
+
+[Dashboard implementation guide, 20 design rules and screen audit](ux/)
 
 [Screen directory](../README.md#dashboard) · [Flow transitions](flows/README.md) · [Implementation rules](handoff.md) · [CPU sizing examples](cpu/README.md)
 

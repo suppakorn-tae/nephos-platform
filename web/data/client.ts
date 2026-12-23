@@ -5,9 +5,12 @@ import type { GetSessionOutput, LoginInput, LoginOutput, ListProjectsInput, List
 export class ApiError extends Error {
   readonly status: number;
 
-  constructor(status: number) {
+  readonly requestId?: string;
+
+  constructor(status: number, requestId?: string) {
     super(status ? `Request failed (HTTP ${status})` : "Invalid response");
     this.status = status;
+    this.requestId = requestId;
   }
 }
 
@@ -17,7 +20,7 @@ function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-function validId(value: unknown) {
+export function validId(value: unknown): value is string {
   return typeof value === "string" && uuid.test(value);
 }
 
@@ -49,16 +52,25 @@ function isSession(value: unknown): value is LoginOutput {
     && (value.account.kind === "local" || value.account.kind === "sso" || value.account.kind === "iam");
 }
 
+function safeRequestId(value: unknown) {
+  return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value) ? value : undefined;
+}
+
 export function createClient(send: typeof fetch = globalThis.fetch.bind(globalThis)) {
-  async function request(url: string, options: RequestInit): Promise<unknown> {
+  async function request(url: string, options: RequestInit) {
     const response = await send(url, {
       ...options, credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error",
     });
-    if (!response.ok) throw new ApiError(response.status);
+    const headerId = safeRequestId(response.headers.get("X-Request-Id"));
+    if (!response.ok) {
+      const problem: unknown = await response.json().catch(() => undefined);
+      const problemId = object(problem) ? safeRequestId(problem.request_id) : undefined;
+      throw new ApiError(response.status, headerId ?? problemId);
+    }
     try {
-      return await response.json();
+      return { body: await response.json(), requestId: headerId };
     } catch (error) {
-      if (error instanceof SyntaxError) throw new ApiError(0);
+      if (error instanceof SyntaxError) throw new ApiError(0, headerId);
       throw error;
     }
   }
@@ -66,17 +78,17 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
   return {
     async getSession(signal?: AbortSignal): Promise<GetSessionOutput> {
       const { url, method } = operations.getSession;
-      const result = await request(url, { method, signal });
-      if (!isSession(result)) throw new ApiError(0);
-      return result;
+      const { body, requestId } = await request(url, { method, signal });
+      if (!isSession(body)) throw new ApiError(0, requestId);
+      return body;
     },
     async login(input: LoginInput, signal?: AbortSignal): Promise<LoginOutput> {
       const { url, method } = operations.login;
-      const result = await request(url, {
+      const { body, requestId } = await request(url, {
         method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
       });
-      if (!isSession(result)) throw new ApiError(0);
-      return result;
+      if (!isSession(body)) throw new ApiError(0, requestId);
+      return body;
     },
     async listProjects(input: ListProjectsInput = {}, signal?: AbortSignal): Promise<ListProjectsOutput> {
       const { url, method } = operations.listProjects;
@@ -84,9 +96,9 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       for (const [key, value] of Object.entries(input)) {
         if (value !== undefined) params.set(key, String(value));
       }
-      const result = await request(params.size ? url + "?" + params : url, { method, signal });
-      if (!isPage(result)) throw new ApiError(0);
-      return result;
+      const { body, requestId } = await request(params.size ? url + "?" + params : url, { method, signal });
+      if (!isPage(body)) throw new ApiError(0, requestId);
+      return body;
     },
   };
 }

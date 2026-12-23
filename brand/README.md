@@ -39,3 +39,7 @@ Logo that follows the site theme:
 
 For a manual theme toggle, show one or the other with CSS, e.g. `.dark .logo-light{display:none}`.
 The SVG ids are unique per file (`nll-`, `nld-`, `nml-`, `nmd-`, …), so you can inline both on the same page without them clashing.
+
+## Service icons
+
+[Service SVGs](services/) mirror the editable design kit. Follow [I1–I3](../docs/design/screens/icons/README.md) for placement. Object Storage and Load Balancer are parked. Asset availability does not enable a service.

@@ -8487,6 +8487,9 @@ paths:
       x-write: true
       x-ui:
       - A4
+      - A80
+      - A81
+      - A82
       - A42
       x-strata:
       - ClusterService.CreateJoinToken

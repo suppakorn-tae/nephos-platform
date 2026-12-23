@@ -78,7 +78,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Add subnet](N14-add-subnet.png) · [Flow 6](../../flows/README.md#flow-6)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Add subnet · Name · Range · Addresses · Orbs · Gateway · NAT · train-a · 10.20.1.0/24 · 245 of 251 free · 2 · 10.20.1.1 · On · train-b · 10.20.2.0/24 · 249 of 251 free · 1 · 10.20.2.1 · Off · Networking   /   Add subnet · Cancel · train-net · 10.20.0.0/16 · subnet-20260731-1950 · 10.20.3.0/24 · Use a range inside train-net that does not overlap another subnet.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Add subnet · Name · Range · Addresses · Orbs · Gateway · NAT · train-a · 10.20.1.0/24 · 245 of 251 free · 2 · 10.20.1.1 · On · train-b · 10.20.2.0/24 · 249 of 251 free · 1 · 10.20.2.1 · Off · Networking / Add subnet · Cancel · train-net · 10.20.0.0/16 · subnet-20260731-1950 · 10.20.3.0/24 · Use a range inside train-net that does not overlap another subnet.
 
 ## N15
 
@@ -96,7 +96,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Rename VPC](N17-rename-vpc.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Add subnet · Name · Range · Addresses · Orbs · Gateway · NAT · train-a · 10.20.1.0/24 · 245 of 251 free · 2 · 10.20.1.1 · On · train-b · 10.20.2.0/24 · 249 of 251 free · 1 · 10.20.2.1 · Off · Rename VPC · Networking   /   Save name · Save name · Cancel · Current name · New name · training · 10.20.0.0/16 · The network range, subnets and connected resources stay the same.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Add subnet · Name · Range · Addresses · Orbs · Gateway · NAT · train-a · 10.20.1.0/24 · 245 of 251 free · 2 · 10.20.1.1 · On · train-b · 10.20.2.0/24 · 249 of 251 free · 1 · 10.20.2.1 · Off · Rename VPC · Networking / Save name · Save name · Cancel · Current name · New name · training · 10.20.0.0/16 · The network range, subnets and connected resources stay the same.
 
 ## N18
 
@@ -126,13 +126,13 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Create security group](N22-create-security-group.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · VPC: any · Clear filters · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4 · Create security group · Networking   /   Create group · Cancel · sg-20260731-1950 · Description · Monitoring traffic · The group belongs to one VPC. Add rules before attaching it to workloads.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · VPC: any · Clear filters · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4 · Create security group · Networking / Create group · Cancel · sg-20260731-1950 · Description · Monitoring traffic · The group belongs to one VPC. Add rules before attaching it to workloads.
 
 ## N23
 
 [Rename security group](N23-rename-security-group.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · web · More · In default · used by web-1, dev-1 · Inbound rules · Outbound rules · Orbs · (3) · Add rule · Add from preset · Protocol · Ports · Source · Description · TCP · 80 · 0.0.0.0/0 · From preset web · 443 · 8080 · 10.0.1.0/24 · Dev server, added by Tae · Rename security group · Networking   /   Save name · Save name · Cancel · Group · New name · web-services · default · Existing assignments and rules stay with this group.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · web · More · In default · used by web-1, dev-1 · Inbound rules · Outbound rules · Orbs · (3) · Add rule · Add from preset · Protocol · Ports · Source · Description · TCP · 80 · 0.0.0.0/0 · From preset web · 443 · 8080 · 10.0.1.0/24 · Dev server, added by Tae · Rename security group · Networking / Save name · Save name · Cancel · Group · New name · web-services · default · Existing assignments and rules stay with this group.
 
 ## N24
 

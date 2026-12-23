@@ -1,6 +1,6 @@
 # Review a Nephos screen before replacing it
 
-Use this checklist for mockups, exports and dashboard changes. Record the screen IDs and the evidence below in the handoff. A successful build or a complete screen inventory cannot establish visual correctness.
+Apply the [20 console rules and screen findings](ux/README.md) first. Use this checklist for mockups, exports and dashboard changes. Record the screen IDs and the evidence below in the handoff. A successful build or a complete screen inventory cannot establish visual correctness.
 
 ## Establish the reference
 
@@ -35,7 +35,7 @@ Match the command’s XML font ID to the IBM Plex Mono font entry. Check Inter o
 
 | Screen | Specific acceptance check |
 | --- | --- |
-| A4 · Add node | Show one disk or partition per row and a distinct Add action. Check a single selection and a mixed two-device selection. The terminal shows one intact `--disk` per input. Copying preserves the command. |
+| A80–A82 and A4 · Add node | Show one disk or partition per row and a distinct Add action. Check a single selection and a mixed two-device selection. The terminal shows one intact `--disk` per input. Copying preserves the command. |
 | A21 · Backups | Separate the destination list, system policy and run history. Open the destination editor from Add or Edit. Keep Test connection and Save with that editor. Keep Run now with the system policy. Avoid competing Save buttons or an unrelated form filling an empty column. |
 | A70 and A71 · Operation and failure | Open each over the matching A21 state. Keep database copy distinct from encrypted system recovery. Check that the failed destination and recovery action remain visible. |
 | S9 · Turn on backups | Put a labeled destination selector in the form before the schedule. A subtitle containing a name and arrow cannot replace the selector. Check long names, no available targets and a failed selection. |

@@ -2,11 +2,21 @@
 
 # Dashboard behavior across MVP 1–3
 
+[Implementation workflow and design audit](ux/README.md) · [Screen and operation inventory](ux/inventory.md)
+
 [Review typography, control placement and screen exports](ui-review.md) before accepting a visual change.
 
 [Resource naming flows and acceptance checks](naming/README.md) · [Interactive preview](naming/index.html)
 
 Use [G3 Projects](screens/account/G3-projects.png) and the [read-only directory](../../web/app/projects/page.tsx) as the first example. The desktop guide sets the visual hierarchy. Keep all core actions and information reachable at every width.
+
+## Cluster settings
+
+[A9 saved configuration](screens/admin/README.md#a9) · [A48 rejected timing](screens/admin/README.md#a48)
+
+Load cluster configuration, per-node preferences and metric retention from their respective operations. The initial A9 example illustrates contract defaults. Never overwrite saved values with them. Save changes becomes available only for a valid, changed draft. Keep the rank table 16 px inside its card, including below the last row. Allow the panel to grow with node count. Align network options and their descriptions at the top and stack them at narrow widths.
+
+Validate `lease_ms + drift_margin_ms < election_timeout_ms` using integer milliseconds, including the equality boundary. Display the calculated sum and remaining time in seconds. Explain violations inline and retain edits. On a server rejection for unsafe timing, A48 shows the rejected values. Edit timing returns focus to the lease field without resubmitting. Reconcile each operation independently and report partial success if only some writes complete.
 
 ## Backup controls
 
@@ -73,7 +83,7 @@ Build these once in N02, before screen work. Use [F3 Controls](screens/foundatio
 ### Choosing the feedback
 
 - For correctable input, map every OpenAPI `violations[].field` JSON Pointer to the matching field, including nested and repeated inputs. Show all messages together. Put unmapped or fieldless problems in a form alert. Clear obsolete errors on correction and ignore late validation results. Keep credentials and raw payloads out of feedback.
-- Give each outcome one announcement. An inline validation error needs no duplicate toast. Use a toast for the result of an action, a persistent notice for an ongoing condition and the page error state for a failed read.
+- Give each outcome one announcement. An inline validation error needs no duplicate toast. Use the shared toast for success, failure, warning and informational action results, a persistent notice for an ongoing condition and the page error state for a failed read.
 - For an asynchronous operation, distinguish “started” from “finished”. Once the request is accepted, show operation progress, keep duplicate actions unavailable as appropriate and announce the terminal result once per operation. A timeout leaves the outcome unknown. Check status before offering another submission.
 - Clear scoped feedback when the account or project changes. Ignore late results from the previous scope. Never carry a previous user's toast or form errors into a new session.
 

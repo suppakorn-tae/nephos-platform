@@ -2,6 +2,8 @@
 
 # Dashboard build
 
+[Dashboard implementation guide, 20 design rules and screen audit](../docs/design/ux/)
+
 Use the Node version in `.node-version` and the pnpm version in `package.json`.
 From `web/`, run `pnpm install --frozen-lockfile` and `pnpm build` to generate
 the static export in `out/`.
