@@ -22,6 +22,7 @@ def flows(source):
         image, = (DESIGN/'flows').glob(f'{number:02}-*.png')
         lines.extend(['', f'## Flow {number}', '', f"[{page.get('name')}]({image.name})", ''])
         if number == 7:
+            lines.extend(['[A21 destination and schedule drawers](../backup-states/README.md) open from the destinations table and system backup panel respectively.', ''])
             lines.extend(['Open a node from A1 or A3. Switching tabs keeps the node selected. '
                           'Workloads and storage span projects and are read-only. '
                           'For an offline node (A6), keep allocations visible and mark live data unavailable.', '',
