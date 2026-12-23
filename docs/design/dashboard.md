@@ -2,6 +2,8 @@
 
 # Dashboard behavior across MVP 1–3
 
+[Review typography, control placement and screen exports](ui-review.md) before accepting a visual change.
+
 [Resource naming flows and acceptance checks](naming/README.md) · [Interactive preview](naming/index.html)
 
 Use [G3 Projects](screens/account/G3-projects.png) and the [read-only directory](../../web/app/projects/page.tsx) as the first example. The desktop guide sets the visual hierarchy. Keep all core actions and information reachable at every width.

@@ -1,5 +1,7 @@
 # MVP 1 implementation rules
 
+For UI changes, follow the [visual review checklist](ui-review.md). Check the listed corrections before using the initial backup screens as references.
+
 [Mixed disks, backup destinations and offline recovery](backup-recovery.md) · A4, A21, S9, SD01, SD05 and SD08.
 
 [Resource naming flows and acceptance checks](naming/README.md) · [Interactive preview](naming/index.html)
