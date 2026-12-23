@@ -1,5 +1,7 @@
 # Architecture guide
 
+[Single and mixed disks, backup destinations and disaster recovery](backup-recovery.md)
+
 [Resource naming flows and acceptance checks](naming/README.md) · [Interactive preview](naming/index.html)
 
 [Open the clickable node preview](node.html) in a browser. Select Overview (A5), Workloads (A75), Storage (A76) or Activity (A77) to inspect the same node.

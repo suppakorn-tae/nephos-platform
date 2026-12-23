@@ -61,7 +61,7 @@ class HostnameMigration(unittest.TestCase):
         self.assertEqual(migration.upgrade(self.path), 0)
         with closing(sqlite3.connect(self.path)) as db:
             db.execute('PRAGMA foreign_keys=ON')
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (4,))
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (5,))
             self.assertEqual(db.execute('SELECT raft_index,raft_term FROM store_applied').fetchone(), (42, 3))
             rows = db.execute('SELECT id,name,hostname,generation,user_data FROM workload ORDER BY id')
             self.assertEqual(rows.fetchall(), [(uid(i), 'api', 'api', 5, 'preserve me') for i in (1,2)])
@@ -75,8 +75,25 @@ class HostnameMigration(unittest.TestCase):
             db.execute('UPDATE nic SET subnet_id=? WHERE id=?', (uid(1), uid(2)))
             db.commit()
         before = self.snapshot()
-        self.assertEqual(migration.upgrade(self.path), 4)
+        self.assertEqual(migration.upgrade(self.path), 5)
         self.assertEqual(before, self.snapshot())
+
+    def test_version_four_preserves_legacy_backups_without_assuming_a_target(self):
+        self.populate(hostname=True)
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+            for step in migration.STEPS[1:4]:
+                db.executescript((migration.MIGRATIONS / step).read_text())
+            db.execute('PRAGMA user_version=4')
+            db.execute("""INSERT INTO backup_schedule(workload_id,mode,every_n,unit,enabled_at)
+                          VALUES (?,'interval',1,'day',1)""", (uid(1),))
+            db.execute("""INSERT INTO backup(id,project_id,workload_id,state)
+                          VALUES (?,?,?,'succeeded')""", (uid(3), uid(1), uid(1)))
+        self.assertEqual(migration.upgrade(self.path), 4)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('SELECT id FROM backup').fetchall(), [(uid(3),)])
+            self.assertEqual(db.execute('SELECT workload_id FROM backup_schedule').fetchall(), [(uid(1),)])
+            self.assertEqual(db.execute('SELECT * FROM backup_binding').fetchall(), [])
+            self.assertEqual(db.execute('SELECT * FROM system_backup_policy').fetchall(), [])
 
     def test_version_three_shared_project_names(self):
         self.populate(hostname=True)
@@ -186,7 +203,7 @@ class HostnameMigration(unittest.TestCase):
             db.execute('UPDATE nic SET workload_id=? WHERE id=?', (uid(1), uid(2)))
             with self.assertRaisesRegex(sqlite3.IntegrityError, 'in use'):
                 db.execute('DELETE FROM vpc_share WHERE vpc_id=?', (uid(2),))
-        self.assertEqual(migration.upgrade(self.path), 4)
+        self.assertEqual(migration.upgrade(self.path), 5)
 
     def test_version_two_bad_attachments_rollback(self):
         for reason, sql in [

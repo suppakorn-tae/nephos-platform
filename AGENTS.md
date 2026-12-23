@@ -78,6 +78,10 @@ Inherit exact Rust pins from the root Cargo.toml with `workspace = true` and com
 
 ## Nephos
 
+Keep screen PNGs and their index in the matching category under `docs/design/screens/`. Keep editable draw.io sources in the shared design workspace. Use `docs/design/flows/` for transitions and the existing dashboard guide for interaction rules.
+
+For dashboard, mockup or screen export work, follow the [visual review checklist](docs/design/ui-review.md) before changing or accepting a reference. Verify the rendered terminal font, compare full-size layouts and adjacent states, and record evidence. Keep unverified exports in staging.
+
 Read [implementation rules](docs/design/handoff.md). Use api/nephos-api.yaml, database/schema.sql and the pinned descriptor. Edit api/src/gen_openapi.py for contract changes. For a UI task, use the [screen directory](docs/README.md#dashboard) to find its Markdown heading and PNG. Look up transitions by screen ID in `docs/design/flows/README.md`. Use the screenshot for visual details. Ship the dashboard as a static export through axum. The Nephos CLI belongs to MVP 3.
 
 `feat(api): implement local sign-in`

@@ -11,10 +11,10 @@ import gates
 class DependencyTest(unittest.TestCase):
     def test_equivalence(self):
         native, via = d.projection()
-        self.assertEqual(len(via), 747)
+        self.assertEqual(len(via), 760)
         self.assertEqual(set(via.values()), set(gates.GATES))
-        self.assertEqual(sum(map(len, native.values())), 5067)
-        self.assertEqual(max(Counter(dep for row in native.values() for dep in row).values()), 97)
+        self.assertEqual(sum(map(len, native.values())), 5246)
+        self.assertEqual(max(Counter(dep for row in native.values() for dep in row).values()), 93)
         for key in d.order:
             expanded = {source for dep in native[key] for source in gates.GATES.get(dep, (dep,))}
             self.assertEqual(expanded, set(d.cards[key]['deps']), key)
@@ -47,7 +47,7 @@ class DependencyTest(unittest.TestCase):
                     if counts[ids[dep]] < 100:
                         live[endpoint].add(ids[dep])
                         counts[ids[dep]] += 1
-        self.assertEqual(sum(counts.values()), 4701)
+        self.assertEqual(sum(counts.values()), 4866)
         self.assertTrue(all(counts[ids[k]] == 100 for k in gates.SOURCES))
 
         def api(*args):
@@ -159,7 +159,7 @@ class DependencyTest(unittest.TestCase):
             gates.create_missing(created, sizes)
             self.assertEqual(set(created), set(gates.GATES))
             gates.create_missing(created, sizes)
-            self.assertEqual(calls.call_count, 10)
+            self.assertEqual(calls.call_count, len(gates.GATES) + 2)
         row = next(iter(created.values()))
         with self.assertRaises(ValueError):
             gates.identify([row, row])

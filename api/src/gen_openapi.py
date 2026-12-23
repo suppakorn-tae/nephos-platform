@@ -392,17 +392,38 @@ SC['Snapshot'] = obj({'id': UUID, 'name': s(), 'volume': ref('Ref'), 'workload':
                      ['id', 'name', 'volume', 'state', 'created_at'], 'Copy-on-write, on the same pool (H-22).')
 SC['TakeSnapshotRequest'] = obj({'name': s(maxLength=63), 'volume_ids': arr(UUID, 'Default: every disk of the Orb (C23).')}, ['name'])
 SC['RollbackRequest'] = obj({'safety_snapshot_name': nullable(s('Take a snapshot of the current state first (S7).'))})
-SC['BackupPolicy'] = obj({'workload': ref('Ref'), 'mode': enum(['interval', 'cron']), 'every_n': nullable(i(minimum=1)),
+# A21. Only a public encryption recipient may enter the system policy.
+destination_fields = {
+    'name': s(minLength=1), 'kind': enum(['nfs4', 'smb3', 'usb', 'path']),
+    'source': s('Server and export/share, filesystem UUID or absolute existing mount.', minLength=1),
+    'directory': s('Relative to the verified mount.'), 'executor_id': UUID,
+    'external': b('Admin attests independent storage. Reject known cluster storage.'),
+    'mount_identity': s('Observed during the probe. Recheck before every use.')}
+destination_required = ['name', 'kind', 'source', 'external']
+SC['DestinationInput'] = obj(destination_fields | {
+    'username': s(writeOnly=True), 'password': s(format='password', writeOnly=True)},
+    destination_required, 'USB requires executor_id. SMB3 requires sealed credentials. Reuse existing credentials only for unchanged SMB endpoints. Never accept inline secrets in source.',
+    extra={'additionalProperties': False})
+SC['BackupDestination'] = obj(destination_fields | {
+    'id': UUID, 'revision': i(minimum=1), 'etag': ETAG, 'last_test_at': nullable(TS),
+    'available_bytes': nullable(i()), 'status': s()}, destination_required + ['id', 'revision', 'etag', 'mount_identity'])
+SC['SystemBackupPolicy'] = obj({
+    'destination_id': UUID, 'revision': i(minimum=1), 'public_recipient': s(minLength=1),
+    'cron_expr': nullable(s('UTC cron. Null disables scheduled runs.')),
+    'keep_last': i(minimum=1, default=7)}, ['destination_id', 'revision', 'public_recipient', 'cron_expr'],
+    'External verified targets only. Encrypt every run. Never supply the offline private key.',
+    extra={'additionalProperties': False})
+SC['BackupPolicy'] = obj({'destination_id': nullable(UUID), 'workload': ref('Ref'), 'mode': enum(['interval', 'cron']), 'every_n': nullable(i(minimum=1)),
                           'unit': nullable(enum(['day', 'week', 'month'])), 'cron_expr': nullable(s(examples=['0 3 * * *'])),
                           'keep_last': i(minimum=1), 'enabled_by': nullable(ref('Ref')), 'enabled_at': TS,
                           'last_backup': nullable(obj({'id': UUID, 'state': s(), 'finished_at': nullable(TS), 'error': nullable(s())}, ['id', 'state'])),
                           'next_run_at': nullable(TS), 'size_bytes': i('Total size of kept backups.'), 'etag': ETAG},
                          ['workload', 'mode', 'keep_last', 'enabled_at'],
                          'A row in backup_schedule means backups are on (D-94). Interval schedules count from enabled_at (D-95).')
-SC['BackupPolicySet'] = obj({'mode': enum(['interval', 'cron']), 'every_n': i(minimum=1), 'unit': enum(['day', 'week', 'month']),
+SC['BackupPolicySet'] = obj({'destination_id': UUID, 'mode': enum(['interval', 'cron']), 'every_n': i(minimum=1), 'unit': enum(['day', 'week', 'month']),
                              'cron_expr': s(), 'keep_last': i(minimum=1, default=7), 'start_now': b('Run the first backup now (S9).', default=False)},
-                            ['mode'])
-SC['Backup'] = obj({'id': UUID, 'project_id': UUID, 'workload': nullable(ref('Ref')),
+                            ['mode', 'destination_id'])
+SC['Backup'] = obj({'destination_id': nullable(UUID), 'id': UUID, 'project_id': UUID, 'workload': nullable(ref('Ref')),
                     'state': enum(['queued', 'running', 'succeeded', 'failed']), 'started_at': nullable(TS), 'finished_at': nullable(TS),
                     'error': nullable(s()), 'files': arr(obj({'volume': nullable(ref('Ref')), 'size_bytes': i()}, ['size_bytes'])),
                     'size_bytes': i()}, ['id', 'project_id', 'state', 'files', 'size_bytes'], 'One backup run (D-93). A restore point when succeeded.')
@@ -575,7 +596,7 @@ SC['Node'] = obj({'id': UUID, 'name': s(), 'role': enum(['voter', 'learner', 'co
                   'is_leader': b(), 'preferred_control': b('D-57.'), 'leader_rank': i('Lower leads first (D-58).'),
                   'health': enum(['ready', 'unreachable', 'upgrading', 'joining']), 'down_since': nullable(TS),
                   'stand_in_at': nullable(s('When Strata would promote a stand-in if the node stays down (A6, D-59).', format='date-time')),
-                  'cpu_threads': i(), 'ram_mib': i(), 'disk_device': s(),
+                  'cpu_threads': i(), 'ram_mib': i(), 'disk_device': s(), 'additional_disk_devices': arr(s()),
                   'cpu_overcommit': nullable(n('Node override. Null inherits the cluster CPU ratio.', minimum=1)),
                   'effective_cpu_overcommit': n(minimum=1, readOnly=True),
                   'allocated': obj({'millivcpu': i(minimum=0), 'millivcpu_limit': i('floor(max(0, cpu_threads × 1000 − host_reserve_millivcpu) × effective_cpu_overcommit).', minimum=0), 'ram_mib': i(), 'ram_limit_mib': i('M_n − H_n.'),
@@ -589,9 +610,9 @@ SC['NodeUpdate'] = obj({'preferred_control': b(), 'leader_rank': i(minimum=0), '
                        desc='Send CPU separately from control preferences. Null restores inheritance. Omitted fields stay unchanged.',
                        extra={'additionalProperties': False, 'not': {'required': ['cpu_overcommit'],
                               'anyOf': [{'required': ['preferred_control']}, {'required': ['leader_rank']}]}})
-SC['JoinTokenCreate'] = obj({'node_name': NAME, 'disk_device': s(examples=['/dev/nvme1n1']), 'ttl_s': i(default=3600, minimum=60)}, ['disk_device'])
+SC['JoinTokenCreate'] = obj({'node_name': NAME, 'disk_device': s(minLength=1, examples=['/dev/nvme0n1p3']), 'additional_disk_devices': {'type': 'array', 'items': s(minLength=1), 'uniqueItems': True, 'examples': [['/dev/nvme1n1']]}, 'ttl_s': i(default=3600, minimum=60)}, ['disk_device'])
 SC['JoinToken'] = obj({'id': UUID, 'token': s('Shown once; only its hash is kept (H-26).', examples=['njt_4fQ9...k2Lx']),
-                       'command': s(examples=['sudo stratad join --token njt_... --disk /dev/nvme1n1']), 'ca_sha256': s('Pins the CA during join.'),
+                       'command': s(examples=['sudo stratad join --token njt_... --disk /dev/nvme0n1p3 --disk /dev/nvme1n1']), 'ca_sha256': s('Pins the CA during join.'),
                        'expires_at': TS}, ['id', 'token', 'command', 'expires_at'])
 SC['StoragePool'] = obj({'id': UUID, 'node': ref('Ref'), 'name': s(), 'size_bytes': i(), 'used_bytes': i(), 'promised_bytes': i(),
                          'usage': n('u = used / size.'), 'warn_pct': nullable(i()), 'block_pct': nullable(i()),
@@ -665,9 +686,9 @@ SC['PublishedHostnameCreate'] = obj({'name': s('The label in the zone, e.g. graf
                                      'access': b(default=False)}, ['name', 'workload_id', 'port', 'protocol'])
 SC['PublishedHostnameUpdate'] = obj({'workload_id': UUID, 'port': i(minimum=1, maximum=65535), 'protocol': enum(['http', 'https']), 'access': b()},
                                     desc='JSON Merge Patch.')
-SC['BackupRun'] = obj({'id': UUID, 'kind': enum(['workload', 'db_copy']), 'what': s(), 'project': nullable(ref('Ref')),
+SC['BackupRun'] = obj({'id': UUID, 'kind': enum(['workload', 'db_copy', 'system']), 'destination_id': nullable(UUID), 'revision': i(minimum=1), 'verified_at': nullable(TS), 'what': s(), 'project': nullable(ref('Ref')),
                        'state': s(), 'started_at': nullable(TS), 'finished_at': nullable(TS), 'size_bytes': nullable(i()), 'error': nullable(s())},
-                      ['id', 'kind', 'what', 'state'], 'A21 recent runs: workload backups and database copies (D-92).')
+                      ['id', 'kind', 'what', 'state'], 'A21 recent runs: workload, encrypted system backups and database copies (D-92).')
 SC['ClusterOverview'] = obj({'status': ref('ClusterStatus'),
                              'capacity': obj({'millivcpu_allocated': i(minimum=0), 'millivcpu_limit': i(minimum=0), 'ram_allocated_mib': i(), 'ram_limit_mib': i(),
                                               'disk_promised_gib': i(), 'disk_limit_gib': i(), 'public_ips_used': i(), 'public_ips_total': i()}),
@@ -720,6 +741,7 @@ name_map = {}
 for key, pname, desc in [
     ('ProjectId', 'project', 'Project id.'), ('OrbId', 'orb', 'Orb id.'), ('SparkId', 'spark', 'Spark id.'), ('CubeId', 'cube', 'Cube id.'),
     ('VolumeId', 'volume', 'Volume id.'), ('SnapshotId', 'snapshot', 'Snapshot id.'), ('BackupId', 'backup', 'Backup id.'),
+    ('DestinationId', 'destination', 'Backup destination id.'),
     ('VpcId', 'vpc', 'VPC id.'), ('SubnetId', 'subnet', 'Subnet id.'), ('PeeringId', 'peering', 'Peering id.'),
     ('SharedProjectId', 'shared_project', 'Id of the project the VPC is shared into.'), ('GroupId', 'group', 'Security group id.'),
     ('RuleId', 'rule', 'Security rule id.'), ('PublicIpId', 'public_ip', 'Pseudo public IP id.'), ('VipId', 'vip', 'Virtual IP id.'),
@@ -1100,21 +1122,21 @@ op('post', '/projects/{project}/snapshots/{snapshot}/rollback', 'rollbackSnapsho
    body={'required': False, 'content': {'application/json': {'schema': ref('RollbackRequest')}}}, db=['snapshot', 'workload'], ui=['S7'], strata=['OrderService.RunTask'],
    desc='Stops the Orb, rolls back, starts it again; can take a safety snapshot first (S7).')
 
-tag('Backups', 'Opt-in backups per Orb to the backup folder (H-21, D-92 to D-96).')
-op('get', '/projects/{project}/backup-policies', 'listBackupPolicies', 'List Orbs with backups on', ['Backups'], list_of='BackupPolicy', db=['backup_schedule', 'backup'], ui=['S8'])
-op('get', '/projects/{project}/orbs/{orb}/backup-policy', 'getBackupPolicy', 'Get an Orb\'s backup policy', ['Backups'], ok=ref('BackupPolicy'), etag_read=True, db=['backup_schedule'], ui=['C12', 'S8'])
+tag('Backups', 'Opt-in backups per Orb to approved destinations (H-21, D-92 to D-96).')
+op('get', '/projects/{project}/backup-policies', 'listBackupPolicies', 'List Orbs with backups on', ['Backups'], list_of='BackupPolicy', db=['backup_binding', 'backup_destination', 'backup_schedule', 'backup'], ui=['S8'])
+op('get', '/projects/{project}/orbs/{orb}/backup-policy', 'getBackupPolicy', 'Get an Orb\'s backup policy', ['Backups'], ok=ref('BackupPolicy'), etag_read=True, db=['backup_binding', 'backup_destination', 'backup_schedule'], ui=['C12', 'S8'])
 op('put', '/projects/{project}/orbs/{orb}/backup-policy', 'setBackupPolicy', 'Turn on or change backups', ['Backups'], role='member', body=json_body(ref('BackupPolicySet')),
-   ok=ref('BackupPolicy'), etag_write=True, idem=True, db=['backup_schedule'], ui=['S9', 'C3'], desc='Off by default (D-94). start_now runs the first backup at once.')
-op('delete', '/projects/{project}/orbs/{orb}/backup-policy', 'disableBackups', 'Turn off backups', ['Backups'], role='member', etag_write=True, db=['backup_schedule'], ui=['S8'],
+   ok=ref('BackupPolicy'), etag_write=True, idem=True, db=['backup_binding', 'backup_destination', 'backup_schedule'], ui=['S9', 'C3'], desc='Off by default (D-94). start_now runs the first backup at once.')
+op('delete', '/projects/{project}/orbs/{orb}/backup-policy', 'disableBackups', 'Turn off backups', ['Backups'], role='member', etag_write=True, db=['backup_binding', 'backup_destination', 'backup_schedule'], ui=['S8'],
    desc='Existing backups stay until deleted.')
-op('post', '/projects/{project}/orbs/{orb}/backups', 'runBackupNow', 'Back up an Orb now', ['Backups'], role='member', lro=True, db=['backup', 'backup_file', 'job'], ui=['S9'], strata=['OrderService.RunTask'])
+op('post', '/projects/{project}/orbs/{orb}/backups', 'runBackupNow', 'Back up an Orb now', ['Backups'], role='member', lro=True, db=['backup_binding', 'backup_destination', 'backup', 'backup_file', 'job'], ui=['S9'], strata=['OrderService.RunTask'])
 op('get', '/projects/{project}/backups', 'listBackups', 'List backups (restore points)', ['Backups'], list_of='Backup',
    params=[{'name': 'workload', 'in': 'query', 'schema': UUID}, pref('Since'), pref('Until'), {'name': 'state', 'in': 'query', 'schema': enum(['queued', 'running', 'succeeded', 'failed'])}],
-   db=['backup', 'backup_file'], ui=['S10', 'C30'])
-op('get', '/projects/{project}/backups/{backup}', 'getBackup', 'Get a backup', ['Backups'], ok=ref('Backup'), db=['backup', 'backup_file'], ui=['S10'])
+   db=['backup_binding', 'backup_destination', 'backup', 'backup_file'], ui=['S10', 'C30'])
+op('get', '/projects/{project}/backups/{backup}', 'getBackup', 'Get a backup', ['Backups'], ok=ref('Backup'), db=['backup_binding', 'backup_destination', 'backup', 'backup_file'], ui=['S10'])
 op('delete', '/projects/{project}/backups/{backup}', 'deleteBackup', 'Delete a backup', ['Backups'], role='member', lro=True, db=['backup'], strata=['OrderService.RunTask'], ui=['S10'])
 op('post', '/projects/{project}/backups/{backup}/restore', 'restoreBackup', 'Restore a backup', ['Backups'], role='member', lro=True, body=json_body(ref('RestoreRequest')),
-   db=['backup', 'workload', 'volume', 'job'], ui=['S10'], strata=['OrderService.Apply', 'OrderService.RunTask'], desc='The backup itself never changes (S10).')
+   db=['backup_binding', 'backup_destination', 'backup', 'workload', 'volume', 'job'], ui=['S10'], strata=['OrderService.Apply', 'OrderService.RunTask'], desc='The backup itself never changes (S10).')
 
 # ================================================================ NETWORK
 tag('VPCs', 'VPCs, subnets, peering and sharing (H-13 to H-17, H-24).')
@@ -1279,7 +1301,7 @@ op('patch', '/admin/nodes/{node}', 'updateNode', 'Set node CPU overcommit or con
 op('delete', '/admin/nodes/{node}', 'removeNode', 'Remove a node', ['Admin: cluster'], role='admin', lro=True, etag_write=True, db=['node'],
    strata=['ClusterService.RemoveMember'], ui=['A7'], desc='Revokes its certificate (H-27); its workloads and disks are lost unless backed up. Refused without quorum.')
 op('post', '/admin/join-tokens', 'createJoinToken', 'Make a one-time join token', ['Admin: cluster'], role='admin', body=json_body(ref('JoinTokenCreate')), ok=ref('JoinToken'), ok_code='201',
-   create=True, strata=['ClusterService.CreateJoinToken'], ui=['A4'], desc='The token and command are shown once (H-26). For keyed requests commit a 409 CONFLICT replay marker before issuing the RPC once. A matching retry returns that marker even if delivery was uncertain. Explicitly request a new token with a fresh key after a lost response.')
+   create=True, strata=['ClusterService.CreateJoinToken'], ui=['A4'], desc='Bind every disk or partition to the token in order. Repeat --disk for each independent pool. Reject overlap, aliases and occupied devices before initialization. The token and command are shown once (H-26). For keyed requests commit a 409 CONFLICT replay marker before issuing the RPC once. A matching retry returns that marker even if delivery was uncertain. Explicitly request a new token with a fresh key after a lost response.')
 op('get', '/admin/storage-pools', 'listStoragePools', 'List thin pools', ['Admin: cluster'], role='admin', list_of='StoragePool', params=[pref('NodeFilter')], db=['storage_pool'], ui=['A8', 'A1', 'A76'])
 op('patch', '/admin/storage-pools/{pool}', 'updateStoragePool', 'Set pool disk overcommit and thresholds', ['Admin: cluster'], role='admin', body=json_body(ref('StoragePoolUpdate'), merge=True),
    ok=ref('StoragePool'), etag_write=True, db=['storage_pool'], ui=['A8'], strata=['OrderService.Apply'],
@@ -1381,7 +1403,33 @@ op('delete', '/admin/tunnels/cloudflare/hostnames/{hostname}', 'unpublishHostnam
    strata=['OrderService.Apply'])
 
 tag('Admin: backups', 'Admins only: backup folder, bandwidth limit, database copy.')
-op('get', '/admin/backup-runs', 'listBackupRuns', 'Recent backup runs and database copies', ['Admin: backups'], role='admin', list_of='BackupRun', params=[pref('Since')], db=['backup', 'job'], ui=['A21'])
+op('get', '/projects/{project}/backup-destinations', 'listWorkloadDestinations', 'List approved destination IDs and names only',
+   ['Backups'], role='member', list_of='Ref', db=['backup_destination'], ui=['S9'])
+destinations = '/admin/backup-destinations'
+admin_backup = dict(tags=['Admin: backups'], role='admin', ui=['A21'])
+op('get', destinations, 'listBackupDestinations', 'List destinations and last connection checks',
+   list_of='BackupDestination', db=['backup_destination'], **admin_backup)
+op('post', destinations + '/test', 'testBackupDestination', 'Probe a candidate without saving it',
+   body=json_body(ref('DestinationInput')), lro=True, strata=['OrderService.RunTask'],
+   desc='Return observed identity, executor, free bytes or sanitized error in the operation result. Remove probe files.', **admin_backup)
+op('post', destinations, 'createBackupDestination', 'Save a tested destination', create=True,
+   body=json_body(ref('DestinationInput')), ok=ref('BackupDestination'), ok_code='201',
+   db=['backup_destination'], desc='Require a matching successful probe and mount identity. Seal credentials before persistence.', **admin_backup)
+op('put', destinations + '/{destination}', 'updateBackupDestination', 'Create a tested revision',
+   body=json_body(ref('DestinationInput')), ok=ref('BackupDestination'), etag_write=True, idem=True,
+   db=['backup_destination'], desc='Require a fresh probe. Preserve revisions referenced by policies and restore points.', **admin_backup)
+op('delete', destinations + '/{destination}', 'deleteBackupDestination', 'Remove an unused destination',
+   etag_write=True, db=['backup_destination', 'backup_binding', 'system_backup_policy', 'system_backup', 'job'],
+   desc='Reject referenced revisions with 409. Never erase stored files.', **admin_backup)
+op('get', '/admin/system-backup-policy', 'getSystemBackupPolicy', 'Read the optional encrypted backup policy',
+   ok=nullable(ref('SystemBackupPolicy')), etag_read=True, db=['system_backup_policy'], **admin_backup)
+op('put', '/admin/system-backup-policy', 'setSystemBackupPolicy', 'Configure encrypted system backups',
+   body=json_body(ref('SystemBackupPolicy')), ok=ref('SystemBackupPolicy'), etag_write=True, idem=True,
+   db=['system_backup_policy', 'backup_destination'], desc='Require a verified independent destination. Null cron retains manual runs.', **admin_backup)
+op('post', '/admin/system-backups', 'runSystemBackup', 'Create an encrypted cluster recovery archive now',
+   lro=True, db=['system_backup_policy', 'system_backup', 'backup_destination'], strata=['OrderService.RunTask'],
+   desc='Require configured policy and eligible executor. Publish only a complete verified recovery point. Restore offline.', **admin_backup)
+op('get', '/admin/backup-runs', 'listBackupRuns', 'Recent block, system and database copy runs', ['Admin: backups'], role='admin', list_of='BackupRun', params=[pref('Since')], db=['backup_binding', 'backup_destination', 'backup', 'system_backup', 'job'], ui=['A21'])
 op('post', '/admin/db-copies', 'copyDatabaseNow', 'Copy the Nephos database now', ['Admin: backups'], role='admin', lro=True, db=['job'], ui=['A21'], strata=['OrderService.RunTask'])
 
 # ================================================================ MVP 3
@@ -1425,6 +1473,11 @@ info = {
 }
 # Additional screens for actions, confirmations and recovery.
 ACTION_SCREENS = {
+    'createBackupDestination': ['A78'],
+    'updateBackupDestination': ['A78'],
+    'testBackupDestination': ['A78'],
+    'getSystemBackupPolicy': ['A79'],
+    'setSystemBackupPolicy': ['A79'],
     'acknowledgeIncident': ['O25'],
     'allocatePublicIp': ['N26'],
     'approveDevice': ['M3.23'],

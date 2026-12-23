@@ -1,4 +1,4 @@
-"""Maintain the eight GitHub-only coordination issues without loading the task compiler."""
+"""Maintain the nine GitHub-only coordination issues without loading the task compiler."""
 import json
 import re
 import subprocess
@@ -11,7 +11,7 @@ LABEL = 'mvp1-coordination'
 SOURCES = {'N01-06': 12, 'N02-07': 18, 'Q01-04': 25, 'N07-04': 178}
 # Only the original tasks carry nx-mvp1 markers. The picker never sees a gate.
 GROUPS = (
-    ('API', 'API contract fixtures', 'B', ('N01-06',), 2),
+    ('API', 'API contract fixtures', 'B', ('N01-06',), 3),
     ('UI', 'Dashboard screens', 'U', ('N02-07',), 3),
     ('LIVE', 'Integration checks', 'I', ('N07-04', 'Q01-04'), 3),
 )
@@ -115,4 +115,4 @@ if __name__ == '__main__':
         sync(gates, sources(), True)
         if gates.keys() != GATES.keys():
             raise SystemExit('Incomplete coordination set. Resume dependencies.py --apply.')
-        print('Verified all eight coordination issues.')
+        print('Verified all nine coordination issues.')
