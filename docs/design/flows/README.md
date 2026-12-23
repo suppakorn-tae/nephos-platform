@@ -194,8 +194,6 @@ A74 Interface unavailable · Refresh inventory and select again. | refresh | A73
 
 [7 · Admin and Strata](07-admin-and-strata.png)
 
-[A21 destination and schedule drawers](../backup-states/README.md) open from the destinations table and system backup panel respectively.
-
 Open a node from A1 or A3. Switching tabs keeps the node selected. Workloads and storage span projects and are read-only. For an offline node (A6), keep allocations visible and mark live data unavailable.
 
 [Overview](../screens/admin/README.md#a5) · [Workloads](../screens/admin/README.md#a75) · [Storage](../screens/admin/README.md#a76) · [Activity](../screens/admin/README.md#a77)
@@ -211,7 +209,7 @@ A9 Cluster settings · control nodes, rank, lease, MTU | — | L + drift below E
 L + drift below E? | yes | Saved · sent to every node
 L + drift below E? | no | Can’t save · two leaders could exist (D-104)
 A7 Remove node · type its name to confirm | — | Node removed · certificate revoked (H-27)
-A21 Backups · test target, set cap and schedule | — | Ready for backups · members back up Orbs, admins encrypt system archives
+A21 Backups · test target, set cap and schedule | — | A78 Add destination · test connection and save
 Control node down | — | Wait 5 minutes · configurable (D-59)
 Wait 5 minutes · configurable (D-59) | — | Back in time?
 Back in time? | no | Promote a stand-in · learner first, then voter
@@ -223,6 +221,9 @@ Leader’s node down | — | New leader elected · Nephos and the virtual IP fol
 New leader elected · Nephos and the virtual IP follow (D-55) | — | Higher rank returns · it takes leadership back (D-58)
 Thin pool fills | — | A8 80%: warning · alert in the bell; shown on Storage pools
 A8 80%: warning · alert in the bell; shown on Storage pools | — | 90%: blocked · no new Orbs or snapshots there (H-36)
+A78 Add destination · test connection and save | — | A21 Backups · select an external destination
+A21 Backups · select an external destination | — | A79 Edit backup schedule · choose a preset or customize
+A79 Edit backup schedule · choose a preset or customize | — | Ready for backups · members back up Orbs, admins encrypt system archives
 
 ## Flow 8
 

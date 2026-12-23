@@ -76,7 +76,9 @@ def api(name):
 feedback_checks = {
     'G1': 'Use the shared Button. Repeated clicks and Enter while signing in must send one request.',
     'A4': ' Offer Add disk or partition. Show one pool per input and repeat --disk in the command. Reject overlaps.',
-    'A21': ' Follow docs/design/backup-recovery.md and docs/design/backup-states/README.md. Use a plus button for Add destination and separate drawers for destination and schedule. Test editable daily, weekly, monthly and custom schedules, next run in UTC, cancel and disabled scheduling.',
+    'A21': ' Follow docs/design/dashboard.md and docs/design/backup-recovery.md. Use separate buttons to open A78 and A79.',
+    'A78': ' Follow docs/design/dashboard.md. Invalidate successful probes after target changes and test cancel and keyboard focus return.',
+    'A79': ' Follow docs/design/dashboard.md. Test editable daily, weekly, monthly and custom schedules, next run in UTC, cancel and disabled scheduling.',
     'S9': ' Select an approved block destination by ID and name only. Do not disclose mount details or credentials.',
     'G2': 'Use FormField for invalid input and Alert for generic authentication failure. Restore the submit action.',
     'C9': 'Map simultaneous server violations to FormField messages, focus the first invalid field and preserve the draft. Show unmapped errors in Alert.',

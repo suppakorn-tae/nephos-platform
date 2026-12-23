@@ -36,7 +36,7 @@ Resolve all aliases first. Reject duplicates, overlapping ranges, a parent with 
 
 ## Configure destinations in Nephos
 
-[See A21, Add destination and Edit schedule](backup-states/README.md) for the admin controls and UTC schedule examples.
+[See A21, Add destination and Edit schedule](dashboard.md#backup-controls) for the admin controls and UTC schedule examples.
 
 An administrator opens Administration → Backups (A21), chooses Add destination, names it, selects a type, supplies the fields below and runs Test connection. Show executor, observed identity, available space, last test and actionable errors before Save. Editing creates a new revision. Re-test before use. Prevent removal while any policy, retained point or job uses it. Project members see approved workload destination names and IDs only.
 

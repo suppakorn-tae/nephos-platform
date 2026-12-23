@@ -1473,6 +1473,11 @@ info = {
 }
 # Additional screens for actions, confirmations and recovery.
 ACTION_SCREENS = {
+    'createBackupDestination': ['A78'],
+    'updateBackupDestination': ['A78'],
+    'testBackupDestination': ['A78'],
+    'getSystemBackupPolicy': ['A79'],
+    'setSystemBackupPolicy': ['A79'],
     'acknowledgeIncident': ['O25'],
     'allocatePublicIp': ['N26'],
     'approveDevice': ['M3.23'],

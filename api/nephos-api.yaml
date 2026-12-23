@@ -11084,6 +11084,7 @@ paths:
       - idempotency_key
       x-ui:
       - A21
+      - A78
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -11137,6 +11138,7 @@ paths:
       - idempotency_key
       x-ui:
       - A21
+      - A78
       x-strata:
       - OrderService.RunTask
       x-lro: true
@@ -11184,6 +11186,7 @@ paths:
       - idempotency_key
       x-ui:
       - A21
+      - A78
       parameters:
       - $ref: '#/components/parameters/DestinationId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -11280,6 +11283,7 @@ paths:
       - system_backup_policy
       x-ui:
       - A21
+      - A79
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       responses:
@@ -11323,6 +11327,7 @@ paths:
       - idempotency_key
       x-ui:
       - A21
+      - A79
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
