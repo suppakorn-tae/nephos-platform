@@ -6,7 +6,7 @@ Use this checklist for mockups, exports and dashboard changes. Record the screen
 
 1. Read [F2 Type and layout](screens/foundations/README.md#f2), [F3 Controls](screens/foundations/README.md#f3) and the [responsive rules](dashboard.md#layout). Open the images at full size. Find the closest existing screen with the same interaction.
 2. Keep the last reviewed export for comparison. Identify the user’s task, entry action, active state, primary action and exit. Sketch where each belongs before changing coordinates. Check the flow and contract for required fields.
-3. The A4 and S9 exports from the initial backup redesign need visual correction. Use the checks below before treating them as references. See the [revised A21 and its two drawers](backup-states/README.md).
+3. Compare [A4](screens/admin/A4-add-node.png) and [S9](screens/storage/S9-turn-on-backups.png) with their acceptance checks below. See the [revised A21 and its two drawers](backup-states/README.md).
 
 ## Verify the rendered type
 
