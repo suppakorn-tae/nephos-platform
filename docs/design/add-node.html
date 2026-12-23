@@ -119,18 +119,16 @@ legend, h3, label, dt { font-size:.8125rem; font-weight:600; color:var(--ink); }
 #close, .disk-line button { border:0; min-width:36px; color:var(--muted); font-size:1.25rem; }
 #picker { display:grid; gap:12px; margin-top:14px; }
 #choices { border:1px solid var(--line); border-radius:8px; overflow:hidden; }
-#choices button, .disk-line { display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:left; font-size:.8125rem; overflow-wrap:anywhere; }
-#choices button { width:100%; padding:12px; border:0; border-radius:0; }
-#choices button + button, .disk-line + .disk-line { border-top:1px solid var(--line); }
-#choices button:focus-visible { outline-offset:-3px; }
-#choices button:disabled { opacity:1; color:var(--muted); font-weight:400; }
-#choices button span:last-child { text-align:right; font-weight:400; font-size:.75rem; }
-#choices button:enabled span:last-child { padding:6px 12px; border:1px solid var(--control); border-radius:5px; font-weight:600; }
-#choices button:enabled:hover { background:var(--subtle); }
+#choices label, .disk-line { display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:left; font-size:.8125rem; overflow-wrap:anywhere; }
+#choices label { padding:12px; cursor:pointer; }
+#choices label + label, .disk-line + .disk-line { border-top:1px solid var(--line); }
+#choices input { flex:none; width:18px; height:18px; min-height:0; padding:0; margin:0; accent-color:var(--action); cursor:inherit; }
+#choices label:has(:disabled) { color:var(--muted); font-weight:400; cursor:default; }
+#choices label:has(:enabled):hover, #choices label:has(:checked) { background:var(--subtle); }
 #choices small, #disk-rows small { display:block; color:var(--muted); font:12px/18px 'IBM Plex Mono',monospace; }
 #disk-rows { gap:0; color:var(--muted); font-size:.8125rem; }
 .disk-line { color:var(--ink); padding:8px 0; }
-#back { justify-self:start; }
+#picker-done { justify-self:start; }
 #result-disks { list-style:none; padding:0; }
 #result-disks li, dd { margin-top:8px; }
 #result-disks code, .hint { color:var(--muted); }
@@ -185,10 +183,10 @@ textarea { display:block; width:100%; border:1px solid var(--control); border-ra
         <div id="disk-rows"></div>
         <button id="add" type="button">+ Add disk or partition</button>
         <section id="picker" hidden>
-          <h3 tabindex="-1" id="choose">Choose a disk or partition</h3>
+          <h3 tabindex="-1" id="choose">Choose disks and partitions</h3>
 
           <div id="choices"></div>
-          <button id="back" type="button">Back to selections</button>
+          <button id="picker-done" type="button">Done</button>
         </section>
       </fieldset>
         <details id="import">
@@ -324,22 +322,25 @@ function pick(open) {
   $('add').hidden = open
   $('choices').replaceChildren()
   if (open) {
-    for (const device of devices) {
-      const button = document.createElement('button')
-      button.type = 'button'
-      const reason = device.reason || (selected.includes(device) ? 'Already selected' : '')
-      button.disabled = Boolean(reason)
-      const action = document.createElement('span')
-      action.textContent = reason || 'Select'
-      button.append(deviceLabel(device), action)
-      button.onclick = () => {
-        selected.push(device)
-        renderSelection()
-        $('add').focus()
-      }
-      $('choices').append(button)
+    function updateCount() {
+      $('picker-done').textContent = `Done (${selected.length} selected)`
     }
-    if (!$('choices').querySelector('button:enabled')) $('choices').prepend('No more devices available.')
+    for (const device of devices) {
+      const label = document.createElement('label')
+      const checkbox = document.createElement('input')
+      checkbox.type = 'checkbox'
+      checkbox.disabled = Boolean(device.reason)
+      checkbox.checked = selected.includes(device)
+      checkbox.onchange = () => {
+        if (checkbox.checked) selected.push(device)
+        else selected = selected.filter(item => item !== device)
+        updateCount()
+      }
+      label.append(deviceLabel(device, device.reason), checkbox)
+      $('choices').append(label)
+    }
+    updateCount()
+    if (!devices.some(device => !device.reason)) $('choices').prepend('No devices available.')
     $('choose').focus()
   }
   validate()
@@ -476,7 +477,7 @@ function showResult(payload) {
 }
 
 $('add').onclick = () => pick(true)
-$('back').onclick = () => { pick(false); $('add').focus() }
+$('picker-done').onclick = () => { renderSelection(); $('add').focus() }
 nameField.oninput = validate
 editor.addEventListener('submit', async event => {
   event.preventDefault()
