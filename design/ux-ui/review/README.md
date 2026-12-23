@@ -8,8 +8,8 @@
 
 [Flow source](../mvp1/nephos-user-flow-mvp1.drawio)
 
-- [01-overview](../mvp1/flows/01-overview.png) · 23 transitions
-- [02-sign-in-and-accounts](../mvp1/flows/02-sign-in-and-accounts.png) · 19 transitions
+- [01-overview](../mvp1/flows/01-overview.png) · 22 transitions
+- [02-sign-in-and-accounts](../mvp1/flows/02-sign-in-and-accounts.png) · 18 transitions
 - [03-projects-and-people](../mvp1/flows/03-projects-and-people.png) · 19 transitions
 - [04-create-an-orb](../mvp1/flows/04-create-an-orb.png) · 18 transitions
 - [05-manage-an-orb](../mvp1/flows/05-manage-an-orb.png) · 33 transitions
