@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resource names · Nephos design preview</title>
+<style>
+:root{color-scheme:light dark;--paper:#fff;--bg:#f4f5f7;--line:#d7dce5;--control:#79869a;--ink:#141820;--sub:#526178;--blue:#254fd0;--tint:#edf2ff;--bad:#b42318;--ok:#146b48}
+@media(prefers-color-scheme:dark){:root{--paper:#192232;--bg:#101620;--line:#3b495e;--control:#899bb3;--ink:#f1f5fb;--sub:#bbc8db;--blue:#9bb8ff;--tint:#243656;--bad:#ffaca5;--ok:#82e1bb}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header,footer,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#101827;color:white;padding:14px 5vw;font-size:14px}
+header strong{font-size:19px;letter-spacing:-.5px;border-right:1px solid #445069;padding-right:18px}
+header small{margin-left:auto;color:#cedaff}
+main{max-width:1060px;padding:36px 20px;margin:auto}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:28px;letter-spacing:-.7px}h2{font-size:21px}h3{font-size:16px}
+p,dt,small{color:var(--sub)}nav{margin:22px 0;gap:6px}
+button,input,select{font:inherit;min-height:44px;background:var(--paper);border:1px solid var(--control);border-radius:6px;color:inherit;padding:8px 14px;max-width:100%}
+button{cursor:pointer;font-weight:600;font-size:14px}button:hover,button[aria-pressed=true]{color:var(--blue);background:var(--tint);border-color:var(--blue)}
+button.primary{background:#2855d9;color:white;border-color:transparent}
+button.primary:hover{background:#1741b8}
+button:disabled{opacity:.65;cursor:default}
+button.primary{min-width:9rem}
+select{appearance:none;width:100%;padding-inline-end:2.5rem;font-size:16px}
+.select{position:relative}
+.select::after{content:"";position:absolute;right:1rem;top:1rem;width:.5rem;height:.5rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+#close{min-width:44px}
+@media(forced-colors:active){select{appearance:auto}.select::after{display:none}}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+article,aside{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:24px;min-width:0}
+.row{justify-content:space-between}aside{margin-top:20px}aside p{margin:4px 0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,32%);gap:20px;align-items:start}
+.grid aside{margin:0}
+dl{margin:0;display:grid;gap:16px}dt{font-size:13px}dd{margin:2px 0 0;font-weight:550}
+dd,h2,code,p,output{overflow-wrap:anywhere}code{font:14px/1.6 "IBM Plex Mono",monospace}
+hr{border:none;border-top:1px solid var(--line);margin:20px 0}
+dialog{background:var(--paper);color:var(--ink);height:100dvh;max-height:100%;width:min(520px,100%);overflow-wrap:anywhere;max-width:100%;margin:0 0 0 auto;border:none;padding:0}
+dialog::backdrop{background:#0f162369}
+form{min-height:100%;display:flex;flex-direction:column;padding:24px;gap:16px}
+label{font-weight:600;display:block}input{width:100%;margin:6px 0 10px;font-size:16px}
+footer{margin-top:auto;border-top:1px solid var(--line);padding-top:18px;justify-content:flex-end}
+[role=alert]{color:var(--bad);margin:0}input[aria-invalid=true]{border-color:var(--bad)}
+#notice{display:block;color:var(--ok);margin:18px 0;font-weight:600}
+@media(width < 48rem){.grid{grid-template-columns:100%}main,article,aside,form{padding:16px}header small{margin-left:0}nav button{flex:1 0 40%}dialog{width:100%}}
+</style>
+</head>
+<body>
+<header><strong>nephos</strong> ml / Model training <small>Design preview · Local examples only</small></header>
+<main>
+<h1>Resource names</h1>
+<p>Create and rename local example records. Reload to reset the examples.</p>
+<nav aria-label="Resource type"></nav>
+<div class="grid">
+<article>
+<div class="row"><h2 id="title"></h2><button id="create" class="primary"></button></div>
+<hr>
+<label for="record">Resource</label>
+<div class="select"><select id="record"></select></div>
+<hr>
+<dl><dt>Display name</dt><dd id="current"></dd><dt id="fixed"></dt><dd id="value"></dd>
+<dt>Resource ID · UUIDv7</dt><dd><code id="uuid"></code></dd></dl>
+<hr><div class="row"><small id="state"></small><button id="rename">Rename</button></div>
+</article>
+<aside><h3>Preview settings</h3><p>Choose the next response to test the form.</p>
+<label for="scenario">Response</label>
+<div class="select"><select id="scenario">
+<option value="ok">Success</option>
+<option value="collision">Name already taken</option>
+<option value="stale">Changed by a teammate (rename)</option>
+<option value="timeout">Unconfirmed response</option>
+<option value="viewer">Viewer access</option>
+</select></div>
+<hr><p id="context"></p></aside>
+</div>
+<p id="notice" role="status"></p>
+<dialog aria-labelledby="heading" aria-describedby="help">
+<form novalidate>
+<div class="row"><h2 id="heading"></h2><button type="button" id="close" aria-label="Close">×</button></div>
+<p id="previous"></p>
+<div><label id="label" for="field">Name</label><input id="field" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="help error" autofocus>
+<p id="help"></p><p role="alert" id="error"></p></div>
+<p id="summary"></p>
+<p id="effect"></p>
+<p id="progress" role="status"></p>
+<footer><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save name</button></footer>
+</form></dialog>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const modal = document.querySelector('dialog')
+const form = modal.querySelector('form')
+const field = $('field')
+const scenario = $('scenario')
+const recordPicker = $('record')
+const save = $('save')
+
+const kinds = [
+  { label: 'Orb', prefix: 'orb', name: 'dev-1' },
+  { label: 'Spark', prefix: 'spark', name: 'build-07' },
+  { label: 'Cube', prefix: 'cube', name: 'grafana' },
+  { label: 'VPC', prefix: 'vpc', name: 'train-net', key: 'Network range', value: '10.20.0.0/16', context: 'Renaming keeps subnets and network ranges intact.' },
+  { label: 'Subnet', prefix: 'subnet', name: 'train-a', key: 'Subnet range', value: '10.20.1.0/24', context: 'Renaming keeps the gateway and addresses intact.' },
+  { label: 'Security group', prefix: 'sg', name: 'web', key: 'VPC', value: 'default', context: 'Renaming preserves rules and assignments.' },
+]
+
+let serial = 0
+function exampleRecord(kind, name) {
+  return {
+    id: '0193e0a4-7c1e-7b2a-9f61-' + String(++serial).padStart(12, '0'),
+    version: 1,
+    name,
+    value: kind.value ?? name,
+  }
+}
+
+for (const kind of kinds) {
+  kind.records = [exampleRecord(kind, kind.name)]
+  kind.selectedId = kind.records[0].id
+}
+
+let currentKind = kinds[0]
+let draft = null
+let pending = false
+
+function show() {
+  const row = currentKind.records.find(record => record.id === currentKind.selectedId)
+  const viewer = scenario.value === 'viewer'
+  for (const [index, button] of [...document.querySelectorAll('nav button')].entries()) {
+    button.setAttribute('aria-pressed', String(kinds[index] === currentKind))
+  }
+  $('title').textContent = currentKind.label
+  $('create').textContent = 'Create ' + currentKind.label
+  recordPicker.replaceChildren(...currentKind.records.map(record => new Option(record.name, record.id)))
+  recordPicker.value = row.id
+  $('current').textContent = row.name
+  $('fixed').textContent = currentKind.key ?? 'Hostname'
+  $('value').textContent = row.value
+  $('uuid').textContent = row.id
+  $('rename').hidden = viewer
+  $('create').hidden = viewer
+  $('state').textContent = viewer ? 'Viewer · Read only' : currentKind.key ? 'Active' : 'Running'
+  $('context').textContent = currentKind.context ?? 'The hostname stays the same after a rename.'
+}
+
+for (const kind of kinds) {
+  const button = document.createElement('button')
+  button.textContent = kind.label
+  button.addEventListener('click', () => {
+    currentKind = kind
+    $('notice').textContent = ''
+    show()
+  })
+  document.querySelector('nav').append(button)
+}
+recordPicker.addEventListener('change', () => {
+  currentKind.selectedId = recordPicker.value
+  $('notice').textContent = ''
+  show()
+})
+scenario.addEventListener('change', show)
+
+function automaticName(kind) {
+  const [date, hour, minute] = new Date().toISOString().split(/T|:/)
+  return kind.prefix + '-' + date.replaceAll('-', '') + '-' + hour + minute
+}
+
+function openForm(creating) {
+  if (scenario.value === 'viewer' || modal.open) return
+
+  const kind = currentKind
+  const row = kind.records.find(record => record.id === kind.selectedId)
+  draft = {
+    kind, row, creating,
+    opener: $(creating ? 'create' : 'rename'),
+    version: row.version,
+    suggestion: creating ? automaticName(kind) : '',
+    edited: false,
+    response: scenario.value,
+  }
+  field.value = creating ? draft.suggestion : row.name
+  $('heading').textContent = (creating ? 'Create ' : 'Rename ') + kind.label
+  $('previous').textContent = creating ? 'Editable suggestion based on the current UTC minute.' : 'Current name · ' + row.name
+  $('label').textContent = creating ? 'Name' : 'New name'
+  $('help').textContent = kind.key
+    ? 'Use 1 to 63 characters.'
+    : 'Start with a lowercase letter. Use lowercase letters, digits and dashes, up to 63 characters.'
+  $('effect').textContent = creating
+    ? (kind.key ? 'The final name appears after creation.' : 'The final name sets the initial hostname.')
+    : (kind.key ?? 'Hostname') + ' · ' + row.value
+  $('progress').textContent = ''
+  clearError()
+  updateForm()
+  modal.showModal()
+  if (!creating) field.select()
+}
+
+function updateForm() {
+  if (draft.creating) {
+    $('previous').textContent = field.value
+      ? (draft.edited ? '' : 'Editable suggestion based on the current UTC minute.')
+      : 'A name will be assigned when you create this resource.'
+    $('summary').textContent = 'Name preview · ' + (field.value || 'Automatic')
+  } else {
+    $('summary').textContent = ''
+  }
+  save.textContent = draft.creating ? 'Create' : 'Save name'
+  save.disabled = pending || (!draft.creating && field.value === draft.row.name)
+}
+
+function clearError() {
+  $('error').textContent = ''
+  field.removeAttribute('aria-invalid')
+}
+
+function fail(message, invalid = false) {
+  $('error').textContent = message
+  if (invalid) field.setAttribute('aria-invalid', 'true')
+  field.focus()
+}
+
+function occupiedNames(kind, ignored) {
+  const scope = kind.key ? [kind] : kinds.filter(candidate => !candidate.key)
+  const names = new Set()
+  for (const candidate of scope) {
+    for (const row of candidate.records) {
+      if (row !== ignored) names.add(row.name)
+      if (!kind.key && row !== ignored) names.add(row.value)
+    }
+  }
+  return names
+}
+
+function availableName(base, occupied) {
+  let name = base
+  for (let suffix = 1; occupied.has(name); suffix++) name = base + '-' + suffix
+  return name
+}
+
+function validate(value) {
+  if (!value.trim() || [...value].length > 63) return 'Enter a name between 1 and 63 characters.'
+  if (!draft.kind.key && !/^[a-z][a-z0-9-]*$/.test(value)) {
+    return 'Start with a lowercase letter and use only lowercase letters, digits and dashes.'
+  }
+  return ''
+}
+
+function setPending(value) {
+  pending = value
+  save.disabled = value
+  field.readOnly = value
+  $('cancel').disabled = value
+  $('close').disabled = value
+  if (value) {
+    save.setAttribute('aria-busy', 'true')
+    save.textContent = draft.creating ? 'Creating…' : 'Saving…'
+    $('progress').textContent = save.textContent
+  } else {
+    save.removeAttribute('aria-busy')
+    $('progress').textContent = ''
+    updateForm()
+  }
+}
+
+field.addEventListener('input', () => {
+  draft.edited = true
+  clearError()
+  updateForm()
+})
+field.addEventListener('blur', () => {
+  if (!draft?.edited || pending || (draft.creating && field.value === '')) return
+  const problem = validate(field.value)
+  if (problem) {
+    $('error').textContent = problem
+    field.setAttribute('aria-invalid', 'true')
+  }
+})
+$('create').addEventListener('click', () => openForm(true))
+$('rename').addEventListener('click', () => openForm(false))
+for (const button of [$('cancel'), $('close')]) {
+  button.addEventListener('click', () => modal.close())
+}
+modal.addEventListener('cancel', event => {
+  if (pending) event.preventDefault()
+})
+modal.addEventListener('close', () => {
+  if (!draft) return
+  draft.opener.focus()
+  draft = null
+})
+
+form.addEventListener('submit', async event => {
+  event.preventDefault()
+  if (!draft || pending || save.disabled) return
+
+  clearError()
+  const { kind, creating, row, response } = draft
+  const requested = creating && (!draft.edited || field.value === '') ? null : field.value
+  if (requested !== null) {
+    const problem = validate(requested)
+    if (problem) return fail(problem, true)
+  }
+
+  setPending(true)
+  await new Promise(resolve => setTimeout(resolve, 250))
+  setPending(false)
+
+  if (response !== 'ok') {
+    draft.response = 'ok'
+    scenario.value = 'ok'
+  }
+  if (response === 'timeout') {
+    return fail('The response was unavailable. The local record has been checked and no change was found. You can try again.')
+  }
+  if (!creating && response === 'stale') {
+    row.name = availableName(kind.prefix + '-team', occupiedNames(kind))
+    row.version++
+  }
+  if (!creating && draft.version !== row.version) {
+    draft.version = row.version
+    $('previous').textContent = 'Current name · ' + row.name
+    show()
+    updateForm()
+    return fail('A teammate changed the name. Review the current name and your draft before saving again.')
+  }
+
+  const occupied = occupiedNames(kind, creating ? null : row)
+  const base = requested ?? automaticName(kind)
+  if (response === 'collision') occupied.add(base)
+  if (requested !== null && occupied.has(requested)) {
+    const scope = kind.key && kind.prefix !== 'vpc' ? 'this VPC' : 'this project'
+    return fail('This name is already in use in ' + scope + '. Choose another name.', true)
+  }
+
+  const name = requested ?? availableName(base, occupied)
+  if (creating) {
+    const record = exampleRecord(kind, name)
+    kind.records.push(record)
+    kind.selectedId = record.id
+  } else {
+    row.name = name
+    row.version++
+  }
+  modal.close()
+  show()
+  $('notice').textContent = creating
+    ? 'Created ' + name + '.'
+    : 'Renamed to ' + name + '. ' + (kind.key ?? 'Hostname') + ' unchanged.'
+})
+
+show()
+</script>
+</body>
+</html>

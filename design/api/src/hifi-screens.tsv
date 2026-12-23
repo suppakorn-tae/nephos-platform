@@ -1,0 +1,359 @@
+code	title	page	mvp
+G1	Sign in	3 · Global and account	1
+G2	Sign in · errors	3 · Global and account	1
+G3	Projects	3 · Global and account	1
+G4	Create project	3 · Global and account	1
+G5	Projects · over limit	3 · Global and account	1
+G6	Project dashboard	3 · Global and account	1
+G7	Services menu	3 · Global and account	1
+G8	Services menu · search	3 · Global and account	1
+G9	Project switcher	3 · Global and account	1
+G10	Search	3 · Global and account	1
+G11	Notifications	3 · Global and account	1
+G12	Help menu	3 · Global and account	1
+G13	Account menu	3 · Global and account	1
+G14	Profile	3 · Global and account	1
+G15	SSH keys	3 · Global and account	1
+G16	Add SSH key	3 · Global and account	1
+G17	Dashboard · read-only	3 · Global and account	1
+C1	Orbs	4 · Compute	1
+C2	Orb row menu	4 · Compute	1
+C3	Bulk actions	4 · Compute	1
+C4	Filter by status	4 · Compute	1
+C5	Create Orb · name, image, size	4 · Compute	1
+C6	Create Orb · network and access	4 · Compute	1
+C7	Create Orb · advanced	4 · Compute	1
+C8	Create Orb · GPU device	4 · Compute	1
+C9	Create Orb · errors	4 · Compute	1
+C10	Private key shown once	4 · Compute	1
+C11	Creating	4 · Compute	1
+C12	Orb details	4 · Compute	1
+C13	Connect menu	4 · Compute	1
+C14	More menu	4 · Compute	1
+C15	Observability	4 · Compute	1
+C16	Observability · pick metrics	4 · Compute	1
+C17	Observability · custom range	4 · Compute	1
+C18	Observability · chart menu	4 · Compute	1
+C19	Console	4 · Compute	1
+C20	Console · SSH keys only	4 · Compute	1
+C21	Disks	4 · Compute	1
+C22	Networking	4 · Compute	1
+C23	Snapshots · take snapshot	4 · Compute	1
+C24	Activity	4 · Compute	1
+C25	Stop	4 · Compute	1
+C26	Resize	4 · Compute	1
+C27	Move to node	4 · Compute	1
+C28	Change refused without quorum	4 · Compute	1
+C29	Delete Orb	4 · Compute	1
+C30	Unknown	4 · Compute	1
+C31	Failed	4 · Compute	1
+C32	Images	4 · Compute	1
+C33	Devices	4 · Compute	1
+S1	Volumes	5 · Storage	1
+S2	Create volume	5 · Storage	1
+S3	Volume details	5 · Storage	1
+S4	Attach volume	5 · Storage	1
+S5	Grow volume	5 · Storage	1
+S6	Snapshots · row menu	5 · Storage	1
+S7	Roll back	5 · Storage	1
+S8	Backups	5 · Storage	1
+S9	Turn on backups	5 · Storage	1
+S10	Restore	5 · Storage	1
+N1	VPCs	6 · Networking	1
+N2	Create VPC	6 · Networking	1
+N3	VPC · subnets	6 · Networking	1
+N5	VPC · sharing	6 · Networking	1
+N6	Security groups	6 · Networking	1
+N7	Security group · presets	6 · Networking	1
+N8	Add rule	6 · Networking	1
+N9	Pseudo public IPs · row menu	6 · Networking	1
+N10	Virtual IPs	6 · Networking	1
+N11	DNS records	6 · Networking	1
+N12	Add DNS record	6 · Networking	1
+O1	Metrics explorer	7 · Monitoring and project	1
+O2	Pick a metric	7 · Monitoring and project	1
+O3	Group by	7 · Monitoring and project	1
+O4	No data	7 · Monitoring and project	1
+O5	Alerts · incidents	7 · Monitoring and project	1
+O6	Alerts · policies	7 · Monitoring and project	1
+O7	Create alert policy	7 · Monitoring and project	1
+O8	Incident	7 · Monitoring and project	1
+O9	Activity · time filter	7 · Monitoring and project	1
+O10	Members	7 · Monitoring and project	1
+O11	Add member	7 · Monitoring and project	1
+O12	Change role	7 · Monitoring and project	1
+O13	Quotas	7 · Monitoring and project	1
+O14	Edit quotas	7 · Monitoring and project	1
+O15	Project settings	7 · Monitoring and project	1
+O16	Delete project	7 · Monitoring and project	1
+A1	Overview	8 · Administration	1
+A2	Cluster menu	8 · Administration	1
+A3	Nodes	8 · Administration	1
+A4	Add node	8 · Administration	1
+A5	Node details	8 · Administration	1
+A75	Node workloads	Node details	1
+A76	Node storage	Node details	1
+A77	Node activity	Node details	1
+A6	Node down	8 · Administration	1
+A7	Remove node	8 · Administration	1
+A8	Storage pools	8 · Administration	1
+A9	Cluster settings	8 · Administration	1
+A10	Placement	8 · Administration	1
+A11	Users	8 · Administration	1
+A12	Edit user	8 · Administration	1
+A13	Sign-in	8 · Administration	1
+A14	Projects	8 · Administration	1
+A15	Sizes	8 · Administration	1
+A16	Images	8 · Administration	1
+A17	Recipes	8 · Administration	1
+A18	Devices	8 · Administration	1
+A19	Network settings	8 · Administration	1
+A20	Add IP pool	8 · Administration	1
+A21	Backups	8 · Administration	1
+A22	Audit log	8 · Administration	1
+A23	First image	8 · Administration	1
+A24	Image details	8 · Administration	1
+A25	Enable image	8 · Administration	1
+A26	Choose storage	8 · Administration	1
+A27	Download progress	8 · Administration	1
+A28	Download failed	8 · Administration	1
+A29	Upload image	8 · Administration	1
+A30	Import from URL	8 · Administration	1
+A31	Disable image	8 · Administration	1
+A32	Image in use	8 · Administration	1
+A33	Delete image	8 · Administration	1
+A34	Catalog offline	8 · Administration	1
+A35	Image actions	8 · Administration	1
+A36	Import validation	8 · Administration	1
+A37	Custom image	8 · Administration	1
+A38	Shared storage	8 · Administration	1
+T1	Side menu · rail (default)	9 · Navigation and states	1
+T2	Side menu · hover	9 · Navigation and states	1
+T3	Side menu · pin	9 · Navigation and states	1
+T4	Side menu · pinned	9 · Navigation and states	1
+T5	Side menu · another service	9 · Navigation and states	1
+T6	Side menu · project level	9 · Navigation and states	1
+T7	Loading	9 · Navigation and states	1
+T8	Empty · first Orb	9 · Navigation and states	1
+T9	No results	9 · Navigation and states	1
+T10	Load error	9 · Navigation and states	1
+T11	No permission	9 · Navigation and states	1
+T12	Not found	9 · Navigation and states	1
+T13	Signed out	9 · Navigation and states	1
+T14	Toasts	9 · Navigation and states	1
+T15	Unsaved changes	9 · Navigation and states	1
+T16	Keyboard shortcuts	9 · Navigation and states	1
+T17	Cluster status	9 · Navigation and states	1
+G18	Change password	Account and operations	1
+G19	Password mismatch	Account and operations	1
+G20	SSH key details	Account and operations	1
+G21	Remove SSH key	Account and operations	1
+G22	Project name unavailable	Account and operations	1
+G23	Project operations	Account and operations	1
+G24	Cancel queued operation	Account and operations	1
+G25	Cancellation refused	Account and operations	1
+G26	Operation complete	Account and operations	1
+C34	Restart Orb	Orb actions	1
+C35	Edit labels	Orb actions	1
+C36	Edit security groups	Orb actions	1
+C37	SSH connection	Orb actions	1
+C38	Retry placement	Orb actions	1
+C39	Cold move	Orb actions	1
+C40	Move interrupted	Orb actions	1
+C41	Resize in progress	Orb actions	1
+C42	Resize needs a stop	Orb actions	1
+C43	Snapshot progress	Orb actions	1
+C44	Stop progress	Orb actions	1
+C45	Start progress	Orb actions	1
+C46	Restart progress	Orb actions	1
+C47	Delete progress	Orb actions	1
+C48	Retry progress	Orb actions	1
+C49	No enabled images	Orb actions	1
+C50	Device unavailable	Orb actions	1
+S11	Edit volume	Storage actions	1
+S12	Delete volume	Storage actions	1
+S13	Detach volume	Storage actions	1
+S14	Volume snapshot	Storage actions	1
+S15	Delete snapshot	Storage actions	1
+S16	Volume from snapshot	Storage actions	1
+S17	Wrong node	Storage actions	1
+S18	Turn off backups	Storage actions	1
+S19	Run backup now	Storage actions	1
+S20	Delete restore point	Storage actions	1
+S21	Replace disks	Storage actions	1
+S22	Volume creation	Storage actions	1
+S23	Volume deletion	Storage actions	1
+S24	Attachment progress	Storage actions	1
+S25	Detachment progress	Storage actions	1
+S26	Growth progress	Storage actions	1
+S27	Snapshot creation	Storage actions	1
+S28	Snapshot deletion	Storage actions	1
+S29	Rollback progress	Storage actions	1
+S30	Backup progress	Storage actions	1
+S31	Backup failed	Storage actions	1
+S32	Backup deletion	Storage actions	1
+S33	Restore progress	Storage actions	1
+S34	Restore failed	Storage actions	1
+G27	SSH key actions	Account and operations	1
+C51	Stopped Orb actions	Orb actions	1
+C52	Failed Orb actions	Orb actions	1
+C53	Unknown Orb actions	Orb actions	1
+S35	Detached volume actions	Storage actions	1
+S36	Attached data volume actions	Storage actions	1
+S37	Backup actions	Storage actions	1
+N13	VPC actions	Network actions	1
+N14	Add subnet	Network actions	1
+N15	Subnet range conflict	Network actions	1
+N16	Subnet in use	Network actions	1
+N17	Rename VPC	Network actions	1
+N18	VPC in use	Network actions	1
+N19	Delete empty VPC	Network actions	1
+N20	Sharing in use	Network actions	1
+N21	Security group actions	Network actions	1
+N22	Create security group	Network actions	1
+N23	Rename security group	Network actions	1
+N24	Remove rule	Network actions	1
+N25	Group in use	Network actions	1
+N26	Allocate pseudo public IP	Network actions	1
+N27	Move pseudo public IP	Network actions	1
+N28	Unassign address	Network actions	1
+N29	Release address	Network actions	1
+N30	Allowed Orbs	Network actions	1
+N31	Delete virtual IP	Network actions	1
+N32	DNS record actions	Network actions	1
+N33	Edit DNS record	Network actions	1
+N34	Delete DNS record	Network actions	1
+N35	Automatic DNS record	Network actions	1
+O17	Save to dashboard	Monitoring and project actions	1
+O18	Edit dashboard	Monitoring and project actions	1
+O19	Delete dashboard	Monitoring and project actions	1
+O20	Custom alert actions	Monitoring and project actions	1
+O21	Built-in alert actions	Monitoring and project actions	1
+O22	Edit alert policy	Monitoring and project actions	1
+O23	Preview condition	Monitoring and project actions	1
+O24	Delete alert policy	Monitoring and project actions	1
+O25	Acknowledge incident	Monitoring and project actions	1
+O26	Audit event details	Monitoring and project actions	1
+O27	Member actions	Monitoring and project actions	1
+O28	Remove member	Monitoring and project actions	1
+O29	Last owner	Monitoring and project actions	1
+O30	Project still in use	Monitoring and project actions	1
+A39	Node actions	Cluster administration	1
+A40	Node settings	Cluster administration	1
+A41	Node certificate	Cluster administration	1
+A42	Join token expired	Cluster administration	1
+A43	Removal progress	Cluster administration	1
+A44	Removal blocked	Cluster administration	1
+A45	Pool actions	Cluster administration	1
+A46	Pool limits	Cluster administration	1
+A47	Invalid pool limits	Cluster administration	1
+A48	Unsafe lease timing	Cluster administration	1
+A49	Local user actions	Cluster administration	1
+A50	Create local user	Cluster administration	1
+A51	Reset local password	Cluster administration	1
+A52	Disable account	Cluster administration	1
+A53	Delete local account	Cluster administration	1
+A54	SSO configuration error	Cluster administration	1
+A55	Default quotas	Cluster administration	1
+A56	Size actions	Cluster administration	1
+A57	Add size	Cluster administration	1
+A58	Edit size	Cluster administration	1
+A59	Remove size	Cluster administration	1
+A60	Add recipe	Cluster administration	1
+A61	Delete recipe	Cluster administration	1
+A62	Device assignment	Cluster administration	1
+A63	Device in use	Cluster administration	1
+A64	Add reserved range	Cluster administration	1
+A65	Range conflict	Cluster administration	1
+A66	Remove reservation	Cluster administration	1
+A67	IP pool actions	Cluster administration	1
+A68	Edit IP pool	Cluster administration	1
+A69	Pool in use	Cluster administration	1
+A70	Database copy	Cluster administration	1
+A71	Backup folder full	Cluster administration	1
+A78	Add destination	Cluster administration	1
+A79	Edit backup schedule	Cluster administration	1
+A80	Select node disks	8 · Administration	1
+A81	Add disk or partition	8 · Administration	1
+A82	Duplicate device	8 · Administration	1
+A72	Cluster audit event	Cluster administration	1
+T18	Control plane recovery	Service states	1
+G28	No active operations	Account and operations	1
+A73	Choose serving interface	Cluster administration	1
+A74	Interface unavailable	Cluster administration	1
+M2.1	Cluster menu	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.2	Tailscale	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.3	Connect Tailscale	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.4	Cloudflare Tunnel	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.5	Publish hostname	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.6	Services menu	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.7	Project dashboard	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.8	Sparks	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.9	Create Spark	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.10	Spark details	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.11	Cubes	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.12	Create Cube	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.13	Cube details · logs	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.14	Quotas	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.15	Pick a metric	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.16	Cluster overview	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.17	Images	1 · Tailscale, Cloudflare Tunnel, Sparks and Cubes	2
+M2.18	Advertise subnet	Tunnels and runtimes	2
+M2.19	Route approval pending	Tunnels and runtimes	2
+M2.20	Disconnect Tailscale	Tunnels and runtimes	2
+M2.21	Router setup	Tunnels and runtimes	2
+M2.22	Router shutdown	Tunnels and runtimes	2
+M2.23	Edit Cloudflare Tunnel	Tunnels and runtimes	2
+M2.24	Edit published hostname	Tunnels and runtimes	2
+M2.25	Unpublish hostname	Tunnels and runtimes	2
+M2.26	Disconnect tunnel	Tunnels and runtimes	2
+M2.27	Tunnel startup	Tunnels and runtimes	2
+M2.28	Tunnel shutdown	Tunnels and runtimes	2
+M2.29	Spark actions	Tunnels and runtimes	2
+M2.30	Spark launch	Tunnels and runtimes	2
+M2.31	Spark image unavailable	Tunnels and runtimes	2
+M2.32	Spark startup	Tunnels and runtimes	2
+M2.33	Stop Spark	Tunnels and runtimes	2
+M2.34	Spark shutdown	Tunnels and runtimes	2
+M2.35	Delete Spark	Tunnels and runtimes	2
+M2.36	Spark deletion	Tunnels and runtimes	2
+M2.37	Command output	Tunnels and runtimes	2
+M2.38	Cube actions	Tunnels and runtimes	2
+M2.39	Cube deployment	Tunnels and runtimes	2
+M2.40	Image pull failed	Tunnels and runtimes	2
+M2.41	Edit Cube labels	Tunnels and runtimes	2
+M2.42	Restart Cube	Tunnels and runtimes	2
+M2.43	Cube restart	Tunnels and runtimes	2
+M2.44	Cube startup	Tunnels and runtimes	2
+M2.45	Cube shutdown	Tunnels and runtimes	2
+M2.46	Delete Cube	Tunnels and runtimes	2
+M2.47	Cube deletion	Tunnels and runtimes	2
+M2.48	VPC peering	VPC peering	2
+M2.49	Remove peering	VPC peering	2
+M2.50	Overlapping VPC ranges	VPC peering	2
+M3.1	Account menu	1 · IAM accounts, API tokens and the CLI	3
+M3.2	API tokens	1 · IAM accounts, API tokens and the CLI	3
+M3.3	Create API token	1 · IAM accounts, API tokens and the CLI	3
+M3.4	Token shown once	1 · IAM accounts, API tokens and the CLI	3
+M3.5	IAM accounts	1 · IAM accounts, API tokens and the CLI	3
+M3.6	Create IAM account	1 · IAM accounts, API tokens and the CLI	3
+M3.7	IAM account · tokens	1 · IAM accounts, API tokens and the CLI	3
+M3.8	Members	1 · IAM accounts, API tokens and the CLI	3
+M3.9	Help menu	1 · IAM accounts, API tokens and the CLI	3
+M3.10	Nephos CLI	1 · IAM accounts, API tokens and the CLI	3
+M3.11	Approve CLI sign-in	1 · IAM accounts, API tokens and the CLI	3
+M3.12	Personal token actions	Access and CLI	3
+M3.13	Personal token details	Access and CLI	3
+M3.14	Revoke personal token	Access and CLI	3
+M3.15	Expired token	Access and CLI	3
+M3.16	IAM account actions	Access and CLI	3
+M3.17	Edit IAM account	Access and CLI	3
+M3.18	Disable IAM account	Access and CLI	3
+M3.19	Delete IAM account	Access and CLI	3
+M3.20	Create IAM token	Access and CLI	3
+M3.21	IAM token shown once	Access and CLI	3
+M3.22	Revoke IAM token	Access and CLI	3
+M3.23	CLI sign-in approved	Access and CLI	3
+M3.24	CLI sign-in denied	Access and CLI	3
+M3.25	CLI code expired	Access and CLI	3
+M3.26	CLI operation status	Access and CLI	3

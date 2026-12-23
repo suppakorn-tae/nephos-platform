@@ -1,0 +1,54 @@
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{ClusterService} \quad {\footnotesize\code{strata/v1/cluster.proto} $\cdot$ called by Nephos, stratactl}} \\*
+\code{CreateJoinToken} & unary & \code{CreateJoinTokenRequest} $\to$ \code{CreateJoinTokenResponse} \\
+\code{GetStatus} & unary & \code{GetStatusRequest} $\to$ \code{ClusterStatus} \\
+\code{WatchLeadership} & server stream & \code{WatchLeadershipRequest} $\to$ \code{LeadershipEvent} \\
+\code{GetConfig} & unary & \code{GetConfigRequest} $\to$ \code{ClusterConfig} \\
+\code{UpdateConfig} & unary & \code{UpdateConfigRequest} $\to$ \code{ClusterConfig} \\
+\code{UpdateMember} & unary & \code{UpdateMemberRequest} $\to$ \code{Member} \\
+\code{RemoveMember} & unary & \code{RemoveMemberRequest} $\to$ \code{Member} \\
+\code{TransferLeadership} & unary & \code{TransferLeadershipRequest} $\to$ \code{ClusterStatus} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{StatusService} \quad {\footnotesize\code{strata/v1/status.proto} $\cdot$ called by Nephos}} \\*
+\code{Watch} & bidi stream & \code{StatusAck} $\to$ \code{StatusEvent} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{JoinService} \quad {\footnotesize\code{strata/v1/join.proto} $\cdot$ called by new node (token)}} \\*
+\code{Join} & unary & \code{JoinRequest} $\to$ \code{JoinResponse} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{BootstrapService} \quad {\footnotesize\code{strata/v1/bootstrap.proto} $\cdot$ called by stratactl (root, socket)}} \\*
+\code{Init} & unary & \code{InitRequest} $\to$ \code{ClusterStatus} \\
+\code{EnableNephos} & unary & \code{EnableNephosRequest} $\to$ \code{EnableNephosResponse} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{ConsoleService} \quad {\footnotesize\code{strata/v1/console.proto} $\cdot$ called by Nephos, leader Strata, stratactl}} \\*
+\code{Attach} & bidi stream & \code{ConsoleClientFrame} $\to$ \code{ConsoleServerFrame} \\
+\code{Logs} & server stream & \code{LogsRequest} $\to$ \code{LogLine} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{MetricsService} \quad {\footnotesize\code{strata/v1/metrics.proto} $\cdot$ called by Nephos}} \\*
+\code{Report} & bidi stream & \code{MetricAck} $\to$ \code{MetricBatch} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{OrderService} \quad {\footnotesize\code{strata/v1/orders.proto} $\cdot$ called by Nephos, leader Strata, stratactl}} \\*
+\code{Apply} & unary & \code{ApplyRequest} $\to$ \code{ApplyResponse} \\
+\code{ReplaceNodeSpec} & client stream & \code{NodeSpecChunk} $\to$ \code{ApplyResponse} \\
+\code{RunTask} & unary & \code{RunTaskRequest} $\to$ \code{RunTaskResponse} \\
+\code{CancelTask} & unary & \code{CancelTaskRequest} $\to$ \code{CancelTaskResponse} \\
+\code{GetNodeSpec} & unary & \code{GetNodeSpecRequest} $\to$ \code{NodeSpec} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{PeerService} \quad {\footnotesize\code{strata/v1/peer.proto} $\cdot$ called by Strata nodes}} \\*
+\code{AppendEntries} & unary & \code{AppendEntriesRequest} $\to$ \code{AppendEntriesResponse} \\
+\code{Vote} & unary & \code{VoteRequest} $\to$ \code{VoteResponse} \\
+\code{InstallSnapshot} & client stream & \code{SnapshotChunk} $\to$ \code{InstallSnapshotResponse} \\
+\code{TransferLeader} & unary & \code{TransferLeaderRequest} $\to$ \code{TransferLeaderResponse} \\
+\code{PushStatus} & bidi stream & \code{StatusEvent} $\to$ \code{StatusAck} \\
+\code{PushMetrics} & bidi stream & \code{MetricBatch} $\to$ \code{MetricAck} \\
+\code{AnnounceVip} & unary & \code{VipAnnouncement} $\to$ \code{VipAnnouncementAck} \\
+\code{CheckActivation} & unary & \code{CheckActivationRequest} $\to$ \code{CheckActivationResponse} \\
+\code{CheckPeerAccess} & unary & \code{CheckPeerAccessRequest} $\to$ \code{CheckPeerAccessResponse} \\
+\code{RenewCertificate} & unary & \code{RenewCertificateRequest} $\to$ \code{RenewCertificateResponse} \\
+\code{ReadBlob} & server stream & \code{ReadBlobRequest} $\to$ \code{BlobChunk} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{StoreService} \quad {\footnotesize\code{strata/v1/store.proto} $\cdot$ called by Nephos (local)}} \\*
+\code{Propose} & unary & \code{ProposeRequest} $\to$ \code{ProposeResponse} \\
+\code{GetState} & unary & \code{GetStateRequest} $\to$ \code{StoreState} \\
+\code{WaitApplied} & unary & \code{WaitAppliedRequest} $\to$ \code{StoreState} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{NodeAdminService} \quad {\footnotesize\code{strata/v1/stratactl.proto} $\cdot$ called by stratactl (root, socket)}} \\*
+\code{GetNodeStatus} & unary & \code{GetNodeStatusRequest} $\to$ \code{NodeStatusReport} \\
+\code{ListWorkloads} & unary & \code{ListWorkloadsRequest} $\to$ \code{ListWorkloadsResponse} \\
+\code{GetWorkload} & unary & \code{GetWorkloadRequest} $\to$ \code{LocalWorkload} \\
+\code{Power} & unary & \code{LocalPowerRequest} $\to$ \code{ApplyResponse} \\
+\code{StopAll} & unary & \code{StopAllRequest} $\to$ \code{StopAllResponse} \\
+\code{ListOrders} & unary & \code{ListOrdersRequest} $\to$ \code{ListOrdersResponse} \\
+\code{ListTasks} & unary & \code{ListTasksRequest} $\to$ \code{ListTasksResponse} \\
+\code{Journal} & server stream & \code{JournalRequest} $\to$ \code{LogLine} \\
+\code{Upgrade} & client stream & \code{UpgradeChunk} $\to$ \code{UpgradeResponse} \\
+\code{Rollback} & unary & \code{RollbackRequest} $\to$ \code{UpgradeResponse} \\

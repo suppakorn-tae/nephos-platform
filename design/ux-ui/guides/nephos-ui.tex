@@ -1,0 +1,1220 @@
+\documentclass[12pt]{article}
+\usepackage[paperwidth=340mm,paperheight=230mm,margin=10mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,xcolor,helvet,hyperref}
+\graphicspath{{../}}
+\hypersetup{pdftitle={Nephos interface guide},hidelinks,bookmarksopen=true,bookmarksopenlevel=0}
+\renewcommand{\familydefault}{\sfdefault}
+\pagestyle{empty}\setlength\parindent{0pt}
+\definecolor{ink}{HTML}{141C30}
+\definecolor{accent}{HTML}{2F5CE6}
+\definecolor{muted}{HTML}{526178}
+\newcommand{\nav}[2]{\hfill{\color{accent}\hyperlink{home}{Contents}\qquad\hyperlink{#1}{#2}}\qquad\textcolor{muted}{\thepage}}
+\newcommand{\entry}[3]{\hyperlink{#1}{\makebox[28mm][l]{\bfseries\color{accent}#2}#3}\par\vspace{5mm}}
+\expandafter\def\csname nodetabsA5\endcsname{}
+\expandafter\def\csname nodetabsA75\endcsname{}
+\expandafter\def\csname nodetabsA76\endcsname{}
+\expandafter\def\csname nodetabsA77\endcsname{}
+\newcommand{\nodeimage}[1]{%
+\begingroup\setlength{\unitlength}{0.21792mm}%
+\begin{picture}(1444,904)
+\put(0,0){\includegraphics[width=1444\unitlength]{#1}}
+\put(88,710){\hyperlink{p215}{\phantom{\rule{90\unitlength}{42\unitlength}}}}
+\put(186,710){\hyperlink{nodeA75}{\phantom{\rule{102\unitlength}{42\unitlength}}}}
+\put(294,710){\hyperlink{nodeA76}{\phantom{\rule{82\unitlength}{42\unitlength}}}}
+\put(382,710){\hyperlink{nodeA77}{\phantom{\rule{84\unitlength}{42\unitlength}}}}
+\end{picture}\endgroup}
+\newcommand{\board}[4]{\clearpage\hypertarget{#1}{}\pdfbookmark[1]{#2 - #3}{bm#1}%
+{\large\bfseries\textcolor{accent}{#2}\quad #3}\nav{\sectid}{\sectname}\par\vspace{3mm}
+\vbox to 198mm{\vfil\hbox to \linewidth{\hfil\ifcsname nodetabs#2\endcsname\nodeimage{#4}\else \includegraphics[width=\linewidth,height=197mm,keepaspectratio]{#4}\fi\hfil}\vfil}}
+\newcommand{\flowboard}[5]{\clearpage\hypertarget{#1}{}\pdfbookmark[1]{#2 - #3}{bm#1}%
+{\large\bfseries\textcolor{accent}{#2}\quad #3}\nav{\sectid}{\sectname}\par\vspace{3mm}
+\vbox to 178mm{\vfil\hbox to \linewidth{\hfil\includegraphics[width=\linewidth,height=178mm,keepaspectratio]{#4}\hfil}\vfil}%
+\par\vspace{3mm}{\small\raggedright\textcolor{muted}{Referenced screens}\quad #5\par}}
+\newcommand{\screenlink}[2]{\hbox{\hyperlink{#1}{\textcolor{accent}{#2}}}\hspace{3mm}\allowbreak}
+\newcommand{\actionstep}[3]{\hyperlink{#1}{\textcolor{accent}{\textbf{#2}}\enspace #3}}
+\newcommand{\actionarrow}{\enspace\textcolor{muted}{$\rightarrow$}\enspace\allowbreak}
+\newcommand{\actionpath}[2]{\par\noindent\textbf{#1}\par\nopagebreak
+{\small\raggedright #2\par}\vspace{4mm}}
+\newcommand{\actionbranch}{\par}
+\begin{document}\color{ink}
+\hypertarget{home}{}\pdfbookmark[0]{Contents}{contents}
+{\Large\color{accent}\bfseries NEPHOS}\hfill{\color{muted}381 screens and reference boards \quad / \quad 18 flows}\par\vspace{7mm}
+{\Huge\bfseries Interface guide}\par\vspace{4mm}
+{\large\color{muted}Select a section, then a screen. Use the links at the top of each page to return.}\par\vspace{12mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s0}{MVP 1}{Foundations}
+\entry{s1}{MVP 1}{Controls and visual language}
+\entry{s2}{MVP 1}{Icons and identity}
+\entry{s3}{MVP 1}{Navigation}
+\entry{s4}{MVP 1}{Sign-in and account}
+\entry{s5}{MVP 1}{Projects and operations}
+\entry{s6}{MVP 1}{Create an Orb}
+\entry{s7}{MVP 1}{Orb details and access}
+\entry{s8}{MVP 1}{Orb lifecycle}
+\entry{s9}{MVP 1}{Volumes and snapshots}
+\entry{s10}{MVP 1}{Backup and restore}
+\entry{s11}{MVP 1}{VPCs and security groups}
+\entry{s12}{MVP 1}{Addresses and DNS}
+\entry{s13}{MVP 1}{Metrics and alerts}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{s14}{MVP 1}{Project administration}
+\entry{s15}{MVP 1}{Cluster and nodes}
+\entry{s16}{MVP 1}{Users and resource settings}
+\entry{s17}{MVP 1}{Image catalog}
+\entry{s18}{MVP 1}{LAN pools, backups and audit}
+\entry{s19}{MVP 1}{Service states and errors}
+\entry{s20}{MVP 1}{Dark theme}
+\entry{s21}{MVP 2}{Tunnels}
+\entry{s22}{MVP 2}{Sparks}
+\entry{s23}{MVP 2}{Cubes and shared settings}
+\entry{s24}{MVP 2}{VPC peering}
+\entry{s25}{MVP 3}{IAM and API tokens}
+\entry{s26}{MVP 3}{Nephos CLI}\end{minipage}\par
+\clearpage\def\sectid{s0}\def\sectname{Foundations}
+\hypertarget{s0}{}\pdfbookmark[0]{MVP 1 - Foundations}{section0}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Foundations}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{p0}{Flow 1.1}{Overview}
+\entry{p1}{P1}{Principles}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p2}{P2}{How to read this file}\end{minipage}\par
+\flowboard{p0}{Flow 1.1}{Overview}{mvp1/flows/01-overview.png}{\screenlink{p21}{G1}\screenlink{p33}{G3}\screenlink{p37}{G6}\screenlink{p51}{C1}\screenlink{p67}{C12}\screenlink{p143}{N1}\screenlink{p145}{N2}\screenlink{p146}{N3}\screenlink{p151}{N5}\screenlink{p155}{N6}\screenlink{p158}{N7}\screenlink{p160}{N8}\screenlink{p163}{N9}\screenlink{p168}{N10}\screenlink{p171}{N11}\screenlink{p173}{N12}\screenlink{p197}{O10}\screenlink{p199}{O11}\screenlink{p200}{O12}\screenlink{p203}{O13}\screenlink{p204}{O14}\screenlink{p205}{O15}\screenlink{p206}{O16}\screenlink{p105}{S1}\screenlink{p178}{O1}\screenlink{p179}{O2}\screenlink{p180}{O3}\screenlink{p181}{O4}\screenlink{p185}{O5}\screenlink{p188}{O6}\screenlink{p191}{O7}\screenlink{p186}{O8}\screenlink{p195}{O9}\screenlink{p209}{A1}\screenlink{p211}{A3}\screenlink{adminA80}{A80}\screenlink{adminA81}{A81}\screenlink{adminA82}{A82}\screenlink{p213}{A4}\screenlink{p215}{A5}\screenlink{nodeA75}{A75}\screenlink{nodeA76}{A76}\screenlink{nodeA77}{A77}\screenlink{p218}{A6}\screenlink{p219}{A7}\screenlink{p222}{A8}\screenlink{p226}{A9}\screenlink{p228}{A10}\screenlink{p229}{A11}\screenlink{p232}{A12}\screenlink{p236}{A13}\screenlink{p238}{A14}\screenlink{p240}{A15}\screenlink{p253}{A16}\screenlink{p245}{A17}\screenlink{p248}{A18}\screenlink{p269}{A19}\screenlink{p273}{A20}\screenlink{p279}{A21}\screenlink{p282}{A22}\screenlink{p38}{G7}\screenlink{p39}{G8}\screenlink{p40}{G9}\screenlink{p41}{G10}\screenlink{p42}{G11}\screenlink{p43}{G12}\screenlink{p23}{G13}\screenlink{p14}{T1}\screenlink{p15}{T2}\screenlink{p16}{T3}\screenlink{p17}{T4}\screenlink{p18}{T5}\screenlink{p19}{T6}\screenlink{p285}{T7}\screenlink{p286}{T8}\screenlink{p287}{T9}\screenlink{p288}{T10}\screenlink{p289}{T11}\screenlink{p290}{T12}\screenlink{p291}{T13}\screenlink{p292}{T14}\screenlink{p293}{T15}}
+\board{p1}{P1}{Principles}{mvp1/screens/P1-principles.png}
+\board{p2}{P2}{How to read this file}{mvp1/screens/P2-how-to-read-this-file.png}
+\clearpage\def\sectid{s1}\def\sectname{Controls and visual language}
+\hypertarget{s1}{}\pdfbookmark[0]{MVP 1 - Controls and visual language}{section1}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Controls and visual language}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{p3}{F1}{Color}
+\entry{p4}{F2}{Type and layout}
+\entry{p5}{F3}{Controls}
+\entry{p6}{F4}{Tables}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p7}{F5}{Charts and time range}
+\entry{p8}{F6}{Top bar and side menu}
+\entry{p9}{F7}{Feedback}\end{minipage}\par
+\board{p3}{F1}{Color}{mvp1/screens/F1-color.png}
+\board{p4}{F2}{Type and layout}{mvp1/screens/F2-type-and-layout.png}
+\board{p5}{F3}{Controls}{mvp1/screens/F3-controls.png}
+\board{p6}{F4}{Tables}{mvp1/screens/F4-tables.png}
+\board{p7}{F5}{Charts and time range}{mvp1/screens/F5-charts-and-time-range.png}
+\board{p8}{F6}{Top bar and side menu}{mvp1/screens/F6-top-bar-and-side-menu.png}
+\board{p9}{F7}{Feedback}{mvp1/screens/F7-feedback.png}
+\clearpage\def\sectid{s2}\def\sectname{Icons and identity}
+\hypertarget{s2}{}\pdfbookmark[0]{MVP 1 - Icons and identity}{section2}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Icons and identity}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{p10}{I1}{Service icons}
+\entry{p11}{I2}{Glyphs and logos}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p12}{I3}{Usage}\end{minipage}\par
+\board{p10}{I1}{Service icons}{mvp1/screens/I1-service-icons.png}
+\board{p11}{I2}{Glyphs and logos}{mvp1/screens/I2-glyphs-and-logos.png}
+\board{p12}{I3}{Usage}{mvp1/screens/I3-usage.png}
+\clearpage\def\sectid{s3}\def\sectname{Navigation}
+\hypertarget{s3}{}\pdfbookmark[0]{MVP 1 - Navigation}{section3}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Navigation}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{p13}{Flow 1.8}{Getting around}
+\entry{p14}{T1}{Side menu · rail (default)}
+\entry{p15}{T2}{Side menu · hover}
+\entry{p16}{T3}{Side menu · pin}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p17}{T4}{Side menu · pinned}
+\entry{p18}{T5}{Side menu · another service}
+\entry{p19}{T6}{Side menu · project level}\end{minipage}\par
+\flowboard{p13}{Flow 1.8}{Getting around}{mvp1/flows/08-getting-around.png}{\screenlink{p38}{G7}\screenlink{p39}{G8}\screenlink{p14}{T1}\screenlink{p15}{T2}\screenlink{p16}{T3}\screenlink{p17}{T4}\screenlink{p18}{T5}\screenlink{p40}{G9}\screenlink{p37}{G6}\screenlink{p19}{T6}\screenlink{p41}{G10}\screenlink{p42}{G11}\screenlink{p186}{O8}\screenlink{p43}{G12}\screenlink{p294}{T16}\screenlink{p23}{G13}\screenlink{p24}{G14}\screenlink{p27}{G15}\screenlink{p29}{G16}\screenlink{p21}{G1}\screenlink{p295}{T17}\screenlink{p209}{A1}}
+\board{p14}{T1}{Side menu · rail (default)}{mvp1/screens/T1-side-menu-rail-default.png}
+\board{p15}{T2}{Side menu · hover}{mvp1/screens/T2-side-menu-hover.png}
+\board{p16}{T3}{Side menu · pin}{mvp1/screens/T3-side-menu-pin.png}
+\board{p17}{T4}{Side menu · pinned}{mvp1/screens/T4-side-menu-pinned.png}
+\board{p18}{T5}{Side menu · another service}{mvp1/screens/T5-side-menu-another-service.png}
+\board{p19}{T6}{Side menu · project level}{mvp1/screens/T6-side-menu-project-level.png}
+\clearpage\def\sectid{s4}\def\sectname{Sign-in and account}
+\hypertarget{s4}{}\pdfbookmark[0]{MVP 1 - Sign-in and account}{section4}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Sign-in and account}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s4-actions}{}{Action paths}
+\entry{p20}{Flow 1.2}{Sign in and accounts}
+\entry{p21}{G1}{Sign in}
+\entry{p22}{G2}{Sign in · errors}
+\entry{p23}{G13}{Account menu}
+\entry{p24}{G14}{Profile}
+\entry{p25}{G18}{Change password}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p26}{G19}{Password mismatch}
+\entry{p27}{G15}{SSH keys}
+\entry{p28}{G27}{SSH key actions}
+\entry{p29}{G16}{Add SSH key}
+\entry{p30}{G20}{SSH key details}
+\entry{p31}{G21}{Remove SSH key}\end{minipage}\par
+\clearpage
+\hypertarget{s4-actions}{}\pdfbookmark[1]{Sign-in and account actions}{bms4-actions}
+{\large\bfseries Sign-in and account action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Change your password}{\actionstep{p24}{G14}{Profile}\actionarrow \actionstep{p25}{G18}{Change password}\actionbranch \actionstep{p25}{G18}{Change password}\actionarrow \actionstep{p26}{G19}{Password mismatch}}
+\actionpath{Manage an SSH key}{\actionstep{p27}{G15}{SSH keys}\actionarrow \actionstep{p28}{G27}{SSH key actions}\actionarrow \actionstep{p30}{G20}{SSH key details}\actionbranch \actionstep{p28}{G27}{SSH key actions}\actionarrow \actionstep{p31}{G21}{Remove SSH key}}
+\flowboard{p20}{Flow 1.2}{Sign in and accounts}{mvp1/flows/02-sign-in-and-accounts.png}{\screenlink{p22}{G2}\screenlink{p21}{G1}\screenlink{p33}{G3}\screenlink{p37}{G6}\screenlink{p236}{A13}\screenlink{p229}{A11}\screenlink{p232}{A12}}
+\board{p21}{G1}{Sign in}{mvp1/screens/G1-sign-in.png}
+\board{p22}{G2}{Sign in · errors}{mvp1/screens/G2-sign-in-errors.png}
+\board{p23}{G13}{Account menu}{mvp1/screens/G13-account-menu.png}
+\board{p24}{G14}{Profile}{mvp1/screens/G14-profile.png}
+\board{p25}{G18}{Change password}{mvp1/screens/G18-change-password.png}
+\board{p26}{G19}{Password mismatch}{mvp1/screens/G19-password-mismatch.png}
+\board{p27}{G15}{SSH keys}{mvp1/screens/G15-ssh-keys.png}
+\board{p28}{G27}{SSH key actions}{mvp1/screens/G27-ssh-key-actions.png}
+\board{p29}{G16}{Add SSH key}{mvp1/screens/G16-add-ssh-key.png}
+\board{p30}{G20}{SSH key details}{mvp1/screens/G20-ssh-key-details.png}
+\board{p31}{G21}{Remove SSH key}{mvp1/screens/G21-remove-ssh-key.png}
+\clearpage\def\sectid{s5}\def\sectname{Projects and operations}
+\hypertarget{s5}{}\pdfbookmark[0]{MVP 1 - Projects and operations}{section5}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Projects and operations}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s5-actions}{}{Action paths}
+\entry{p32}{Flow 1.3}{Projects and people}
+\entry{p33}{G3}{Projects}
+\entry{p34}{G4}{Create project}
+\entry{p35}{G22}{Project name unavailable}
+\entry{p36}{G5}{Projects · over limit}
+\entry{p37}{G6}{Project dashboard}
+\entry{p38}{G7}{Services menu}
+\entry{p39}{G8}{Services menu · search}
+\entry{p40}{G9}{Project switcher}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p41}{G10}{Search}
+\entry{p42}{G11}{Notifications}
+\entry{p43}{G12}{Help menu}
+\entry{p44}{G17}{Dashboard · read-only}
+\entry{p45}{G23}{Project operations}
+\entry{p46}{G28}{No active operations}
+\entry{p47}{G24}{Cancel queued operation}
+\entry{p48}{G25}{Cancellation refused}
+\entry{p49}{G26}{Operation complete}\end{minipage}\par
+\clearpage
+\hypertarget{s5-actions}{}\pdfbookmark[1]{Projects and operations actions}{bms5-actions}
+{\large\bfseries Projects and operations action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Create a project}{\actionstep{p33}{G3}{Projects}\actionarrow \actionstep{p34}{G4}{Create project}\actionarrow \actionstep{p37}{G6}{Project dashboard}\actionbranch \actionstep{p34}{G4}{Create project}\actionarrow \actionstep{p35}{G22}{Project name unavailable}}
+\actionpath{View a read-only project}{\actionstep{p37}{G6}{Project dashboard}\actionarrow \actionstep{p44}{G17}{Dashboard · read-only}}
+\actionpath{Check operations}{\actionstep{p37}{G6}{Project dashboard}\actionarrow \actionstep{p45}{G23}{Project operations}\actionbranch \actionstep{p45}{G23}{Project operations}\actionarrow \actionstep{p46}{G28}{No active operations}}
+\actionpath{Cancel a queued operation}{\actionstep{p45}{G23}{Project operations}\actionarrow \actionstep{p47}{G24}{Cancel queued operation}\actionbranch \actionstep{p47}{G24}{Cancel queued operation}\actionarrow \actionstep{p48}{G25}{Cancellation refused}}
+\actionpath{Review a completed operation}{\actionstep{p45}{G23}{Project operations}\actionarrow \actionstep{p49}{G26}{Operation complete}}
+\flowboard{p32}{Flow 1.3}{Projects and people}{mvp1/flows/03-projects-and-people.png}{\screenlink{p33}{G3}\screenlink{p34}{G4}\screenlink{p37}{G6}\screenlink{p36}{G5}\screenlink{p197}{O10}\screenlink{p200}{O12}\screenlink{p199}{O11}\screenlink{p203}{O13}\screenlink{p204}{O14}\screenlink{p205}{O15}\screenlink{p206}{O16}\screenlink{p238}{A14}\screenlink{p232}{A12}}
+\board{p33}{G3}{Projects}{mvp1/screens/G3-projects.png}
+\board{p34}{G4}{Create project}{mvp1/screens/G4-create-project.png}
+\board{p35}{G22}{Project name unavailable}{mvp1/screens/G22-project-name-unavailable.png}
+\board{p36}{G5}{Projects · over limit}{mvp1/screens/G5-projects-over-limit.png}
+\board{p37}{G6}{Project dashboard}{mvp1/screens/G6-project-dashboard.png}
+\board{p38}{G7}{Services menu}{mvp1/screens/G7-services-menu.png}
+\board{p39}{G8}{Services menu · search}{mvp1/screens/G8-services-menu-search.png}
+\board{p40}{G9}{Project switcher}{mvp1/screens/G9-project-switcher.png}
+\board{p41}{G10}{Search}{mvp1/screens/G10-search.png}
+\board{p42}{G11}{Notifications}{mvp1/screens/G11-notifications.png}
+\board{p43}{G12}{Help menu}{mvp1/screens/G12-help-menu.png}
+\board{p44}{G17}{Dashboard · read-only}{mvp1/screens/G17-dashboard-read-only.png}
+\board{p45}{G23}{Project operations}{mvp1/screens/G23-project-operations.png}
+\board{p46}{G28}{No active operations}{mvp1/screens/G28-no-active-operations.png}
+\board{p47}{G24}{Cancel queued operation}{mvp1/screens/G24-cancel-queued-operation.png}
+\board{p48}{G25}{Cancellation refused}{mvp1/screens/G25-cancellation-refused.png}
+\board{p49}{G26}{Operation complete}{mvp1/screens/G26-operation-complete.png}
+\clearpage\def\sectid{s6}\def\sectname{Create an Orb}
+\hypertarget{s6}{}\pdfbookmark[0]{MVP 1 - Create an Orb}{section6}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Create an Orb}\par\vspace{4mm}
+{\color{muted}Choose a whole number of vCPUs. Custom sizes range from 1 to 256 vCPUs. Only whole-vCPU catalog sizes appear here.}\par\vspace{6mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s6-actions}{}{Action paths}
+\entry{p50}{Flow 1.4}{Create an orb}
+\entry{p51}{C1}{Orbs}
+\entry{p52}{C2}{Orb row menu}
+\entry{p53}{C3}{Bulk actions}
+\entry{p54}{C4}{Filter by status}
+\entry{p55}{C5}{Create Orb · name, image, size}
+\entry{p56}{C6}{Create Orb · network and access}
+\entry{p57}{C7}{Create Orb · advanced}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p58}{C8}{Create Orb · GPU device}
+\entry{p59}{C9}{Create Orb · errors}
+\entry{p60}{C10}{Private key shown once}
+\entry{p61}{C11}{Creating}
+\entry{p62}{C32}{Images}
+\entry{p63}{C49}{No enabled images}
+\entry{p64}{C33}{Devices}
+\entry{p65}{C50}{Device unavailable}\end{minipage}\par
+\clearpage
+\hypertarget{s6-actions}{}\pdfbookmark[1]{Create an Orb actions}{bms6-actions}
+{\large\bfseries Create an Orb action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Open row or bulk actions}{\actionstep{p51}{C1}{Orbs}\actionarrow \actionstep{p52}{C2}{Orb row menu}\actionbranch \actionstep{p51}{C1}{Orbs}\actionarrow \actionstep{p53}{C3}{Bulk actions}}
+\actionpath{Choose an image}{\actionstep{p55}{C5}{Create Orb · name, image, size}\actionarrow \actionstep{p62}{C32}{Images}\actionbranch \actionstep{p62}{C32}{Images}\actionarrow \actionstep{p63}{C49}{No enabled images}}
+\actionpath{Choose a device}{\actionstep{p57}{C7}{Create Orb · advanced}\actionarrow \actionstep{p64}{C33}{Devices}\actionbranch \actionstep{p64}{C33}{Devices}\actionarrow \actionstep{p65}{C50}{Device unavailable}}
+\flowboard{p50}{Flow 1.4}{Create an orb}{mvp1/flows/04-create-an-orb.png}{\screenlink{p51}{C1}\screenlink{p55}{C5}\screenlink{p56}{C6}\screenlink{p57}{C7}\screenlink{p58}{C8}\screenlink{p59}{C9}\screenlink{p60}{C10}\screenlink{p61}{C11}\screenlink{p67}{C12}\screenlink{p102}{C31}\screenlink{p240}{A15}\screenlink{p253}{A16}\screenlink{p269}{A19}\screenlink{p228}{A10}\screenlink{p245}{A17}}
+\board{p51}{C1}{Orbs}{mvp1/screens/C1-orbs.png}
+\board{p52}{C2}{Orb row menu}{mvp1/screens/C2-orb-row-menu.png}
+\board{p53}{C3}{Bulk actions}{mvp1/screens/C3-bulk-actions.png}
+\board{p54}{C4}{Filter by status}{mvp1/screens/C4-filter-by-status.png}
+\clearpage\pdfbookmark[1]{Resource names}{names}
+{\Large\bfseries Resource names}\nav{p55}{Create Orb}\par\bigskip
+\begin{tabular}{llll}
+\textbf{Resource} & \textbf{Example suggestion} & \textbf{Create} & \textbf{Rename} \\[5pt]
+Orb & orb-20260731-1950 & \hyperlink{p55}{C5} & \hyperlink{renameorb}{C12 or More} \\
+Spark & spark-20260731-1950 & M2.9 & \hyperlink{renamespark}{M2.10} \\
+Cube & cube-20260731-1950 & M2.12 & \hyperlink{renamecube}{M2.13} \\
+VPC & vpc-20260731-1950 & N2 & N13 to N17 \\
+Subnet & subnet-20260731-1950 & N2 or N14 & \hyperlink{renamesubnet}{N3 row} \\
+Security group & sg-20260731-1950 & N22 & N21 to N23
+\end{tabular}\par\bigskip
+\begin{minipage}{.73\linewidth}
+\textbf{Create}\par
+Keep the UTC suggestion, clear it for automatic naming or enter a name. The server resolves the final name. If the suggestion is taken, it adds -1, -2 and so on. Show the returned value on success. Explicit duplicates stay in the form for correction. Automatic networking starts with default, default-a and default for the VPC, subnet and security group.\par\bigskip
+\textbf{Rename}\par
+Open Rename, review the current name, edit and save. Keep the UUIDv7, hostname, DNS and runtime intact. Update the heading, lists and linked resources together. Cancel or Escape returns focus without saving.\par\bigskip
+\textbf{Recover}\par
+Show validation and duplicate errors beside the field. If another user edited the resource, keep the draft, fetch the latest name and ask for review before saving. Show read-only details to viewers. On phones use the full viewport and keep the actions reachable with the keyboard open.
+\end{minipage}
+\board{p55}{C5}{Create Orb · name, image, size}{mvp1/screens/C5-create-orb-name-image-size.png}
+\board{p56}{C6}{Create Orb · network and access}{mvp1/screens/C6-create-orb-network-and-access.png}
+\board{p57}{C7}{Create Orb · advanced}{mvp1/screens/C7-create-orb-advanced.png}
+\board{p58}{C8}{Create Orb · GPU device}{mvp1/screens/C8-create-orb-gpu-device.png}
+\board{p59}{C9}{Create Orb · errors}{mvp1/screens/C9-create-orb-errors.png}
+\board{p60}{C10}{Private key shown once}{mvp1/screens/C10-private-key-shown-once.png}
+\board{p61}{C11}{Creating}{mvp1/screens/C11-creating.png}
+\board{p62}{C32}{Images}{mvp1/screens/C32-images.png}
+\board{p63}{C49}{No enabled images}{mvp1/screens/C49-no-enabled-images.png}
+\board{p64}{C33}{Devices}{mvp1/screens/C33-devices.png}
+\board{p65}{C50}{Device unavailable}{mvp1/screens/C50-device-unavailable.png}
+\clearpage\def\sectid{s7}\def\sectname{Orb details and access}
+\hypertarget{s7}{}\pdfbookmark[0]{MVP 1 - Orb details and access}{section7}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Orb details and access}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s7-actions}{}{Action paths}
+\entry{p66}{Flow 1.5}{Manage an orb}
+\entry{p67}{C12}{Orb details}
+\entry{p68}{C13}{Connect menu}
+\entry{p69}{C14}{More menu}
+\entry{p70}{C15}{Observability}
+\entry{p71}{C16}{Observability · pick metrics}
+\entry{p72}{C17}{Observability · custom range}
+\entry{p73}{C18}{Observability · chart menu}
+\entry{p74}{C19}{Console}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p75}{C20}{Console · SSH keys only}
+\entry{p76}{C21}{Disks}
+\entry{p77}{C22}{Networking}
+\entry{p78}{C35}{Edit labels}
+\entry{p79}{C36}{Edit security groups}
+\entry{p80}{C37}{SSH connection}
+\entry{p81}{C23}{Snapshots · take snapshot}
+\entry{p82}{C43}{Snapshot progress}
+\entry{p83}{C24}{Activity}\end{minipage}\par
+\clearpage
+\hypertarget{s7-actions}{}\pdfbookmark[1]{Orb details and access actions}{bms7-actions}
+{\large\bfseries Orb details and access action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Connect over SSH}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p68}{C13}{Connect menu}\actionarrow \actionstep{p80}{C37}{SSH connection}}
+\actionpath{Change labels}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p69}{C14}{More menu}\actionarrow \actionstep{p78}{C35}{Edit labels}}
+\actionpath{Change security groups}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p77}{C22}{Networking}\actionarrow \actionstep{p79}{C36}{Edit security groups}}
+\actionpath{Take a snapshot}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p81}{C23}{Snapshots · take snapshot}\actionarrow \actionstep{p82}{C43}{Snapshot progress}}
+\actionpath{Review disks or activity}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p76}{C21}{Disks}\actionbranch \actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p83}{C24}{Activity}}
+\flowboard{p66}{Flow 1.5}{Manage an orb}{mvp1/flows/05-manage-an-orb.png}{\screenlink{p67}{C12}\screenlink{p92}{C26}\screenlink{p95}{C27}\screenlink{p98}{C28}\screenlink{p129}{S8}\screenlink{p136}{S10}\screenlink{p131}{S9}\screenlink{p81}{C23}\screenlink{p121}{S6}\screenlink{p123}{S7}\screenlink{p99}{C29}\screenlink{p100}{C47}\screenlink{p101}{C30}\screenlink{p74}{C19}\screenlink{p75}{C20}}
+\board{p67}{C12}{Orb details}{mvp1/screens/C12-orb-details.png}
+\board{renameorb}{C12}{Rename Orb}{naming/rename-orb.png}
+\board{p68}{C13}{Connect menu}{mvp1/screens/C13-connect-menu.png}
+\board{p69}{C14}{More menu}{mvp1/screens/C14-more-menu.png}
+\board{p70}{C15}{Observability}{mvp1/screens/C15-observability.png}
+\board{p71}{C16}{Observability · pick metrics}{mvp1/screens/C16-observability-pick-metrics.png}
+\board{p72}{C17}{Observability · custom range}{mvp1/screens/C17-observability-custom-range.png}
+\board{p73}{C18}{Observability · chart menu}{mvp1/screens/C18-observability-chart-menu.png}
+\board{p74}{C19}{Console}{mvp1/screens/C19-console.png}
+\board{p75}{C20}{Console · SSH keys only}{mvp1/screens/C20-console-ssh-keys-only.png}
+\board{p76}{C21}{Disks}{mvp1/screens/C21-disks.png}
+\board{p77}{C22}{Networking}{mvp1/screens/C22-networking.png}
+\board{p78}{C35}{Edit labels}{mvp1/screens/C35-edit-labels.png}
+\board{p79}{C36}{Edit security groups}{mvp1/screens/C36-edit-security-groups.png}
+\board{p80}{C37}{SSH connection}{mvp1/screens/C37-ssh-connection.png}
+\board{p81}{C23}{Snapshots · take snapshot}{mvp1/screens/C23-snapshots-take-snapshot.png}
+\board{p82}{C43}{Snapshot progress}{mvp1/screens/C43-snapshot-progress.png}
+\board{p83}{C24}{Activity}{mvp1/screens/C24-activity.png}
+\clearpage\def\sectid{s8}\def\sectname{Orb lifecycle}
+\hypertarget{s8}{}\pdfbookmark[0]{MVP 1 - Orb lifecycle}{section8}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Orb lifecycle}\par\vspace{4mm}
+{\color{muted}Resize or retry with a whole number of vCPUs. A fractional value such as 1.5 requires a new entry.}\par\vspace{6mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s8-actions}{}{Action paths}
+\entry{p84}{C51}{Stopped Orb actions}
+\entry{p85}{C52}{Failed Orb actions}
+\entry{p86}{C53}{Unknown Orb actions}
+\entry{p87}{C25}{Stop}
+\entry{p88}{C44}{Stop progress}
+\entry{p89}{C45}{Start progress}
+\entry{p90}{C34}{Restart Orb}
+\entry{p91}{C46}{Restart progress}
+\entry{p92}{C26}{Resize}
+\entry{p93}{C42}{Resize needs a stop}
+\entry{p94}{C41}{Resize in progress}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p95}{C27}{Move to node}
+\entry{p96}{C39}{Cold move}
+\entry{p97}{C40}{Move interrupted}
+\entry{p98}{C28}{Change refused without quorum}
+\entry{p99}{C29}{Delete Orb}
+\entry{p100}{C47}{Delete progress}
+\entry{p101}{C30}{Unknown}
+\entry{p102}{C31}{Failed}
+\entry{p103}{C38}{Retry placement}
+\entry{p104}{C48}{Retry progress}\end{minipage}\par
+\clearpage
+\hypertarget{s8-actions}{}\pdfbookmark[1]{Orb lifecycle actions}{bms8-actions}
+{\large\bfseries Orb lifecycle action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Stop a running Orb}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p69}{C14}{More menu}\actionarrow \actionstep{p87}{C25}{Stop}\actionarrow \actionstep{p88}{C44}{Stop progress}}
+\actionpath{Start a stopped Orb}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p84}{C51}{Stopped Orb actions}\actionarrow \actionstep{p89}{C45}{Start progress}}
+\actionpath{Restart a running Orb}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p69}{C14}{More menu}\actionarrow \actionstep{p90}{C34}{Restart Orb}\actionarrow \actionstep{p91}{C46}{Restart progress}}
+\actionpath{Resize an Orb}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p92}{C26}{Resize}\actionarrow \actionstep{p94}{C41}{Resize in progress}\actionbranch \actionstep{p92}{C26}{Resize}\actionarrow \actionstep{p93}{C42}{Resize needs a stop}}
+\actionpath{Cold-move an Orb}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p95}{C27}{Move to node}\actionarrow \actionstep{p96}{C39}{Cold move}\actionbranch \actionstep{p96}{C39}{Cold move}\actionarrow \actionstep{p97}{C40}{Move interrupted}}
+\actionpath{Delete an Orb}{\actionstep{p67}{C12}{Orb details}\actionarrow \actionstep{p99}{C29}{Delete Orb}\actionarrow \actionstep{p100}{C47}{Delete progress}}
+\actionpath{Retry placement after failure}{\actionstep{p102}{C31}{Failed}\actionarrow \actionstep{p85}{C52}{Failed Orb actions}\actionarrow \actionstep{p103}{C38}{Retry placement}\actionarrow \actionstep{p104}{C48}{Retry progress}}
+\actionpath{Inspect an unknown Orb}{\actionstep{p101}{C30}{Unknown}\actionarrow \actionstep{p86}{C53}{Unknown Orb actions}}
+\board{p84}{C51}{Stopped Orb actions}{mvp1/screens/C51-stopped-orb-actions.png}
+\board{p85}{C52}{Failed Orb actions}{mvp1/screens/C52-failed-orb-actions.png}
+\board{p86}{C53}{Unknown Orb actions}{mvp1/screens/C53-unknown-orb-actions.png}
+\board{p87}{C25}{Stop}{mvp1/screens/C25-stop.png}
+\board{p88}{C44}{Stop progress}{mvp1/screens/C44-stop-progress.png}
+\board{p89}{C45}{Start progress}{mvp1/screens/C45-start-progress.png}
+\board{p90}{C34}{Restart Orb}{mvp1/screens/C34-restart-orb.png}
+\board{p91}{C46}{Restart progress}{mvp1/screens/C46-restart-progress.png}
+\board{p92}{C26}{Resize}{mvp1/screens/C26-resize.png}
+\board{p93}{C42}{Resize needs a stop}{mvp1/screens/C42-resize-needs-a-stop.png}
+\board{p94}{C41}{Resize in progress}{mvp1/screens/C41-resize-in-progress.png}
+\board{p95}{C27}{Move to node}{mvp1/screens/C27-move-to-node.png}
+\board{p96}{C39}{Cold move}{mvp1/screens/C39-cold-move.png}
+\board{p97}{C40}{Move interrupted}{mvp1/screens/C40-move-interrupted.png}
+\board{p98}{C28}{Change refused without quorum}{mvp1/screens/C28-change-refused-without-quorum.png}
+\board{p99}{C29}{Delete Orb}{mvp1/screens/C29-delete-orb.png}
+\board{p100}{C47}{Delete progress}{mvp1/screens/C47-delete-progress.png}
+\board{p101}{C30}{Unknown}{mvp1/screens/C30-unknown.png}
+\board{p102}{C31}{Failed}{mvp1/screens/C31-failed.png}
+\board{p103}{C38}{Retry placement}{mvp1/screens/C38-retry-placement.png}
+\board{p104}{C48}{Retry progress}{mvp1/screens/C48-retry-progress.png}
+\clearpage\def\sectid{s9}\def\sectname{Volumes and snapshots}
+\hypertarget{s9}{}\pdfbookmark[0]{MVP 1 - Volumes and snapshots}{section9}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Volumes and snapshots}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s9-actions}{}{Action paths}
+\entry{p105}{S1}{Volumes}
+\entry{p106}{S35}{Detached volume actions}
+\entry{p107}{S36}{Attached data volume actions}
+\entry{p108}{S2}{Create volume}
+\entry{p109}{S22}{Volume creation}
+\entry{p110}{S3}{Volume details}
+\entry{p111}{S11}{Edit volume}
+\entry{p112}{S4}{Attach volume}
+\entry{p113}{S17}{Wrong node}
+\entry{p114}{S24}{Attachment progress}
+\entry{p115}{S13}{Detach volume}
+\entry{p116}{S25}{Detachment progress}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p117}{S5}{Grow volume}
+\entry{p118}{S26}{Growth progress}
+\entry{p119}{S14}{Volume snapshot}
+\entry{p120}{S27}{Snapshot creation}
+\entry{p121}{S6}{Snapshots · row menu}
+\entry{p122}{S16}{Volume from snapshot}
+\entry{p123}{S7}{Roll back}
+\entry{p124}{S29}{Rollback progress}
+\entry{p125}{S15}{Delete snapshot}
+\entry{p126}{S28}{Snapshot deletion}
+\entry{p127}{S12}{Delete volume}
+\entry{p128}{S23}{Volume deletion}\end{minipage}\par
+\clearpage
+\hypertarget{s9-actions}{}\pdfbookmark[1]{Volumes and snapshots actions}{bms9-actions}
+{\large\bfseries Volumes and snapshots action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Create and inspect a volume}{\actionstep{p105}{S1}{Volumes}\actionarrow \actionstep{p108}{S2}{Create volume}\actionarrow \actionstep{p109}{S22}{Volume creation}\actionarrow \actionstep{p110}{S3}{Volume details}}
+\actionpath{Edit a detached volume}{\actionstep{p105}{S1}{Volumes}\actionarrow \actionstep{p106}{S35}{Detached volume actions}\actionarrow \actionstep{p111}{S11}{Edit volume}}
+\actionpath{Attach a volume}{\actionstep{p106}{S35}{Detached volume actions}\actionarrow \actionstep{p112}{S4}{Attach volume}\actionarrow \actionstep{p114}{S24}{Attachment progress}\actionbranch \actionstep{p112}{S4}{Attach volume}\actionarrow \actionstep{p113}{S17}{Wrong node}}
+\actionpath{Detach a data volume}{\actionstep{p107}{S36}{Attached data volume actions}\actionarrow \actionstep{p115}{S13}{Detach volume}\actionarrow \actionstep{p116}{S25}{Detachment progress}}
+\actionpath{Grow a volume}{\actionstep{p110}{S3}{Volume details}\actionarrow \actionstep{p117}{S5}{Grow volume}\actionarrow \actionstep{p118}{S26}{Growth progress}}
+\actionpath{Take a volume snapshot}{\actionstep{p110}{S3}{Volume details}\actionarrow \actionstep{p119}{S14}{Volume snapshot}\actionarrow \actionstep{p120}{S27}{Snapshot creation}}
+\actionpath{Restore a snapshot to a new volume}{\actionstep{p121}{S6}{Snapshots · row menu}\actionarrow \actionstep{p122}{S16}{Volume from snapshot}\actionarrow \actionstep{p109}{S22}{Volume creation}}
+\actionpath{Roll back to a snapshot}{\actionstep{p121}{S6}{Snapshots · row menu}\actionarrow \actionstep{p123}{S7}{Roll back}\actionarrow \actionstep{p124}{S29}{Rollback progress}}
+\actionpath{Delete a snapshot}{\actionstep{p121}{S6}{Snapshots · row menu}\actionarrow \actionstep{p125}{S15}{Delete snapshot}\actionarrow \actionstep{p126}{S28}{Snapshot deletion}}
+\actionpath{Delete a detached volume}{\actionstep{p106}{S35}{Detached volume actions}\actionarrow \actionstep{p127}{S12}{Delete volume}\actionarrow \actionstep{p128}{S23}{Volume deletion}}
+\board{p105}{S1}{Volumes}{mvp1/screens/S1-volumes.png}
+\board{p106}{S35}{Detached volume actions}{mvp1/screens/S35-detached-volume-actions.png}
+\board{p107}{S36}{Attached data volume actions}{mvp1/screens/S36-attached-data-volume-actions.png}
+\board{p108}{S2}{Create volume}{mvp1/screens/S2-create-volume.png}
+\board{p109}{S22}{Volume creation}{mvp1/screens/S22-volume-creation.png}
+\board{p110}{S3}{Volume details}{mvp1/screens/S3-volume-details.png}
+\board{p111}{S11}{Edit volume}{mvp1/screens/S11-edit-volume.png}
+\board{p112}{S4}{Attach volume}{mvp1/screens/S4-attach-volume.png}
+\board{p113}{S17}{Wrong node}{mvp1/screens/S17-wrong-node.png}
+\board{p114}{S24}{Attachment progress}{mvp1/screens/S24-attachment-progress.png}
+\board{p115}{S13}{Detach volume}{mvp1/screens/S13-detach-volume.png}
+\board{p116}{S25}{Detachment progress}{mvp1/screens/S25-detachment-progress.png}
+\board{p117}{S5}{Grow volume}{mvp1/screens/S5-grow-volume.png}
+\board{p118}{S26}{Growth progress}{mvp1/screens/S26-growth-progress.png}
+\board{p119}{S14}{Volume snapshot}{mvp1/screens/S14-volume-snapshot.png}
+\board{p120}{S27}{Snapshot creation}{mvp1/screens/S27-snapshot-creation.png}
+\board{p121}{S6}{Snapshots · row menu}{mvp1/screens/S6-snapshots-row-menu.png}
+\board{p122}{S16}{Volume from snapshot}{mvp1/screens/S16-volume-from-snapshot.png}
+\board{p123}{S7}{Roll back}{mvp1/screens/S7-roll-back.png}
+\board{p124}{S29}{Rollback progress}{mvp1/screens/S29-rollback-progress.png}
+\board{p125}{S15}{Delete snapshot}{mvp1/screens/S15-delete-snapshot.png}
+\board{p126}{S28}{Snapshot deletion}{mvp1/screens/S28-snapshot-deletion.png}
+\board{p127}{S12}{Delete volume}{mvp1/screens/S12-delete-volume.png}
+\board{p128}{S23}{Volume deletion}{mvp1/screens/S23-volume-deletion.png}
+\clearpage\def\sectid{s10}\def\sectname{Backup and restore}
+\hypertarget{s10}{}\pdfbookmark[0]{MVP 1 - Backup and restore}{section10}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Backup and restore}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s10-actions}{}{Action paths}
+\entry{p129}{S8}{Backups}
+\entry{p130}{S37}{Backup actions}
+\entry{p131}{S9}{Turn on backups}
+\entry{p132}{S18}{Turn off backups}
+\entry{p133}{S19}{Run backup now}
+\entry{p134}{S30}{Backup progress}
+\entry{p135}{S31}{Backup failed}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p136}{S10}{Restore}
+\entry{p137}{S21}{Replace disks}
+\entry{p138}{S33}{Restore progress}
+\entry{p139}{S34}{Restore failed}
+\entry{p140}{S20}{Delete restore point}
+\entry{p141}{S32}{Backup deletion}\end{minipage}\par
+\clearpage
+\hypertarget{s10-actions}{}\pdfbookmark[1]{Backup and restore actions}{bms10-actions}
+{\large\bfseries Backup and restore action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Run a backup now}{\actionstep{p129}{S8}{Backups}\actionarrow \actionstep{p130}{S37}{Backup actions}\actionarrow \actionstep{p133}{S19}{Run backup now}\actionarrow \actionstep{p134}{S30}{Backup progress}\actionbranch \actionstep{p134}{S30}{Backup progress}\actionarrow \actionstep{p135}{S31}{Backup failed}}
+\actionpath{Turn off scheduled backups}{\actionstep{p129}{S8}{Backups}\actionarrow \actionstep{p130}{S37}{Backup actions}\actionarrow \actionstep{p132}{S18}{Turn off backups}}
+\actionpath{Restore a backup}{\actionstep{p129}{S8}{Backups}\actionarrow \actionstep{p130}{S37}{Backup actions}\actionarrow \actionstep{p136}{S10}{Restore}\actionarrow \actionstep{p138}{S33}{Restore progress}\actionbranch \actionstep{p138}{S33}{Restore progress}\actionarrow \actionstep{p139}{S34}{Restore failed}}
+\actionpath{Replace disks during restore}{\actionstep{p136}{S10}{Restore}\actionarrow \actionstep{p137}{S21}{Replace disks}\actionarrow \actionstep{p138}{S33}{Restore progress}\actionbranch \actionstep{p138}{S33}{Restore progress}\actionarrow \actionstep{p139}{S34}{Restore failed}}
+\actionpath{Delete a restore point}{\actionstep{p129}{S8}{Backups}\actionarrow \actionstep{p130}{S37}{Backup actions}\actionarrow \actionstep{p140}{S20}{Delete restore point}\actionarrow \actionstep{p141}{S32}{Backup deletion}}
+\board{p129}{S8}{Backups}{mvp1/screens/S8-backups.png}
+\board{p130}{S37}{Backup actions}{mvp1/screens/S37-backup-actions.png}
+\board{p131}{S9}{Turn on backups}{mvp1/screens/S9-turn-on-backups.png}
+\board{p132}{S18}{Turn off backups}{mvp1/screens/S18-turn-off-backups.png}
+\board{p133}{S19}{Run backup now}{mvp1/screens/S19-run-backup-now.png}
+\board{p134}{S30}{Backup progress}{mvp1/screens/S30-backup-progress.png}
+\board{p135}{S31}{Backup failed}{mvp1/screens/S31-backup-failed.png}
+\board{p136}{S10}{Restore}{mvp1/screens/S10-restore.png}
+\board{p137}{S21}{Replace disks}{mvp1/screens/S21-replace-disks.png}
+\board{p138}{S33}{Restore progress}{mvp1/screens/S33-restore-progress.png}
+\board{p139}{S34}{Restore failed}{mvp1/screens/S34-restore-failed.png}
+\board{p140}{S20}{Delete restore point}{mvp1/screens/S20-delete-restore-point.png}
+\board{p141}{S32}{Backup deletion}{mvp1/screens/S32-backup-deletion.png}
+\clearpage\def\sectid{s11}\def\sectname{VPCs and security groups}
+\hypertarget{s11}{}\pdfbookmark[0]{MVP 1 - VPCs and security groups}{section11}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries VPCs and security groups}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s11-actions}{}{Action paths}
+\entry{p142}{Flow 1.6}{Network and access}
+\entry{p143}{N1}{VPCs}
+\entry{p144}{N13}{VPC actions}
+\entry{p145}{N2}{Create VPC}
+\entry{p146}{N3}{VPC · subnets}
+\entry{p147}{N14}{Add subnet}
+\entry{p148}{N15}{Subnet range conflict}
+\entry{p149}{N16}{Subnet in use}
+\entry{p150}{N17}{Rename VPC}
+\entry{p151}{N5}{VPC · sharing}
+\entry{p152}{N20}{Sharing in use}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p153}{N18}{VPC in use}
+\entry{p154}{N19}{Delete empty VPC}
+\entry{p155}{N6}{Security groups}
+\entry{p156}{N21}{Security group actions}
+\entry{p157}{N22}{Create security group}
+\entry{p158}{N7}{Security group · presets}
+\entry{p159}{N23}{Rename security group}
+\entry{p160}{N8}{Add rule}
+\entry{p161}{N24}{Remove rule}
+\entry{p162}{N25}{Group in use}\end{minipage}\par
+\clearpage
+\hypertarget{s11-actions}{}\pdfbookmark[1]{VPCs and security groups actions}{bms11-actions}
+{\large\bfseries VPCs and security groups action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Rename a VPC}{\actionstep{p143}{N1}{VPCs}\actionarrow \actionstep{p144}{N13}{VPC actions}\actionarrow \actionstep{p150}{N17}{Rename VPC}}
+\actionpath{Delete a VPC}{\actionstep{p143}{N1}{VPCs}\actionarrow \actionstep{p144}{N13}{VPC actions}\actionarrow \actionstep{p154}{N19}{Delete empty VPC}\actionbranch \actionstep{p144}{N13}{VPC actions}\actionarrow \actionstep{p153}{N18}{VPC in use}}
+\actionpath{Inspect a blocked subnet or share change}{\actionstep{p146}{N3}{VPC · subnets}\actionarrow \actionstep{p149}{N16}{Subnet in use}\actionbranch \actionstep{p151}{N5}{VPC · sharing}\actionarrow \actionstep{p152}{N20}{Sharing in use}}
+\actionpath{Create a security group}{\actionstep{p155}{N6}{Security groups}\actionarrow \actionstep{p157}{N22}{Create security group}}
+\actionpath{Rename a group}{\actionstep{p155}{N6}{Security groups}\actionarrow \actionstep{p156}{N21}{Security group actions}\actionarrow \actionstep{p159}{N23}{Rename security group}}
+\actionpath{Remove a rule}{\actionstep{p156}{N21}{Security group actions}\actionarrow \actionstep{p161}{N24}{Remove rule}}
+\actionpath{Review a group that is in use}{\actionstep{p155}{N6}{Security groups}\actionarrow \actionstep{p156}{N21}{Security group actions}\actionarrow \actionstep{p162}{N25}{Group in use}}
+\flowboard{p142}{Flow 1.6}{Network and access}{mvp1/flows/06-network-and-access.png}{\screenlink{p274}{A73}\screenlink{p275}{A74}\screenlink{p143}{N1}\screenlink{p145}{N2}\screenlink{p147}{N14}\screenlink{p148}{N15}\screenlink{p151}{N5}\screenlink{p155}{N6}\screenlink{p158}{N7}\screenlink{p160}{N8}\screenlink{p163}{N9}\screenlink{p165}{N27}\screenlink{p168}{N10}\screenlink{p169}{N30}\screenlink{p171}{N11}\screenlink{p173}{N12}\screenlink{p269}{A19}\screenlink{p273}{A20}}
+\board{p143}{N1}{VPCs}{mvp1/screens/N1-vpcs.png}
+\board{p144}{N13}{VPC actions}{mvp1/screens/N13-vpc-actions.png}
+\board{p145}{N2}{Create VPC}{mvp1/screens/N2-create-vpc.png}
+\board{p146}{N3}{VPC · subnets}{mvp1/screens/N3-vpc-subnets.png}
+\board{renamesubnet}{N3}{Rename subnet}{naming/rename-subnet.png}
+\board{p147}{N14}{Add subnet}{mvp1/screens/N14-add-subnet.png}
+\board{p148}{N15}{Subnet range conflict}{mvp1/screens/N15-subnet-range-conflict.png}
+\board{p149}{N16}{Subnet in use}{mvp1/screens/N16-subnet-in-use.png}
+\board{p150}{N17}{Rename VPC}{mvp1/screens/N17-rename-vpc.png}
+\board{p151}{N5}{VPC · sharing}{mvp1/screens/N5-vpc-sharing.png}
+\board{p152}{N20}{Sharing in use}{mvp1/screens/N20-sharing-in-use.png}
+\board{p153}{N18}{VPC in use}{mvp1/screens/N18-vpc-in-use.png}
+\board{p154}{N19}{Delete empty VPC}{mvp1/screens/N19-delete-empty-vpc.png}
+\board{p155}{N6}{Security groups}{mvp1/screens/N6-security-groups.png}
+\board{p156}{N21}{Security group actions}{mvp1/screens/N21-security-group-actions.png}
+\board{p157}{N22}{Create security group}{mvp1/screens/N22-create-security-group.png}
+\board{p158}{N7}{Security group · presets}{mvp1/screens/N7-security-group-presets.png}
+\board{p159}{N23}{Rename security group}{mvp1/screens/N23-rename-security-group.png}
+\board{p160}{N8}{Add rule}{mvp1/screens/N8-add-rule.png}
+\board{p161}{N24}{Remove rule}{mvp1/screens/N24-remove-rule.png}
+\board{p162}{N25}{Group in use}{mvp1/screens/N25-group-in-use.png}
+\clearpage\def\sectid{s12}\def\sectname{Addresses and DNS}
+\hypertarget{s12}{}\pdfbookmark[0]{MVP 1 - Addresses and DNS}{section12}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Addresses and DNS}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s12-actions}{}{Action paths}
+\entry{p163}{N9}{Pseudo public IPs · row menu}
+\entry{p164}{N26}{Allocate pseudo public IP}
+\entry{p165}{N27}{Move pseudo public IP}
+\entry{p166}{N28}{Unassign address}
+\entry{p167}{N29}{Release address}
+\entry{p168}{N10}{Virtual IPs}
+\entry{p169}{N30}{Allowed Orbs}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p170}{N31}{Delete virtual IP}
+\entry{p171}{N11}{DNS records}
+\entry{p172}{N32}{DNS record actions}
+\entry{p173}{N12}{Add DNS record}
+\entry{p174}{N33}{Edit DNS record}
+\entry{p175}{N34}{Delete DNS record}
+\entry{p176}{N35}{Automatic DNS record}\end{minipage}\par
+\clearpage
+\hypertarget{s12-actions}{}\pdfbookmark[1]{Addresses and DNS actions}{bms12-actions}
+{\large\bfseries Addresses and DNS action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Allocate a LAN address}{\actionstep{p163}{N9}{Pseudo public IPs · row menu}\actionarrow \actionstep{p164}{N26}{Allocate pseudo public IP}}
+\actionpath{Unassign or release an address}{\actionstep{p163}{N9}{Pseudo public IPs · row menu}\actionarrow \actionstep{p166}{N28}{Unassign address}\actionbranch \actionstep{p163}{N9}{Pseudo public IPs · row menu}\actionarrow \actionstep{p167}{N29}{Release address}}
+\actionpath{Delete a virtual IP}{\actionstep{p168}{N10}{Virtual IPs}\actionarrow \actionstep{p170}{N31}{Delete virtual IP}}
+\actionpath{Edit or delete a DNS record}{\actionstep{p171}{N11}{DNS records}\actionarrow \actionstep{p172}{N32}{DNS record actions}\actionarrow \actionstep{p174}{N33}{Edit DNS record}\actionbranch \actionstep{p171}{N11}{DNS records}\actionarrow \actionstep{p172}{N32}{DNS record actions}\actionarrow \actionstep{p175}{N34}{Delete DNS record}}
+\actionpath{Inspect an automatic record}{\actionstep{p171}{N11}{DNS records}\actionarrow \actionstep{p172}{N32}{DNS record actions}\actionarrow \actionstep{p176}{N35}{Automatic DNS record}}
+\board{p163}{N9}{Pseudo public IPs · row menu}{mvp1/screens/N9-pseudo-public-ips-row-menu.png}
+\board{p164}{N26}{Allocate pseudo public IP}{mvp1/screens/N26-allocate-pseudo-public-ip.png}
+\board{p165}{N27}{Move pseudo public IP}{mvp1/screens/N27-move-pseudo-public-ip.png}
+\board{p166}{N28}{Unassign address}{mvp1/screens/N28-unassign-address.png}
+\board{p167}{N29}{Release address}{mvp1/screens/N29-release-address.png}
+\board{p168}{N10}{Virtual IPs}{mvp1/screens/N10-virtual-ips.png}
+\board{p169}{N30}{Allowed Orbs}{mvp1/screens/N30-allowed-orbs.png}
+\board{p170}{N31}{Delete virtual IP}{mvp1/screens/N31-delete-virtual-ip.png}
+\board{p171}{N11}{DNS records}{mvp1/screens/N11-dns-records.png}
+\board{p172}{N32}{DNS record actions}{mvp1/screens/N32-dns-record-actions.png}
+\board{p173}{N12}{Add DNS record}{mvp1/screens/N12-add-dns-record.png}
+\board{p174}{N33}{Edit DNS record}{mvp1/screens/N33-edit-dns-record.png}
+\board{p175}{N34}{Delete DNS record}{mvp1/screens/N34-delete-dns-record.png}
+\board{p176}{N35}{Automatic DNS record}{mvp1/screens/N35-automatic-dns-record.png}
+\clearpage\def\sectid{s13}\def\sectname{Metrics and alerts}
+\hypertarget{s13}{}\pdfbookmark[0]{MVP 1 - Metrics and alerts}{section13}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Metrics and alerts}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s13-actions}{}{Action paths}
+\entry{p177}{Flow 1.9}{Charts and alerts}
+\entry{p178}{O1}{Metrics explorer}
+\entry{p179}{O2}{Pick a metric}
+\entry{p180}{O3}{Group by}
+\entry{p181}{O4}{No data}
+\entry{p182}{O17}{Save to dashboard}
+\entry{p183}{O18}{Edit dashboard}
+\entry{p184}{O19}{Delete dashboard}
+\entry{p185}{O5}{Alerts · incidents}
+\entry{p186}{O8}{Incident}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p187}{O25}{Acknowledge incident}
+\entry{p188}{O6}{Alerts · policies}
+\entry{p189}{O20}{Custom alert actions}
+\entry{p190}{O21}{Built-in alert actions}
+\entry{p191}{O7}{Create alert policy}
+\entry{p192}{O22}{Edit alert policy}
+\entry{p193}{O23}{Preview condition}
+\entry{p194}{O24}{Delete alert policy}
+\entry{p195}{O9}{Activity · time filter}
+\entry{p196}{O26}{Audit event details}\end{minipage}\par
+\clearpage
+\hypertarget{s13-actions}{}\pdfbookmark[1]{Metrics and alerts actions}{bms13-actions}
+{\large\bfseries Metrics and alerts action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Save a chart}{\actionstep{p178}{O1}{Metrics explorer}\actionarrow \actionstep{p182}{O17}{Save to dashboard}}
+\actionpath{Edit or delete a dashboard}{\actionstep{p183}{O18}{Edit dashboard}\actionbranch \actionstep{p183}{O18}{Edit dashboard}\actionarrow \actionstep{p184}{O19}{Delete dashboard}}
+\actionpath{Acknowledge an incident}{\actionstep{p185}{O5}{Alerts · incidents}\actionarrow \actionstep{p186}{O8}{Incident}\actionarrow \actionstep{p187}{O25}{Acknowledge incident}}
+\actionpath{Edit and preview a custom policy}{\actionstep{p188}{O6}{Alerts · policies}\actionarrow \actionstep{p189}{O20}{Custom alert actions}\actionarrow \actionstep{p192}{O22}{Edit alert policy}\actionarrow \actionstep{p193}{O23}{Preview condition}}
+\actionpath{Delete a custom policy}{\actionstep{p188}{O6}{Alerts · policies}\actionarrow \actionstep{p189}{O20}{Custom alert actions}\actionarrow \actionstep{p194}{O24}{Delete alert policy}}
+\actionpath{Inspect built-in policy actions}{\actionstep{p188}{O6}{Alerts · policies}\actionarrow \actionstep{p190}{O21}{Built-in alert actions}}
+\actionpath{Inspect an audit event}{\actionstep{p195}{O9}{Activity · time filter}\actionarrow \actionstep{p196}{O26}{Audit event details}}
+\flowboard{p177}{Flow 1.9}{Charts and alerts}{mvp1/flows/09-charts-and-alerts.png}{\screenlink{p67}{C12}\screenlink{p70}{C15}\screenlink{p71}{C16}\screenlink{p72}{C17}\screenlink{p73}{C18}\screenlink{p178}{O1}\screenlink{p179}{O2}\screenlink{p180}{O3}\screenlink{p191}{O7}\screenlink{p181}{O4}\screenlink{p42}{G11}\screenlink{p186}{O8}\screenlink{p185}{O5}\screenlink{p188}{O6}\screenlink{p195}{O9}}
+\board{p178}{O1}{Metrics explorer}{mvp1/screens/O1-metrics-explorer.png}
+\board{p179}{O2}{Pick a metric}{mvp1/screens/O2-pick-a-metric.png}
+\board{p180}{O3}{Group by}{mvp1/screens/O3-group-by.png}
+\board{p181}{O4}{No data}{mvp1/screens/O4-no-data.png}
+\board{p182}{O17}{Save to dashboard}{mvp1/screens/O17-save-to-dashboard.png}
+\board{p183}{O18}{Edit dashboard}{mvp1/screens/O18-edit-dashboard.png}
+\board{p184}{O19}{Delete dashboard}{mvp1/screens/O19-delete-dashboard.png}
+\board{p185}{O5}{Alerts · incidents}{mvp1/screens/O5-alerts-incidents.png}
+\board{p186}{O8}{Incident}{mvp1/screens/O8-incident.png}
+\board{p187}{O25}{Acknowledge incident}{mvp1/screens/O25-acknowledge-incident.png}
+\board{p188}{O6}{Alerts · policies}{mvp1/screens/O6-alerts-policies.png}
+\board{p189}{O20}{Custom alert actions}{mvp1/screens/O20-custom-alert-actions.png}
+\board{p190}{O21}{Built-in alert actions}{mvp1/screens/O21-built-in-alert-actions.png}
+\board{p191}{O7}{Create alert policy}{mvp1/screens/O7-create-alert-policy.png}
+\board{p192}{O22}{Edit alert policy}{mvp1/screens/O22-edit-alert-policy.png}
+\board{p193}{O23}{Preview condition}{mvp1/screens/O23-preview-condition.png}
+\board{p194}{O24}{Delete alert policy}{mvp1/screens/O24-delete-alert-policy.png}
+\board{p195}{O9}{Activity · time filter}{mvp1/screens/O9-activity-time-filter.png}
+\board{p196}{O26}{Audit event details}{mvp1/screens/O26-audit-event-details.png}
+\clearpage\def\sectid{s14}\def\sectname{Project administration}
+\hypertarget{s14}{}\pdfbookmark[0]{MVP 1 - Project administration}{section14}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Project administration}\par\vspace{4mm}
+{\color{muted}CPU quotas and usage appear in vCPUs. A 2 vCPU Orb and a 0.125 vCPU Spark use 2.125 vCPUs together.}\par\vspace{6mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s14-actions}{}{Action paths}
+\entry{p197}{O10}{Members}
+\entry{p198}{O27}{Member actions}
+\entry{p199}{O11}{Add member}
+\entry{p200}{O12}{Change role}
+\entry{p201}{O28}{Remove member}
+\entry{p202}{O29}{Last owner}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p203}{O13}{Quotas}
+\entry{p204}{O14}{Edit quotas}
+\entry{p205}{O15}{Project settings}
+\entry{p206}{O16}{Delete project}
+\entry{p207}{O30}{Project still in use}\end{minipage}\par
+\clearpage
+\hypertarget{s14-actions}{}\pdfbookmark[1]{Project administration actions}{bms14-actions}
+{\large\bfseries Project administration action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Change or remove a member}{\actionstep{p197}{O10}{Members}\actionarrow \actionstep{p198}{O27}{Member actions}\actionarrow \actionstep{p200}{O12}{Change role}\actionbranch \actionstep{p197}{O10}{Members}\actionarrow \actionstep{p198}{O27}{Member actions}\actionarrow \actionstep{p201}{O28}{Remove member}}
+\actionpath{Review the last-owner constraint}{\actionstep{p198}{O27}{Member actions}\actionarrow \actionstep{p201}{O28}{Remove member}\actionarrow \actionstep{p202}{O29}{Last owner}}
+\actionpath{Delete an empty project or review what blocks it}{\actionstep{p205}{O15}{Project settings}\actionarrow \actionstep{p206}{O16}{Delete project}\actionbranch \actionstep{p205}{O15}{Project settings}\actionarrow \actionstep{p207}{O30}{Project still in use}}
+\board{p197}{O10}{Members}{mvp1/screens/O10-members.png}
+\board{p198}{O27}{Member actions}{mvp1/screens/O27-member-actions.png}
+\board{p199}{O11}{Add member}{mvp1/screens/O11-add-member.png}
+\board{p200}{O12}{Change role}{mvp1/screens/O12-change-role.png}
+\board{p201}{O28}{Remove member}{mvp1/screens/O28-remove-member.png}
+\board{p202}{O29}{Last owner}{mvp1/screens/O29-last-owner.png}
+\board{p203}{O13}{Quotas}{mvp1/screens/O13-quotas.png}
+\board{p204}{O14}{Edit quotas}{mvp1/screens/O14-edit-quotas.png}
+\board{p205}{O15}{Project settings}{mvp1/screens/O15-project-settings.png}
+\board{p206}{O16}{Delete project}{mvp1/screens/O16-delete-project.png}
+\board{p207}{O30}{Project still in use}{mvp1/screens/O30-project-still-in-use.png}
+\clearpage\def\sectid{s15}\def\sectname{Cluster and nodes}
+\hypertarget{s15}{}\pdfbookmark[0]{MVP 1 - Cluster and nodes}{section15}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Cluster and nodes}\par\vspace{4mm}
+{\color{muted}Reserve 0.5 vCPU first. Override CPU per node (A40) and disk per pool (A46). Clear to inherit $1.5\times$ and $2\times$ by default. CPU weights default to 300 for control, 200 for system and 100 for workloads.}\par\vspace{6mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s15-actions}{}{Action paths}
+\entry{p208}{Flow 1.7}{Admin and strata}
+\entry{p209}{A1}{Overview}
+\entry{p210}{A2}{Cluster menu}
+\entry{p211}{A3}{Nodes}
+\entry{p212}{A39}{Node actions}
+\entry{adminA80}{A80}{Select node disks}
+\entry{adminA81}{A81}{Add disk or partition}
+\entry{adminA82}{A82}{Duplicate device}
+\entry{p213}{A4}{Add node}
+\entry{p214}{A42}{Join token expired}
+\entry{p215}{A5}{Node details}
+\entry{nodeA75}{A75}{Node workloads}
+\entry{nodeA76}{A76}{Node storage}
+\entry{nodeA77}{A77}{Node activity}
+\entry{p216}{A40}{Node settings}
+\entry{p217}{A41}{Node certificate}
+\entry{p218}{A6}{Node down}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p219}{A7}{Remove node}
+\entry{p220}{A44}{Removal blocked}
+\entry{p221}{A43}{Removal progress}
+\entry{p222}{A8}{Storage pools}
+\entry{p223}{A45}{Pool actions}
+\entry{p224}{A46}{Pool limits}
+\entry{p225}{A47}{Invalid pool limits}
+\entry{p226}{A9}{Cluster settings}
+\entry{p227}{A48}{Unsafe lease timing}
+\entry{p228}{A10}{Placement}\end{minipage}\par
+\clearpage
+\hypertarget{s15-actions}{}\pdfbookmark[1]{Cluster and nodes actions}{bms15-actions}
+{\large\bfseries Cluster and nodes action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Open node management}{\actionstep{p210}{A2}{Cluster menu}\actionarrow \actionstep{p211}{A3}{Nodes}\actionarrow \actionstep{p212}{A39}{Node actions}}
+\actionpath{Inspect a node}{\actionstep{p215}{A5}{Overview}\actionbranch \actionstep{nodeA75}{A75}{Workloads}\actionbranch \actionstep{nodeA76}{A76}{Storage}\actionbranch \actionstep{nodeA77}{A77}{Activity}}
+\actionpath{Choose storage and prevent duplicates}{\actionstep{adminA80}{A80}{Select disks}\actionarrow \actionstep{adminA81}{A81}{Add device}\actionarrow \actionstep{adminA82}{A82}{Duplicate}\actionarrow \actionstep{p213}{A4}{Command}}
+\actionpath{Review an expired join token}{\actionstep{p211}{A3}{Nodes}\actionarrow \actionstep{p213}{A4}{Add node}\actionarrow \actionstep{p214}{A42}{Join token expired}}
+\actionpath{Review node settings and the certificate}{\actionstep{p211}{A3}{Nodes}\actionarrow \actionstep{p212}{A39}{Node actions}\actionarrow \actionstep{p216}{A40}{Node settings}\actionbranch \actionstep{p211}{A3}{Nodes}\actionarrow \actionstep{p212}{A39}{Node actions}\actionarrow \actionstep{p217}{A41}{Node certificate}}
+\actionpath{Remove a node}{\actionstep{p212}{A39}{Node actions}\actionarrow \actionstep{p219}{A7}{Remove node}\actionarrow \actionstep{p221}{A43}{Removal progress}\actionbranch \actionstep{p219}{A7}{Remove node}\actionarrow \actionstep{p220}{A44}{Removal blocked}}
+\actionpath{Set pool limits}{\actionstep{p222}{A8}{Storage pools}\actionarrow \actionstep{p223}{A45}{Pool actions}\actionarrow \actionstep{p224}{A46}{Pool limits}\actionbranch \actionstep{p224}{A46}{Pool limits}\actionarrow \actionstep{p225}{A47}{Invalid pool limits}}
+\actionpath{Review unsafe lease settings}{\actionstep{p226}{A9}{Cluster settings}\actionarrow \actionstep{p227}{A48}{Unsafe lease timing}}
+\flowboard{p208}{Flow 1.7}{Admin and strata}{mvp1/flows/07-admin-and-strata.png}{\screenlink{p211}{A3}\screenlink{adminA80}{A80}\screenlink{adminA81}{A81}\screenlink{adminA82}{A82}\screenlink{p213}{A4}\screenlink{p215}{A5}\screenlink{nodeA75}{A75}\screenlink{nodeA76}{A76}\screenlink{nodeA77}{A77}\screenlink{p218}{A6}\screenlink{p226}{A9}\screenlink{p219}{A7}\screenlink{p279}{A21}\screenlink{adminA78}{A78}\screenlink{adminA79}{A79}\screenlink{p222}{A8}}
+\board{p209}{A1}{Overview}{mvp1/screens/A1-overview.png}
+\board{p210}{A2}{Cluster menu}{mvp1/screens/A2-cluster-menu.png}
+\board{p211}{A3}{Nodes}{mvp1/screens/A3-nodes.png}
+\board{p212}{A39}{Node actions}{mvp1/screens/A39-node-actions.png}
+\board{adminA80}{A80}{Select node disks}{mvp1/screens/A80-select-node-disks.png}
+\board{adminA81}{A81}{Add disk or partition}{mvp1/screens/A81-add-disk-or-partition.png}
+\board{adminA82}{A82}{Duplicate device}{mvp1/screens/A82-duplicate-device.png}
+\board{p213}{A4}{Add node}{mvp1/screens/A4-add-node.png}
+\board{p214}{A42}{Join token expired}{mvp1/screens/A42-join-token-expired.png}
+\board{p215}{A5}{Node details}{mvp1/screens/A5-node-details.png}
+\board{nodeA75}{A75}{Node workloads}{mvp1/screens/A75-node-workloads.png}
+\board{nodeA76}{A76}{Node storage}{mvp1/screens/A76-node-storage.png}
+\board{nodeA77}{A77}{Node activity}{mvp1/screens/A77-node-activity.png}
+\board{p216}{A40}{Node settings}{mvp1/screens/A40-control-preferences.png}
+\board{p217}{A41}{Node certificate}{mvp1/screens/A41-node-certificate.png}
+\board{p218}{A6}{Node down}{mvp1/screens/A6-node-down.png}
+\board{p219}{A7}{Remove node}{mvp1/screens/A7-remove-node.png}
+\board{p220}{A44}{Removal blocked}{mvp1/screens/A44-removal-blocked.png}
+\board{p221}{A43}{Removal progress}{mvp1/screens/A43-removal-progress.png}
+\board{p222}{A8}{Storage pools}{mvp1/screens/A8-storage-pools.png}
+\board{p223}{A45}{Pool actions}{mvp1/screens/A45-pool-actions.png}
+\board{p224}{A46}{Pool limits}{mvp1/screens/A46-pool-thresholds.png}
+\board{p225}{A47}{Invalid pool limits}{mvp1/screens/A47-invalid-pool-limits.png}
+\board{p226}{A9}{Cluster settings}{mvp1/screens/A9-cluster-settings.png}
+\board{p227}{A48}{Unsafe lease timing}{mvp1/screens/A48-unsafe-lease-timing.png}
+\board{p228}{A10}{Placement}{mvp1/screens/A10-placement.png}
+\clearpage\def\sectid{s16}\def\sectname{Users and resource settings}
+\hypertarget{s16}{}\pdfbookmark[0]{MVP 1 - Users and resource settings}{section16}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Users and resource settings}\par\vspace{4mm}
+{\color{muted}Enter sizes in vCPUs. A fractional size is available to Sparks and Cubes. Orbs require whole vCPUs.}\par\vspace{6mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s16-actions}{}{Action paths}
+\entry{p229}{A11}{Users}
+\entry{p230}{A49}{Local user actions}
+\entry{p231}{A50}{Create local user}
+\entry{p232}{A12}{Edit user}
+\entry{p233}{A51}{Reset local password}
+\entry{p234}{A52}{Disable account}
+\entry{p235}{A53}{Delete local account}
+\entry{p236}{A13}{Sign-in}
+\entry{p237}{A54}{SSO configuration error}
+\entry{p238}{A14}{Projects}
+\entry{p239}{A55}{Default quotas}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p240}{A15}{Sizes}
+\entry{p241}{A56}{Size actions}
+\entry{p242}{A57}{Add size}
+\entry{p243}{A58}{Edit size}
+\entry{p244}{A59}{Remove size}
+\entry{p245}{A17}{Recipes}
+\entry{p246}{A60}{Add recipe}
+\entry{p247}{A61}{Delete recipe}
+\entry{p248}{A18}{Devices}
+\entry{p249}{A62}{Device assignment}
+\entry{p250}{A63}{Device in use}\end{minipage}\par
+\clearpage
+\hypertarget{s16-actions}{}\pdfbookmark[1]{Users and resource settings actions}{bms16-actions}
+{\large\bfseries Users and resource settings action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Create a local account}{\actionstep{p229}{A11}{Users}\actionarrow \actionstep{p231}{A50}{Create local user}}
+\actionpath{Manage a local account}{\actionstep{p229}{A11}{Users}\actionarrow \actionstep{p230}{A49}{Local user actions}\actionarrow \actionstep{p232}{A12}{Edit user}\actionbranch \actionstep{p230}{A49}{Local user actions}\actionarrow \actionstep{p233}{A51}{Reset local password}\actionbranch \actionstep{p230}{A49}{Local user actions}\actionarrow \actionstep{p234}{A52}{Disable account}\actionbranch \actionstep{p230}{A49}{Local user actions}\actionarrow \actionstep{p235}{A53}{Delete local account}}
+\actionpath{Check SSO configuration}{\actionstep{p236}{A13}{Sign-in}\actionarrow \actionstep{p237}{A54}{SSO configuration error}}
+\actionpath{Edit default project quotas}{\actionstep{p238}{A14}{Projects}\actionarrow \actionstep{p239}{A55}{Default quotas}}
+\actionpath{Add a size}{\actionstep{p240}{A15}{Sizes}\actionarrow \actionstep{p242}{A57}{Add size}}
+\actionpath{Change an existing size}{\actionstep{p240}{A15}{Sizes}\actionarrow \actionstep{p241}{A56}{Size actions}\actionarrow \actionstep{p243}{A58}{Edit size}\actionbranch \actionstep{p241}{A56}{Size actions}\actionarrow \actionstep{p244}{A59}{Remove size}}
+\actionpath{Add or delete a recipe}{\actionstep{p245}{A17}{Recipes}\actionarrow \actionstep{p246}{A60}{Add recipe}\actionbranch \actionstep{p245}{A17}{Recipes}\actionarrow \actionstep{p247}{A61}{Delete recipe}}
+\actionpath{Assign a device}{\actionstep{p248}{A18}{Devices}\actionarrow \actionstep{p249}{A62}{Device assignment}\actionbranch \actionstep{p249}{A62}{Device assignment}\actionarrow \actionstep{p250}{A63}{Device in use}}
+\board{p229}{A11}{Users}{mvp1/screens/A11-users.png}
+\board{p230}{A49}{Local user actions}{mvp1/screens/A49-local-user-actions.png}
+\board{p231}{A50}{Create local user}{mvp1/screens/A50-create-local-user.png}
+\board{p232}{A12}{Edit user}{mvp1/screens/A12-edit-user.png}
+\board{p233}{A51}{Reset local password}{mvp1/screens/A51-reset-local-password.png}
+\board{p234}{A52}{Disable account}{mvp1/screens/A52-disable-account.png}
+\board{p235}{A53}{Delete local account}{mvp1/screens/A53-delete-local-account.png}
+\board{p236}{A13}{Sign-in}{mvp1/screens/A13-sign-in.png}
+\board{p237}{A54}{SSO configuration error}{mvp1/screens/A54-sso-configuration-error.png}
+\board{p238}{A14}{Projects}{mvp1/screens/A14-projects.png}
+\board{p239}{A55}{Default quotas}{mvp1/screens/A55-default-quotas.png}
+\board{p240}{A15}{Sizes}{mvp1/screens/A15-sizes.png}
+\board{p241}{A56}{Size actions}{mvp1/screens/A56-size-actions.png}
+\board{p242}{A57}{Add size}{mvp1/screens/A57-add-size.png}
+\board{p243}{A58}{Edit size}{mvp1/screens/A58-edit-size.png}
+\board{p244}{A59}{Remove size}{mvp1/screens/A59-remove-size.png}
+\board{p245}{A17}{Recipes}{mvp1/screens/A17-recipes.png}
+\board{p246}{A60}{Add recipe}{mvp1/screens/A60-add-recipe.png}
+\board{p247}{A61}{Delete recipe}{mvp1/screens/A61-delete-recipe.png}
+\board{p248}{A18}{Devices}{mvp1/screens/A18-devices.png}
+\board{p249}{A62}{Device assignment}{mvp1/screens/A62-device-assignment.png}
+\board{p250}{A63}{Device in use}{mvp1/screens/A63-device-in-use.png}
+\clearpage\def\sectid{s17}\def\sectname{Image catalog}
+\hypertarget{s17}{}\pdfbookmark[0]{MVP 1 - Image catalog}{section17}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Image catalog}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{p251}{Flow 1.11}{Image catalog}
+\entry{p252}{A23}{First image}
+\entry{p253}{A16}{Images}
+\entry{p254}{A24}{Image details}
+\entry{p255}{A25}{Enable image}
+\entry{p256}{A26}{Choose storage}
+\entry{p257}{A38}{Shared storage}
+\entry{p258}{A27}{Download progress}
+\entry{p259}{A28}{Download failed}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p260}{A34}{Catalog offline}
+\entry{p261}{A29}{Upload image}
+\entry{p262}{A30}{Import from URL}
+\entry{p263}{A36}{Import validation}
+\entry{p264}{A37}{Custom image}
+\entry{p265}{A35}{Image actions}
+\entry{p266}{A31}{Disable image}
+\entry{p267}{A32}{Image in use}
+\entry{p268}{A33}{Delete image}\end{minipage}\par
+\flowboard{p251}{Flow 1.11}{Image catalog}{mvp1/flows/11-image-catalog.png}{\screenlink{p253}{A16}\screenlink{p252}{A23}\screenlink{p254}{A24}\screenlink{p260}{A34}\screenlink{p255}{A25}\screenlink{p256}{A26}\screenlink{p257}{A38}\screenlink{p258}{A27}\screenlink{p259}{A28}\screenlink{p261}{A29}\screenlink{p262}{A30}\screenlink{p264}{A37}\screenlink{p263}{A36}\screenlink{p265}{A35}\screenlink{p266}{A31}\screenlink{p268}{A33}\screenlink{p267}{A32}}
+\board{p252}{A23}{First image}{mvp1/screens/A23-first-image.png}
+\board{p253}{A16}{Images}{mvp1/screens/A16-images.png}
+\board{p254}{A24}{Image details}{mvp1/screens/A24-image-details.png}
+\board{p255}{A25}{Enable image}{mvp1/screens/A25-enable-image.png}
+\board{p256}{A26}{Choose storage}{mvp1/screens/A26-choose-storage.png}
+\board{p257}{A38}{Shared storage}{mvp1/screens/A38-shared-storage.png}
+\board{p258}{A27}{Download progress}{mvp1/screens/A27-download-progress.png}
+\board{p259}{A28}{Download failed}{mvp1/screens/A28-download-failed.png}
+\board{p260}{A34}{Catalog offline}{mvp1/screens/A34-catalog-offline.png}
+\board{p261}{A29}{Upload image}{mvp1/screens/A29-upload-image.png}
+\board{p262}{A30}{Import from URL}{mvp1/screens/A30-import-from-url.png}
+\board{p263}{A36}{Import validation}{mvp1/screens/A36-import-validation.png}
+\board{p264}{A37}{Custom image}{mvp1/screens/A37-custom-image.png}
+\board{p265}{A35}{Image actions}{mvp1/screens/A35-image-actions.png}
+\board{p266}{A31}{Disable image}{mvp1/screens/A31-disable-image.png}
+\board{p267}{A32}{Image in use}{mvp1/screens/A32-image-in-use.png}
+\board{p268}{A33}{Delete image}{mvp1/screens/A33-delete-image.png}
+\clearpage\def\sectid{s18}\def\sectname{LAN pools, backups and audit}
+\hypertarget{s18}{}\pdfbookmark[0]{MVP 1 - LAN pools, backups and audit}{section18}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries LAN pools, backups and audit}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s18-actions}{}{Action paths}
+\entry{p269}{A19}{Network settings}
+\entry{p270}{A64}{Add reserved range}
+\entry{p271}{A65}{Range conflict}
+\entry{p272}{A66}{Remove reservation}
+\entry{p273}{A20}{Add IP pool}
+\entry{p274}{A73}{Choose serving interface}
+\entry{p275}{A74}{Interface unavailable}
+\entry{p276}{A67}{IP pool actions}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p277}{A68}{Edit IP pool}
+\entry{p278}{A69}{Pool in use}
+\entry{p279}{A21}{Backups}
+\entry{adminA78}{A78}{Add destination}
+\entry{adminA79}{A79}{Edit backup schedule}
+\entry{p280}{A70}{Database copy}
+\entry{p281}{A71}{Backup folder full}
+\entry{p282}{A22}{Audit log}
+\entry{p283}{A72}{Cluster audit event}\end{minipage}\par
+\clearpage
+\hypertarget{s18-actions}{}\pdfbookmark[1]{LAN pools, backups and audit actions}{bms18-actions}
+{\large\bfseries LAN pools, backups and audit action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Reserve a range}{\actionstep{p269}{A19}{Network settings}\actionarrow \actionstep{p270}{A64}{Add reserved range}\actionbranch \actionstep{p270}{A64}{Add reserved range}\actionarrow \actionstep{p271}{A65}{Range conflict}}
+\actionpath{Remove a reservation}{\actionstep{p269}{A19}{Network settings}\actionarrow \actionstep{p272}{A66}{Remove reservation}}
+\actionpath{Edit a LAN pool and its interface bindings}{\actionstep{p269}{A19}{Network settings}\actionarrow \actionstep{p276}{A67}{IP pool actions}\actionarrow \actionstep{p277}{A68}{Edit IP pool}\actionarrow \actionstep{p274}{A73}{Choose serving interface}\actionbranch \actionstep{p274}{A73}{Choose serving interface}\actionarrow \actionstep{p275}{A74}{Interface unavailable}}
+\actionpath{Review a pool that is in use}{\actionstep{p269}{A19}{Network settings}\actionarrow \actionstep{p276}{A67}{IP pool actions}\actionarrow \actionstep{p278}{A69}{Pool in use}}
+\actionpath{Configure backups}{\actionstep{p279}{A21}{Backups}\actionarrow \actionstep{adminA78}{A78}{Add destination}\actionarrow \actionstep{p279}{A21}{Backups}\actionarrow \actionstep{adminA79}{A79}{Edit backup schedule}}
+\actionpath{Create a database copy}{\actionstep{p279}{A21}{Backups}\actionarrow \actionstep{p280}{A70}{Database copy}\actionbranch \actionstep{p280}{A70}{Database copy}\actionarrow \actionstep{p281}{A71}{Backup folder full}}
+\actionpath{Inspect a cluster audit event}{\actionstep{p282}{A22}{Audit log}\actionarrow \actionstep{p283}{A72}{Cluster audit event}}
+\board{p269}{A19}{Network settings}{mvp1/screens/A19-network-settings.png}
+\board{p270}{A64}{Add reserved range}{mvp1/screens/A64-add-reserved-range.png}
+\board{p271}{A65}{Range conflict}{mvp1/screens/A65-range-conflict.png}
+\board{p272}{A66}{Remove reservation}{mvp1/screens/A66-remove-reservation.png}
+\board{p273}{A20}{Add IP pool}{mvp1/screens/A20-add-ip-pool.png}
+\board{p274}{A73}{Choose serving interface}{mvp1/screens/A73-choose-serving-interface.png}
+\board{p275}{A74}{Interface unavailable}{mvp1/screens/A74-interface-unavailable.png}
+\board{p276}{A67}{IP pool actions}{mvp1/screens/A67-ip-pool-actions.png}
+\board{p277}{A68}{Edit IP pool}{mvp1/screens/A68-edit-ip-pool.png}
+\board{p278}{A69}{Pool in use}{mvp1/screens/A69-pool-in-use.png}
+\board{p279}{A21}{Backups}{mvp1/screens/A21-backups.png}
+\board{adminA78}{A78}{Add destination}{mvp1/screens/A78-add-destination.png}
+\board{adminA79}{A79}{Edit backup schedule}{mvp1/screens/A79-edit-backup-schedule.png}
+\board{p280}{A70}{Database copy}{mvp1/screens/A70-database-copy.png}
+\board{p281}{A71}{Backup folder full}{mvp1/screens/A71-backup-folder-full.png}
+\board{p282}{A22}{Audit log}{mvp1/screens/A22-audit-log.png}
+\board{p283}{A72}{Cluster audit event}{mvp1/screens/A72-cluster-audit-event.png}
+\clearpage\def\sectid{s19}\def\sectname{Service states and errors}
+\hypertarget{s19}{}\pdfbookmark[0]{MVP 1 - Service states and errors}{section19}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Service states and errors}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s19-actions}{}{Action paths}
+\entry{p284}{Flow 1.10}{States and errors}
+\entry{p285}{T7}{Loading}
+\entry{p286}{T8}{Empty · first Orb}
+\entry{p287}{T9}{No results}
+\entry{p288}{T10}{Load error}
+\entry{p289}{T11}{No permission}
+\entry{p290}{T12}{Not found}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p291}{T13}{Signed out}
+\entry{p292}{T14}{Toasts}
+\entry{p293}{T15}{Unsaved changes}
+\entry{p294}{T16}{Keyboard shortcuts}
+\entry{p295}{T17}{Cluster status}
+\entry{p296}{T18}{Control plane recovery}\end{minipage}\par
+\clearpage
+\hypertarget{s19-actions}{}\pdfbookmark[1]{Service states and errors actions}{bms19-actions}
+{\large\bfseries Service states and errors action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Review control-plane recovery}{\actionstep{p295}{T17}{Cluster status}\actionarrow \actionstep{p296}{T18}{Control plane recovery}}
+\flowboard{p284}{Flow 1.10}{States and errors}{mvp1/flows/10-states-and-errors.png}{\screenlink{p285}{T7}\screenlink{p51}{C1}\screenlink{p54}{C4}\screenlink{p288}{T10}\screenlink{p286}{T8}\screenlink{p287}{T9}\screenlink{p292}{T14}\screenlink{p289}{T11}\screenlink{p290}{T12}\screenlink{p291}{T13}\screenlink{p21}{G1}\screenlink{p293}{T15}}
+\board{p285}{T7}{Loading}{mvp1/screens/T7-loading.png}
+\board{p286}{T8}{Empty · first Orb}{mvp1/screens/T8-empty-first-orb.png}
+\board{p287}{T9}{No results}{mvp1/screens/T9-no-results.png}
+\board{p288}{T10}{Load error}{mvp1/screens/T10-load-error.png}
+\board{p289}{T11}{No permission}{mvp1/screens/T11-no-permission.png}
+\board{p290}{T12}{Not found}{mvp1/screens/T12-not-found.png}
+\board{p291}{T13}{Signed out}{mvp1/screens/T13-signed-out.png}
+\board{p292}{T14}{Toasts}{mvp1/screens/T14-toasts.png}
+\board{p293}{T15}{Unsaved changes}{mvp1/screens/T15-unsaved-changes.png}
+\board{p294}{T16}{Keyboard shortcuts}{mvp1/screens/T16-keyboard-shortcuts.png}
+\board{p295}{T17}{Cluster status}{mvp1/screens/T17-cluster-status.png}
+\board{p296}{T18}{Control plane recovery}{mvp1/screens/T18-control-plane-recovery.png}
+\clearpage\def\sectid{s20}\def\sectname{Dark theme}
+\hypertarget{s20}{}\pdfbookmark[0]{MVP 1 - Dark theme}{section20}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 1}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Dark theme}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{p297}{D1}{Sign in}
+\entry{p298}{D2}{Project dashboard}
+\entry{p299}{D3}{Services menu}
+\entry{p300}{D4}{Orbs}
+\entry{p301}{D5}{Orb details}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p302}{D6}{Observability}
+\entry{p303}{D7}{Metrics explorer}
+\entry{p304}{D8}{Create orb name image size}
+\entry{p305}{D9}{Overview}
+\entry{p306}{D10}{Side menu hover}\end{minipage}\par
+\board{p297}{D1}{Sign in}{mvp1/screens/D1-sign-in.png}
+\board{p298}{D2}{Project dashboard}{mvp1/screens/D2-project-dashboard.png}
+\board{p299}{D3}{Services menu}{mvp1/screens/D3-services-menu.png}
+\board{p300}{D4}{Orbs}{mvp1/screens/D4-orbs.png}
+\board{p301}{D5}{Orb details}{mvp1/screens/D5-orb-details.png}
+\board{p302}{D6}{Observability}{mvp1/screens/D6-observability.png}
+\board{p303}{D7}{Metrics explorer}{mvp1/screens/D7-metrics-explorer.png}
+\board{p304}{D8}{Create orb name image size}{mvp1/screens/D8-create-orb-name-image-size.png}
+\board{p305}{D9}{Overview}{mvp1/screens/D9-overview.png}
+\board{p306}{D10}{Side menu hover}{mvp1/screens/D10-side-menu-hover.png}
+\clearpage\def\sectid{s21}\def\sectname{Tunnels}
+\hypertarget{s21}{}\pdfbookmark[0]{MVP 2 - Tunnels}{section21}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 2}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Tunnels}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s21-actions}{}{Action paths}
+\entry{p307}{Flow 2.1}{Tailscale}
+\entry{p308}{Flow 2.2}{Cloudflare tunnel}
+\entry{p309}{M2.1}{Cluster menu}
+\entry{p310}{M2.2}{Tailscale}
+\entry{p311}{M2.3}{Connect Tailscale}
+\entry{p312}{M2.21}{Router setup}
+\entry{p313}{M2.18}{Advertise subnet}
+\entry{p314}{M2.19}{Route approval pending}
+\entry{p315}{M2.20}{Disconnect Tailscale}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p316}{M2.22}{Router shutdown}
+\entry{p317}{M2.4}{Cloudflare Tunnel}
+\entry{p318}{M2.23}{Edit Cloudflare Tunnel}
+\entry{p319}{M2.5}{Publish hostname}
+\entry{p320}{M2.24}{Edit published hostname}
+\entry{p321}{M2.25}{Unpublish hostname}
+\entry{p322}{M2.26}{Disconnect tunnel}
+\entry{p323}{M2.27}{Tunnel startup}
+\entry{p324}{M2.28}{Tunnel shutdown}\end{minipage}\par
+\clearpage
+\hypertarget{s21-actions}{}\pdfbookmark[1]{Tunnels actions}{bms21-actions}
+{\large\bfseries Tunnels action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Set up a Tailscale router}{\actionstep{p310}{M2.2}{Tailscale}\actionarrow \actionstep{p311}{M2.3}{Connect Tailscale}\actionarrow \actionstep{p312}{M2.21}{Router setup}}
+\actionpath{Advertise a subnet and review approval}{\actionstep{p310}{M2.2}{Tailscale}\actionarrow \actionstep{p313}{M2.18}{Advertise subnet}\actionarrow \actionstep{p314}{M2.19}{Route approval pending}}
+\actionpath{Disconnect Tailscale}{\actionstep{p310}{M2.2}{Tailscale}\actionarrow \actionstep{p315}{M2.20}{Disconnect Tailscale}\actionarrow \actionstep{p316}{M2.22}{Router shutdown}}
+\actionpath{Configure Cloudflare Tunnel}{\actionstep{p317}{M2.4}{Cloudflare Tunnel}\actionarrow \actionstep{p318}{M2.23}{Edit Cloudflare Tunnel}\actionarrow \actionstep{p323}{M2.27}{Tunnel startup}}
+\actionpath{Manage a published hostname}{\actionstep{p317}{M2.4}{Cloudflare Tunnel}\actionarrow \actionstep{p320}{M2.24}{Edit published hostname}\actionbranch \actionstep{p317}{M2.4}{Cloudflare Tunnel}\actionarrow \actionstep{p321}{M2.25}{Unpublish hostname}}
+\actionpath{Disconnect Cloudflare Tunnel}{\actionstep{p317}{M2.4}{Cloudflare Tunnel}\actionarrow \actionstep{p322}{M2.26}{Disconnect tunnel}\actionarrow \actionstep{p324}{M2.28}{Tunnel shutdown}}
+\flowboard{p307}{Flow 2.1}{Tailscale}{mvp2/flows/01-tailscale.png}{\screenlink{p311}{M2.3}\screenlink{p310}{M2.2}}
+\flowboard{p308}{Flow 2.2}{Cloudflare tunnel}{mvp2/flows/02-cloudflare-tunnel.png}{\screenlink{p309}{M2.1}\screenlink{p317}{M2.4}\screenlink{p319}{M2.5}}
+\board{p309}{M2.1}{Cluster menu}{mvp2/screens/M2.1-cluster-menu.png}
+\board{p310}{M2.2}{Tailscale}{mvp2/screens/M2.2-tailscale.png}
+\board{p311}{M2.3}{Connect Tailscale}{mvp2/screens/M2.3-connect-tailscale.png}
+\board{p312}{M2.21}{Router setup}{mvp2/screens/M2.21-router-setup.png}
+\board{p313}{M2.18}{Advertise subnet}{mvp2/screens/M2.18-advertise-subnet.png}
+\board{p314}{M2.19}{Route approval pending}{mvp2/screens/M2.19-route-approval-pending.png}
+\board{p315}{M2.20}{Disconnect Tailscale}{mvp2/screens/M2.20-disconnect-tailscale.png}
+\board{p316}{M2.22}{Router shutdown}{mvp2/screens/M2.22-router-shutdown.png}
+\board{p317}{M2.4}{Cloudflare Tunnel}{mvp2/screens/M2.4-cloudflare-tunnel.png}
+\board{p318}{M2.23}{Edit Cloudflare Tunnel}{mvp2/screens/M2.23-edit-cloudflare-tunnel.png}
+\board{p319}{M2.5}{Publish hostname}{mvp2/screens/M2.5-publish-hostname.png}
+\board{p320}{M2.24}{Edit published hostname}{mvp2/screens/M2.24-edit-published-hostname.png}
+\board{p321}{M2.25}{Unpublish hostname}{mvp2/screens/M2.25-unpublish-hostname.png}
+\board{p322}{M2.26}{Disconnect tunnel}{mvp2/screens/M2.26-disconnect-tunnel.png}
+\board{p323}{M2.27}{Tunnel startup}{mvp2/screens/M2.27-tunnel-startup.png}
+\board{p324}{M2.28}{Tunnel shutdown}{mvp2/screens/M2.28-tunnel-shutdown.png}
+\clearpage\def\sectid{s22}\def\sectname{Sparks}
+\hypertarget{s22}{}\pdfbookmark[0]{MVP 2 - Sparks}{section22}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 2}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Sparks}\par\vspace{4mm}
+{\color{muted}Enter vCPUs in steps of 0.001 with up to three decimal places. For example, enter 0.125 for one eighth of a vCPU.}\par\vspace{6mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s22-actions}{}{Action paths}
+\entry{p325}{Flow 2.3}{Sparks}
+\entry{p326}{M2.6}{Services menu}
+\entry{p327}{M2.7}{Project dashboard}
+\entry{p328}{M2.17}{Images}
+\entry{p329}{M2.8}{Sparks}
+\entry{p330}{M2.29}{Spark actions}
+\entry{p331}{M2.9}{Create Spark}
+\entry{p332}{M2.30}{Spark launch}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p333}{M2.31}{Spark image unavailable}
+\entry{p334}{M2.10}{Spark details}
+\entry{p335}{M2.37}{Command output}
+\entry{p336}{M2.32}{Spark startup}
+\entry{p337}{M2.33}{Stop Spark}
+\entry{p338}{M2.34}{Spark shutdown}
+\entry{p339}{M2.35}{Delete Spark}
+\entry{p340}{M2.36}{Spark deletion}\end{minipage}\par
+\clearpage
+\hypertarget{s22-actions}{}\pdfbookmark[1]{Sparks actions}{bms22-actions}
+{\large\bfseries Sparks action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Launch a Spark}{\actionstep{p329}{M2.8}{Sparks}\actionarrow \actionstep{p331}{M2.9}{Create Spark}\actionarrow \actionstep{p332}{M2.30}{Spark launch}\actionbranch \actionstep{p331}{M2.9}{Create Spark}\actionarrow \actionstep{p333}{M2.31}{Spark image unavailable}}
+\actionpath{Inspect startup or command output}{\actionstep{p332}{M2.30}{Spark launch}\actionarrow \actionstep{p336}{M2.32}{Spark startup}\actionbranch \actionstep{p334}{M2.10}{Spark details}\actionarrow \actionstep{p335}{M2.37}{Command output}}
+\actionpath{Stop a Spark}{\actionstep{p329}{M2.8}{Sparks}\actionarrow \actionstep{p330}{M2.29}{Spark actions}\actionarrow \actionstep{p337}{M2.33}{Stop Spark}\actionarrow \actionstep{p338}{M2.34}{Spark shutdown}}
+\actionpath{Delete a Spark}{\actionstep{p329}{M2.8}{Sparks}\actionarrow \actionstep{p330}{M2.29}{Spark actions}\actionarrow \actionstep{p339}{M2.35}{Delete Spark}\actionarrow \actionstep{p340}{M2.36}{Spark deletion}}
+\flowboard{p325}{Flow 2.3}{Sparks}{mvp2/flows/03-sparks.png}{\screenlink{p326}{M2.6}\screenlink{p327}{M2.7}\screenlink{p329}{M2.8}\screenlink{p331}{M2.9}\screenlink{p334}{M2.10}\screenlink{p356}{M2.15}\screenlink{p328}{M2.17}\screenlink{p357}{M2.16}}
+\board{p326}{M2.6}{Services menu}{mvp2/screens/M2.6-services-menu.png}
+\board{p327}{M2.7}{Project dashboard}{mvp2/screens/M2.7-project-dashboard.png}
+\board{p328}{M2.17}{Images}{mvp2/screens/M2.17-images.png}
+\board{p329}{M2.8}{Sparks}{mvp2/screens/M2.8-sparks.png}
+\board{p330}{M2.29}{Spark actions}{mvp2/screens/M2.29-spark-actions.png}
+\board{p331}{M2.9}{Create Spark}{mvp2/screens/M2.9-create-spark.png}
+\board{p332}{M2.30}{Spark launch}{mvp2/screens/M2.30-spark-launch.png}
+\board{p333}{M2.31}{Spark image unavailable}{mvp2/screens/M2.31-spark-image-unavailable.png}
+\board{p334}{M2.10}{Spark details}{mvp2/screens/M2.10-spark-details.png}
+\board{renamespark}{M2.10}{Rename Spark}{naming/rename-spark.png}
+\board{p335}{M2.37}{Command output}{mvp2/screens/M2.37-command-output.png}
+\board{p336}{M2.32}{Spark startup}{mvp2/screens/M2.32-spark-startup.png}
+\board{p337}{M2.33}{Stop Spark}{mvp2/screens/M2.33-stop-spark.png}
+\board{p338}{M2.34}{Spark shutdown}{mvp2/screens/M2.34-spark-shutdown.png}
+\board{p339}{M2.35}{Delete Spark}{mvp2/screens/M2.35-delete-spark.png}
+\board{p340}{M2.36}{Spark deletion}{mvp2/screens/M2.36-spark-deletion.png}
+\clearpage\def\sectid{s23}\def\sectname{Cubes and shared settings}
+\hypertarget{s23}{}\pdfbookmark[0]{MVP 2 - Cubes and shared settings}{section23}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 2}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Cubes and shared settings}\par\vspace{4mm}
+{\color{muted}Enter vCPUs in steps of 0.001 with up to three decimal places. A quarter of a vCPU appears as 0.25.}\par\vspace{6mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s23-actions}{}{Action paths}
+\entry{p341}{Flow 2.4}{Cubes}
+\entry{p342}{M2.11}{Cubes}
+\entry{p343}{M2.38}{Cube actions}
+\entry{p344}{M2.12}{Create Cube}
+\entry{p345}{M2.39}{Cube deployment}
+\entry{p346}{M2.40}{Image pull failed}
+\entry{p347}{M2.13}{Cube details · logs}
+\entry{p348}{M2.41}{Edit Cube labels}
+\entry{p349}{M2.42}{Restart Cube}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p350}{M2.43}{Cube restart}
+\entry{p351}{M2.44}{Cube startup}
+\entry{p352}{M2.45}{Cube shutdown}
+\entry{p353}{M2.46}{Delete Cube}
+\entry{p354}{M2.47}{Cube deletion}
+\entry{p355}{M2.14}{Quotas}
+\entry{p356}{M2.15}{Pick a metric}
+\entry{p357}{M2.16}{Cluster overview}\end{minipage}\par
+\clearpage
+\hypertarget{s23-actions}{}\pdfbookmark[1]{Cubes and shared settings actions}{bms23-actions}
+{\large\bfseries Cubes and shared settings action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Deploy a Cube}{\actionstep{p342}{M2.11}{Cubes}\actionarrow \actionstep{p344}{M2.12}{Create Cube}\actionarrow \actionstep{p345}{M2.39}{Cube deployment}\actionarrow \actionstep{p351}{M2.44}{Cube startup}\actionbranch \actionstep{p345}{M2.39}{Cube deployment}\actionarrow \actionstep{p346}{M2.40}{Image pull failed}}
+\actionpath{Edit Cube labels}{\actionstep{p342}{M2.11}{Cubes}\actionarrow \actionstep{p343}{M2.38}{Cube actions}\actionarrow \actionstep{p348}{M2.41}{Edit Cube labels}}
+\actionpath{Restart a Cube}{\actionstep{p343}{M2.38}{Cube actions}\actionarrow \actionstep{p349}{M2.42}{Restart Cube}\actionarrow \actionstep{p350}{M2.43}{Cube restart}}
+\actionpath{Track Cube shutdown}{\actionstep{p343}{M2.38}{Cube actions}\actionarrow \actionstep{p352}{M2.45}{Cube shutdown}}
+\actionpath{Delete a Cube}{\actionstep{p343}{M2.38}{Cube actions}\actionarrow \actionstep{p353}{M2.46}{Delete Cube}\actionarrow \actionstep{p354}{M2.47}{Cube deletion}}
+\flowboard{p341}{Flow 2.4}{Cubes}{mvp2/flows/04-cubes.png}{\screenlink{p326}{M2.6}\screenlink{p342}{M2.11}\screenlink{p344}{M2.12}\screenlink{p355}{M2.14}\screenlink{p347}{M2.13}}
+\board{p342}{M2.11}{Cubes}{mvp2/screens/M2.11-cubes.png}
+\board{p343}{M2.38}{Cube actions}{mvp2/screens/M2.38-cube-actions.png}
+\board{p344}{M2.12}{Create Cube}{mvp2/screens/M2.12-create-cube.png}
+\board{p345}{M2.39}{Cube deployment}{mvp2/screens/M2.39-cube-deployment.png}
+\board{p346}{M2.40}{Image pull failed}{mvp2/screens/M2.40-image-pull-failed.png}
+\board{p347}{M2.13}{Cube details · logs}{mvp2/screens/M2.13-cube-details-logs.png}
+\board{renamecube}{M2.13}{Rename Cube}{naming/rename-cube.png}
+\board{p348}{M2.41}{Edit Cube labels}{mvp2/screens/M2.41-edit-cube-labels.png}
+\board{p349}{M2.42}{Restart Cube}{mvp2/screens/M2.42-restart-cube.png}
+\board{p350}{M2.43}{Cube restart}{mvp2/screens/M2.43-cube-restart.png}
+\board{p351}{M2.44}{Cube startup}{mvp2/screens/M2.44-cube-startup.png}
+\board{p352}{M2.45}{Cube shutdown}{mvp2/screens/M2.45-cube-shutdown.png}
+\board{p353}{M2.46}{Delete Cube}{mvp2/screens/M2.46-delete-cube.png}
+\board{p354}{M2.47}{Cube deletion}{mvp2/screens/M2.47-cube-deletion.png}
+\board{p355}{M2.14}{Quotas}{mvp2/screens/M2.14-quotas.png}
+\board{p356}{M2.15}{Pick a metric}{mvp2/screens/M2.15-pick-a-metric.png}
+\board{p357}{M2.16}{Cluster overview}{mvp2/screens/M2.16-cluster-overview.png}
+\clearpage\def\sectid{s24}\def\sectname{VPC peering}
+\hypertarget{s24}{}\pdfbookmark[0]{MVP 2 - VPC peering}{section24}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 2}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries VPC peering}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{p358}{Flow 2.5}{VPC peering}
+\entry{p359}{M2.48}{VPC peering}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p360}{M2.50}{Overlapping VPC ranges}
+\entry{p361}{M2.49}{Remove peering}\end{minipage}\par
+\flowboard{p358}{Flow 2.5}{VPC peering}{mvp2/flows/05-vpc-peering.png}{\screenlink{p143}{N1}\screenlink{p359}{M2.48}\screenlink{p361}{M2.49}\screenlink{p360}{M2.50}}
+\board{p359}{M2.48}{VPC peering}{mvp2/screens/M2.48-vpc-peering.png}
+\board{p360}{M2.50}{Overlapping VPC ranges}{mvp2/screens/M2.50-overlapping-vpc-ranges.png}
+\board{p361}{M2.49}{Remove peering}{mvp2/screens/M2.49-remove-peering.png}
+\clearpage\def\sectid{s25}\def\sectname{IAM and API tokens}
+\hypertarget{s25}{}\pdfbookmark[0]{MVP 3 - IAM and API tokens}{section25}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 3}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries IAM and API tokens}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s25-actions}{}{Action paths}
+\entry{p362}{Flow 3.1}{Tokens and IAM accounts}
+\entry{p363}{M3.1}{Account menu}
+\entry{p364}{M3.2}{API tokens}
+\entry{p365}{M3.3}{Create API token}
+\entry{p366}{M3.4}{Token shown once}
+\entry{p367}{M3.5}{IAM accounts}
+\entry{p368}{M3.6}{Create IAM account}
+\entry{p369}{M3.7}{IAM account · tokens}
+\entry{p370}{M3.8}{Members}
+\entry{p371}{M3.12}{Personal token actions}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p372}{M3.13}{Personal token details}
+\entry{p373}{M3.14}{Revoke personal token}
+\entry{p374}{M3.15}{Expired token}
+\entry{p375}{M3.16}{IAM account actions}
+\entry{p376}{M3.17}{Edit IAM account}
+\entry{p377}{M3.18}{Disable IAM account}
+\entry{p378}{M3.19}{Delete IAM account}
+\entry{p379}{M3.20}{Create IAM token}
+\entry{p380}{M3.21}{IAM token shown once}
+\entry{p381}{M3.22}{Revoke IAM token}\end{minipage}\par
+\clearpage
+\hypertarget{s25-actions}{}\pdfbookmark[1]{IAM and API tokens actions}{bms25-actions}
+{\large\bfseries IAM and API tokens action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Inspect or revoke a personal token}{\actionstep{p364}{M3.2}{API tokens}\actionarrow \actionstep{p371}{M3.12}{Personal token actions}\actionarrow \actionstep{p372}{M3.13}{Personal token details}\actionbranch \actionstep{p371}{M3.12}{Personal token actions}\actionarrow \actionstep{p373}{M3.14}{Revoke personal token}}
+\actionpath{Inspect an expired token}{\actionstep{p364}{M3.2}{API tokens}\actionarrow \actionstep{p374}{M3.15}{Expired token}}
+\actionpath{Edit or disable an IAM account}{\actionstep{p367}{M3.5}{IAM accounts}\actionarrow \actionstep{p375}{M3.16}{IAM account actions}\actionarrow \actionstep{p376}{M3.17}{Edit IAM account}\actionbranch \actionstep{p375}{M3.16}{IAM account actions}\actionarrow \actionstep{p377}{M3.18}{Disable IAM account}}
+\actionpath{Delete an IAM account}{\actionstep{p367}{M3.5}{IAM accounts}\actionarrow \actionstep{p375}{M3.16}{IAM account actions}\actionarrow \actionstep{p378}{M3.19}{Delete IAM account}}
+\actionpath{Create an IAM token}{\actionstep{p369}{M3.7}{IAM account · tokens}\actionarrow \actionstep{p379}{M3.20}{Create IAM token}\actionarrow \actionstep{p380}{M3.21}{IAM token shown once}}
+\actionpath{Revoke an IAM token}{\actionstep{p369}{M3.7}{IAM account · tokens}\actionarrow \actionstep{p381}{M3.22}{Revoke IAM token}}
+\flowboard{p362}{Flow 3.1}{Tokens and IAM accounts}{mvp3/flows/01-tokens-and-iam-accounts.png}{\screenlink{p363}{M3.1}\screenlink{p364}{M3.2}\screenlink{p365}{M3.3}\screenlink{p366}{M3.4}\screenlink{p37}{G6}\screenlink{p367}{M3.5}\screenlink{p368}{M3.6}\screenlink{p369}{M3.7}\screenlink{p370}{M3.8}}
+\board{p363}{M3.1}{Account menu}{mvp3/screens/M3.1-account-menu.png}
+\board{p364}{M3.2}{API tokens}{mvp3/screens/M3.2-api-tokens.png}
+\board{p365}{M3.3}{Create API token}{mvp3/screens/M3.3-create-api-token.png}
+\board{p366}{M3.4}{Token shown once}{mvp3/screens/M3.4-token-shown-once.png}
+\board{p367}{M3.5}{IAM accounts}{mvp3/screens/M3.5-iam-accounts.png}
+\board{p368}{M3.6}{Create IAM account}{mvp3/screens/M3.6-create-iam-account.png}
+\board{p369}{M3.7}{IAM account · tokens}{mvp3/screens/M3.7-iam-account-tokens.png}
+\board{p370}{M3.8}{Members}{mvp3/screens/M3.8-members.png}
+\board{p371}{M3.12}{Personal token actions}{mvp3/screens/M3.12-personal-token-actions.png}
+\board{p372}{M3.13}{Personal token details}{mvp3/screens/M3.13-personal-token-details.png}
+\board{p373}{M3.14}{Revoke personal token}{mvp3/screens/M3.14-revoke-personal-token.png}
+\board{p374}{M3.15}{Expired token}{mvp3/screens/M3.15-expired-token.png}
+\board{p375}{M3.16}{IAM account actions}{mvp3/screens/M3.16-iam-account-actions.png}
+\board{p376}{M3.17}{Edit IAM account}{mvp3/screens/M3.17-edit-iam-account.png}
+\board{p377}{M3.18}{Disable IAM account}{mvp3/screens/M3.18-disable-iam-account.png}
+\board{p378}{M3.19}{Delete IAM account}{mvp3/screens/M3.19-delete-iam-account.png}
+\board{p379}{M3.20}{Create IAM token}{mvp3/screens/M3.20-create-iam-token.png}
+\board{p380}{M3.21}{IAM token shown once}{mvp3/screens/M3.21-iam-token-shown-once.png}
+\board{p381}{M3.22}{Revoke IAM token}{mvp3/screens/M3.22-revoke-iam-token.png}
+\clearpage\def\sectid{s26}\def\sectname{Nephos CLI}
+\hypertarget{s26}{}\pdfbookmark[0]{MVP 3 - Nephos CLI}{section26}
+{\large\color{accent}\bfseries NEPHOS \quad / \quad MVP 3}\hfill\hyperlink{home}{\color{accent}Contents}\qquad\thepage\par\vspace{9mm}
+{\Huge\bfseries Nephos CLI}\par\vspace{14mm}
+\noindent\begin{minipage}[t]{.48\linewidth}
+\entry{s26-actions}{}{Action paths}
+\entry{p382}{Flow 3.2}{Nephos CLI}
+\entry{p383}{M3.9}{Help menu}
+\entry{p384}{M3.10}{Nephos CLI}
+\entry{p385}{M3.11}{Approve CLI sign-in}\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}
+\entry{p386}{M3.23}{CLI sign-in approved}
+\entry{p387}{M3.24}{CLI sign-in denied}
+\entry{p388}{M3.25}{CLI code expired}
+\entry{p389}{M3.26}{CLI operation status}\end{minipage}\par
+\clearpage
+\hypertarget{s26-actions}{}\pdfbookmark[1]{Nephos CLI actions}{bms26-actions}
+{\large\bfseries Nephos CLI action paths}\nav{\sectid}{\sectname}\par\vspace{5mm}
+\actionpath{Check an operation from the CLI}{\actionstep{p384}{M3.10}{Nephos CLI}\actionarrow \actionstep{p389}{M3.26}{CLI operation status}}
+\flowboard{p382}{Flow 3.2}{Nephos CLI}{mvp3/flows/02-nephos-cli.png}{\screenlink{p388}{M3.25}\screenlink{p383}{M3.9}\screenlink{p384}{M3.10}\screenlink{p385}{M3.11}\screenlink{p387}{M3.24}\screenlink{p386}{M3.23}\screenlink{p364}{M3.2}}
+\board{p383}{M3.9}{Help menu}{mvp3/screens/M3.9-help-menu.png}
+\board{p384}{M3.10}{Nephos CLI}{mvp3/screens/M3.10-nephos-cli.png}
+\board{p385}{M3.11}{Approve CLI sign-in}{mvp3/screens/M3.11-approve-cli-sign-in.png}
+\board{p386}{M3.23}{CLI sign-in approved}{mvp3/screens/M3.23-cli-sign-in-approved.png}
+\board{p387}{M3.24}{CLI sign-in denied}{mvp3/screens/M3.24-cli-sign-in-denied.png}
+\board{p388}{M3.25}{CLI code expired}{mvp3/screens/M3.25-cli-code-expired.png}
+\board{p389}{M3.26}{CLI operation status}{mvp3/screens/M3.26-cli-operation-status.png}
+\end{document}

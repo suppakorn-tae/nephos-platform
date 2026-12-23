@@ -1,0 +1,386 @@
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{3 $\cdot$ Global and account}} \\*
+G1 & Sign in & getAuthConfig, login, startOidc, finishOidc \\
+G2 & Sign in $\cdot$ errors & login, finishOidc \\
+G3 & Projects & getMe, listProjects \\
+G4 & Create project & createProject \\
+G5 & Projects $\cdot$ over limit & getMe, createProject \\
+G6 & Project dashboard & getProjectSummary, queryMetrics, listIncidents, listAuditEvents, getClusterStatus \\
+G7 & Services menu & \emph{UI only: menu (static list)} \\
+G8 & Services menu $\cdot$ search & search \\
+G9 & Project switcher & listProjects \\
+G10 & Search & search \\
+G11 & Notifications & listNotifications, markNotificationsRead, streamEvents, listOperations \\
+G12 & Help menu & \emph{UI only: menu; links to docs and the API reference} \\
+G13 & Account menu & logout, getMe \\
+G14 & Profile & getMe, updateMe, changeMyPassword \\
+G15 & SSH keys & listSshKeys, getSshKey, deleteSshKey \\
+G16 & Add SSH key & createSshKey \\
+G17 & Dashboard $\cdot$ read-only & getProjectSummary, streamEvents, getClusterStatus \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{4 $\cdot$ Compute}} \\*
+C1 & Orbs & listOrbs, streamEvents \\
+C2 & Orb row menu & startOrb, stopOrb, restartOrb, takeOrbSnapshot \\
+C3 & Bulk actions & startOrb, setBackupPolicy \\
+C4 & Filter by status & listNodesSummary, listOrbs \\
+C5 & Create Orb $\cdot$ name, image, size & getQuotas, checkPlacement, listSizes, listImages, createOrb \\
+C6 & Create Orb $\cdot$ network and access & listSshKeys, listRulePresets, listIpPools, createOrb, listVpcs, listSubnets, listSecurityGroups \\
+C7 & Create Orb $\cdot$ advanced & checkPlacement, listRecipes, listNodesSummary, listProjectDevices, createOrb \\
+C8 & Create Orb $\cdot$ GPU device & listRecipes, listProjectDevices, createOrb \\
+C9 & Create Orb $\cdot$ errors & createOrb \\
+C10 & Private key shown once & createOrb \\
+C11 & Creating & createOrb, openOrbConsole, streamEvents, getOperation \\
+C12 & Orb details & getOrb, updateOrb, getBackupPolicy, queryMetrics \\
+C13 & Connect menu & getOrbSshConfig \\
+C14 & More menu & \emph{UI only: menu; Copy ID is client-side} \\
+C15 & Observability & queryMetrics \\
+C16 & Observability $\cdot$ pick metrics & listMetricDescriptors \\
+C17 & Observability $\cdot$ custom range & queryMetrics \\
+C18 & Observability $\cdot$ chart menu & queryMetrics, createAlertPolicy \\
+C19 & Console & openOrbConsole \\
+C20 & Console $\cdot$ SSH keys only & openOrbConsole \\
+C21 & Disks & listVolumes, createVolume, updateVolume, attachVolume, growVolume \\
+C22 & Networking & updateOrbInterface, listSecurityGroups, listDnsRecords, createDnsRecord \\
+C23 & Snapshots $\cdot$ take snapshot & takeOrbSnapshot, listSnapshots \\
+C24 & Activity & listAuditEvents \\
+C25 & Stop & stopOrb \\
+C26 & Resize & listSizes, resizeOrb \\
+C27 & Move to node & listNodesSummary, moveOrb \\
+C28 & Change refused without quorum & moveOrb, getClusterStatus \\
+C29 & Delete Orb & deleteOrb \\
+C30 & Unknown & getOrb, listBackups \\
+C31 & Failed & getOrb, retryOrb \\
+C32 & Images & listImages, getImage \\
+C33 & Devices & listProjectDevices \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{5 $\cdot$ Storage}} \\*
+S1 & Volumes & listVolumes, deleteVolume \\
+S2 & Create volume & checkPlacement, listNodesSummary, listPoolsSummary, createVolume \\
+S3 & Volume details & getVolume, updateVolume, detachVolume, createSnapshot, queryMetrics \\
+S4 & Attach volume & attachVolume \\
+S5 & Grow volume & growVolume \\
+S6 & Snapshots $\cdot$ row menu & createVolume, listSnapshots, getSnapshot, deleteSnapshot \\
+S7 & Roll back & rollbackSnapshot \\
+S8 & Backups & listBackupPolicies, getBackupPolicy, disableBackups \\
+S9 & Turn on backups & setBackupPolicy, runBackupNow, listWorkloadDestinations \\
+S10 & Restore & listBackups, getBackup, deleteBackup, restoreBackup \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{6 $\cdot$ Networking}} \\*
+N1 & VPCs & listVpcs, deleteVpc \\
+N2 & Create VPC & createVpc, suggestVpcRange \\
+N3 & VPC $\cdot$ subnets & getVpc, updateVpc, listSubnets, createSubnet, updateSubnet, deleteSubnet \\
+N5 & VPC $\cdot$ sharing & listVpcShares, shareVpc, unshareVpc \\
+N6 & Security groups & listSecurityGroups, createSecurityGroup, deleteSecurityGroup \\
+N7 & Security group $\cdot$ presets & listRulePresets, getSecurityGroup, updateSecurityGroup, removeSecurityRule, applyPreset \\
+N8 & Add rule & addSecurityRule \\
+N9 & Pseudo public IPs $\cdot$ row menu & listIpPools, listPublicIps, allocatePublicIp, getPublicIp, releasePublicIp, assignPublicIp, unassignPublicIp \\
+N10 & Virtual IPs & listVirtualIps, createVirtualIp, getVirtualIp, updateVirtualIp, deleteVirtualIp \\
+N11 & DNS records & listDnsRecords, updateDnsRecord, deleteDnsRecord \\
+N12 & Add DNS record & createDnsRecord \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{7 $\cdot$ Monitoring and project}} \\*
+O1 & Metrics explorer & queryMetrics, listDashboards, createDashboard, getDashboard, updateDashboard, deleteDashboard \\
+O2 & Pick a metric & listMetricDescriptors \\
+O3 & Group by & queryMetrics \\
+O4 & No data & queryMetrics \\
+O5 & Alerts $\cdot$ incidents & listIncidents, acknowledgeIncident \\
+O6 & Alerts $\cdot$ policies & listAlertPolicies, getAlertPolicy, updateAlertPolicy, deleteAlertPolicy \\
+O7 & Create alert policy & createAlertPolicy, previewAlertPolicy \\
+O8 & Incident & updateAlertPolicy, getIncident, acknowledgeIncident \\
+O9 & Activity $\cdot$ time filter & listAuditEvents \\
+O10 & Members & listMembers \\
+O11 & Add member & searchAccounts, addMember \\
+O12 & Change role & changeMemberRole, removeMember \\
+O13 & Quotas & getQuotas \\
+O14 & Edit quotas & setQuotas \\
+O15 & Project settings & getProject, updateProject, deleteProject \\
+O16 & Delete project & deleteProject \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{8 $\cdot$ Administration}} \\*
+A1 & Overview & queryClusterMetrics, listClusterIncidents, getClusterOverview, listNodes, listStoragePools \\
+A2 & Cluster menu & \emph{UI only: menu} \\
+A3 & Nodes & queryClusterMetrics, listNodes, updateNode \\
+A4 & Add node & createJoinToken \\
+A5 & Node details & queryClusterMetrics, getNode \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Node details}} \\*
+A75 & Node workloads & getNode, listNodeWorkloads \\
+A76 & Node storage & getNode, listNodeVolumes, listStoragePools \\
+A77 & Node activity & listClusterAuditEvents, getNode \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{8 $\cdot$ Administration}} \\*
+A6 & Node down & getNode, listNodeWorkloads \\
+A7 & Remove node & removeNode \\
+A8 & Storage pools & getSettings, updateSettings, listStoragePools, updateStoragePool \\
+A9 & Cluster settings & getClusterConfig, updateClusterConfig, getSettings, updateSettings, updateNode \\
+A10 & Placement & getSettings, updateSettings \\
+A11 & Users & listUsers, createUser, deleteUser \\
+A12 & Edit user & getUser, updateUser, resetUserPassword \\
+A13 & Sign-in & getSsoConfig, setSsoConfig \\
+A14 & Projects & getSettings, updateSettings, listAllProjects, getQuotaDefaults, setQuotaDefaults \\
+A15 & Sizes & createSize, updateSize, deleteSize \\
+A16 & Images & listCatalogReleases, refreshImageCatalog, enableImageRelease, listAdminImages, updateImage \\
+A17 & Recipes & updateSettings, createRecipe, getRecipeFile, setRecipeFile, deleteRecipe \\
+A18 & Devices & listDevices, updateDevice \\
+A19 & Network settings & listReservedRanges, createReservedRange, getReservedRange, deleteReservedRange, listAdminIpPools, getIpPool, updateIpPool, deleteIpPool \\
+A20 & Add IP pool & listNodeInterfaces, createIpPool \\
+A21 & Backups & getSettings, updateSettings, listBackupDestinations, createBackupDestination, testBackupDestination, updateBackupDestination, deleteBackupDestination, getSystemBackupPolicy, setSystemBackupPolicy, runSystemBackup, listBackupRuns, copyDatabaseNow \\
+A22 & Audit log & listClusterAuditEvents \\
+A23 & First image & listCatalogReleases, refreshImageCatalog, listAdminImages \\
+A24 & Image details & listCatalogReleases, listAdminImages \\
+A25 & Enable image & listCatalogReleases, enableImageRelease, listImageDestinations \\
+A26 & Choose storage & enableImageRelease, listImageDestinations \\
+A27 & Download progress & getOperation, listAdminImages \\
+A28 & Download failed & getOperation, refreshImageCatalog, enableImageRelease, listAdminImages \\
+A29 & Upload image & listImageDestinations, createImage, uploadImageFile \\
+A30 & Import from URL & listImageDestinations, createImage \\
+A31 & Disable image & listAdminImages, updateImage \\
+A32 & Image in use & listAdminImages, deleteImage \\
+A33 & Delete image & listAdminImages, deleteImage \\
+A34 & Catalog offline & listCatalogReleases, refreshImageCatalog, listAdminImages \\
+A35 & Image actions & \emph{UI only: image actions menu and clipboard} \\
+A36 & Import validation & createImage \\
+A37 & Custom image & listAdminImages, updateImage \\
+A38 & Shared storage & enableImageRelease, listImageDestinations \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{9 $\cdot$ Navigation and states}} \\*
+T1 & Side menu $\cdot$ rail (default) & \emph{UI only: navigation} \\
+T2 & Side menu $\cdot$ hover & \emph{UI only: navigation} \\
+T3 & Side menu $\cdot$ pin & \emph{UI only: navigation} \\
+T4 & Side menu $\cdot$ pinned & \emph{UI only: navigation} \\
+T5 & Side menu $\cdot$ another service & \emph{UI only: navigation} \\
+T6 & Side menu $\cdot$ project level & \emph{UI only: navigation} \\
+T7 & Loading & listOrbs \\
+T8 & Empty $\cdot$ first Orb & listOrbs \\
+T9 & No results & listOrbs \\
+T10 & Load error & \emph{UI only: any list: 5xx or network error, Retry} \\
+T11 & No permission & \emph{UI only: any write: 403 PERMISSION\_DENIED} \\
+T12 & Not found & \emph{UI only: any read: 404 NOT\_FOUND} \\
+T13 & Signed out & getSession \\
+T14 & Toasts & getOperation \\
+T15 & Unsaved changes & \emph{UI only: client state} \\
+T16 & Keyboard shortcuts & \emph{UI only: client state} \\
+T17 & Cluster status & streamEvents, getClusterStatus \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Account and operations}} \\*
+G18 & Change password & changeMyPassword \\
+G19 & Password mismatch & changeMyPassword \\
+G20 & SSH key details & getSshKey \\
+G21 & Remove SSH key & deleteSshKey \\
+G22 & Project name unavailable & createProject \\
+G23 & Project operations & listOperations \\
+G24 & Cancel queued operation & cancelOperation \\
+G25 & Cancellation refused & getOperation, cancelOperation \\
+G26 & Operation complete & getOperation, waitOperation \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Orb actions}} \\*
+C34 & Restart Orb & restartOrb \\
+C35 & Edit labels & updateOrb \\
+C36 & Edit security groups & updateOrbInterface \\
+C37 & SSH connection & getOrbSshConfig \\
+C38 & Retry placement & retryOrb \\
+C39 & Cold move & moveOrb, getOperation \\
+C40 & Move interrupted & moveOrb, getOperation \\
+C41 & Resize in progress & resizeOrb, getOperation \\
+C42 & Resize needs a stop & resizeOrb \\
+C43 & Snapshot progress & takeOrbSnapshot, getOperation \\
+C44 & Stop progress & stopOrb, getOperation \\
+C45 & Start progress & startOrb, getOperation \\
+C46 & Restart progress & restartOrb, getOperation \\
+C47 & Delete progress & deleteOrb, getOperation \\
+C48 & Retry progress & retryOrb, getOperation \\
+C49 & No enabled images & listImages \\
+C50 & Device unavailable & listProjectDevices \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Storage actions}} \\*
+S11 & Edit volume & updateVolume \\
+S12 & Delete volume & deleteVolume \\
+S13 & Detach volume & detachVolume \\
+S14 & Volume snapshot & createSnapshot \\
+S15 & Delete snapshot & deleteSnapshot \\
+S16 & Volume from snapshot & createVolume \\
+S17 & Wrong node & attachVolume \\
+S18 & Turn off backups & disableBackups \\
+S19 & Run backup now & runBackupNow \\
+S20 & Delete restore point & deleteBackup \\
+S21 & Replace disks & restoreBackup \\
+S22 & Volume creation & createVolume, getOperation \\
+S23 & Volume deletion & deleteVolume, getOperation \\
+S24 & Attachment progress & attachVolume, getOperation \\
+S25 & Detachment progress & detachVolume, getOperation \\
+S26 & Growth progress & growVolume, getOperation \\
+S27 & Snapshot creation & createSnapshot, getOperation \\
+S28 & Snapshot deletion & deleteSnapshot, getOperation \\
+S29 & Rollback progress & rollbackSnapshot, getOperation \\
+S30 & Backup progress & runBackupNow, getOperation \\
+S31 & Backup failed & runBackupNow, getOperation \\
+S32 & Backup deletion & deleteBackup, getOperation \\
+S33 & Restore progress & restoreBackup, getOperation \\
+S34 & Restore failed & restoreBackup, getOperation \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Account and operations}} \\*
+G27 & SSH key actions & \emph{UI only: local controls} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Orb actions}} \\*
+C51 & Stopped Orb actions & \emph{UI only: local controls} \\
+C52 & Failed Orb actions & \emph{UI only: local controls} \\
+C53 & Unknown Orb actions & \emph{UI only: local controls} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Storage actions}} \\*
+S35 & Detached volume actions & \emph{UI only: local controls} \\
+S36 & Attached data volume actions & \emph{UI only: local controls} \\
+S37 & Backup actions & \emph{UI only: local controls} \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Network actions}} \\*
+N13 & VPC actions & \emph{UI only: local controls} \\
+N14 & Add subnet & createSubnet \\
+N15 & Subnet range conflict & createSubnet \\
+N16 & Subnet in use & deleteSubnet \\
+N17 & Rename VPC & updateVpc \\
+N18 & VPC in use & deleteVpc \\
+N19 & Delete empty VPC & deleteVpc \\
+N20 & Sharing in use & unshareVpc \\
+N21 & Security group actions & \emph{UI only: local controls} \\
+N22 & Create security group & createSecurityGroup \\
+N23 & Rename security group & updateSecurityGroup \\
+N24 & Remove rule & removeSecurityRule \\
+N25 & Group in use & deleteSecurityGroup \\
+N26 & Allocate pseudo public IP & allocatePublicIp \\
+N27 & Move pseudo public IP & assignPublicIp \\
+N28 & Unassign address & unassignPublicIp \\
+N29 & Release address & releasePublicIp \\
+N30 & Allowed Orbs & updateVirtualIp \\
+N31 & Delete virtual IP & deleteVirtualIp \\
+N32 & DNS record actions & \emph{UI only: local controls} \\
+N33 & Edit DNS record & updateDnsRecord \\
+N34 & Delete DNS record & deleteDnsRecord \\
+N35 & Automatic DNS record & listDnsRecords \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Monitoring and project actions}} \\*
+O17 & Save to dashboard & listDashboards, createDashboard \\
+O18 & Edit dashboard & getDashboard, updateDashboard \\
+O19 & Delete dashboard & deleteDashboard \\
+O20 & Custom alert actions & \emph{UI only: local controls} \\
+O21 & Built-in alert actions & \emph{UI only: local controls} \\
+O22 & Edit alert policy & updateAlertPolicy \\
+O23 & Preview condition & previewAlertPolicy \\
+O24 & Delete alert policy & deleteAlertPolicy \\
+O25 & Acknowledge incident & acknowledgeIncident \\
+O26 & Audit event details & listAuditEvents \\
+O27 & Member actions & \emph{UI only: local controls} \\
+O28 & Remove member & removeMember \\
+O29 & Last owner & changeMemberRole \\
+O30 & Project still in use & deleteProject \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Cluster administration}} \\*
+A39 & Node actions & \emph{UI only: local controls} \\
+A40 & Node settings & updateNode \\
+A41 & Node certificate & getNode \\
+A42 & Join token expired & createJoinToken \\
+A43 & Removal progress & getOperation, removeNode \\
+A44 & Removal blocked & removeNode \\
+A45 & Pool actions & \emph{UI only: local controls} \\
+A46 & Pool limits & updateStoragePool \\
+A47 & Invalid pool limits & updateStoragePool \\
+A48 & Unsafe lease timing & updateClusterConfig \\
+A49 & Local user actions & \emph{UI only: local controls} \\
+A50 & Create local user & createUser \\
+A51 & Reset local password & resetUserPassword \\
+A52 & Disable account & updateUser \\
+A53 & Delete local account & deleteUser \\
+A54 & SSO configuration error & setSsoConfig \\
+A55 & Default quotas & setQuotaDefaults \\
+A56 & Size actions & \emph{UI only: local controls} \\
+A57 & Add size & createSize \\
+A58 & Edit size & updateSize \\
+A59 & Remove size & deleteSize \\
+A60 & Add recipe & createRecipe \\
+A61 & Delete recipe & deleteRecipe \\
+A62 & Device assignment & updateDevice \\
+A63 & Device in use & updateDevice \\
+A64 & Add reserved range & createReservedRange \\
+A65 & Range conflict & getReservedRange \\
+A66 & Remove reservation & deleteReservedRange \\
+A67 & IP pool actions & \emph{UI only: local controls} \\
+A68 & Edit IP pool & updateIpPool \\
+A69 & Pool in use & deleteIpPool \\
+A70 & Database copy & getOperation, copyDatabaseNow \\
+A71 & Backup folder full & listBackupRuns \\
+A78 & Add destination & createBackupDestination, testBackupDestination, updateBackupDestination \\
+A79 & Edit backup schedule & getSystemBackupPolicy, setSystemBackupPolicy \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{8 $\cdot$ Administration}} \\*
+A80 & Select node disks & createJoinToken \\
+A81 & Add disk or partition & createJoinToken \\
+A82 & Duplicate device & createJoinToken \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Cluster administration}} \\*
+A72 & Cluster audit event & listClusterAuditEvents \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Service states}} \\*
+T18 & Control plane recovery & getClusterStatus \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Account and operations}} \\*
+G28 & No active operations & listOperations \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Cluster administration}} \\*
+A73 & Choose serving interface & listNodeInterfaces \\
+A74 & Interface unavailable & listNodeInterfaces, updateIpPool \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{1 $\cdot$ Tailscale, Cloudflare Tunnel, Sparks and Cubes} (MVP 2)} \\*
+M2.1 & Cluster menu & \emph{UI only: menu} \\
+M2.2 & Tailscale & getVpcTailscale, disconnectVpcTailscale, listVpcTailscaleRoutes, setVpcTailscaleRoute \\
+M2.3 & Connect Tailscale & getVpcTailscale, connectVpcTailscale \\
+M2.4 & Cloudflare Tunnel & getCloudflareTunnel, connectCloudflareTunnel, disconnectCloudflareTunnel, listPublishedHostnames, updatePublishedHostname, unpublishHostname \\
+M2.5 & Publish hostname & publishHostname \\
+M2.6 & Services menu & \emph{UI only: menu} \\
+M2.7 & Project dashboard & getProjectSummary \\
+M2.8 & Sparks & listSparks \\
+M2.9 & Create Spark & listImages, createSpark \\
+M2.10 & Spark details & getSpark, updateSpark, deleteSpark, startSpark, stopSpark, openSparkConsole, streamSparkOutput \\
+M2.11 & Cubes & listCubes \\
+M2.12 & Create Cube & createCube \\
+M2.13 & Cube details $\cdot$ logs & getCube, updateCube, deleteCube, startCube, stopCube, restartCube, getCubeLogs \\
+M2.14 & Quotas & getQuotas \\
+M2.15 & Pick a metric & listMetricDescriptors, createDashboard \\
+M2.16 & Cluster overview & queryClusterMetrics, getClusterOverview \\
+M2.17 & Images & listCatalogReleases, enableImageRelease, listAdminImages, updateImage \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Tunnels and runtimes} (MVP 2)} \\*
+M2.18 & Advertise subnet & setVpcTailscaleRoute \\
+M2.19 & Route approval pending & listVpcTailscaleRoutes \\
+M2.20 & Disconnect Tailscale & disconnectVpcTailscale \\
+M2.21 & Router setup & getOperation, connectVpcTailscale \\
+M2.22 & Router shutdown & getOperation, disconnectVpcTailscale \\
+M2.23 & Edit Cloudflare Tunnel & connectCloudflareTunnel \\
+M2.24 & Edit published hostname & updatePublishedHostname \\
+M2.25 & Unpublish hostname & unpublishHostname \\
+M2.26 & Disconnect tunnel & disconnectCloudflareTunnel \\
+M2.27 & Tunnel startup & getOperation, connectCloudflareTunnel \\
+M2.28 & Tunnel shutdown & getOperation, disconnectCloudflareTunnel \\
+M2.29 & Spark actions & \emph{UI only: local controls} \\
+M2.30 & Spark launch & createSpark, getOperation \\
+M2.31 & Spark image unavailable & createSpark \\
+M2.32 & Spark startup & startSpark, getOperation \\
+M2.33 & Stop Spark & stopSpark \\
+M2.34 & Spark shutdown & stopSpark, getOperation \\
+M2.35 & Delete Spark & deleteSpark \\
+M2.36 & Spark deletion & deleteSpark, getOperation \\
+M2.37 & Command output & streamSparkOutput \\
+M2.38 & Cube actions & \emph{UI only: local controls} \\
+M2.39 & Cube deployment & createCube, getOperation \\
+M2.40 & Image pull failed & createCube, getOperation \\
+M2.41 & Edit Cube labels & updateCube \\
+M2.42 & Restart Cube & restartCube \\
+M2.43 & Cube restart & restartCube, getOperation \\
+M2.44 & Cube startup & startCube, getOperation \\
+M2.45 & Cube shutdown & stopCube, getOperation \\
+M2.46 & Delete Cube & deleteCube \\
+M2.47 & Cube deletion & deleteCube, getOperation \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{VPC peering} (MVP 2)} \\*
+M2.48 & VPC peering & listPeerings, createPeering, listPeeringCandidates \\
+M2.49 & Remove peering & deletePeering \\
+M2.50 & Overlapping VPC ranges & createPeering \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{1 $\cdot$ IAM accounts, API tokens and the CLI} (MVP 3)} \\*
+M3.1 & Account menu & \emph{UI only: menu} \\
+M3.2 & API tokens & listMyTokens, revokeMyToken \\
+M3.3 & Create API token & createMyToken \\
+M3.4 & Token shown once & createMyToken \\
+M3.5 & IAM accounts & listIamAccounts \\
+M3.6 & Create IAM account & createIamAccount \\
+M3.7 & IAM account $\cdot$ tokens & getIamAccount, updateIamAccount, deleteIamAccount, listIamTokens, createIamToken, revokeIamToken \\
+M3.8 & Members & listMembers \\
+M3.9 & Help menu & \emph{UI only: menu} \\
+M3.10 & Nephos CLI & requestDeviceCode \\
+M3.11 & Approve CLI sign-in & pollDeviceToken, getDeviceApproval, approveDevice, denyDevice \\
+\addlinespace[2pt]\multicolumn{3}{@{}l}{\textbf{Access and CLI} (MVP 3)} \\*
+M3.12 & Personal token actions & \emph{UI only: local controls} \\
+M3.13 & Personal token details & listMyTokens \\
+M3.14 & Revoke personal token & revokeMyToken \\
+M3.15 & Expired token & listMyTokens \\
+M3.16 & IAM account actions & \emph{UI only: local controls} \\
+M3.17 & Edit IAM account & updateIamAccount \\
+M3.18 & Disable IAM account & updateIamAccount \\
+M3.19 & Delete IAM account & deleteIamAccount \\
+M3.20 & Create IAM token & createIamToken \\
+M3.21 & IAM token shown once & createIamToken \\
+M3.22 & Revoke IAM token & revokeIamToken \\
+M3.23 & CLI sign-in approved & approveDevice \\
+M3.24 & CLI sign-in denied & denyDevice \\
+M3.25 & CLI code expired & getDeviceApproval \\
+M3.26 & CLI operation status & waitOperation \\

@@ -1,0 +1,283 @@
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Auth}} \\*
+GET & \code{/\allowbreak{}auth/\allowbreak{}config} & 1 & public & What the sign-in page shows \\
+POST & \code{/\allowbreak{}auth/\allowbreak{}login} & 1 & public & Sign in with a local account \\
+POST & \code{/\allowbreak{}auth/\allowbreak{}logout} & 1 & self & Sign out \\
+GET & \code{/\allowbreak{}auth/\allowbreak{}oidc/\allowbreak{}authorize} & 1 & public & Start SSO sign-in (redirect to the provider) \\
+GET & \code{/\allowbreak{}auth/\allowbreak{}oidc/\allowbreak{}callback} & 1 & public & SSO callback from the provider \\
+GET & \code{/\allowbreak{}auth/\allowbreak{}session} & 1 & self & The current session and its CSRF token \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{CLI sign-in}} \\*
+POST & \code{/\allowbreak{}auth/\allowbreak{}device/\allowbreak{}code} & 3 & public & CLI: start a browser sign-in \\
+POST & \code{/\allowbreak{}auth/\allowbreak{}device/\allowbreak{}token} & 3 & public & CLI: poll for its token \\
+GET & \code{/\allowbreak{}auth/\allowbreak{}device/\allowbreak{}\{user\_code\}} & 3 & self & What the approval page shows \\
+POST & \code{/\allowbreak{}auth/\allowbreak{}device/\allowbreak{}\{user\_code\}/\allowbreak{}approve} & 3 & self & Approve the CLI sign-in \\
+POST & \code{/\allowbreak{}auth/\allowbreak{}device/\allowbreak{}\{user\_code\}/\allowbreak{}deny} & 3 & self & Cancel the CLI sign-in \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Account}} \\*
+GET & \code{/\allowbreak{}accounts} & 1 & self & Find accounts to add as members \\
+GET & \code{/\allowbreak{}me} & 1 & self & Get my account \\
+PATCH & \code{/\allowbreak{}me} & 1 & self & Update my email or time zone \\
+POST & \code{/\allowbreak{}me/\allowbreak{}password} & 1 & self & Change my password \\
+GET & \code{/\allowbreak{}me/\allowbreak{}ssh-keys} & 1 & self & List SSH keys \\
+POST & \code{/\allowbreak{}me/\allowbreak{}ssh-keys} & 1 & self & Create an SSH key \\
+DELETE & \code{/\allowbreak{}me/\allowbreak{}ssh-keys/\allowbreak{}\{key\}} & 1 & self & Delete an SSH key \\
+GET & \code{/\allowbreak{}me/\allowbreak{}ssh-keys/\allowbreak{}\{key\}} & 1 & self & Get an SSH key \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Projects}} \\*
+GET & \code{/\allowbreak{}projects} & 1 & self & List my projects \\
+POST & \code{/\allowbreak{}projects} & 1 & self & Create a project \\
+DELETE & \code{/\allowbreak{}P} & 1 & owner & Delete an empty project \\
+GET & \code{/\allowbreak{}P} & 1 & viewer & Get a project \\
+PATCH & \code{/\allowbreak{}P} & 1 & owner & Rename or describe a project \\
+GET & \code{/\allowbreak{}P/\allowbreak{}members} & 1 & viewer & List members \\
+POST & \code{/\allowbreak{}P/\allowbreak{}members} & 1 & owner & Add a member \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}members/\allowbreak{}\{account\}} & 1 & owner & Remove a member \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}members/\allowbreak{}\{account\}} & 1 & owner & Change a member's role \\
+GET & \code{/\allowbreak{}P/\allowbreak{}placement-candidates} & 1 & viewer & Which nodes fit a size \\
+GET & \code{/\allowbreak{}P/\allowbreak{}quotas} & 1 & viewer & Usage against caps \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}quotas} & 1 & owner & Set the project's caps \\
+GET & \code{/\allowbreak{}P/\allowbreak{}summary} & 1 & viewer & Everything the project dashboard shows \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Catalog}} \\*
+GET & \code{/\allowbreak{}images} & 1 & self & List images \\
+GET & \code{/\allowbreak{}images/\allowbreak{}\{image\}} & 1 & self & Get an image \\
+GET & \code{/\allowbreak{}ip-pools} & 1 & self & List pseudo public IP pools \\
+GET & \code{/\allowbreak{}nodes} & 1 & self & List nodes (summary for pickers) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}devices} & 1 & viewer & Devices assigned to the project \\
+GET & \code{/\allowbreak{}recipes} & 1 & self & List recipes and their versions \\
+GET & \code{/\allowbreak{}rule-presets} & 1 & self & List security group presets \\
+GET & \code{/\allowbreak{}sizes} & 1 & self & List sizes \\
+GET & \code{/\allowbreak{}storage-pools} & 1 & self & List storage pools (for Create volume) \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Orbs}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}orbs} & 1 & viewer & List Orbs \\
+POST & \code{/\allowbreak{}P/\allowbreak{}orbs} & 1 & member & Create an Orb (op) \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}} & 1 & member & Delete an Orb (op) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}} & 1 & viewer & Get an Orb \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}} & 1 & member & Rename, edit labels or detach device \\
+GET & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}console} & 1 & viewer & Serial console (WebSocket) \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}interfaces/\allowbreak{}\{nic\}} & 1 & member & Change an Orb's security groups \\
+POST & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}move} & 1 & member & Move an Orb to another node (cold) (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}resize} & 1 & member & Resize an Orb (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}restart} & 1 & member & Restart an Orb (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}retry} & 1 & member & Retry a failed create (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}snapshots} & 1 & member & Snapshot an Orb's disks (op) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}ssh-config} & 1 & viewer & Download an SSH config entry \\
+POST & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}start} & 1 & member & Start an Orb (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}stop} & 1 & member & Stop an Orb (op) \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Sparks}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}sparks} & 2 & viewer & List Sparks \\
+POST & \code{/\allowbreak{}P/\allowbreak{}sparks} & 2 & member & Create a Spark (op) \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}sparks/\allowbreak{}\{spark\}} & 2 & member & Delete a Spark (op) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}sparks/\allowbreak{}\{spark\}} & 2 & viewer & Get a Spark \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}sparks/\allowbreak{}\{spark\}} & 2 & member & Rename a Spark \\
+GET & \code{/\allowbreak{}P/\allowbreak{}sparks/\allowbreak{}\{spark\}/\allowbreak{}console} & 2 & member & Spark console (WebSocket) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}sparks/\allowbreak{}\{spark\}/\allowbreak{}output} & 2 & viewer & Follow a Spark's command output (SSE) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}sparks/\allowbreak{}\{spark\}/\allowbreak{}start} & 2 & member & Start a Spark (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}sparks/\allowbreak{}\{spark\}/\allowbreak{}stop} & 2 & member & Stop a Spark (op) \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Cubes}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}cubes} & 2 & viewer & List Cubes \\
+POST & \code{/\allowbreak{}P/\allowbreak{}cubes} & 2 & member & Create a Cube (op) \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}cubes/\allowbreak{}\{cube\}} & 2 & member & Delete a Cube (op) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}cubes/\allowbreak{}\{cube\}} & 2 & viewer & Get a Cube \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}cubes/\allowbreak{}\{cube\}} & 2 & member & Rename a Cube or edit labels \\
+GET & \code{/\allowbreak{}P/\allowbreak{}cubes/\allowbreak{}\{cube\}/\allowbreak{}logs} & 2 & viewer & Read or follow a Cube's logs \\
+POST & \code{/\allowbreak{}P/\allowbreak{}cubes/\allowbreak{}\{cube\}/\allowbreak{}restart} & 2 & member & Restart a Cube (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}cubes/\allowbreak{}\{cube\}/\allowbreak{}start} & 2 & member & Start a Cube (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}cubes/\allowbreak{}\{cube\}/\allowbreak{}stop} & 2 & member & Stop a Cube (op) \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Volumes}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}volumes} & 1 & viewer & List volumes \\
+POST & \code{/\allowbreak{}P/\allowbreak{}volumes} & 1 & member & Create a volume (op) \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}volumes/\allowbreak{}\{volume\}} & 1 & member & Delete a detached volume (op) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}volumes/\allowbreak{}\{volume\}} & 1 & viewer & Get a volume \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}volumes/\allowbreak{}\{volume\}} & 1 & member & Rename a volume or change delete-with-Orb \\
+POST & \code{/\allowbreak{}P/\allowbreak{}volumes/\allowbreak{}\{volume\}/\allowbreak{}attach} & 1 & member & Attach a volume (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}volumes/\allowbreak{}\{volume\}/\allowbreak{}detach} & 1 & member & Detach a data volume (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}volumes/\allowbreak{}\{volume\}/\allowbreak{}grow} & 1 & member & Grow a volume (op) \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Snapshots}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}snapshots} & 1 & viewer & List snapshots \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}snapshots/\allowbreak{}\{snapshot\}} & 1 & member & Delete a snapshot (op) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}snapshots/\allowbreak{}\{snapshot\}} & 1 & viewer & Get a snapshot \\
+POST & \code{/\allowbreak{}P/\allowbreak{}snapshots/\allowbreak{}\{snapshot\}/\allowbreak{}rollback} & 1 & member & Roll a volume back (op) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}volumes/\allowbreak{}\{volume\}/\allowbreak{}snapshots} & 1 & member & Snapshot one volume (op) \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Backups}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}backup-destinations} & 1 & member & List approved destination IDs and names only \\
+GET & \code{/\allowbreak{}P/\allowbreak{}backup-policies} & 1 & viewer & List Orbs with backups on \\
+GET & \code{/\allowbreak{}P/\allowbreak{}backups} & 1 & viewer & List backups (restore points) \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}backups/\allowbreak{}\{backup\}} & 1 & member & Delete a backup (op) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}backups/\allowbreak{}\{backup\}} & 1 & viewer & Get a backup \\
+POST & \code{/\allowbreak{}P/\allowbreak{}backups/\allowbreak{}\{backup\}/\allowbreak{}restore} & 1 & member & Restore a backup (op) \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}backup-policy} & 1 & member & Turn off backups \\
+GET & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}backup-policy} & 1 & viewer & Get an Orb's backup policy \\
+PUT & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}backup-policy} & 1 & member & Turn on or change backups \\
+POST & \code{/\allowbreak{}P/\allowbreak{}orbs/\allowbreak{}\{orb\}/\allowbreak{}backups} & 1 & member & Back up an Orb now (op) \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{VPCs}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}vpc-range-suggestion} & 1 & viewer & Suggest a free VPC range \\
+GET & \code{/\allowbreak{}P/\allowbreak{}vpcs} & 1 & viewer & List VPCs (owned and shared in) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}vpcs} & 1 & member & Create a VPC \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}} & 1 & member & Delete an empty VPC \\
+GET & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}} & 1 & viewer & Get a VPC \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}} & 1 & member & Rename a VPC \\
+GET & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}peering-candidates} & 2 & viewer & VPCs this one can peer with \\
+GET & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}peerings} & 2 & viewer & List peerings \\
+POST & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}peerings} & 2 & member & Peer two VPCs \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}peerings/\allowbreak{}\{peering\}} & 2 & member & Remove a peering \\
+GET & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}shares} & 1 & viewer & List projects the VPC is shared into \\
+POST & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}shares} & 1 & owner & Share a VPC into a project \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}shares/\allowbreak{}\{shared\_project\}} & 1 & owner & Stop sharing a VPC \\
+GET & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}subnets} & 1 & viewer & List subnets \\
+POST & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}subnets} & 1 & member & Add a subnet \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}subnets/\allowbreak{}\{subnet\}} & 1 & member & Delete an empty subnet \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}subnets/\allowbreak{}\{subnet\}} & 1 & member & Rename a Subnet \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}tailscale} & 2 & member & Disconnect Tailscale from a VPC (op) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}tailscale} & 2 & viewer & Tailscale status and settings for a VPC \\
+PUT & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}tailscale} & 2 & member & Connect or change Tailscale for a VPC (op) \\
+GET & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}tailscale/\allowbreak{}routes} & 2 & viewer & VPC subnets as seen on the tailnet \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}tailscale/\allowbreak{}routes/\allowbreak{}\{subnet\}} & 2 & member & Advertise a VPC subnet or stop \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Security groups}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}security-groups} & 1 & viewer & List security groups \\
+POST & \code{/\allowbreak{}P/\allowbreak{}security-groups} & 1 & member & Create a security group \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}security-groups/\allowbreak{}\{group\}} & 1 & member & Delete a security group \\
+GET & \code{/\allowbreak{}P/\allowbreak{}security-groups/\allowbreak{}\{group\}} & 1 & viewer & Get a security group \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}security-groups/\allowbreak{}\{group\}} & 1 & member & Rename a security group \\
+POST & \code{/\allowbreak{}P/\allowbreak{}security-groups/\allowbreak{}\{group\}/\allowbreak{}apply-preset} & 1 & member & Copy a preset's rules in \\
+POST & \code{/\allowbreak{}P/\allowbreak{}security-groups/\allowbreak{}\{group\}/\allowbreak{}rules} & 1 & member & Add a rule \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}security-groups/\allowbreak{}\{group\}/\allowbreak{}rules/\allowbreak{}\{rule\}} & 1 & member & Remove a rule \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{IP addresses}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}public-ips} & 1 & viewer & List pseudo public IPs \\
+POST & \code{/\allowbreak{}P/\allowbreak{}public-ips} & 1 & member & Allocate a pseudo public IP \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}public-ips/\allowbreak{}\{public\_ip\}} & 1 & member & Release it back to the pool \\
+GET & \code{/\allowbreak{}P/\allowbreak{}public-ips/\allowbreak{}\{public\_ip\}} & 1 & viewer & Get a pseudo public IP \\
+POST & \code{/\allowbreak{}P/\allowbreak{}public-ips/\allowbreak{}\{public\_ip\}/\allowbreak{}assign} & 1 & member & Move it to a workload \\
+POST & \code{/\allowbreak{}P/\allowbreak{}public-ips/\allowbreak{}\{public\_ip\}/\allowbreak{}unassign} & 1 & member & Detach it from its workload \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Virtual IPs}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}virtual-ips} & 1 & viewer & List virtual IPs \\
+POST & \code{/\allowbreak{}P/\allowbreak{}virtual-ips} & 1 & member & Create a virtual IP \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}virtual-ips/\allowbreak{}\{vip\}} & 1 & member & Delete a virtual IP \\
+GET & \code{/\allowbreak{}P/\allowbreak{}virtual-ips/\allowbreak{}\{vip\}} & 1 & viewer & Get a virtual IP \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}virtual-ips/\allowbreak{}\{vip\}} & 1 & member & Change allowed workloads \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{DNS}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}dns-records} & 1 & viewer & List records (automatic and user) \\
+POST & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}dns-records} & 1 & member & Add a record \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}dns-records/\allowbreak{}\{record\}} & 1 & member & Delete a record \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}vpcs/\allowbreak{}\{vpc\}/\allowbreak{}dns-records/\allowbreak{}\{record\}} & 1 & member & Change a record \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Monitoring}} \\*
+GET & \code{/\allowbreak{}metric-descriptors} & 1 & self & List metrics \\
+GET & \code{/\allowbreak{}P/\allowbreak{}dashboards} & 1 & viewer & List dashboards \\
+POST & \code{/\allowbreak{}P/\allowbreak{}dashboards} & 1 & member & Create a dashboard \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}dashboards/\allowbreak{}\{dashboard\}} & 1 & member & Delete a dashboard \\
+GET & \code{/\allowbreak{}P/\allowbreak{}dashboards/\allowbreak{}\{dashboard\}} & 1 & viewer & Get a dashboard \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}dashboards/\allowbreak{}\{dashboard\}} & 1 & member & Update a dashboard \\
+POST & \code{/\allowbreak{}P/\allowbreak{}metrics/\allowbreak{}query} & 1 & viewer & Query a metric over a time range \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Alerts}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}alert-policies} & 1 & viewer & List alert policies \\
+POST & \code{/\allowbreak{}P/\allowbreak{}alert-policies} & 1 & member & Create an alert policy \\
+POST & \code{/\allowbreak{}P/\allowbreak{}alert-policies/\allowbreak{}preview} & 1 & viewer & When a condition would have tripped \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}alert-policies/\allowbreak{}\{policy\}} & 1 & member & Delete an alert policy \\
+GET & \code{/\allowbreak{}P/\allowbreak{}alert-policies/\allowbreak{}\{policy\}} & 1 & viewer & Get an alert policy \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}alert-policies/\allowbreak{}\{policy\}} & 1 & member & Update an alert policy \\
+GET & \code{/\allowbreak{}P/\allowbreak{}incidents} & 1 & viewer & List incidents \\
+GET & \code{/\allowbreak{}P/\allowbreak{}incidents/\allowbreak{}\{incident\}} & 1 & viewer & Get an incident and its timeline \\
+POST & \code{/\allowbreak{}P/\allowbreak{}incidents/\allowbreak{}\{incident\}/\allowbreak{}acknowledge} & 1 & member & Acknowledge an incident \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Notifications \& events}} \\*
+GET & \code{/\allowbreak{}events} & 1 & self & Live event stream (SSE) \\
+GET & \code{/\allowbreak{}notifications} & 1 & self & List my notifications \\
+POST & \code{/\allowbreak{}notifications/\allowbreak{}read} & 1 & self & Mark notifications read \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Operations}} \\*
+GET & \code{/\allowbreak{}operations/\allowbreak{}\{operation\}} & 1 & self & Get an operation \\
+POST & \code{/\allowbreak{}operations/\allowbreak{}\{operation\}/\allowbreak{}cancel} & 1 & member & Cancel a queued operation \\
+POST & \code{/\allowbreak{}operations/\allowbreak{}\{operation\}/\allowbreak{}wait} & 1 & self & Wait for an operation to finish \\
+GET & \code{/\allowbreak{}P/\allowbreak{}operations} & 1 & viewer & List a project's operations \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Audit log}} \\*
+GET & \code{/\allowbreak{}admin/\allowbreak{}audit-events} & 1 & admin & List the whole audit log \\
+GET & \code{/\allowbreak{}P/\allowbreak{}audit-events} & 1 & viewer & List a project's activity \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Search}} \\*
+GET & \code{/\allowbreak{}search} & 1 & self & Search resources \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Cluster}} \\*
+GET & \code{/\allowbreak{}cluster/\allowbreak{}status} & 1 & self & Quorum, leader and nodes up \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Admin: cluster}} \\*
+GET & \code{/\allowbreak{}admin/\allowbreak{}cluster} & 1 & admin & Cluster overview \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}cluster/\allowbreak{}config} & 1 & admin & Strata's cluster settings \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}cluster/\allowbreak{}config} & 1 & admin & Change Strata's cluster settings \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}incidents} & 1 & admin & List cluster-wide incidents \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}join-tokens} & 1 & admin & Make a one-time join token \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}metrics/\allowbreak{}query} & 1 & admin & Query node and pool metrics \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}nodes} & 1 & admin & List nodes \\
+DELETE & \code{/\allowbreak{}admin/\allowbreak{}nodes/\allowbreak{}\{node\}} & 1 & admin & Remove a node (op) \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}nodes/\allowbreak{}\{node\}} & 1 & admin & Get a node \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}nodes/\allowbreak{}\{node\}} & 1 & admin & Set node CPU overcommit or control preferences \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}nodes/\allowbreak{}\{node\}/\allowbreak{}interfaces} & 1 & admin & List interfaces reported by Strata \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}nodes/\allowbreak{}\{node\}/\allowbreak{}volumes} & 1 & admin & List volumes on a node across projects \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}nodes/\allowbreak{}\{node\}/\allowbreak{}workloads} & 1 & admin & List workloads on a node across projects \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}settings} & 1 & admin & Nephos cluster settings \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}settings} & 1 & admin & Change Nephos cluster settings \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}storage-pools} & 1 & admin & List thin pools \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}storage-pools/\allowbreak{}\{pool\}} & 1 & admin & Set pool disk overcommit and thresholds \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Admin: people}} \\*
+GET & \code{/\allowbreak{}admin/\allowbreak{}projects} & 1 & admin & List every project with its caps \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}quota-defaults} & 1 & admin & Default quotas \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}quota-defaults} & 1 & admin & Set default quotas \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}sign-in} & 1 & admin & Get SSO settings \\
+PUT & \code{/\allowbreak{}admin/\allowbreak{}sign-in} & 1 & admin & Set SSO settings \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}users} & 1 & admin & List users \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}users} & 1 & admin & Create a local user \\
+DELETE & \code{/\allowbreak{}admin/\allowbreak{}users/\allowbreak{}\{user\}} & 1 & admin & Delete a user \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}users/\allowbreak{}\{user\}} & 1 & admin & Get a user \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}users/\allowbreak{}\{user\}} & 1 & admin & Edit a user \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}users/\allowbreak{}\{user\}/\allowbreak{}password} & 1 & admin & Set a new password \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Admin: catalog}} \\*
+GET & \code{/\allowbreak{}admin/\allowbreak{}devices} & 1 & admin & List PCI devices on every node \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}devices/\allowbreak{}\{device\}} & 1 & admin & Mark or assign a device \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}image-catalog} & 1 & admin & List catalog versions \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}image-catalog/\allowbreak{}refresh} & 1 & admin & Refresh catalog metadata \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}image-catalog/\allowbreak{}\{release\}/\allowbreak{}enable} & 1 & admin & Enable one image version (op) \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}image-destinations} & 1 & admin & List image storage choices \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}images} & 1 & admin & List installed images and imports \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}images} & 1 & admin & Add an image (op) \\
+DELETE & \code{/\allowbreak{}admin/\allowbreak{}images/\allowbreak{}\{image\}} & 1 & admin & Delete an image \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}images/\allowbreak{}\{image\}} & 1 & admin & Edit an image \\
+PUT & \code{/\allowbreak{}admin/\allowbreak{}images/\allowbreak{}\{image\}/\allowbreak{}file} & 1 & admin & Upload the image file (op) \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}recipes} & 1 & admin & Add a recipe \\
+DELETE & \code{/\allowbreak{}admin/\allowbreak{}recipes/\allowbreak{}\{recipe\}} & 1 & admin & Delete a recipe \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}recipes/\allowbreak{}\{recipe\}/\allowbreak{}file} & 1 & admin & Read a recipe file \\
+PUT & \code{/\allowbreak{}admin/\allowbreak{}recipes/\allowbreak{}\{recipe\}/\allowbreak{}file} & 1 & admin & Replace a recipe file \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}sizes} & 1 & admin & Add a size or series \\
+DELETE & \code{/\allowbreak{}admin/\allowbreak{}sizes/\allowbreak{}\{size\}} & 1 & admin & Delete a size \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}sizes/\allowbreak{}\{size\}} & 1 & admin & Edit a size \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Admin: network}} \\*
+GET & \code{/\allowbreak{}admin/\allowbreak{}ip-pools} & 1 & admin & List IP pools \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}ip-pools} & 1 & admin & Create an IP pool \\
+DELETE & \code{/\allowbreak{}admin/\allowbreak{}ip-pools/\allowbreak{}\{ip\_pool\}} & 1 & admin & Delete an IP pool \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}ip-pools/\allowbreak{}\{ip\_pool\}} & 1 & admin & Get an IP pool \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}ip-pools/\allowbreak{}\{ip\_pool\}} & 1 & admin & Update an IP pool \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}reserved-ranges} & 1 & admin & List reserved ranges \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}reserved-ranges} & 1 & admin & Create a reserved range \\
+DELETE & \code{/\allowbreak{}admin/\allowbreak{}reserved-ranges/\allowbreak{}\{range\}} & 1 & admin & Delete a reserved range \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}reserved-ranges/\allowbreak{}\{range\}} & 1 & admin & Get a reserved range \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Admin: tunnels}} \\*
+DELETE & \code{/\allowbreak{}admin/\allowbreak{}tunnels/\allowbreak{}cloudflare} & 2 & admin & Disconnect Cloudflare Tunnel (op) \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}tunnels/\allowbreak{}cloudflare} & 2 & admin & Cloudflare Tunnel status and settings \\
+PUT & \code{/\allowbreak{}admin/\allowbreak{}tunnels/\allowbreak{}cloudflare} & 2 & admin & Connect or change Cloudflare Tunnel (op) \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}tunnels/\allowbreak{}cloudflare/\allowbreak{}hostnames} & 2 & admin & List published hostnames \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}tunnels/\allowbreak{}cloudflare/\allowbreak{}hostnames} & 2 & admin & Publish a workload port as a hostname \\
+DELETE & \code{/\allowbreak{}admin/\allowbreak{}tunnels/\allowbreak{}cloudflare/\allowbreak{}hostnames/\allowbreak{}\{hostname\}} & 2 & admin & Unpublish a hostname \\
+PATCH & \code{/\allowbreak{}admin/\allowbreak{}tunnels/\allowbreak{}cloudflare/\allowbreak{}hostnames/\allowbreak{}\{hostname\}} & 2 & admin & Change a published hostname \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{Admin: backups}} \\*
+GET & \code{/\allowbreak{}admin/\allowbreak{}backup-destinations} & 1 & admin & List destinations and last connection checks \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}backup-destinations} & 1 & admin & Save a tested destination \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}backup-destinations/\allowbreak{}test} & 1 & admin & Probe a candidate without saving it (op) \\
+DELETE & \code{/\allowbreak{}admin/\allowbreak{}backup-destinations/\allowbreak{}\{destination\}} & 1 & admin & Remove an unused destination \\
+PUT & \code{/\allowbreak{}admin/\allowbreak{}backup-destinations/\allowbreak{}\{destination\}} & 1 & admin & Create a tested revision \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}backup-runs} & 1 & admin & Recent block, system and database copy runs \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}db-copies} & 1 & admin & Copy the Nephos database now (op) \\
+GET & \code{/\allowbreak{}admin/\allowbreak{}system-backup-policy} & 1 & admin & Read the optional encrypted backup policy \\
+PUT & \code{/\allowbreak{}admin/\allowbreak{}system-backup-policy} & 1 & admin & Configure encrypted system backups \\
+POST & \code{/\allowbreak{}admin/\allowbreak{}system-backups} & 1 & admin & Create an encrypted cluster recovery archive now (op) \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{API tokens}} \\*
+GET & \code{/\allowbreak{}me/\allowbreak{}api-tokens} & 3 & self & List my API tokens \\
+POST & \code{/\allowbreak{}me/\allowbreak{}api-tokens} & 3 & self & Create an API token \\
+DELETE & \code{/\allowbreak{}me/\allowbreak{}api-tokens/\allowbreak{}\{token\}} & 3 & self & Revoke an API token \\
+\addlinespace[2pt]\multicolumn{5}{@{}l}{\textbf{IAM accounts}} \\*
+GET & \code{/\allowbreak{}P/\allowbreak{}iam-accounts} & 3 & viewer & List IAM accounts \\
+POST & \code{/\allowbreak{}P/\allowbreak{}iam-accounts} & 3 & owner & Create an IAM account \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}iam-accounts/\allowbreak{}\{account\}} & 3 & owner & Delete an IAM account \\
+GET & \code{/\allowbreak{}P/\allowbreak{}iam-accounts/\allowbreak{}\{account\}} & 3 & viewer & Get an IAM account \\
+PATCH & \code{/\allowbreak{}P/\allowbreak{}iam-accounts/\allowbreak{}\{account\}} & 3 & owner & Change role, description or disable \\
+GET & \code{/\allowbreak{}P/\allowbreak{}iam-accounts/\allowbreak{}\{account\}/\allowbreak{}tokens} & 3 & owner & List an IAM account's tokens \\
+POST & \code{/\allowbreak{}P/\allowbreak{}iam-accounts/\allowbreak{}\{account\}/\allowbreak{}tokens} & 3 & owner & Create a token for an IAM account \\
+DELETE & \code{/\allowbreak{}P/\allowbreak{}iam-accounts/\allowbreak{}\{account\}/\allowbreak{}tokens/\allowbreak{}\{token\}} & 3 & owner & Revoke an IAM account token \\

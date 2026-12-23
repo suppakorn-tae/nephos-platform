@@ -1,0 +1,40 @@
+\documentclass{article}
+\usepackage[paperwidth=1166.4bp,paperheight=842bp,margin=11bp]{geometry}
+\usepackage{graphicx,helvet,xcolor,hyperref}
+\hypersetup{pdftitle={Nephos interface guide contact sheets - \edition},hidelinks,pdfstartview=Fit}
+\pagestyle{empty}\setlength\parindent{0pt}
+\definecolor{ink}{HTML}{141C30}\definecolor{paper}{HTML}{ECEFF5}
+\newcount\firstpage
+\newcount\lastpage
+\newcount\totalpages
+\newcount\tile
+\newsavebox{\previewbox}
+% Import PDF pages directly to preserve text and native screenshot resolution.
+\newcommand{\preview}[1]{%
+  \sbox{\previewbox}{\includegraphics[page=#1,width=564bp]{nephos-ui.pdf}}%
+  \begin{minipage}[t]{564bp}\small
+  \hyperlink{sheet\the\firstpage}{\textbf{#1}}\par\vspace{3bp}%
+  \leavevmode\pdfdest name {tile#1} fitr width 564bp height \dimexpr\ht\previewbox+16bp\relax depth 1bp%
+  \hyperlink{tile#1}{\usebox{\previewbox}}\end{minipage}%
+}
+\newcommand{\sheets}[3]{%
+\firstpage=#2\relax
+\totalpages=#3\relax
+\loop
+  \lastpage=\numexpr\firstpage+3\relax
+  \ifnum\lastpage>\totalpages\lastpage=\totalpages\fi
+  \pdfdest name {sheet\the\firstpage} fit
+  {\Large Nephos interface guide $\cdot$ MVP #1 $\cdot$ Pages \the\firstpage--\the\lastpage}%
+  \hfill Select a preview to zoom in or its number to return\par\vspace{7bp}
+  \tile=\firstpage
+  {\loop
+    \expandafter\preview\expandafter{\the\tile}%
+    \ifodd\numexpr\tile-\firstpage\relax\par\vspace{9bp}\else\hfill\fi
+    \advance\tile by 1
+  \ifnum\tile<\numexpr\lastpage+1\relax\repeat}
+  \par\clearpage\advance\firstpage by 4
+\ifnum\firstpage<\numexpr\totalpages+1\relax\repeat
+}
+\begin{document}\sffamily\color{ink}\pagecolor{paper}
+\ranges
+\end{document}

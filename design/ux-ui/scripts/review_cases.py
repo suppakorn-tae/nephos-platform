@@ -1,0 +1,44 @@
+"""Assign the primary interaction to each design by stable screen ID for review."""
+
+GROUPS = {
+    'Kit': 'P1 P2 F1 F2 F3 F4 F5 F6 F7 I1 I2 I3',
+    'Collection': '''
+        G3 G11 G15 G23 C1 C21 C22 C33 S1 S8 N1 N3 N6 N7 N10 N11 O5 O6 O9 O10
+        A3 A8 A11 A14 A15 A16 A17 A18 A22 A75 A76 A77 D4
+        M2.8 M2.11 M2.17 M2.48 M3.2 M3.5 M3.7 M3.8''',
+    'Monitor': 'G6 G17 C15 O1 A1 D2 D6 D7 D9 M2.7 M2.16',
+    'Detail': '''
+        G20 C12 C19 C24 C32 S3 O8 O13 O26 A5 A19 A21 A24 A41 A72 D5
+        T16 T17 M2.2 M2.4 M2.10 M2.13 M2.14 M2.37 M3.10 M3.13''',
+    'Navigate': '''
+        G7 G8 G9 G10 G12 G13 G27 C2 C4 C13 C14 C16 C17 C18 C51 C52 C53
+        S6 S35 S36 S37 N9 N13 N21 N32 O2 O3 O20 O21 O27 A2 A35 A39 A45 A49 A56 A67
+        T1 T2 T3 T4 T5 T6 D3 D10 M2.1 M2.6 M2.15 M2.29 M2.38 M3.1 M3.9 M3.12 M3.16''',
+    'Secret': 'C10 A4 M3.4 M3.21',
+    'Edit': '''
+        G1 G4 G14 G16 G18 C5 C6 C7 C8 C23 C26 C27 C35 C36 C37 C38
+        S2 S4 S5 S9 S10 S11 S14 S16 S19 N2 N5 N8 N12 N14 N17 N22 N23 N26 N33
+        O7 O11 O12 O14 O15 O17 O18 O22 O23 O25 A9 A10 A12 A13 A20 A25 A26 A29
+        A30 A37 A38 A40 A46 A50 A55 A57 A58 A60 A62 A64 A68 A73 A78 A79 A80 A81 A82 D1 D8
+        M2.3 M2.5 M2.9 M2.12 M2.18 M2.23 M2.24 M2.41 M3.3 M3.6 M3.17 M3.20
+        rename-orb rename-spark rename-cube rename-subnet''',
+    'Confirm': '''
+        G21 G24 C3 C25 C29 C34 S7 S12 S13 S15 S18 S20 S21 N19 N24 N27 N28 N29 N31 N34
+        O16 O19 O24 O28 A7 A31 A33 A51 A52 A53 A59 A61 A66 T15
+        M2.20 M2.25 M2.26 M2.33 M2.35 M2.42 M2.46 M2.49 M3.11 M3.14 M3.18 M3.19 M3.22''',
+    'Operation': '''
+        G26 C11 C39 C41 C43 C44 C45 C46 C47 C48 S22 S23 S24 S25 S26 S27 S28 S29 S30 S32 S33
+        A27 A43 A70 T7 T14 T18 M2.19 M2.21 M2.22 M2.27 M2.28 M2.30 M2.32 M2.34 M2.36
+        M2.39 M2.43 M2.44 M2.45 M2.47 M3.23 M3.26''',
+    'Recover': '''
+        G2 G5 G19 G22 G25 G28 C9 C20 C28 C30 C31 C40 C42 C49 C50 S17 S31 S34
+        N15 N16 N18 N20 N25 N30 N35 O4 O29 O30 A6 A23 A28 A32 A34 A36 A42 A44 A47 A48 A54
+        A63 A65 A69 A71 A74 T8 T9 T10 T11 T12 T13 M2.31 M2.40 M2.50 M3.15 M3.24 M3.25''',
+}
+
+CASES = {}
+for group, codes in GROUPS.items():
+    for code in codes.split():
+        if code in CASES:
+            raise ValueError(f'Duplicate case for {code}')
+        CASES[code] = group

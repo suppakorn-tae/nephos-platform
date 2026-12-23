@@ -1,0 +1,47 @@
+\documentclass[12pt]{article}
+\usepackage[paperwidth=340mm,paperheight=230mm,margin=10mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,xcolor,helvet,hyperref}
+\renewcommand{\familydefault}{\sfdefault}
+\pagestyle{empty}\setlength\parindent{0pt}
+\definecolor{accent}{HTML}{2F5CE6}
+\hypersetup{hidelinks,pdftitle={Nephos resource names}}
+\newcommand{\nav}[2]{\hfill\textcolor{accent}{Nephos / Design}\quad\thepage}
+\begin{document}
+\clearpage\pdfbookmark[1]{Resource names}{names}
+{\Large\bfseries Resource names}\nav{p55}{Create Orb}\par\bigskip
+\begin{tabular}{llll}
+\textbf{Resource} & \textbf{Example suggestion} & \textbf{Create} & \textbf{Rename} \\[5pt]
+Orb & orb-20260731-1950 & \hyperlink{p55}{C5} & \hyperlink{renameorb}{C12 or More} \\
+Spark & spark-20260731-1950 & M2.9 & \hyperlink{renamespark}{M2.10} \\
+Cube & cube-20260731-1950 & M2.12 & \hyperlink{renamecube}{M2.13} \\
+VPC & vpc-20260731-1950 & N2 & N13 to N17 \\
+Subnet & subnet-20260731-1950 & N2 or N14 & \hyperlink{renamesubnet}{N3 row} \\
+Security group & sg-20260731-1950 & N22 & N21 to N23
+\end{tabular}\par\bigskip
+\begin{minipage}{.73\linewidth}
+\textbf{Create}\par
+Keep the UTC suggestion, clear it for automatic naming or enter a name. The server resolves the final name. If the suggestion is taken, it adds -1, -2 and so on. Show the returned value on success. Explicit duplicates stay in the form for correction. Automatic networking starts with default, default-a and default for the VPC, subnet and security group.\par\bigskip
+\textbf{Rename}\par
+Open Rename, review the current name, edit and save. Keep the UUIDv7, hostname, DNS and runtime intact. Update the heading, lists and linked resources together. Cancel or Escape returns focus without saving.\par\bigskip
+\textbf{Recover}\par
+Show validation and duplicate errors beside the field. If another user edited the resource, keep the draft, fetch the latest name and ask for review before saving. Show read-only details to viewers. On phones use the full viewport and keep the actions reachable with the keyboard open.
+\end{minipage}
+\clearpage\hypertarget{p55}{}\pdfbookmark[1]{Create Orb}{bmp55}{\large\bfseries Create Orb}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/C5-create-orb-name-image-size.png}}
+\clearpage\hypertarget{p61}{}\pdfbookmark[1]{Creation result}{bmp61}{\large\bfseries Creation result}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/C11-creating.png}}
+\clearpage\hypertarget{p67}{}\pdfbookmark[1]{Orb details}{bmp67}{\large\bfseries Orb details}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/C12-orb-details.png}}
+\clearpage\hypertarget{renameorb}{}\pdfbookmark[1]{Rename Orb}{bmrenameorb}{\large\bfseries Rename Orb}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../naming/rename-orb.png}}
+\clearpage\hypertarget{p331}{}\pdfbookmark[1]{Create Spark}{bmp331}{\large\bfseries Create Spark}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp2/screens/M2.9-create-spark.png}}
+\clearpage\hypertarget{renamespark}{}\pdfbookmark[1]{Rename Spark}{bmrenamespark}{\large\bfseries Rename Spark}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../naming/rename-spark.png}}
+\clearpage\hypertarget{p344}{}\pdfbookmark[1]{Create Cube}{bmp344}{\large\bfseries Create Cube}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp2/screens/M2.12-create-cube.png}}
+\clearpage\hypertarget{renamecube}{}\pdfbookmark[1]{Rename Cube}{bmrenamecube}{\large\bfseries Rename Cube}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../naming/rename-cube.png}}
+\clearpage\hypertarget{p145}{}\pdfbookmark[1]{Create VPC and first subnet}{bmp145}{\large\bfseries Create VPC and first subnet}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/N2-create-vpc.png}}
+\clearpage\hypertarget{p150}{}\pdfbookmark[1]{Rename VPC}{bmp150}{\large\bfseries Rename VPC}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/N17-rename-vpc.png}}
+\clearpage\hypertarget{p147}{}\pdfbookmark[1]{Add subnet}{bmp147}{\large\bfseries Add subnet}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/N14-add-subnet.png}}
+\clearpage\hypertarget{p146}{}\pdfbookmark[1]{Subnet actions}{bmp146}{\large\bfseries Subnet actions}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/N3-vpc-subnets.png}}
+\clearpage\hypertarget{renamesubnet}{}\pdfbookmark[1]{Rename subnet}{bmrenamesubnet}{\large\bfseries Rename subnet}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../naming/rename-subnet.png}}
+\clearpage\hypertarget{p157}{}\pdfbookmark[1]{Create security group}{bmp157}{\large\bfseries Create security group}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/N22-create-security-group.png}}
+\clearpage\hypertarget{p159}{}\pdfbookmark[1]{Rename security group}{bmp159}{\large\bfseries Rename security group}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/N23-rename-security-group.png}}
+\clearpage\hypertarget{p304}{}\pdfbookmark[1]{Create Orb in dark mode}{bmp304}{\large\bfseries Create Orb in dark mode}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/D8-create-orb-name-image-size.png}}
+\clearpage\hypertarget{p301}{}\pdfbookmark[1]{Orb details in dark mode}{bmp301}{\large\bfseries Orb details in dark mode}\nav{}{}\par\vspace{3mm}\centerline{\includegraphics[width=\linewidth,height=197mm,keepaspectratio]{../mvp1/screens/D5-orb-details.png}}
+\end{document}

@@ -1,0 +1,643 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm,top=2.35cm,bottom=1.9cm,headheight=14pt,headsep=5mm]{geometry}
+\usepackage{graphicx}
+\graphicspath{{../architecture/}}
+\usepackage{fancyhdr}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage[table]{xcolor}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,arrows.meta,backgrounds,calc}
+\definecolor{strB}{HTML}{2F5D9E}\definecolor{strF}{HTML}{EAF1FB}
+\definecolor{nepB}{HTML}{B5651D}\definecolor{nepF}{HTML}{FDF0E2}
+\definecolor{extB}{HTML}{8A8F98}\definecolor{extF}{HTML}{F3F4F6}
+\definecolor{stB}{HTML}{2E7D6B}\definecolor{stF}{HTML}{E8F5F1}
+\definecolor{inkA}{HTML}{3A3F47}\definecolor{ordC}{HTML}{C0701F}\definecolor{raftC}{HTML}{2F5D9E}
+\definecolor{okC}{HTML}{2E7D6B}\definecolor{errC}{HTML}{B23A3A}
+\tikzset{
+  every picture/.append style={font=\sffamily\small},
+  box/.style={draw,rounded corners=3pt,align=center,minimum height=10mm,inner sep=3pt,line width=.7pt,text=inkA},
+  dec/.style={box,draw=strB,fill=strF},
+  nep/.style={box,draw=nepB,fill=nepF},
+  ext/.style={box,draw=extB,fill=extF},
+  grp/.style={draw=black!22,rounded corners=6pt,inner sep=5pt,line width=.6pt},
+  glab/.style={font=\sffamily\footnotesize\bfseries,text=black!55,minimum height=0pt,minimum width=0pt},
+  arw/.style={-{Latex[length=2.3mm,width=1.7mm]},line width=.75pt,draw=inkA!85,rounded corners=3pt},
+  barw/.style={arw,{Latex[length=2.3mm,width=1.7mm]}-{Latex[length=2.3mm,width=1.7mm]}},
+  rarw/.style={arw,dash pattern=on 3pt off 2pt},
+  lbl/.style={font=\sffamily\footnotesize,text=inkA!85,fill=white,inner sep=1.5pt,align=center,minimum height=0pt,minimum width=0pt},
+  st/.style={box,draw=stB,fill=stF,rounded corners=5mm,minimum width=26mm,minimum height=9mm,inner xsep=3mm},
+  start/.style={circle,fill=inkA,inner sep=0pt,minimum size=2.6mm},
+  life/.style={draw=black!30,line width=.6pt,dash pattern=on 3pt off 2pt},
+  head/.style={box,minimum width=27mm,minimum height=9mm},
+  num/.style={circle,fill=inkA,text=white,font=\sffamily\scriptsize\bfseries,inner sep=0pt,minimum size=3.6mm},
+  msg/.style={font=\sffamily\scriptsize,text=inkA,fill=white,inner sep=1pt,minimum height=0pt,minimum width=0pt,align=center},
+}
+\newcommand{\full}{\tikz[baseline=-0.6ex]\fill[black!75] (0,0) circle (1.25mm);}
+\newcommand{\none}{\tikz[baseline=-0.6ex]\draw[black!75,line width=.5pt] (0,0) circle (1.25mm);}
+\newcounter{fig}
+\newcommand{\figcap}[1]{\refstepcounter{fig}\par\vspace{1mm}{\small\textbf{Figure~\thefig.} #1}\par\medskip}
+\newenvironment{figbox}{\par\medskip\noindent\begin{minipage}{\textwidth}\centering}{\end{minipage}\par\medskip}
+\clubpenalty=10000 \widowpenalty=10000 \displaywidowpenalty=10000 \brokenpenalty=10000
+\usepackage[explicit]{titlesec}
+\colorlet{accent}{black!75}
+\titleformat{\section}{\Large\bfseries\color{accent}}{}{0pt}{\colorbox{accent}{\color{white}\,\thesection\,}\enspace #1}[{\color{accent}\titlerule[0.8pt]}]
+\titleformat{name=\section,numberless}{\Large\bfseries\color{accent}}{}{0pt}{#1}[{\color{accent}\titlerule[0.8pt]}]
+\titleformat{\subsection}{\large\bfseries\color{accent}}{\thesubsection}{0.8em}{#1}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+% A section starts a new page only when the current page is already about half full.
+\newcommand{\sect}[2]{\Needspace*{.5\textheight}\colorlet{accent}{#1}\section{#2}}
+\newcommand{\subsect}[1]{\Needspace*{8\baselineskip}\subsection{#1}}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Nephos × Strata: API design},pdfauthor={Suppakorn Krabtong (Tae)}}
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}\renewcommand{\headrule}{{\color{black!18}\hrule height\headrulewidth width\headwidth}}
+\fancyhead[L]{\raisebox{-0.9mm}{\includegraphics[height=3.6mm]{logo/nephos-mark}}\hspace{1.2mm}\raisebox{-0.9mm}{\includegraphics[height=3.6mm]{logo/strata-mark}}\hspace{2mm}{\sffamily\footnotesize\color{black!60}Nephos $\times$ Strata \,$\cdot$\, API design}}
+\fancyhead[R]{{\sffamily\footnotesize\color{black!60}\nouppercase{\leftmark}}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\sectionmark}[1]{\markboth{\ifnum\value{section}>0 \thesection\quad\fi #1}{}}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.18}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{#1}}
+\makeatletter\newcommand{\tabin}[1]{\@@input #1 }\makeatother
+\input{tex/counts.tex}
+\input{tex/coverage-counts.tex}
+
+\begin{document}
+\thispagestyle{plain}
+\begin{center}
+\includegraphics[height=9mm]{logo/nephos-logo}\hspace{16mm}\includegraphics[height=9mm]{logo/strata-logo}\par
+\vspace{7mm}
+{\LARGE\bfseries Nephos $\times$ Strata: API design\par}
+\vspace{4pt}
+{\large The Nephos API for the dashboard, and the Strata gRPC services\par}
+\vspace{10pt}
+{\large Suppakorn Krabtong (Tae)\quad$\cdot$\quad 19 December 2026\par}
+\end{center}
+\begin{center}\small
+Built on the design doc (decisions through D-117), the database design (\code{schema.sql}, \code{strata-cluster.sql}, \code{strata-node.sql})\\
+and the hi-fi screens and user flows for MVP 1 to 3. Files: \code{design/api/}.
+\end{center}
+
+\section*{At a glance}
+{\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{28mm}>{\raggedright\arraybackslash}p{42mm}Y@{}}
+\toprule
+Contract & File & What it holds \\
+\midrule
+\textbf{Nephos API} & \code{nephos-api.yaml} & OpenAPI 3.1: \nops\ operations on \npaths\ paths, \nschemas\ schemas. REST over HTTPS, a Server-Sent Events stream, and one WebSocket for the serial console. \nmvpone\ operations are MVP 1, \nmvptwo\ MVP 2 and \nmvpthree\ MVP 3. \\
+\textbf{Strata gRPC} & \code{strata/v1/*.proto} & \nprotofiles\ files, \nsvc\ services, \nrpc\ RPCs, \nmsg\ messages: Nephos to Strata, Strata to Strata, standalone bootstrap, a new node joining, and \code{stratactl}'s local API. \\
+\textbf{This document} & \code{nephos-api-design.pdf} & Conventions, auth, errors, operations, streaming, versioning, the MVP mapping, coverage of every hi-fi screen, and storage contracts. \\
+\textbf{Generators} & \code{src/} & \code{gen\_openapi.py} writes the YAML; \code{gen\_tex\_tables.py} builds this document's tables from the YAML and the compiled protos, so rerun it after changing either contract. \\
+\bottomrule
+\end{tabularx}}
+
+\textbf{Coverage.} The functional inventory includes \nscreens\ screens. Of these, \ncovered\ map to operations and \nuionly\ are menus or client-only states. The 22 reference boards covering principles, foundations, icons and dark-mode examples are outside this count.
+
+\begin{figbox}
+\begin{tikzpicture}[x=.9mm,y=1mm,every node/.append style={minimum height=10mm}]
+\node[ext,minimum width=24mm] (br) at (0,29) {Browser\\[-1pt]{\scriptsize dashboard}};
+\node[ext,minimum width=24mm] (cli) at (0,13) {CLI, scripts\\[-1pt]{\scriptsize tokens, MVP 3}};
+\node[nep,minimum width=30mm,minimum height=27mm] (nep) at (46,21) {\textbf{Nephos}\\[2pt]{\scriptsize REST \code{/api/v1}}\\[-1pt]{\scriptsize SSE \code{/events}}\\[-1pt]{\scriptsize console WebSocket}};
+\node[dec,minimum width=34mm,minimum height=27mm] (sl) at (100,21) {\textbf{Strata, leader}\\[2pt]{\scriptsize Order, Status, Metrics,}\\[-1pt]{\scriptsize Console, Store, Cluster}};
+\node[dec,minimum width=28mm] (sb) at (150,29) {\textbf{Strata}, node B};
+\node[dec,minimum width=28mm] (sc) at (150,13) {\textbf{Strata}, node C};
+\node[ext,minimum width=24mm] (ctl) at (92,-12) {\code{stratactl}\\[-1pt]{\scriptsize root only}};
+\node[ext,minimum width=28mm] (new) at (150,-12) {new node\\[-1pt]{\scriptsize \code{stratad join}}};
+\draw[barw] (br) -- node[lbl,above=1mm,fill=none]{HTTPS} (br-|nep.west);
+\draw[barw] (cli) -- node[lbl,above=1mm,fill=none]{HTTPS} (cli-|nep.west);
+\draw[barw,draw=ordC] ([yshift=5mm]nep.east) -- node[lbl,above=1mm,fill=none,text=ordC!80!black]{gRPC} ([yshift=5mm]sl.west);
+\draw[barw,draw=raftC] (sl.east|-sb) -- node[lbl,above=1mm,fill=none,text=raftC]{gRPC} (sb.west);
+\draw[barw,draw=raftC] (sl.east|-sc) -- node[lbl,below=1mm,fill=none,text=raftC]{gRPC} (sc.west);
+\draw[arw] (ctl.north) -- node[lbl,left=1mm,fill=none]{socket} (ctl.north|-sl.south);
+\draw[arw] (new.west) -| node[lbl,pos=.25,above=1mm,fill=none]{Join} ([xshift=12mm]sl.south);
+\node[grp,fit=(nep)(sl),inner xsep=3mm,inner ysep=3mm,label={[glab]above:{one node, the leader: local socket}}] {};
+\end{tikzpicture}
+\figcap{The contracts. Browsers and the CLI speak only to Nephos. Nephos speaks only to the Strata on its own node (D-65), which forwards orders to the node that runs the workload. Strata issues and renews node certificates independently. A new node joins with a one-time token, and \code{stratactl} uses a root-only local socket (H-40).\label{fig:surfaces}}
+\end{figbox}
+
+% =====================================================================
+\sect{black!70}{Conventions of the Nephos API}\label{sec:conv}
+\textbf{Placement policy.} Set \code{cpu\_overcommit} per node. Save control preferences separately. Set \code{disk\_overcommit} per pool. Null restores the cluster default. Check each disk against a single pool (default $2\times$). In \code{Settings.placement}, reserve 500 millicores per node before the default $1.5\times$ overcommit. Send only the relative CPU weights to Strata through \code{NodeConfig}. Control, system and workload weights default to 300, 200 and 100 respectively. Each accepts integers from 1 to 10000.
+Where the design leaves a choice open, I settled it the way GCP, AWS or an IETF standard does. Each line names the practice it follows.
+
+{\small
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{26mm}Y>{\raggedright\arraybackslash}p{36mm}@{}}
+\toprule
+Topic & Rule & Follows \\
+\midrule
+\endhead
+Base and version & \code{https://<cluster>/api/v1}, served by Nephos on the virtual IP beside the dashboard (D-100). The major version is in the path; minor changes are additive. & GCP, AWS, DigitalOcean \\
+Resources & Collections under \code{/projects/\{project\}}: \code{orbs}, \code{volumes}, \code{vpcs}... Cluster objects at the top (\code{/sizes}, \code{/images}); admin-only ones under \code{/admin}. Nested only where the child can't exist alone (subnets, peerings and DNS records under a VPC). & Google AIP-121, 122 \\
+Ids in paths & UUIDv7, the ids \code{schema.sql} already uses. Names are unique per project but can change (projects can be renamed, O15), so links use ids; lists filter by name with \code{q}. & AWS (\code{i-...}), DigitalOcean \\
+Actions & \code{POST} on a sub-path: \code{/orbs/\{orb\}/start}, \code{/stop}, \code{/resize}, \code{/move}, \code{/volumes/\{volume\}/grow}. A plain sub-path routes cleanly in axum, where a \code{:verb} suffix would not. & GCP Compute Engine \\
+JSON & snake\_case, matching the column names. Units in field names (\code{millivcpu} at 1000 per vCPU, \code{ram\_mib}, \code{size\_gib}, \code{timeout\_s}). Times are RFC 3339 in UTC (\code{2026-12-19T08:22:00Z}); the dashboard shows them in the user's zone (D-111). Metric points are compact \code{[t\_ms, value]} pairs. & Stripe, AWS; GCP for time \\
+Read-only, write-only & Server fields are \code{readOnly}; secrets (passwords, client secrets, tunnel tokens) are \code{writeOnly} and never come back. & OpenAPI 3.1 \\
+Lists & \code{page\_size} (default 50, max 500), \code{page\_token}; the reply holds \code{items}, \code{next\_page\_token} and \code{total\_size} for the ``1--6 of 6'' footers. Filters are plain query parameters (\code{q}, \code{state}, \code{node}, \code{label}); \code{order\_by=created\_at desc}. & Google AIP-158, 132 \\
+Partial update & \code{PATCH} with JSON Merge Patch: send only what changes, \code{null} clears. & RFC 7396 \\
+Concurrency & Use conditional headers where declared. A stale \code{If-Match} returns 412. A matching \code{If-None-Match} on reads returns 304. & RFC 9110 \\
+Idempotency & Where declared, \code{Idempotency-Key} protects retries for 24\,h. Reauthorize before replay. Return the committed result without one-time secrets, 409 for a repeated join token request, or 422 for a changed request. Dry runs consume no keys. & IETF draft, Stripe \\
+Dry run & \code{validate\_only=true} on creates, \code{resize} and \code{move} runs every check and returns the result, changing nothing. The Create Orb page uses it to list every problem at once (C9) and \code{/placement-candidates} to show which nodes fit (C5, C7). & Google AIP-163, AWS DryRun \\
+Request id & Every response carries \code{X-Request-Id}; it is in the error body and in the log. & common practice \\
+\bottomrule
+\end{xltabular}}
+
+\subsect{The resource tree}
+{\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{62mm}Y@{}}
+\toprule
+Path & Holds \\
+\midrule
+\code{/auth/...}, \code{/me}, \code{/me/ssh-keys}, \code{/me/api-tokens} & sign-in, the caller's own account; tokens in MVP 3 \\
+\code{/projects/\{p\}} & \code{members}, \code{quotas}, \code{summary}, \code{placement-candidates}, \code{operations}, \code{audit-events} \\
+\code{/projects/\{p\}/orbs}, \code{sparks}, \code{cubes} & workloads by kind (\code{workload.kind}); Sparks and Cubes are MVP 2 \\
+\code{/projects/\{p\}/volumes}, \code{snapshots}, \code{backups}, \code{backup-policies} & storage \\
+\code{/projects/\{p\}/vpcs/\{v\}/subnets}, \code{peerings} (MVP 2), \code{shares}, \code{dns-records} & a VPC's children \\
+\code{/projects/\{p\}/security-groups}, \code{public-ips}, \code{virtual-ips} & network objects tied to a VPC by a field \\
+\code{/projects/\{p\}/metrics/query}, \code{dashboards}, \code{alert-policies}, \code{incidents} & monitoring, saved dashboards and alerts \\
+\code{/projects/\{p\}/iam-accounts} & MVP 3 \\
+\code{/sizes}, \code{/images}, \code{/recipes}, \code{/rule-presets}, \code{/ip-pools}, \code{/nodes}, \code{/storage-pools} & the catalog, readable by any signed-in user \\
+\code{/notifications}, \code{/events}, \code{/operations/\{id\}}, \code{/search}, \code{/cluster/status} & cross-cutting \\
+\code{/admin/...} & cluster, nodes, pools, settings, users, sign-in, catalog edits, network, tunnels (MVP 2), backups, audit log \\
+\bottomrule
+\end{tabularx}}
+
+% =====================================================================
+\sect{violet!70!black}{Authentication and authorization}\label{sec:auth}
+
+\subsect{Who is calling}
+{\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{30mm}>{\raggedright\arraybackslash}p{12mm}Y@{}}
+\toprule
+Caller & MVP & How it proves itself \\
+\midrule
+Browser, local account & 1 & \code{POST /auth/login} sets \code{nephos\_session} (HttpOnly, Secure, SameSite=Lax; 12\,h sliding, 7 days at most) and \code{nephos\_csrf}. Unsafe methods send the CSRF value back in \code{X-CSRF-Token} (double submit). Only the session's SHA-256 is stored (\code{session}), so a failover keeps everyone signed in. \\
+Browser, SSO & 1 & OIDC authorization code with PKCE: \code{/auth/oidc/authorize} redirects to the provider, \code{/auth/oidc/callback} maps \code{(iss, sub)} to an account (\code{sso\_identity}) and sets the same cookies. Groups are never read (D-75). \\
+Script, API token & 3 & \code{Authorization: Bearer nph\_...}. The token acts as its owner, inside one project or all of them (H-42); no CSRF header. \\
+IAM account & 3 & Only through its own tokens, inside its one project (D-62); it can't sign in to the dashboard. \\
+Nephos CLI & 3 & \code{nephos login} runs the OAuth device flow (RFC 8628, Figure~\ref{fig:device}) and keeps the token it gets, named after the computer (M3.11). \\
+\bottomrule
+\end{tabularx}}
+
+\textbf{Roles} (D-77). Every project operation carries \code{x-min-role}. Admins have owner rights in every project, like Proxmox's root or a GCP organization admin, and every action they take is in the audit log.
+
+{\small
+\begin{tabularx}{\textwidth}{@{}Ycccc@{}}
+\toprule
+Action & viewer & member & owner & admin \\
+\midrule
+Read anything in the project, charts, activity & \full & \full & \full & \full \\
+Create, use and delete workloads, volumes, snapshots, backups, networks, records, alert policies & \none & \full & \full & \full \\
+Open the serial console for writing (viewers get read-only) & \none & \full & \full & \full \\
+Members, roles, quotas, project settings, delete the project, share a VPC, IAM accounts & \none & \none & \full & \full \\
+Anything under \code{/admin} & \none & \none & \none & \full \\
+\bottomrule
+\end{tabularx}}
+
+A resource the caller may not see returns 404, not 403, so ids don't leak (T12). A role too low for an action returns 403 \code{PERMISSION\_DENIED}, and the dashboard greys the button out (T11).
+
+\subsect{Machine identities on gRPC}
+Every network gRPC call except \code{JoinService.Join} uses mutual TLS with certificates from the Strata CA (H-26). The certificate's subject says who is calling, and each service checks it.
+
+{\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{34mm}>{\raggedright\arraybackslash}p{40mm}Y@{}}
+\toprule
+Identity & Certificate & May call \\
+\midrule
+Strata node & \code{CN=<node id>, OU=node}, 2 months (H-27) & \code{PeerService}; \code{OrderService} and \code{ConsoleService} of another node only when the caller leads (forwarding, D-65) \\
+Nephos & \code{CN=nephos, OU=control}, issued to the leader's node when it starts Nephos & \code{OrderService}, \code{StatusService}, \code{MetricsService}, \code{ConsoleService}, \code{StoreService}, \code{ClusterService}, only on its own node's Strata \\
+\code{stratactl} & none: Unix socket, mode 0600, \code{SO\_PEERCRED} uid 0 & \code{BootstrapService}, \code{NodeAdminService}, \code{ClusterService}, \code{ConsoleService}, \code{OrderService} on the local node \\
+New node & none yet; pins the CA hash in the token & \code{JoinService.Join} only \\
+\bottomrule
+\end{tabularx}}
+
+\begin{figbox}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\foreach \n/\x/\t/\s in {c/0/{CLI}/ext,n/62/{Nephos}/nep,b/124/{Browser}/ext}{\node[head,\s] (\n) at (\x,0) {\textbf{\t}};\draw[life] (\n.south) -- (\x,-60);}
+\node[num] at (-9,-10) {1};
+\draw[arw] (0,-10) -- node[msg,above]{\code{POST /auth/device/code}} (62,-10);
+\draw[arw] (62,-17) -- node[msg,above]{\code{user\_code} KQ7F-2M9X, \code{verification\_uri}} (0,-17);
+\node[num] at (-9,-25) {2};
+\draw[arw,draw=nepB] (0,-25) -- node[msg,above,pos=.75]{opens the browser at \code{verification\_uri}} (124,-25);
+\node[num] at (133,-33) {3};
+\draw[arw] (124,-33) -- node[msg,above]{\code{GET /auth/device/\{user\_code\}}} (62,-33);
+\draw[arw] (124,-40) -- node[msg,above]{Allow: \code{POST .../approve} (M3.11)} (62,-40);
+\node[num] at (-9,-48) {4};
+\draw[arw] (0,-48) -- node[msg,above]{\code{POST /auth/device/token}, every 5\,s} (62,-48);
+\draw[arw,draw=okC] (62,-56) -- node[msg,above,text=okC!80!black,align=center]{\code{access\_token}: a new API token\\``cli $\cdot$ tae-laptop'', 90 days} (0,-56);
+\end{tikzpicture}
+\figcap{CLI sign-in in MVP 3 (RFC 8628). Until step 3, polling returns \code{authorization\_pending}; Deny returns \code{access\_denied}. The pending request lives 10 minutes in the leader's memory; after a leader change the CLI starts again.\label{fig:device}}
+\end{figbox}
+
+% =====================================================================
+\sect{red!60!black}{Errors}\label{sec:errors}
+Every error, from every operation, is one shape: RFC 9457 problem details, media type \code{application/\allowbreak problem+json}, with a stable \code{code}. The HTTP status says the class; the code says exactly what. A form shows every \code{violations} entry at once (C9).
+\begin{figbox}
+{\scriptsize
+\begin{verbatim}
+HTTP/1.1 422 Unprocessable Content
+Content-Type: application/problem+json
+X-Request-Id: 0193e0a4-9b20-7d11-a0c5-5f1d2e7c8a90
+
+{ "type": "https://nephos.dev/problems/quota-exceeded",
+  "title": "Over the project's quota", "status": 422, "code": "QUOTA_EXCEEDED",
+  "detail": "Nephos can't create this Orb yet. Fix the 2 problems below.",
+  "instance": "/api/v1/projects/0193.../orbs", "request_id": "0193e0a4-9b20-...",
+  "violations": [
+    { "field": "/size/ram_mib", "code": "QUOTA_EXCEEDED",
+      "message": "ml would use 70 of its 64 GiB.",
+      "limit": 65536, "requested": 49152, "used": 22528 },
+    { "field": "/node_id", "code": "NODE_UNAVAILABLE",
+      "message": "forge-2 is down. atlas has room for 48 GiB." } ] }
+\end{verbatim}}
+\end{figbox}
+
+{\small
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{12mm}>{\raggedright\arraybackslash}p{52mm}Y@{}}
+\toprule
+HTTP & Codes & When \\
+\midrule
+\endhead
+400 & \code{INVALID\_ARGUMENT} & a field missing or malformed \\
+401 & \code{UNAUTHENTICATED}, \code{SESSION\_EXPIRED} & no valid cookie or token; the dashboard keeps the page and signs in again (T13) \\
+403 & \code{PERMISSION\_DENIED}, \code{CSRF\_MISMATCH}, \code{PROJECT\_CREATION\_DISABLED} & role too low (T11); only admins may create projects (H-37) \\
+404 & \code{NOT\_FOUND} & also for resources the caller may not see (T12) \\
+409 & \code{ALREADY\_EXISTS}, \code{CONFLICT}, \code{RESOURCE\_IN\_USE}, \code{PROJECT\_NOT\_EMPTY}, \code{RANGE\_OVERLAP}, \code{DEVICE\_PINNED} & state of other resources is in the way: a VPC with workloads, peering overlapping ranges (H-14), moving an Orb with a device (H-47) \\
+412 & \code{PRECONDITION\_FAILED} & \code{If-Match} is stale \\
+422 & \code{QUOTA\_EXCEEDED}, \code{NO\_CAPACITY}, \code{NODE\_UNAVAILABLE}, \code{POOL\_FULL}, \code{RANGE\_RESERVED}, \code{PROJECT\_LIMIT\_REACHED}, \code{RESIZE\_NEEDS\_STOP}, \code{RESIZE\_NEEDS\_RESTART}, \code{UNSUPPORTED\_RECORD\_TYPE}, \code{UNSAFE\_LEASE\_TIMING}, \code{IDEMPOTENCY\_KEY\_REUSED}, \code{FAILED\_PRECONDITION} & a rule says no: over a cap (H-35), no node fits (H-29, refuse rather than queue), pool at 90\,\% (H-36), reserved range (H-13), over the project limit (D-66), shrink while running (H-46), MX or NS (H-43), $L + \text{margin} \ge E$ (D-104) \\
+429 & \code{RATE\_LIMITED} & sign-in and token endpoints, with \code{Retry-After} \\
+503 & \code{CLUSTER\_READ\_ONLY}, \code{NOT\_LEADER}, \code{UNAVAILABLE} & a reachable API refuses writes without quorum (H-2, D-97). A leader change or an unavailable dependency may also return 503, with \code{Retry-After} \\
+500, 504 & \code{INTERNAL}, \code{DEADLINE\_EXCEEDED} & a fault in Nephos or Strata; retry writes only with a supported \code{Idempotency-Key} \\
+\bottomrule
+\end{xltabular}}
+
+\subsect{From Strata's gRPC status to the Nephos API}
+Strata returns standard gRPC status codes, with a \code{google.rpc.ErrorInfo} detail whose \code{reason} names the rule (domain \code{strata.nephos.dev}). Nephos maps them so a browser never sees a gRPC code.
+
+{\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{40mm}>{\raggedright\arraybackslash}p{40mm}Y@{}}
+\toprule
+gRPC status (\code{reason}) & Nephos API & Note \\
+\midrule
+\code{INVALID\_ARGUMENT} & 422 with the reason as code & Nephos validates first, so this means the two disagree; it is logged \\
+\code{FAILED\_PRECONDITION} (\code{POOL\_FULL}, \code{DEVICE\_BUSY}...) & 422 or 409, by reason & \\
+\code{FAILED\_PRECONDITION} (\code{NOT\_LEADER}) & 503 \code{NOT\_LEADER}, \code{Retry-After: 2} & a write fenced by an old term \\
+\code{UNAVAILABLE} (\code{NO\_QUORUM}) & 503 \code{CLUSTER\_READ\_ONLY} & D-97 \\
+\code{UNAVAILABLE}, other & the Operation keeps retrying; 503 if synchronous & a node is cut off: its orders wait (H-11) \\
+\code{ABORTED} & retried inside Nephos up to 3 times, then 409 \code{CONFLICT} & a racing store write \\
+\code{RESOURCE\_EXHAUSTED} & 422 \code{NO\_CAPACITY} & \\
+\code{DEADLINE\_EXCEEDED} & 504 \code{DEADLINE\_EXCEEDED} & \\
+\code{UNAUTHENTICATED}, \code{PERMISSION\_DENIED} & 500 \code{INTERNAL} & a certificate problem between machines, never the user's \\
+\code{INTERNAL}, \code{UNKNOWN}, \code{DATA\_LOSS} & 500 \code{INTERNAL} & \\
+\bottomrule
+\end{tabularx}}
+
+% =====================================================================
+\sect{orange!75!black}{Writes and long-running operations}\label{sec:ops}
+\textbf{Replicated write boundary.} Capture the SQLite changeset from a private copy at the Nephos applied index. Supply that exact index to \code{StoreService.Propose}. The leader serializes the base check with append and waits for any earlier Nephos proposal to apply. On \code{ABORTED}, re-read and rebuild the change. A success means both Raft commit and local apply. Use the same request ID when retrying a timed-out proposal with the same body.
+
+\textbf{Backup destinations (D-118, D-119).} A21 tests and manages NFSv4, SMB3, USB and existing paths. S9 sees only approved names and IDs. System backup requires an external destination and public recipient. Offline restore works without an API. A4 binds one or more disks or partitions to one join token. Repeat the disk flag for each independent pool.
+\par\textbf{Two kinds of write.} A write that only changes Nephos's store (a project, a member, a quota, a security group record, a DNS record) returns \code{200} or \code{201} once its changeset is committed through Strata's Raft log and applied to the leader's copy (D-61). Nodes learn about network changes from the next VPC config push, which the reconcile loop retries. A write that Strata must carry out on a node (create, start, stop, resize, move or delete a workload; volumes, snapshots, backups; removing a node) returns \code{202} with an \textbf{Operation} and \code{Location: /api/v1/operations/\{id\}}. The resource is already in the body, so the list shows the new row at once. \nlro\ of the \nops\ operations are of this kind (\code{x-lro}).
+
+\textbf{An Operation} is a row in \code{job} with its \code{job\_step} rows, the ``operations with steps'' that today's Nephos already has. The browser follows it on the event stream (\code{operation.updated}); the CLI calls \code{POST /operations/\{id\}/wait}, like GCP Compute's \code{wait}.
+\begin{figbox}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\node[start] (s0) at (-6,0) {};
+\node[st] (q) at (16,0) {\textbf{queued}};
+\node[st] (r) at (76,0) {\textbf{running}};
+\node[st] (ok) at (138,11) {\textbf{succeeded}};
+\node[st] (f) at (138,-11) {\textbf{failed}};
+\node[st] (c) at (16,-22) {\textbf{cancelled}};
+\draw[arw] (s0) -- (q);
+\draw[arw] (q) -- node[lbl,above=1.5mm,fill=none]{claimed (D-105)} (r);
+\draw[arw] (r.east) -- node[lbl,above=1mm,sloped,fill=none]{all steps done} (ok.west);
+\draw[arw] (r.east) -- node[lbl,below=1mm,sloped,fill=none]{a step failed} (f.west);
+\draw[arw] (q) -- node[lbl,right=1mm,fill=none]{\code{/cancel}} (c);
+\draw[arw] ([xshift=-5mm]r.north) .. controls +(-4,13) and +(4,13) .. ([xshift=5mm]r.north) node[lbl,midway,above=.5mm,fill=none]{progress, retries};
+\end{tikzpicture}
+\figcap{Operation states (\code{job.state}). Only a queued operation can be cancelled. A failed create keeps the record, so the Orb shows Failed with the reason (C31) and can be retried with a smaller size.}
+\end{figbox}
+
+\textbf{Without quorum.} A commit needs a majority of voters, so with 1 of 2 control nodes up, every write returns \code{503 CLUSTER\_READ\_ONLY} and every read still works from the local copy; workloads keep running (H-2). Risky changes (a move, removing a node) are checked against \code{ClusterService.GetStatus} first and refused early (D-97, C28, G17).
+
+\textbf{During a leader change.} Nephos stops on the old leader and starts on the new one (D-55); the virtual IP moves after the lease ends ($L < E$, D-38). Requests in flight fail or time out. A client that retries with the same \code{Idempotency-Key} gets the sanitized replay result if the first try committed, and a fresh one if it didn't, because keys are in the replicated store. Every \code{Propose} carries the leader's Raft term; Strata refuses a stale term, so an old Nephos that hasn't noticed it lost leadership can't write (fencing). A new leader's Nephos calls \code{StoreService.WaitApplied} up to the commit index before it serves, so it never reads stale data.
+
+\begin{figbox}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\foreach \n/\x/\t/\s in {b/0/{Browser}/ext,n/48/{Nephos}/nep,l/96/{Strata, leader}/dec,t/144/{Strata, node B}/dec}{\node[head,minimum width=25mm,\s] (\n) at (\x,0) {\textbf{\t}};\draw[life] (\n.south) -- (\x,-110);}
+\node[num] at (-8,-10) {1};
+\draw[arw] (0,-10) -- node[msg,above]{\code{POST /orbs}, \code{Idempotency-Key}} (48,-10);
+\node[msg,anchor=east,align=right,fill=none] at (44,-18) {checks the quota (H-35),\\places it (H-29); spec\\and job, one changeset};
+\node[num] at (42,-26) {2};
+\draw[arw,draw=raftC] (48,-26) -- node[msg,above]{\code{Store.Propose}(term)} (96,-26);
+\node[msg,anchor=west,align=left,fill=none] at (98,-32) {replicated; a majority of\\voters has it on disk};
+\draw[arw,draw=okC] (96,-39) -- node[msg,above]{committed, applied} (48,-39);
+\node[num] at (-8,-46) {3};
+\draw[arw,draw=okC] (48,-46) -- node[msg,above]{\code{202} Operation + Orb} (0,-46);
+\node[num] at (42,-54) {4};
+\draw[arw,draw=ordC] (48,-54) -- node[msg,above]{\code{Order.Apply}(node B)} (96,-54);
+\draw[arw,draw=ordC] (96,-61) -- node[msg,above]{forwarded (D-65)} (144,-61);
+\node[msg,anchor=east,align=right,fill=none] at (142,-67.5) {saved to the local spec,\\then clone, cloud-init, boot};
+\draw[arw,draw=ordC,dash pattern=on 2pt off 1.5pt] (144,-76) -- node[msg,above,pos=.3]{\code{ACCEPTED}} (48,-76);
+\node[num] at (149,-84) {5};
+\draw[arw] (144,-84) -- node[msg,above]{\code{PushStatus}: running} (96,-84);
+\draw[arw] (96,-91) -- node[msg,above]{\code{Status.Watch}} (48,-91);
+\draw[arw] (48,-98) -- node[msg,above]{stored, then ack} (96,-98);
+\node[num] at (-8,-105) {6};
+\draw[arw] (48,-105) -- node[msg,above]{SSE \code{operation.updated}} (0,-105);
+\end{tikzpicture}
+\figcap{Creating an Orb. The order goes to Strata only after the spec is committed, so a Nephos crash between 3 and 4 is repaired by the job worker on the next leader, which finds the queued job and sends the order again; Strata answers \code{ALREADY\_APPLIED} if it already has it. Status is stored, then acked, so nothing is lost on a leader change.\label{fig:create}}
+\end{figbox}
+
+% =====================================================================
+\sect{teal!65!black}{Streaming}\label{sec:stream}
+
+\subsect{The event stream (SSE)}
+\code{GET /api/v1/events} is one Server-Sent Events stream per browser tab (D-22). It always carries notifications and cluster status; with \code{?project=}, it also carries that project's resource and operation events. A comment line \code{: ping} every 15\,s keeps proxies from closing it.
+
+{\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{38mm}>{\raggedright\arraybackslash}p{12mm}Y@{}}
+\toprule
+Event & SSE id & Data and use \\
+\midrule
+\code{hello} & no & leader, term, version, how many notifications were replayed. The dashboard refetches open lists, since it may have missed changes. \\
+\code{notification.created} & \textbf{yes} & a \code{Notification}; the bell (G11). Durable: the id is the outbox row id (D-23, D-73). \\
+\code{resource.changed} & no & \code{\{resource\_type, id, change, state, etag\}}: refetch one row (C1, S1, N1...) \\
+\code{operation.updated} & no & the whole \code{Operation}: progress on Creating (C11), toasts (T14) \\
+\code{incident.changed} & no & an \code{Incident} opened, acknowledged or resolved (O5) \\
+\code{cluster.status} & no & quorum, leader, nodes up: the top-bar pill (T17) and read-only banner (G17) \\
+\code{session.expiring} & no & the session ends in 5 minutes \\
+\code{resync} & no & the server dropped events (slow client or leader change): refetch \\
+\bottomrule
+\end{tabularx}}
+
+\begin{figbox}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\draw[arw] (0,0) -- (140,0) node[right,font=\sffamily\footnotesize,text=inkA]{time};
+\foreach \x/\l in {12/{41},28/{42},76/{43},92/{44}}{\node[dec,minimum height=7mm,minimum width=9mm,inner sep=0pt] at (\x,8) {\scriptsize\l};}
+\node[font=\sffamily\footnotesize\bfseries,text=inkA,anchor=east] at (-2,8) {outbox};
+\draw[line width=2.2pt,draw=okC] (4,18) -- (44,18); \node[msg,above] at (24,19.5) {connected: 41, 42 live};
+\draw[line width=2.2pt,draw=errC,dash pattern=on 3pt off 2pt] (44,18) -- (100,18); \node[msg,above] at (72,19.5) {Nephos moves to a new leader};
+\draw[line width=2.2pt,draw=okC] (100,18) -- (136,18); \node[msg,above] at (118,19.5) {reconnected};
+\node[font=\sffamily\footnotesize\bfseries,text=inkA,anchor=east] at (-2,18) {browser};
+\draw[arw,draw=okC] (100,14) -- (100,-8) node[below,msg,align=center]{\code{Last-Event-ID: 42}\\replay 43, 44, then \code{hello}};
+\end{tikzpicture}
+\figcap{Missed notifications are replayed. The browser sends the last id it saw; the new leader reads the outbox, which is in the replicated store (D-61), and sends what came after it. Other events carry no id and are not replayed; \code{hello} tells the page to refetch instead.}
+\end{figbox}
+
+\subsect{Serial console (WebSocket)}
+The console needs both directions, and a browser can't speak gRPC, so the console is the one WebSocket in the API: \code{GET /projects/\{p\}/orbs/\{orb\}/console}, subprotocol \code{nephos.console.v1}. Binary frames carry raw serial bytes both ways; text frames carry JSON control messages (\code{resize}, \code{break}, \code{ctrl\_alt\_del}, \code{replay}; the server sends \code{status}). GCP's serial console works the same way. This refines D-22, which names SSE for browsers; SSE still carries everything one-way.
+\begin{figbox}
+\begin{tikzpicture}[x=1mm,y=1mm,every node/.append style={minimum height=11mm}]
+\node[ext,minimum width=26mm] (b) at (0,0) {Browser\\[-1pt]{\scriptsize xterm.js}};
+\node[nep,minimum width=26mm] (n) at (42,0) {\textbf{Nephos}\\[-1pt]{\scriptsize role check}};
+\node[dec,minimum width=28mm] (l) at (86,0) {\textbf{Strata, leader}\\[-1pt]{\scriptsize proxy}};
+\node[dec,minimum width=28mm] (t) at (130,0) {\textbf{Strata}, node B};
+\node[ext,minimum width=24mm] (ch) at (130,-22) {serial socket\\[-1pt]{\scriptsize 16550A, \code{ttyS0}}};
+\draw[barw] (b) -- node[lbl,above=6.5mm]{WebSocket} (n);
+\draw[barw,draw=ordC] (n) -- node[lbl,above=6.5mm]{\code{Console.Attach}\\bidi stream} (l);
+\draw[barw,draw=raftC] (l) -- node[lbl,above=6.5mm]{\code{Console.Attach}\\forwarded} (t);
+\draw[barw] (t) -- node[lbl,left=1mm]{Unix socket (H-38)} (ch);
+\end{tikzpicture}
+\figcap{The console path. Viewers and the Creating page get \code{read\_only}. Many may watch, one writes at a time. If the Orb has no console password, the stream still shows boot messages and the dashboard warns that nobody can log in there (D-108).}
+\end{figbox}
+
+\textbf{Logs and output} (MVP 2). A Cube's logs and a Spark's command output stream as SSE from \code{/cubes/\{cube\}/logs?follow=true} and \code{/sparks/\{spark\}/output}; without \code{follow}, logs download as plain text (M2.13).
+
+% =====================================================================
+\sect{blue!60!black}{The Strata gRPC services}\label{sec:strata}
+Package \code{strata.v1}, generated with \code{tonic} on both sides (D-22). The full index is Appendix~\ref{app:rpcs}.
+
+{\small
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{34mm}>{\raggedright\arraybackslash}p{30mm}Y@{}}
+\toprule
+Service & Caller $\to$ served by & Purpose \\
+\midrule
+\endhead
+\code{OrderService} & Nephos $\to$ leader $\to$ node; \code{stratactl} $\to$ local & \code{Apply} spec changes, \code{ReplaceNodeSpec} (H-40), \code{RunTask} (snapshot, backup, restore, cold move, image pull, database copy, upgrade) \\
+\code{StatusService} & Nephos $\to$ leader & one bidirectional stream of every node's observed state, with acks \\
+\code{MetricsService} & Nephos $\to$ leader & samples every 10\,s, with acks (H-41) \\
+\code{ConsoleService} & Nephos, \code{stratactl} & serial console (H-38); Cube logs and Spark output (MVP 2) \\
+\code{StoreService} & Nephos $\to$ local Strata & \code{Propose} a changeset into the Raft log (D-61) \\
+\code{ClusterService} & Nephos, \code{stratactl} & status (D-97), leadership stream, cluster settings (D-87, D-104), members (D-57, D-58), removal (H-27) \\
+\code{PeerService} & Strata $\leftrightarrow$ Strata & Raft (openraft, D-98), status and metrics push, virtual IP moves (H-50), certificate renewal, peer authorization, thin-layer copies (D-71) \\
+\code{JoinService} & new node $\to$ leader & join with a one-time token (H-26) \\
+\code{BootstrapService} & \code{stratactl} $\to$ local & initialize Strata or enable Nephos on an empty cluster (D-113) \\
+\code{NodeAdminService} & \code{stratactl} $\to$ local & status, list, start and stop, stop-all (D-63), orders, tasks, journal, upgrade and rollback \\
+\bottomrule
+\end{xltabular}}
+
+\subsect{The order model}
+In managed mode Nephos holds the spec. Strata follows the newest order and reports what it sees (H-25, H-40). Every order has an \code{OrderMeta}: an \code{order\_id} (Nephos's job id), the issuer (Nephos or \code{stratactl}) and the leader's Raft term. Four rules make orders safe to retry:
+\begin{itemize}
+  \item \textbf{Saved before the reply.} The target node writes the order to \code{order\_log} and its local spec before it answers, so a power cut can't lose it (H-1, H-10).
+  \item \textbf{Idempotent.} The same \code{order\_id} twice answers \code{ALREADY\_APPLIED}. Each workload and VPC spec carries Nephos's \code{generation}; status reports \code{observed\_generation}, which the API shows beside \code{generation}.
+  \item \textbf{Fenced.} A node refuses an order from a term older than the newest it has seen, so an old leader's orders can't overwrite a new one's.
+  \item \textbf{Nephos resends, never adopts.} When Nephos starts on a new leader, or a cut-off node returns, it calls \code{ReplaceNodeSpec} with its full state for that node; Strata follows it, and anything \code{stratactl} changed in between is overwritten (H-40). A workload missing from the set is destroyed, disk included (H-11).
+\end{itemize}
+
+\begin{figbox}
+\begin{tikzpicture}[x=1mm,y=1mm,every node/.append style={minimum height=10mm}]
+\node[dec,minimum width=27mm] (buf) at (0,0) {\textbf{node B}\\[-1pt]{\scriptsize buffers samples}};
+\node[dec,minimum width=27mm] (ld) at (47,0) {\textbf{leader}\\[-1pt]{\scriptsize merges every node}};
+\node[nep,minimum width=27mm] (np) at (94,0) {\textbf{Nephos}};
+\node[nep,minimum width=27mm] (db) at (141,0) {\textbf{store}\\[-1pt]{\scriptsize status, metrics}};
+\draw[arw] ([yshift=2mm]buf.east) -- node[lbl,above=1mm,fill=none]{\code{Push}} ([yshift=2mm]ld.west);
+\draw[arw] ([yshift=2mm]ld.east) -- node[lbl,above=1mm,fill=none]{\code{Report}} ([yshift=2mm]np.west);
+\draw[arw] (np) -- node[lbl,above=1mm,fill=none]{write} (db);
+\draw[rarw,draw=okC] ([yshift=-2mm]np.west) -- node[lbl,below=1mm,fill=none,text=okC!80!black]{ack} ([yshift=-2mm]ld.east);
+\draw[rarw,draw=okC] ([yshift=-2mm]ld.west) -- node[lbl,below=1mm,fill=none,text=okC!80!black]{ack} ([yshift=-2mm]buf.east);
+\end{tikzpicture}
+\figcap{Status and metrics are acked end to end (\code{PeerService.PushStatus} and \code{PushMetrics}, then \code{StatusService.Watch} and \code{MetricsService.Report}). A node drops buffered rows, or marks \code{reported\_at}, only after Nephos has stored them, so a Nephos restart or a leader change loses nothing. While Nephos is down, nodes keep buffering; the oldest metric samples go first when the buffer fills.}
+\end{figbox}
+
+\subsect{Joining and certificates}
+\begin{figbox}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\foreach \n/\x/\t/\s in {a/0/{new node}/ext,l/56/{Strata, leader}/dec,n/112/{Strata CA + Raft}/dec}{\node[head,\s] (\n) at (\x,0) {\textbf{\t}};\draw[life] (\n.south) -- (\x,-58);}
+\node[num] at (-9,-10) {1};
+\draw[arw] (0,-10) -- node[msg,above]{\code{Join}(token, CSR, facts)} node[msg,below]{TLS pinned to the CA hash} (56,-10);
+\node[num] at (50,-20) {2};
+\draw[arw,draw=nepB] (56,-20) -- node[msg,above]{validate and commit} (112,-20);
+\node[msg,anchor=west,align=left,fill=none] at (114,-27) {consume token,\\add member, store\\certificate serial};
+\draw[arw,draw=okC] (112,-35) -- node[msg,above]{certificate, 2 months (H-27)} (56,-35);
+\node[num] at (50,-43) {3};
+\draw[arw,draw=raftC] (56,-43) -- ++(7,0) -- node[msg,right=1mm,fill=none]{confirm membership} ++(0,-4) -- (56,-47);
+\node[num] at (-9,-55) {4};
+\draw[arw,draw=okC] (56,-55) -- node[msg,above]{node id, certificate, CA, members} (0,-55);
+\node[msg,anchor=west,fill=none] at (-4,-63) {Before join, check the MTU (D-45). After join, prepare storage on the selected disk (D-51).};
+\end{tikzpicture}
+\figcap{Joining (A4). The private key never leaves the new node. Renewal uses \code{PeerService.RenewCertificate} with the current certificate and the Strata CA. Revocation is a Strata-owned Raft entry (\code{revoked\_certificate}), enforced on every control node even while Nephos is down.}
+\end{figbox}
+
+\textbf{Independent trust.} Root calls \code{BootstrapService.Init} once on the first node. Root or an authorized Nephos admin requests a one-time token through \code{ClusterService.CreateJoinToken}. Strata checks the token, expiry and node constraints, then commits consumption, membership and the issued serial together before returning a certificate. The leader renews certificates after two thirds of their lifetime. Nephos reads membership and certificate status through Strata.
+
+\subsect{Peer authorization and snapshot transfer}
+For direct \code{AnnounceVip} and \code{ReadBlob}, the receiver matches the peer ID and certificate serial to its authenticated TLS connection, then calls \code{PeerService.CheckPeerAccess} on the Strata leader over its own authenticated connection. The response is valid for this in-flight announcement or bounded transfer window only. The leader answers only after a quorum-confirmed read including revocations. Both caller and peer must be active. Stale membership, a revoked peer or a failed quorum check refuses the new operation. Transfers recheck before each window of at most 1\,MiB or 1\,s. Resource-specific authorization remains the recipient's responsibility. Continue existing forwarding when authorization cannot be refreshed.
+
+\code{InstallSnapshot} starts with current-term vote and snapshot metadata: last log ID, committed membership, part sizes and digests. Send the Strata component first and the optional Nephos component next, with contiguous offsets per component. The final chunk marks the complete bundle. Refuse missing, unexpected, stale or corrupt components. On a failed transport retry from the first chunk. A completed install returns only after both applied markers, the current snapshot and restored membership are durable. Keep the receiver's own Raft vote and log. A restart resumes a durable install before serving. Replay only entries above the installed log index.
+
+\subsect{Enabling Nephos on standalone Strata}
+Root calls \code{BootstrapService.EnableNephos} on the leader with a unique request ID. A check-only call reports blockers and never acquires a fence. A real request records the preparation index in Raft, freezes membership, then obtains durable acknowledgments from all members for that exact preparation. Each member confirms the mode with a quorum-backed \code{GetStatus} read, persists its fence before inspecting inventory, and replies with the request ID and persisted index. A blocker or unreachable member leads to a durable aborted result. An enabled result carries the successful mode index and becomes visible only after the leader has initialized its Nephos store. Retry the same request ID to resume or retrieve the original outcome. A node releases or advances its fence only when a newer committed mode is confirmed. Read-only local diagnostics remain usable while fenced.
+
+Root retains local \code{stratactl} access in both stable modes. In managed mode the next Nephos reconciliation can undo local changes. Standalone rejects \code{ReplaceNodeSpec}.
+
+\subsect{Versioned images (A16, A23--A38)}
+\code{GET /admin/image-catalog} returns version metadata for Ubuntu Server, Debian, Rocky Linux, AlmaLinux, Fedora Cloud and Alpine Linux. Daily and manual refresh update the signed metadata cache only. The first installation has no downloaded images.
+
+Enable targets one release. Nephos selects a configured NAS or a healthy node with the most free image storage, unless the admin picks a node. Strata downloads and checks the pinned size and SHA-256 before publication. A peer pull uses \code{ReadBlob} with an image ID and resume offset. Strata receives no distribution policy.
+
+List installed and custom images through \code{GET /admin/images}. Set \code{enabled} to false with \code{PATCH} to hide a version from new workloads without affecting existing VMs. The regular image picker lists only enabled, ready images. Custom file and URL imports still work without the remote catalog.
+
+\textbf{Admin workflow.} The storage picker lists eligible nodes, free capacity and any configured NAS through \code{GET /admin/image-destinations}. Treat free space as an estimate until the import reserves it. A failed verification discards the staged file. The admin can retry from the operation panel. The image list includes linked Orb counts by node. Recheck disk references on delete and return 409 if a disk still needs the image.
+
+\subsect{Deadlines}
+{\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{60mm}>{\raggedright\arraybackslash}p{22mm}Y@{}}
+\toprule
+Call & Deadline & On timeout \\
+\midrule
+\code{Order.Apply}, \code{RunTask}, \code{CancelTask} & 10\,s & the job retries with backoff and the same \code{order\_id} \\
+\code{Order.ReplaceNodeSpec} & 60\,s & retried; the node keeps its last spec meanwhile \\
+\code{Store.Propose} & 5\,s & 503 to the client; safe to retry with the idempotency key \\
+\code{Cluster.GetStatus} & 2\,s & treated as no quorum for risky changes \\
+\code{Join.Join} & 30\,s & \code{stratad join} retries until the token expires \\
+Streams (\code{Status.Watch}, \code{Metrics.Report}, \code{Console.Attach}) & none & HTTP/2 keepalive every 30\,s; reconnect with backoff \\
+Raft RPCs & openraft's timers & heartbeats well inside $E = 6$\,s (D-87) \\
+\bottomrule
+\end{tabularx}}
+
+% =====================================================================
+\sect{olive!80!black}{Versioning and compatibility}\label{sec:version}
+\textbf{Nephos API.} The dashboard and the API ship as one binary and always run the same version (D-100), so the browser never meets a mismatch. The CLI and scripts can: \code{/api/v1} changes only by adding paths, fields, enum values and optional parameters, and clients must ignore what they don't know. A removal or a change in meaning goes to \code{/api/v2}, with \code{v1} kept for at least one release and marked with \code{Deprecation} and \code{Sunset} headers (RFC 9745, RFC 8594). \code{info.version} follows the Nephos release.
+
+\textbf{Strata protos.} Field numbers are never reused; removed fields become \code{reserved}; new fields are optional to read. Release validation must compare the new descriptor with the previous released descriptor for field and service compatibility. Strata upgrades one node at a time, control nodes last (H-8, H-39), so a cluster runs two versions side by side for a while. Each member reports its \code{api\_minor}, and \code{ClusterStatus.api\_minor\_min} is the lowest of them: Nephos sends a new kind of order only once every node understands it, and a node refuses an order with a \code{oneof} case it doesn't know rather than half-apply it.
+
+\textbf{Raft entries.} Strata's own entries carry a version byte, so a newer leader's entry can be applied by an older follower or refused loudly; Nephos's entries are SQLite changesets, which stay valid as long as the schema migration that added a column has been applied on every control node first.
+
+% =====================================================================
+\sect{magenta!55!black}{MVP mapping}\label{sec:mvp}
+Every operation and every RPC belongs to one MVP (\code{x-mvp} in the YAML). MVP 2 adds VPC peering and, in order, Tailscale, Cloudflare Tunnel, Sparks and Cubes (D-112); MVP 3 adds API tokens, IAM accounts and the Nephos CLI (D-62, D-64, D-106). Until its MVP, an operation returns 404, and the enum values the schema already allows (\code{workload.kind} \code{spark}, \code{cube}; \code{account.kind} \code{iam}) are refused with 422.
+
+{\small
+\begin{tabularx}{.62\textwidth}{@{}Yrrr@{}}
+\toprule
+Area & MVP 1 & MVP 2 & MVP 3 \\
+\midrule
+\tabin{tex/mvp-by-tag.tex}
+\bottomrule
+\end{tabularx}}
+
+{\small
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{12mm}>{\raggedright\arraybackslash}p{26mm}Y@{}}
+\toprule
+MVP & Area & Operations \\
+\midrule
+\endhead
+\tabin{tex/later-mvp.tex}
+\bottomrule
+\end{xltabular}}
+
+\textbf{Pool interfaces.} A20 and A73 call \code{listNodeInterfaces} for the selected node. The leader requests a live refresh via \code{ClusterService.GetStatus}. Show VLAN tags only when reported. The admin confirms LAN reachability. Create and edit revalidate one up interface per selected node before committing. An unreachable node blocks the save.
+
+\textbf{gRPC by MVP.} All ten services exist in MVP 1. MVP 2 extends the existing services with the Spark and Cube runtimes and port mappings, \code{ConsoleService.Logs}, tunnel settings and advertised VPC routes. MVP 3 changes nothing in Strata, which knows no cloud users or API tokens (H-9).
+
+% =====================================================================
+\sect{cyan!50!black}{Coverage of the hi-fi screens}\label{sec:cover}
+Every screen in \code{nephos-ui-hifi-mvp1.drawio}, \code{-mvp2} and \code{-mvp3}, and the operations it calls (\code{x-ui} in the YAML). \ncovered\ screens call the API; \nuionly\ are menus, navigation or client-side states; \nmissing\ have no operation. The table is generated from the YAML and screen inventory.
+
+{\scriptsize
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{10mm}>{\raggedright\arraybackslash}p{42mm}Y@{}}
+\toprule
+Screen & Title & Operations \\
+\midrule
+\endhead
+\tabin{tex/coverage.tex}
+\bottomrule
+\end{xltabular}}
+
+% =====================================================================
+\sect{cyan!50!black}{Storage and UI contracts}\label{sec:mismatch}
+\subsect{Node settings during a Nephos outage}
+Strata commits \code{put\_node\_config} and its order together in \code{node.db} before acknowledging the call. The singleton \code{spec\_node} stores the latest generation and settings. Write the first generation with INSERT and newer ones with UPDATE. A retry with identical settings and generation succeeds without writing. Reject a lower generation or different settings at the same generation.
+
+On restart Strata reloads that row, including the backup bandwidth share, IP pool interfaces and tunnel settings. Credentials stay sealed. Root can still run \code{stratactl} over the local socket while Nephos is down. Local workload commands leave the node settings intact. On reconnect Nephos reconciles workloads under H-40.
+
+\subsect{What the dashboard shows}
+\begin{itemize}
+\item S9 schedules full backups. Every run writes one compressed file per disk (D-93).
+\item N5 shares the entire VPC through \code{vpc\_share}. The owner retains control of the network.
+\item O2 and M2.15 use host measurements. Both \code{metric\_buffer} and \code{metric\_series} support disk and network counters, CPU steal and uptime. A saved chart belongs to a project dashboard (P-12).
+\item M3.3 scopes a token to one project or all projects the account can access. Nephos issues CLI tokens after device approval (P-7).
+\end{itemize}
+
+\subsect{Where API state lives}
+Nephos stores labels in \code{workload\_label}, custom policies in \code{alert\_policy} and retry responses in \code{idempotency\_key}.
+
+The account field \code{notifications\_read\_through} tracks the last notification read. The \code{sso\_provider} row refers to a sealed secret. Spark and Cube settings use \code{spark\_spec} and \code{cube\_spec}. Cloudflare hostnames use \code{published\_hostname}. Tailscale settings belong to each VPC.
+
+\sect{black!70}{API decisions}\label{sec:open}
+
+\subsect{Conventions and scope}
+{\small
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{9mm}>{\raggedright\arraybackslash}p{46mm}Y@{}}
+\toprule
+& Choice & Settled as \\
+\midrule
+\endhead
+P-1 & Error format & RFC 9457 problem details with a stable code (Section~\ref{sec:errors}); GCP's \code{google.rpc.Status} shape on gRPC \\
+P-2 & Ids or names in paths & ids, like AWS; names filter lists \\
+P-3 & Sync or async writes & 202 + Operation only when Strata acts, like GCP Compute's operations \\
+P-4 & Idempotency and concurrency & \code{Idempotency-Key} (IETF draft, Stripe) and ETags with \code{If-Match} \\
+P-5 & Browser console & one WebSocket, like GCP's serial console; refines D-22 \\
+P-6 & Who signs node certificates & Strata on its leader, independently of Nephos (H-26, D-113) \\
+P-7 & CLI sign-in & OAuth device flow (RFC 8628), like \code{gh}, \code{gcloud}, Azure CLI \\
+P-8 & Admin rights inside projects & owner rights everywhere, every action audited, like Proxmox root \\
+P-9 & Nephos's lifecycle on the leader & In managed mode Strata starts and stops \code{nephos.service} with leadership and gives it the term for fencing (D-55, D-61) \\
+P-10 & Join token & carries the VIP and the CA hash, like k3s, so the join command needs nothing else (A4) \\
+P-11 & Custom alert policies & in MVP 1, as in the hi-fi (O6, O7); Tae's call, 19 Dec. Widens H-48 beyond built-in alerts \\
+P-12 & Saved dashboards & in MVP 1: a \code{dashboard} table (name and JSON array of chart queries) and CRUD under \code{/projects/\{project\}/dashboards}; Tae's call, 19 Dec. \\
+\bottomrule
+\end{xltabular}}
+
+% =====================================================================
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\sect{black!70}{Endpoint index}\label{app:endpoints}
+\code{/P} stands for \code{/projects/\{project\}}. ``(op)'' marks operations that return 202 and an Operation. Role is \code{x-min-role}: \emph{self} is any signed-in user acting on their own things.
+
+{\scriptsize
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{12.5mm}>{\raggedright\arraybackslash}p{63mm}c>{\raggedright\arraybackslash}p{11mm}Y@{}}
+\toprule
+Method & Path & MVP & Role & Summary \\
+\midrule
+\endhead
+\tabin{tex/endpoints.tex}
+\bottomrule
+\end{xltabular}}
+
+\sect{black!70}{Strata RPC index}\label{app:rpcs}
+{\scriptsize
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{32mm}>{\raggedright\arraybackslash}p{20mm}Y@{}}
+\toprule
+RPC & Kind & Request $\to$ response \\
+\midrule
+\endhead
+\tabin{tex/rpcs.tex}
+\bottomrule
+\end{xltabular}}
+
+\end{document}
