@@ -74,7 +74,10 @@ def api(name):
 
 # These screens exercise the foundation components in product context.
 feedback_checks = {
-    'G1': 'Use the shared Button. Repeated clicks and Enter while signing in must send one request.',
+    'G1': 'Use the shared Button. Repeated clicks and Enter while signing in must send one request. Both local and SSO success open G3 with no selection.',
+    'G3': 'Start on Projects even for a single membership. Keep the empty state here. Offer Administration to admins without a project choice.',
+    'G4': 'After creation refresh G3 and let the user choose a project.',
+    'G6': 'Require explicit project selection and revalidated membership before opening the dashboard.',
     'A4': ' Show read-only selections and one --disk per input after generation. Clear the command on close or expiry.',
     'A80': ' Import a read-only lsblk inventory from the new node. Show model, capacity and partition. Require a selection. Generate only after validation. Lock inputs while pending.',
     'A81': ' Add disk or partition opens a device picker. Preserve selections and derive paths from inventory. Explain unavailable devices.',
@@ -96,7 +99,10 @@ feedback_checks = {
 live_feedback_checks = {
     'T14': ' Verify the real operation distinguishes started from finished. Check success dismissal and persistent errors without duplicate announcements.',
     'C9': ' Check real field violations, retained input and focus recovery after a rejected create.',
-    'G1': ' Verify a repeated submit while pending sends one login request.',
+    'G1': ' Verify a repeated submit while pending sends one login request. Local and SSO sign-in must land on /projects/ without restoring a prior project.',
+    'G3': ' Verify zero, one and multiple memberships and admin access. Stay on G3 until explicit navigation.',
+    'G4': ' Check that creation returns to G3 without opening the new project.',
+    'G6': ' Check that only an explicit selection with current access opens the project dashboard.',
 }
 
 def ui(code):

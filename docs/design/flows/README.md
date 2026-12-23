@@ -9,11 +9,10 @@ The tables transcribe the source diagrams and include the required handoffs for 
 From | Label | To
 ---|---|---
 Open Nephos | — | G1 Sign in · local account or SSO
-G1 Sign in · local account or SSO | — | In a project?
-In a project? | yes | G6 Project dashboard · usage, Orbs, health, activity
-In a project? | no | G3 Projects · create one, or wait to be added
-G3 Projects · create one, or wait to be added | project ready | G6 Project dashboard · usage, Orbs, health, activity
-G3 Projects · create one, or wait to be added | — | 2 · Sign-in and accounts
+G1 Sign in · local account or SSO | Success | G3 Projects · all memberships, no selection
+G3 Projects · all memberships, no selection | Select a project | G6 Project dashboard · usage, Orbs, health, activity
+G3 Projects · all memberships, no selection | Empty | No projects yet · create one, or ask to be added
+No projects yet · create one, or ask to be added | — | 2 · Sign-in and accounts
 G6 Project dashboard · usage, Orbs, health, activity | — | C1 Orbs · list, create, open one
 G6 Project dashboard · usage, Orbs, health, activity | — | N1–N12 Networking · VPCs, security groups, IPs, DNS
 G6 Project dashboard · usage, Orbs, health, activity | — | O10–O16 Members, quotas, settings · owners add people, change caps
@@ -26,7 +25,7 @@ O10–O16 Members, quotas, settings · owners add people, change caps | — | 3 
 S1 O1–O9 Storage and monitoring · volumes, snapshots, charts, alerts | — | 9 · Charts and alerts
 G7–G13 T1–T6 Top bar and side menu · on every screen | — | 8 · Getting around
 T7–T15 Any list or action · loading, empty, errors, access | — | 10 · States and errors
-G6 Project dashboard · usage, Orbs, health, activity | admins only | A1 Cluster overview · quorum, leader, nodes, capacity
+G3 Projects · all memberships, no selection | Administration · admins only | A1 Cluster overview · quorum, leader, nodes, capacity
 A1 Cluster overview · quorum, leader, nodes, capacity | — | A3–A10 Cluster and nodes · nodes, pools, settings, placement
 A1 Cluster overview · quorum, leader, nodes, capacity | — | A11–A18 People and catalog · users, sign-in, sizes, images
 A1 Cluster overview · quorum, leader, nodes, capacity | — | A19–A22 Network and operations · ranges, IP pools, backups, audit
@@ -48,9 +47,8 @@ Which way? | SSO | Provider’s sign-in page · any OIDC provider, e.g. Kanidm
 Provider’s sign-in page · any OIDC provider, e.g. Kanidm | provider responds | Nephos finds your user · roles never come from its groups
 Nephos finds your user · roles never come from its groups | — | Signed in · same Nephos user either way
 Signed in · same Nephos user either way | — | G3 Projects · your projects and roles
-G3 Projects · your projects and roles | — | Any projects?
-Any projects? | yes | G6 Project dashboard
-Any projects? | no | No projects yet · create one, or ask to be added
+G3 Projects · your projects and roles | Select a project | G6 Project dashboard
+G3 Projects · your projects and roles | No memberships | No projects yet · create one, or ask to be added
 No projects yet · create one, or ask to be added | — | 3 · Projects and people
 A13 Sign-in settings · local always on; turn on SSO, set button label | shows SSO button | G1 Sign in · Forgot password? Ask an admin.
 A11 A12 Users · add local users, reset passwords | local accounts | Correct?
@@ -67,8 +65,8 @@ From | Label | To
 G3 Projects | — | Creating allowed?
 Creating allowed? | yes | G4 New project · name and description
 G4 New project · name and description | — | Under your limit?
-Under your limit? | yes | robotics created · you are its owner
-robotics created · you are its owner | — | G6 Project dashboard
+Under your limit? | yes | G3 Projects · new project listed, owner
+G3 Projects · new project listed, owner | Select a project | G6 Project dashboard
 Creating allowed? | no | Admins only · ask an admin to create it
 Under your limit? | no | G5 Over limit · you keep your projects but can’t create one
 G6 Project dashboard | — | O10 O12 Members · owner, member or viewer
