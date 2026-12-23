@@ -18,6 +18,20 @@ test.beforeEach(async ({ page }) => {
   } }));
 });
 
+for (const count of [0, 1, 3]) {
+  test(`fresh Projects entry with ${count} memberships waits for an explicit choice`, async ({ page }) => {
+    const items = Array.from({ length: count }, (_, i) => ({
+      ...item, id: item.id.slice(0, -1) + (i + 1), name: `lab-${i + 1}`,
+    }));
+    await page.route(endpoint, route => route.fulfill({ json: { items, total_size: count } }));
+    await page.goto("/projects/");
+    if (count) await expect(page.getByRole("listitem")).toHaveCount(count);
+    else await expect(page.getByText("No projects yet.")).toBeVisible();
+    await expect(page).toHaveURL(/\/projects\/$/);
+    await expect(page.locator('li[aria-current="true"]')).toHaveCount(0);
+  });
+}
+
 test("same-name projects stay distinct even for a co-owner", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   const own = { ...item, name: "scratch", description: null, created_by: { id: account.id, name: "Bob" } };

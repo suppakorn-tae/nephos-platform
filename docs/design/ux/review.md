@@ -6,7 +6,7 @@
 
 ## Coverage
 
-The static review covers 304 MVP 1 boards (282 product states, 12 kit references and 10 dark variants), 50 MVP 2 boards, 26 MVP 3 boards and four rename drawers. All 384 have a review case. The source scan found 341 connections across 18 flows. Published copies checked against their matching exports were byte-identical. PDFs and contact sheets are derived views. The standalone repo carries MVP 1 plus selected later examples.
+The static review covers 304 MVP 1 boards (282 product states, 12 kit references and 10 dark variants), 50 MVP 2 boards, 26 MVP 3 boards and four rename drawers. All 384 have a review case. The source scan found 339 connections across 18 flows. Published copies checked against their matching exports were byte-identical. PDFs and contact sheets are derived views. The standalone repo carries MVP 1 plus selected later examples.
 
 The first pass flagged 155 potential contrast issues, 20 boards with oversized text boxes and 13 atypical raster dimensions. These were candidate screens, with overlapping sets. After correction, all 381 re-exported boards measured 1444 × 904 including the draw.io border. No automated flags remained. The review included a full-resolution raster comparison, 13 visual contact sheets and selected full-size checks. Compare the current [screen evidence](inventory.md) to that baseline. The scan checks text geometry, family declarations and dominant local backgrounds where foreground ink is detectable. A modal scrim dims the inert base layer. The scan checks that layer's contrast on the base view and checks active overlay text separately.
 
