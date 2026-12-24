@@ -2,6 +2,8 @@
 
 Text extracted from design cells, including sample data and background layers. Check the linked image for visibility, position, state and icons.
 
+[Interactive networking preview](../../vnic.html) · [Editable screens](../../vnic.drawio) · Create a sample Orb, inspect its vNIC and edit security groups locally.
+
 ## C1
 
 [Orbs](C1-orbs.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 4](../../flows/README.md#flow-4) · [Flow 10](../../flows/README.md#flow-10)
@@ -34,11 +36,11 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 ## C6
 
-**Copy for implementation** (supersedes the screenshot). Under the subnet selector, show “Nephos creates one virtual network interface (vNIC) for this Orb and connects it to the selected subnet.”
+Under the subnet selector, show “Nephos creates one virtual network interface (vNIC) for this Orb and connects it to the selected subnet.”
 
 [Create Orb · network and access](C6-create-orb-network-and-access.png) · [Flow 4](../../flows/README.md#flow-4)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orb · Orbs · Create Orb · Most fields have defaults. Change what you need, then create. · 1 · Name and image · 2 · Size · 3 · Network and access · 4 · Advanced · Summary · Name · orb-20260731-1950 · Image · Ubuntu 24.04 · n1.medium · 2 vCPU · 4 GiB · Root disk · 20 GiB · linked clone · Network · default / default-a · Pseudo public IP · On · home-lan · SSH keys · laptop, desktop · Console password · Not set · Node · Automatic · ml after this Orb · vCPU · 14 of 32 · RAM · 26 of 64 GiB · Pseudo public IPs · 4 of 5 · Cancel · Usually ready in under a minute. · VPC · default · Subnet · default-a · 10.0.1.0/24 · Takes 1 of ml’s 5 pseudo public IPs. · Pool · home-lan · 10.10.40.100–199 · default · The Orb goes only on a node that can serve this pool. · Security groups · default × · ssh × · Presets web and ssh are copied into a new group, not linked. · SSH access · Saved keys · Yours or a member’s · Generate a key · Shown once · Paste a key · This Orb only · Key · Owner · Fingerprint · laptop · you · SHA256:q3Vt…8fPz · desktop · SHA256:Lk2a…0QwE · mai-laptop · Mai · SHA256:x9Pe…a2Qc · optional · Leave empty for SSH keys only · Only for the serial console. Nephos sends cloud-init a hash, never the password.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orb · Orbs · Create Orb · Most fields have defaults. Change what you need, then create. · 1 · Name and image · 2 · Size · 3 · Network and access · 4 · Advanced · Summary · Name · orb-20260731-1950 · Image · Ubuntu 24.04 · n1.medium · 2 vCPU · 4 GiB · Root disk · 20 GiB · linked clone · Network · default / default-a · Pseudo public IP · On · home-lan · SSH keys · laptop, desktop · Console password · Not set · Node · Automatic · ml after this Orb · vCPU · 14 of 32 · RAM · 26 of 64 GiB · Pseudo public IPs · 4 of 5 · Cancel · Usually ready in under a minute. · VPC · default · Subnet · default-a · 10.0.1.0/24 · Nephos creates one virtual network interface (vNIC) for this Orb and connects it to the selected subnet. · Takes 1 of ml’s 5 pseudo public IPs. · Pool · home-lan · 10.10.40.100–199 · default · The Orb goes only on a node that can serve this pool. · Security groups · default × · ssh × · Presets web and ssh are copied into a new group, not linked. · SSH access · Saved keys · Yours or a member’s · Generate a key · Shown once · Paste a key · This Orb only · Key · Owner · Fingerprint · laptop · you · SHA256:q3Vt…8fPz · desktop · SHA256:Lk2a…0QwE · mai-laptop · Mai · SHA256:x9Pe…a2Qc · optional · Leave empty for SSH keys only · Only for the serial console. Nephos sends cloud-init a hash, never the password.
 
 ## C7
 
@@ -132,11 +134,11 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 ## C22
 
-**Copy for implementation** (supersedes the screenshot). Use the heading “Virtual network interface (vNIC)” and label the interface column “vNIC”. Show “This vNIC connects your Orb to its subnet. Deleting the Orb also deletes the vNIC.” Keep the private IP, pseudo public IP, MAC address and security groups together. Show the guest interface name only when known.
+Use the heading “Virtual network interface (vNIC)” and label the interface column “vNIC”. Show “This vNIC connects your Orb to its subnet. Deleting the Orb also deletes the vNIC.” Keep the private IP, pseudo public IP, MAC address and security groups together. Show the guest interface name only when known.
 
 [Networking](C22-networking.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orb · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · Interfaces · (1) · Edit security groups · Interface · VPC / subnet · Private IP · Pseudo public IP · MAC · Security groups · eth0 · default / default-a · 10.0.1.21 · 10.10.40.121 · 52:54:00:3a:8f:21 · default · ssh · DNS names · (2) · Add record · Name · Type · Value · Source · dev-1.default · A · Automatic · 21.1.0.10.in-addr.arpa · PTR
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orb · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · Virtual network interface (vNIC) · This vNIC connects your Orb to its subnet. Deleting the Orb also deletes the vNIC. · Edit security groups · vNIC · VPC / subnet · Private IP · Pseudo public IP · MAC · Security groups · eth0 · default / default-a · 10.0.1.21 · 10.10.40.121 · 52:54:00:3a:8f:21 · default · ssh · DNS names · (2) · Add record · Name · Type · Value · Source · dev-1.default · A · Automatic · 21.1.0.10.in-addr.arpa · PTR
 
 ## C23
 
@@ -218,11 +220,11 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 ## C36
 
-**Copy for implementation** (supersedes the screenshot). Keep the title “Edit security groups”. Show “These groups control traffic for this vNIC.” Identify the target by subnet and private IP. Keep the existing connectivity warning.
+Keep the title “Edit security groups”. Show “These groups control traffic for this vNIC.” Identify the target by subnet and private IP. Keep the existing connectivity warning.
 
 [Edit security groups](C36-edit-security-groups.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orb · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · Interfaces · (1) · Edit security groups · Interface · VPC / subnet · Private IP · Pseudo public IP · MAC · Security groups · eth0 · default / default-a · 10.0.1.21 · 10.10.40.121 · 52:54:00:3a:8f:21 · default · ssh · DNS names · (2) · Add record · Name · Type · Value · Source · dev-1.default · A · Automatic · 21.1.0.10.in-addr.arpa · PTR · Orbs / Save groups · Save groups · Cancel · eth0 · 10.0.1.21 · default, ssh, web · VPC · Check that the selected groups allow the traffic you need before applying the change.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orb · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · Virtual network interface (vNIC) · This vNIC connects your Orb to its subnet. Deleting the Orb also deletes the vNIC. · Edit security groups · vNIC · VPC / subnet · Private IP · Pseudo public IP · MAC · Security groups · eth0 · default / default-a · 10.0.1.21 · 10.10.40.121 · 52:54:00:3a:8f:21 · default · ssh · DNS names · (2) · Add record · Name · Type · Value · Source · dev-1.default · A · Automatic · 21.1.0.10.in-addr.arpa · PTR · These groups control traffic for this vNIC. · Save groups · Cancel · Virtual network interface (vNIC) · eth0 · 10.0.1.21 · default, ssh, web · VPC / subnet · default / default-a · Check that the selected groups allow the traffic you need before applying the change.
 
 ## C37
 
