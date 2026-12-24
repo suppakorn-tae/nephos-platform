@@ -2,6 +2,18 @@
 
 [MVP 1 roadmap](mvp1/README.md) · [Agent guide](../AGENTS.md) · [Architecture](design/README.md)
 
+## How project resources work together
+
+Start with **web-01**, an Orb (virtual machine) in the storefront project. Follow its virtual network interface (vNIC) to the left and its disks to the right.
+
+[![The Orb connects to a subnet through one vNIC. Security groups apply to the vNIC. The Orb uses root and data volumes, with snapshots per volume and optional backups for the whole workload.](resources.svg)](resources.svg)
+
+[View full size](resources.svg) · [Editable draw.io source](resources.drawio)
+
+The example project owns its virtual private cloud (VPC). A workload can also use a VPC shared with its project. The security groups must belong to the same VPC as the vNIC’s subnet.
+
+To edit the diagram, download the source and open it in draw.io. Export the same page as `resources.svg` and commit both files together.
+
 ## Development
 
 - [Operating agents for MVP 1](agent-operations.md)
