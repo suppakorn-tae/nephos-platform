@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orb networking · Nephos preview</title>
+<style>
+:root { color-scheme: light dark; --paper: #fff; --page: #f4f5f7; --ink: #141820; --muted: #566274; --line: #d8dde6; --blue: #3057dc; }
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #1c2432; --page: #101722; --ink: #f4f6fa; --muted: #bbc6d7; --line: #394658; --blue: #375fe5; }
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 Inter, system-ui, sans-serif }
+header { background: #0f1623; color: white; display: flex; align-items: center; gap: 20px; padding: 14px 4% }
+header img { width: 96px }
+main { width: min(92%, 1050px); margin: 32px auto }
+h1 { font-size: 21px }
+h2 { font-size: 16px; margin: 0 }
+p, dt { color: var(--muted); margin: 4px 0 16px }
+section, dialog { padding: 22px; border: 1px solid var(--line); background: var(--paper); color: inherit }
+section { border-radius: 8px }
+#create { max-width: 600px }
+label, legend { font-weight: 600 }
+button, select { padding: 8px 12px; font: inherit; color: inherit; background: var(--paper); border: 1px solid #758198; border-radius: 5px; cursor: pointer }
+button { font-weight: 600 }
+button:hover { box-shadow: inset 0 0 0 1px currentColor }
+.primary { background: var(--blue); color: white; border-color: var(--blue) }
+select { display: block; width: 100%; margin: 6px 0 }
+fieldset { margin: 18px 0; padding: 0; border: 0 }
+fieldset label { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 8px 0; font-weight: 400 }
+input { accent-color: var(--blue); width: 16px; height: 16px }
+footer { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 16px }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); gap: 16px; margin: 20px 0 }
+dt, dd { margin: 0 }
+code { font: 13px "IBM Plex Mono", monospace }
+dialog { margin: 0 0 0 auto; width: min(100%, 520px); height: 100%; max-width: 100%; max-height: 100%; border: 0 }
+dialog::backdrop { background: #0b122073 }
+#notice { margin-top: 16px }
+</style>
+<header><img src="../../web/public/nephos.svg" alt="Nephos">Orb networking · Local preview</header>
+<main>
+  <h1 id="heading" tabindex="-1">Create Orb</h1>
+  <section id="create">
+    <h2>Network and access</h2>
+    <form id="setup">
+      <dl>
+        <div><dt>VPC</dt><dd>default</dd></div>
+        <div><dt><label for="subnet">Subnet</label></dt><dd>
+          <select id="subnet" aria-describedby="hint">
+            <option value="default-a">default-a · 10.0.1.0/24</option>
+            <option value="default-b">default-b · 10.0.2.0/24</option>
+          </select>
+        </dd></div>
+      </dl>
+      <p id="hint">Nephos creates one virtual network interface (vNIC) for this Orb and connects it to the selected subnet.</p>
+      <label><input type="checkbox" checked id="publicIP"> Pseudo public IP</label>
+      <fieldset><legend>Security groups</legend></fieldset>
+      <footer><button type="reset">Reset</button><button class="primary">Create Orb</button></footer>
+    </form>
+  </section>
+  <section id="network" hidden>
+    <h2>Virtual network interface (vNIC)</h2>
+    <p>This vNIC connects your Orb to its subnet. Deleting the Orb also deletes the vNIC.</p>
+    <dl>
+      <div><dt>vNIC</dt><dd>eth0</dd></div>
+      <div><dt>VPC / subnet</dt><dd id="location"></dd></div>
+      <div><dt>Private IP</dt><dd><code id="address"></code></dd></div>
+      <div><dt>Pseudo public IP</dt><dd><code id="external"></code></dd></div>
+      <div><dt>MAC</dt><dd><code>52:54:00:3a:8f:21</code></dd></div>
+      <div><dt>Security groups</dt><dd id="assigned"></dd></div>
+    </dl>
+    <footer><button id="back">Back to setup</button><button id="edit" class="primary">Edit security groups</button></footer>
+    <div id="notice" role="status"></div>
+  </section>
+</main>
+<dialog aria-labelledby="title">
+  <form id="editor">
+    <h2 id="title">Edit security groups</h2>
+    <p>These groups control traffic for this vNIC.</p>
+    <strong>Virtual network interface (vNIC)</strong>
+    <p id="target"></p>
+    <fieldset><legend>Security groups</legend></fieldset>
+    <p>Check that the selected groups allow the traffic you need before applying the change.</p>
+    <footer><button type="button" id="cancel">Cancel</button><button class="primary">Save groups</button></footer>
+  </form>
+</dialog>
+<script>
+const byId = id => document.getElementById(id)
+const drawer = document.querySelector('dialog')
+const groups = ['default', 'ssh', 'web']
+for (const fieldset of document.querySelectorAll('fieldset')) {
+  for (const group of groups) {
+    const label = document.createElement('label')
+    const box = document.createElement('input')
+    box.type = 'checkbox'
+    box.name = 'group'
+    box.value = group
+    box.defaultChecked = group !== 'web'
+    label.append(box, group)
+    fieldset.append(label)
+  }
+}
+let assigned = []
+function showNetwork(visible) {
+  byId('create').hidden = visible
+  byId('network').hidden = !visible
+  byId('heading').textContent = visible ? 'dev-1 · Networking' : 'Create Orb'
+  byId('heading').focus()
+  byId('notice').textContent = ''
+}
+function applyGroups(form) {
+  assigned = new FormData(form).getAll('group')
+  byId('assigned').textContent = assigned.join(', ') || 'None'
+}
+byId('setup').onsubmit = event => {
+  event.preventDefault()
+  const subnet = byId('subnet').value
+  byId('location').textContent = 'default / ' + subnet
+  byId('address').textContent = subnet === 'default-a' ? '10.0.1.21' : '10.0.2.21'
+  byId('external').textContent = byId('publicIP').checked ? '10.10.40.121' : 'None'
+  applyGroups(event.currentTarget)
+  showNetwork(true)
+}
+byId('back').onclick = () => showNetwork(false)
+byId('edit').onclick = () => {
+  byId('target').textContent = ['eth0', byId('address').textContent, byId('location').textContent].join(' · ')
+  for (const box of drawer.querySelectorAll('input')) box.checked = assigned.includes(box.value)
+  drawer.showModal()
+}
+byId('cancel').onclick = () => drawer.close()
+byId('editor').onsubmit = event => {
+  event.preventDefault()
+  applyGroups(event.currentTarget)
+  drawer.close()
+  byId('notice').textContent = 'Security groups saved for eth0.'
+}
+</script>
+</html>

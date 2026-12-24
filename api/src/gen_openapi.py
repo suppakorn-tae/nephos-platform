@@ -264,7 +264,7 @@ SC['OrbSizeChoice'] = {
 SC['Interface'] = obj({'id': UUID, 'vpc': ref('Ref'), 'subnet': ref('Ref'), 'private_ip': IPV4, 'mac': s(examples=['52:54:00:3a:8f:21']),
                        'security_groups': arr(ref('Ref')), 'public_ip': nullable(obj({'id': UUID, 'address': IPV4, 'pool': ref('Ref')}, ['id', 'address'])),
                        'dns_names': arr(s(), 'Automatic names, e.g. dev-1.default (H-43).')}, ['id', 'vpc', 'subnet', 'private_ip', 'mac'],
-                      'The workload\'s one NIC (schema.sql: one NIC per workload).')
+                      'A virtual network interface (vNIC) connects a workload to a subnet. MVP 1 supports one vNIC per workload.')
 SC['AttachedVolume'] = obj({'id': UUID, 'name': s(), 'kind': enum(['root', 'data']), 'size_gib': i(), 'device_name': nullable(s(examples=['vda'])),
                             'delete_with_workload': b()}, ['id', 'name', 'kind', 'size_gib'])
 SC['RecipeChoice'] = obj({'recipe_id': UUID, 'version': s()}, ['recipe_id', 'version'])
@@ -346,7 +346,7 @@ SC['MovePlan'] = obj({'targets': arr(ref('NodeFit')), 'copy_bytes': i(), 'estima
                       'public_ip_kept': b(), 'violations': arr(ref('Violation'))}, ['targets', 'violations'])
 SC['RetryRequest'] = obj({'size': ref('OrbSizeChoice')}, desc='Retry a failed create, optionally with a smaller size (C31).')
 SC['DeleteOrbRequest'] = obj({'keep_volume_ids': arr(UUID, 'Volumes to keep as detached volumes; others follow delete_with_workload (D-28, D-74).')})
-SC['InterfaceUpdate'] = obj({'security_group_ids': arr(UUID)}, ['security_group_ids'], 'Replaces the NIC\'s security groups (C22).')
+SC['InterfaceUpdate'] = obj({'security_group_ids': arr(UUID)}, ['security_group_ids'], 'Replaces the vNIC\'s security groups (C22).')
 
 SC['Spark'] = {'allOf': [ref('Workload'), obj({
     'kind': {'const': 'spark'},
@@ -478,7 +478,7 @@ SC['IpPool'] = obj({'id': UUID, 'name': s(), 'subnet_cidr': CIDR, 'range_start':
                     'nodes': arr(ref('Ref'), 'Nodes on the pool\'s network that can answer ARP (D-109).'),
                     'in_use': i(), 'size': i(), 'created_at': TS, 'etag': ETAG},
                    ['id', 'name', 'subnet_cidr', 'range_start', 'range_end', 'is_default', 'nodes'])
-SC['HostInterface'] = obj({'name': s(), 'link_up': b(), 'vlan_id': i('Only when reported by Strata.', minimum=1, maximum=4094)}, ['name', 'link_up'])
+SC['HostInterface'] = obj({'name': s(), 'link_up': b(), 'vlan_id': i('Only when reported by Strata.', minimum=1, maximum=4094)}, ['name', 'link_up'], 'A host network interface reported by Strata.')
 SC['PoolBinding'] = obj({'node_id': UUID, 'interface': s(pattern=r'.*\S.*')}, ['node_id', 'interface'])
 bindings = arr(ref('PoolBinding'), 'One interface per serving node. Revalidate against live Strata inventory on save.')
 bindings['minItems'] = 1
@@ -750,7 +750,7 @@ for key, pname, desc in [
     ('TokenId', 'token', 'API token id.'), ('NodeId', 'node', 'Node id.'), ('PoolId', 'pool', 'Storage pool id.'),
     ('IpPoolId', 'ip_pool', 'IP pool id.'), ('RangeId', 'range', 'Reserved range id.'), ('SizeId', 'size', 'Size id.'),
     ('ReleaseId', 'release', 'Catalog release id.'), ('ImageId', 'image', 'Image id.'), ('RecipeId', 'recipe', 'Recipe id.'), ('DeviceId', 'device', 'Device id.'),
-    ('UserId', 'user', 'Account id of the user.'), ('NicId', 'nic', 'Interface id.'), ('HostnameId', 'hostname', 'Published hostname id.')]:
+    ('UserId', 'user', 'Account id of the user.'), ('NicId', 'nic', 'Workload vNIC ID.'), ('HostnameId', 'hostname', 'Published hostname id.')]:
     name_map[key] = pname
     P[key] = {'name': pname, 'in': 'path', 'required': True, 'description': desc, 'schema': UUID}
 P['UserCode'] = {'name': 'user_code', 'in': 'path', 'required': True, 'schema': s(examples=['KQ7F-2M9X'])}
@@ -1173,7 +1173,7 @@ op('post', '/projects/{project}/security-groups', 'createSecurityGroup', 'Create
 op('get', '/projects/{project}/security-groups/{group}', 'getSecurityGroup', 'Get a security group', ['Security groups'], ok=ref('SecurityGroup'), etag_read=True, db=['security_group', 'security_rule'], ui=['N7'])
 op('patch', '/projects/{project}/security-groups/{group}', 'updateSecurityGroup', 'Rename a security group', ['Security groups'], role='member', body=json_body(ref('SecurityGroupUpdate'), merge=True), ok=ref('SecurityGroup'), etag_write=True, db=['security_group'], ui=['N7'])
 op('delete', '/projects/{project}/security-groups/{group}', 'deleteSecurityGroup', 'Delete a security group', ['Security groups'], role='member', etag_write=True, db=['security_group'], ui=['N6'],
-   desc='409 RESOURCE_IN_USE while a NIC uses it; the default group can\'t be deleted.')
+   desc='409 RESOURCE_IN_USE while a vNIC uses it; the default group can\'t be deleted.')
 op('post', '/projects/{project}/security-groups/{group}/rules', 'addSecurityRule', 'Add a rule', ['Security groups'], role='member', body=json_body(ref('SecurityRuleCreate')),
    ok=ref('SecurityGroup'), ok_code='201', create=True, etag_write=True, db=['security_rule'], ui=['N8'], strata=['OrderService.Apply'], desc='409 ALREADY_EXISTS for a duplicate rule (N8).')
 op('delete', '/projects/{project}/security-groups/{group}/rules/{rule}', 'removeSecurityRule', 'Remove a rule', ['Security groups'], role='member', etag_write=True, db=['security_rule'], ui=['N7'], strata=['OrderService.Apply'])

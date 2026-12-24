@@ -666,7 +666,7 @@ CREATE TABLE rule_preset_rule (
 ) STRICT;
 CREATE INDEX rule_preset_rule_preset_ix ON rule_preset_rule (preset_id);
 
--- A workload's network interface in one subnet. One per workload for now.
+-- A virtual network interface (vNIC) connects a workload to one subnet.
 CREATE TABLE nic (
     id           TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36),
     workload_id  TEXT NOT NULL UNIQUE REFERENCES workload (id) ON DELETE CASCADE,
@@ -705,7 +705,7 @@ CREATE TABLE ip_pool_node (
 CREATE INDEX ip_pool_node_node_ix ON ip_pool_node (node_id);
 
 -- An address held by a project (counts against its quota, D-88) and NATed 1:1
--- to one NIC (H-20). Moving it re-points nic_id.
+-- to one vNIC (H-20). Moving it re-points nic_id.
 CREATE TABLE public_ip (
     id            TEXT    NOT NULL PRIMARY KEY CHECK (length(id) = 36),
     pool_id       TEXT    NOT NULL REFERENCES ip_pool (id) ON DELETE RESTRICT,
@@ -728,7 +728,7 @@ CREATE TABLE virtual_ip (
     UNIQUE (subnet_id, name)
 ) STRICT;
 
--- The NICs allowed to hold the virtual IP (spec).
+-- The vNICs allowed to hold the virtual IP (spec).
 CREATE TABLE virtual_ip_member (
     vip_id  TEXT NOT NULL REFERENCES virtual_ip (id) ON DELETE CASCADE,
     nic_id  TEXT NOT NULL REFERENCES nic (id) ON DELETE CASCADE,
@@ -745,7 +745,7 @@ CREATE TABLE virtual_ip_status (
     FOREIGN KEY (vip_id, holder_nic_id) REFERENCES virtual_ip_member (vip_id, nic_id)
 ) STRICT;
 
--- User DNS records (H-43). Automatic name and PTR records come from NICs and
+-- User DNS records (H-43). Automatic name and PTR records come from vNICs and
 -- are not stored.
 CREATE TABLE dns_record (
     id          TEXT    NOT NULL PRIMARY KEY CHECK (length(id) = 36),
@@ -1162,7 +1162,7 @@ CREATE TRIGGER vpc_share_not_owner BEFORE INSERT ON vpc_share
 WHEN EXISTS (SELECT 1 FROM vpc v WHERE v.id = NEW.vpc_id AND v.project_id = NEW.project_id)
 BEGIN SELECT RAISE(ABORT, 'a VPC cannot be shared into its own project'); END;
 
--- A NIC's subnet belongs to a VPC that the workload's project owns or has been shared.
+-- A vNIC's subnet belongs to a VPC that the workload's project owns or has been shared.
 CREATE TRIGGER nic_vpc_visible_ins BEFORE INSERT ON nic
 WHEN NOT EXISTS (
     SELECT 1 FROM workload w JOIN subnet s ON s.id = NEW.subnet_id JOIN vpc v ON v.id = s.vpc_id
@@ -1185,7 +1185,7 @@ WHEN EXISTS (
     WHERE n.workload_id = NEW.id AND w2.id <> NEW.id AND w2.hostname = NEW.hostname)
 BEGIN SELECT RAISE(ABORT, 'another workload in this VPC already has that hostname'); END;
 
--- A NIC may acquire a different hostname through either foreign key.
+-- A vNIC may acquire a different hostname through either foreign key.
 CREATE TRIGGER nic_hostname_unique_upd BEFORE UPDATE OF subnet_id, workload_id ON nic
 WHEN EXISTS (
     SELECT 1 FROM nic o JOIN subnet os ON os.id = o.subnet_id JOIN workload ow ON ow.id = o.workload_id
@@ -1193,7 +1193,7 @@ WHEN EXISTS (
     WHERE os.vpc_id = ns.vpc_id AND ow.hostname = nw.hostname AND o.id <> OLD.id)
 BEGIN SELECT RAISE(ABORT, 'another workload in this VPC already has that hostname'); END;
 
--- Moving a whole subnet changes VPC membership without updating its NICs.
+-- Moving a whole subnet changes VPC membership without updating its vNICs.
 CREATE TRIGGER subnet_hostname_unique_upd BEFORE UPDATE OF vpc_id ON subnet
 WHEN OLD.vpc_id <> NEW.vpc_id AND EXISTS (
     SELECT 1 FROM nic n JOIN workload w ON w.id = n.workload_id
@@ -1202,7 +1202,7 @@ WHEN OLD.vpc_id <> NEW.vpc_id AND EXISTS (
     WHERE n.subnet_id = OLD.id AND ow.hostname = w.hostname)
 BEGIN SELECT RAISE(ABORT, 'another workload in this VPC already has that hostname'); END;
 
--- Security groups on a NIC come from the NIC's own VPC.
+-- Security groups on a vNIC come from the vNIC's own VPC.
 CREATE TRIGGER nic_sg_same_vpc BEFORE INSERT ON nic_security_group
 WHEN NOT EXISTS (
     SELECT 1 FROM nic n JOIN subnet s ON s.id = n.subnet_id JOIN security_group g ON g.id = NEW.group_id
@@ -1282,7 +1282,7 @@ WHEN NEW.remote_group_id IS NOT NULL AND EXISTS (
     WHERE a.id = NEW.group_id AND a.vpc_id <> b.vpc_id)
 BEGIN SELECT RAISE(ABORT, 'remote group belongs to another VPC'); END;
 
--- A public IP attaches to a NIC of its own project whose workload runs on a node
+-- A public IP attaches to a vNIC of its own project whose workload runs on a node
 -- listed for the IP's pool (D-109).
 CREATE TRIGGER public_ip_attach_check_ins BEFORE INSERT ON public_ip
 WHEN NEW.nic_id IS NOT NULL
@@ -1317,7 +1317,7 @@ BEGIN
     WHERE vip_id = OLD.vip_id AND holder_nic_id = OLD.nic_id;
 END;
 
--- Virtual IP members are NICs in the virtual IP's subnet's VPC.
+-- Virtual IP members are vNICs in the virtual IP's subnet's VPC.
 CREATE TRIGGER vip_member_same_vpc BEFORE INSERT ON virtual_ip_member
 WHEN NOT EXISTS (
     SELECT 1 FROM virtual_ip v JOIN subnet vs ON vs.id = v.subnet_id

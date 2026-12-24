@@ -100,8 +100,8 @@ C9 Refused, with the reason · over a cap, or no node has room | change size or 
 New key pair? | no | C11 Creating · progress and serial log
 New key pair? | yes | C10 Private key · shown once, never stored
 C10 Private key · shown once, never stored | — | C11 Creating · progress and serial log
-C11 Creating · progress and serial log | order | Strata builds it · image clone, cloud-init, NICs
-Strata builds it · image clone, cloud-init, NICs | status | C11 Creating · progress and serial log
+C11 Creating · progress and serial log | order | Strata builds it · image clone, cloud-init, vNIC
+Strata builds it · image clone, cloud-init, vNIC | status | C11 Creating · progress and serial log
 C11 Creating · progress and serial log | — | Booted?
 Booted? | yes | C12 dev-2 running · SSH line ready to copy
 Booted? | no | C31 Failed · reason shown; console on C19

@@ -5659,7 +5659,7 @@ paths:
       - Security groups
       x-mvp: 1
       x-min-role: member
-      description: 409 RESOURCE_IN_USE while a NIC uses it; the default group can't be deleted.
+      description: 409 RESOURCE_IN_USE while a vNIC uses it; the default group can't be deleted.
       x-write: true
       x-db:
       - security_group
@@ -13335,7 +13335,7 @@ components:
       - subnet
       - private_ip
       - mac
-      description: 'The workload''s one NIC (schema.sql: one NIC per workload).'
+      description: A virtual network interface (vNIC) connects a workload to a subnet. MVP 1 supports one vNIC per workload.
     AttachedVolume:
       type: object
       properties:
@@ -13901,7 +13901,7 @@ components:
             - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
       required:
       - security_group_ids
-      description: Replaces the NIC's security groups (C22).
+      description: Replaces the vNIC's security groups (C22).
     Spark:
       allOf:
       - $ref: '#/components/schemas/Workload'
@@ -15279,6 +15279,7 @@ components:
       required:
       - name
       - link_up
+      description: A host network interface reported by Strata.
     PoolBinding:
       type: object
       properties:
@@ -18849,7 +18850,7 @@ components:
       name: nic
       in: path
       required: true
-      description: Interface id.
+      description: Workload vNIC ID.
       schema:
         type: string
         format: uuid
