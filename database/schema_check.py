@@ -98,7 +98,7 @@ good("INSERT INTO ip_pool_node VALUES (?,?,?)", U(60), U(21), "enp2s0")
 good("INSERT INTO ip_pool_node VALUES (?,?,?)", U(61), U(21), "enp2s0")
 
 refused("blank interface", "INSERT INTO ip_pool_node VALUES (?,?,?)", U(61), U(20), " ")
-# an Orb on forge-1 with its root volume, NIC and public IP
+# an Orb on forge-1 with its root volume, vNIC and public IP
 good("""INSERT INTO workload (id, project_id, name, hostname, size_id, millivcpu, ram_mib, max_millivcpu, max_ram_mib, home_node_id,
         created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
      U(70), U(10), "web-1", "web-1", "00000000-0000-7000-8000-000000000002", 2000, 4096, 4000, 8192, U(20), U(1), T, T)
@@ -131,11 +131,11 @@ good("UPDATE workload SET name='prod' WHERE id=?", U(70))
 assert db.execute("SELECT hostname FROM workload WHERE id=?", (U(70),)).fetchone() == ("web-1",)
 refused("same DNS name in one VPC", "INSERT INTO nic VALUES (?,?,?,?,?)", U(82), U(81), U(53), "10.20.1.11", "52:54:00:00:00:02")
 # Two projects may reuse a hostname in isolated VPCs. Moving either the
-# NIC or its subnet into the shared VPC must preserve DNS uniqueness.
+# vNIC or its subnet into the shared VPC must preserve DNS uniqueness.
 good("INSERT INTO vpc VALUES (?,?,?,?,?,?,?,?)", U(51), U(11), "second", "10.20.0.0/16", 1002, 0, U(1), T)
 good("INSERT INTO subnet VALUES (?,?,?,?,?,?)", U(52), U(51), "isolated", "10.20.2.0/24", "10.20.2.1", T)
 good("INSERT INTO nic VALUES (?,?,?,?,?)", U(82), U(81), U(52), "10.20.2.11", "52:54:00:00:00:02")
-refused("duplicate hostname after NIC move",
+refused("duplicate hostname after vNIC move",
         "UPDATE nic SET subnet_id=?,private_ip='10.20.1.11' WHERE id=?", U(53), U(82))
 refused("duplicate hostname after subnet move", "UPDATE subnet SET vpc_id=? WHERE id=?", U(50), U(52))
 assert db.execute("SELECT subnet_id,private_ip FROM nic WHERE id=?", (U(82),)).fetchone() == (U(52), "10.20.2.11")
@@ -143,7 +143,7 @@ good("UPDATE workload SET hostname='other' WHERE id=?", U(81))
 refused("move into unshared VPC", "UPDATE subnet SET vpc_id=? WHERE id=?", U(51), U(53))
 good("INSERT INTO security_group VALUES (?,?,?,?,?,?)", U(83), U(51), "isolated", None, 0, T)
 good("INSERT INTO nic_security_group VALUES (?,?)", U(82), U(83))
-refused("NIC keeps foreign group", "UPDATE nic SET subnet_id=? WHERE id=?", U(53), U(82))
+refused("vNIC keeps foreign group", "UPDATE nic SET subnet_id=? WHERE id=?", U(53), U(82))
 refused("subnet keeps foreign group", "UPDATE subnet SET vpc_id=? WHERE id=?", U(50), U(52))
 refused("foreign group update", "UPDATE nic_security_group SET group_id=? WHERE nic_id=?", U(54), U(82))
 refused("move attached group", "UPDATE security_group SET vpc_id=? WHERE id=?", U(50), U(83))

@@ -116,6 +116,14 @@ for guest initialization and automatic DNS. A name-only PATCH checks the
 ETag and updates display metadata without changing IDs, hostname, DNS,
 attachments or power state. No Strata operation is needed. For existing snapshots, follow
 the [offline hostname migration](../../database/migrations/README.md).
-Before applying a NIC move or subnet reassignment, check for conflicts
+Before applying a vNIC move or subnet reassignment, check for conflicts
 against hostnames throughout the destination VPC, including shared projects.
 A database conflict aborts the statement. Roll back the whole proposal.
+
+## Workload networking
+
+Use “virtual network interface (vNIC)” on first mention for any workload.
+Reserve “NIC” for physical hardware. Follow the copy in [Create Orb](screens/compute/README.md#c6),
+[Networking](screens/compute/README.md#c22) and [Edit security groups](screens/compute/README.md#c36).
+MVP 1 has one vNIC per workload. Omit add, detach and reuse controls.
+Multiple vNICs and independent management remain parked.
