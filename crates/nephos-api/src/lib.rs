@@ -9,9 +9,9 @@ use axum::{
     Router,
     extract::{Path as RoutePath, Request},
     http::{HeaderMap, StatusCode},
-    middleware::{Next, from_fn},
-    response::{Html, IntoResponse, Response},
-    routing::{get, get_service},
+    middleware::{Next, from_fn, from_fn_with_state},
+    response::{Html, IntoResponse, Redirect, Response},
+    routing::{MethodRouter, get, get_service},
 };
 use tokio::net::TcpListener;
 use tower_http::services::ServeDir;
@@ -37,13 +37,18 @@ pub async fn serve(
 
 /// Build the HTTP routes with a deterministic browser session extractor.
 pub fn router(sessions: FakeSessionExtractor) -> Router {
+    build_router(sessions, get(browser_not_found))
+}
+
+fn build_router(sessions: FakeSessionExtractor, projects: MethodRouter) -> Router {
     let api = Router::new().fallback(api_not_found);
+    let protected = from_fn_with_state(sessions, require_session);
     Router::new()
         .route("/healthz", get(|| async { StatusCode::OK }))
-        .route("/projects/", get(projects))
+        .route("/", get(root).route_layer(protected.clone()))
+        .route("/projects/", projects.route_layer(protected))
         .nest_service("/api/v1", api)
         .fallback(browser_not_found)
-        .with_state(sessions)
 }
 
 /// Build the HTTP routes with a caller-supplied, trusted dashboard export.
@@ -52,8 +57,7 @@ pub fn router_with_static_dir(
     directory: impl AsRef<Path>,
 ) -> Router {
     let assets = ServeDir::new(directory);
-    router(sessions)
-        .route("/", get_service(assets.clone()))
+    build_router(sessions, get_service(assets.clone()))
         .route("/{*path}", get_service(assets).layer(from_fn(public_asset)))
 }
 
@@ -69,8 +73,12 @@ async fn public_asset(
     next.run(request).await
 }
 
-async fn projects(_session: Session) -> (StatusCode, Html<&'static str>) {
-    browser_not_found().await
+async fn require_session(_session: Session, request: Request, next: Next) -> Response {
+    next.run(request).await
+}
+
+async fn root() -> Redirect {
+    Redirect::to("/projects/")
 }
 
 async fn api_not_found(headers: HeaderMap) -> Problem {
