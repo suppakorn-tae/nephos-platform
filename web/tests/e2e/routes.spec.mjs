@@ -12,8 +12,8 @@ test("the export contains exactly the MVP 1 browser routes", async () => {
       "virtual-ips", "dns", "metrics", "dashboards", "alerts", "activity",
     ].map(page => "project/" + page),
     ...[
-      "overview", "nodes", "pools", "settings", "users", "projects", "sizes", "images",
-      "recipes", "devices", "network", "backups", "audit",
+      "overview", "nodes", "pools", "settings", "sign-in", "users", "projects", "sizes",
+      "images", "recipes", "devices", "network", "backups", "audit",
     ].map(page => "admin/" + page),
   ].map(path => path ? path + "/index.html" : "index.html");
 

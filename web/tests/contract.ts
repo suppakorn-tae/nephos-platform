@@ -1,7 +1,8 @@
 // Check browser client signatures and HTTP fixtures against generated OpenAPI types.
 import type { createClient } from "../data/client";
 import type {
-  FinishOidcInput, GetAuthConfigOutput, ListProjectsInput, ListProjectsOutput, LoginInput, LoginOutput,
+  FinishOidcInput, GetAuthConfigOutput, GetSsoConfigOutput, ListProjectsInput, ListProjectsOutput, LoginInput,
+  LoginOutput, SetSsoConfigInput,
 } from "../data/contract";
 
 export const authConfigFixture = {
@@ -39,6 +40,24 @@ export const listProjectsFixture = {
     total_size: 1,
   },
 } satisfies { input: ListProjectsInput; output: ListProjectsOutput };
+
+export const ssoConfigFixture = {
+  enabled: true,
+  issuer: "https://idm.homelab.lan/oauth2/openid/nephos",
+  client_id: "nephos",
+  client_secret_set: true,
+  button_label: "Sign in with Homelab SSO",
+  etag: '"sso-config-1"',
+} satisfies GetSsoConfigOutput;
+
+export const ssoConfigUpdateFixture = {
+  enabled: true,
+  issuer: "https://idm.homelab.lan/oauth2/openid/nephos",
+  client_id: "nephos",
+  client_secret: "synthetic-secret",
+  button_label: "Sign in with Homelab SSO",
+  etag: '"sso-config-1"',
+} satisfies SetSsoConfigInput;
 
 export function fixtures(api: ReturnType<typeof createClient>): [Promise<LoginOutput>, Promise<ListProjectsOutput>] {
   // @ts-expect-error Login requires a password.

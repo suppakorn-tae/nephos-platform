@@ -1,8 +1,8 @@
 // Owns same-origin JSON requests, cancellation and response checks for the static dashboard.
 import { operations } from "./contract.ts";
 import type {
-  GetAuthConfigOutput, GetMeOutput, GetSessionOutput, LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput,
-  StartOidcInput,
+  GetAuthConfigOutput, GetMeOutput, GetSessionOutput, GetSsoConfigOutput, LoginInput, LoginOutput,
+  ListProjectsInput, ListProjectsOutput, SetSsoConfigInput, StartOidcInput,
 } from "./contract.ts";
 
 // The displayable fields projected from a Problem violation.
@@ -81,6 +81,17 @@ function isAuthConfig(value: unknown): value is GetAuthConfigOutput {
     && (value.sso.button_label == null || typeof value.sso.button_label === "string");
 }
 
+function isSsoConfig(value: unknown): value is GetSsoConfigOutput {
+  return object(value)
+    && (value.enabled === undefined || typeof value.enabled === "boolean")
+    && (value.issuer === undefined || value.issuer === null || typeof value.issuer === "string")
+    && (value.client_id === undefined || value.client_id === null || typeof value.client_id === "string")
+    && (value.client_secret === undefined || typeof value.client_secret === "string")
+    && (value.client_secret_set === undefined || typeof value.client_secret_set === "boolean")
+    && (value.button_label === undefined || value.button_label === null || typeof value.button_label === "string")
+    && (value.etag === undefined || typeof value.etag === "string");
+}
+
 export function startOidcUrl({ return_to }: StartOidcInput) {
   const { url } = operations.startOidc;
   return return_to === undefined ? url : `${url}?${new URLSearchParams({ return_to })}`;
@@ -116,7 +127,8 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       throw new ApiError(response.status, headerId ?? problemId, violations);
     }
     try {
-      return { body: await response.json(), requestId: headerId };
+      // Conditional reads and optimistic concurrency carry their tag on the header.
+      return { body: await response.json(), requestId: headerId, etag: response.headers.get("ETag") ?? undefined };
     } catch (error) {
       if (error instanceof SyntaxError) throw new ApiError(0, headerId);
       throw error;
@@ -149,6 +161,25 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       });
       if (!isSession(body)) throw new ApiError(0, requestId);
       return body;
+    },
+    async getSsoConfig(signal?: AbortSignal): Promise<GetSsoConfigOutput> {
+      const { url, method } = operations.getSsoConfig;
+      const { body, requestId, etag } = await request(url, { method, signal });
+      if (!isSsoConfig(body)) throw new ApiError(0, requestId);
+      return body.etag === undefined && etag !== undefined ? { ...body, etag } : body;
+    },
+    async setSsoConfig(input: SetSsoConfigInput, signal?: AbortSignal): Promise<GetSsoConfigOutput> {
+      const { url, method } = operations.setSsoConfig;
+      // Read-only fields never travel in the request body; the etag returns as If-Match.
+      const body = Object.fromEntries(Object.entries(input)
+        .filter(([key]) => key !== "etag" && key !== "client_secret_set"));
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (input.etag !== undefined) headers["If-Match"] = input.etag;
+      const { body: saved, requestId, etag } = await request(url, {
+        method, signal, headers, body: JSON.stringify(body),
+      });
+      if (!isSsoConfig(saved)) throw new ApiError(0, requestId);
+      return saved.etag === undefined && etag !== undefined ? { ...saved, etag } : saved;
     },
     async listProjects(input: ListProjectsInput = {}, signal?: AbortSignal): Promise<ListProjectsOutput> {
       const { url, method } = operations.listProjects;
