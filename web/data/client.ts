@@ -1,7 +1,7 @@
 // Owns same-origin JSON requests, cancellation and response checks for the static dashboard.
 import { operations } from "./contract.ts";
 import type {
-  GetAuthConfigOutput, GetSessionOutput, LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput,
+  GetAuthConfigOutput, GetMeOutput, GetSessionOutput, LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput,
   StartOidcInput,
 } from "./contract.ts";
 
@@ -52,13 +52,27 @@ function isPage(value: unknown): value is ListProjectsOutput {
         && typeof p.created_by.name === "string")));
 }
 
+function hasAccountIdentity(value: unknown) {
+  return object(value) && validId(value.id)
+    && typeof value.username === "string" && typeof value.display_name === "string"
+    && (value.kind === "local" || value.kind === "sso" || value.kind === "iam");
+}
+
 function isSession(value: unknown): value is LoginOutput {
   return object(value) && typeof value.is_admin === "boolean" && timestamp(value.expires_at)
     && (value.auth === "session" || value.auth === "token")
     && (value.csrf_token === undefined || typeof value.csrf_token === "string")
-    && object(value.account) && validId(value.account.id)
-    && typeof value.account.username === "string" && typeof value.account.display_name === "string"
-    && (value.account.kind === "local" || value.account.kind === "sso" || value.account.kind === "iam");
+    && hasAccountIdentity(value.account);
+}
+
+function isMe(value: unknown): value is GetMeOutput {
+  if (!object(value) || !object(value.account) || !hasAccountIdentity(value.account)
+    || typeof value.account.is_admin !== "boolean" || !timestamp(value.account.created_at)
+    || typeof value.can_create_projects !== "boolean" || !object(value.project_limit)) return false;
+  const { max_projects, created_projects, over_limit } = value.project_limit;
+  return (max_projects == null || (typeof max_projects === "number" && Number.isSafeInteger(max_projects) && max_projects >= 0))
+    && typeof created_projects === "number" && Number.isSafeInteger(created_projects) && created_projects >= 0
+    && typeof over_limit === "boolean";
 }
 
 function isAuthConfig(value: unknown): value is GetAuthConfigOutput {
@@ -120,6 +134,12 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const { url, method } = operations.getSession;
       const { body, requestId } = await request(url, { method, signal });
       if (!isSession(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    async getMe(signal?: AbortSignal): Promise<GetMeOutput> {
+      const { url, method } = operations.getMe;
+      const { body, requestId } = await request(url, { method, signal });
+      if (!isMe(body)) throw new ApiError(0, requestId);
       return body;
     },
     async login(input: LoginInput, signal?: AbortSignal): Promise<LoginOutput> {

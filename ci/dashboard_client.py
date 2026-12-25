@@ -42,6 +42,7 @@ def generate(doc):
     for path, method, status in [
         ("/auth/login", "post", "200"),
         ("/auth/session", "get", "200"),
+        ("/me", "get", "200"),
         ("/projects", "get", "200"),
         ("/auth/config", "get", "200"),
         ("/auth/oidc/authorize", "get", "302"),
@@ -57,6 +58,9 @@ def generate(doc):
             for param in op.get("parameters", []):
                 if "$ref" in param:
                     param = components["parameters"][param["$ref"].split("/")[-1]]
+                # The dashboard uses uncached reads and does not send conditional headers.
+                if param["in"] == "header" and param["name"] == "If-None-Match":
+                    continue
                 assert param["in"] == "query"
                 properties[param["name"]] = param["schema"]
                 if param.get("required"):
