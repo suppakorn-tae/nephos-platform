@@ -61,6 +61,10 @@ Claim only a ready issue. Check for the assignment, claim comment and `Claimed I
 
 Use a same-repository PR to main and link the issue in Development or with `Closes #NUMBER` when merge completes the task. For evidence or approval gates, use a plain issue reference until closure is authorized. Keep the claim while the PR is open. Release only when handing back unfinished work after the PR is closed. A reopened issue needs a fresh claim.
 
+## Pull request descriptions
+
+Use the [PR template](.github/pull_request_template.md) as a guide, including when opening a PR through the CLI or API. Keep small changes brief. Summary and Verification are usually enough for a simple fix. Omit unused headings and prompts. Include relevant task links and preserve existing reviewer context when updating a PR.
+
 ## Merge when ready
 
 Unless the user asks to hold, the solo agent or team orchestrator should merge its assigned PR to main without asking again once it has reviewed the final diff, confirmed the work is ready, and verified that CI passed on the latest commit. Respect required reviews, unresolved feedback, branch protections and merge queues. Merge the verified commit only. If the PR changes, review the changes and check CI again. Confirm the merge on GitHub and report the result.
