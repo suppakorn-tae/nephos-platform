@@ -205,6 +205,39 @@ test("selection and filtering are restored and a removed ID is revalidated", asy
   await expect(page.getByRole("listitem")).toContainText("production");
 });
 
+test("changing project clears notifications and discards feedback from an in-flight refresh", async ({ page }) => {
+  const second = { ...item, id: "00000000-0000-4000-8000-000000000006", name: "production" };
+  const held = Promise.withResolvers();
+  let hold = false;
+  await page.route(endpoint, async route => {
+    if (hold) await held.promise;
+    await route.fulfill({ json: { items: [item, second], total_size: 2 } });
+  });
+
+  await page.goto("/projects/");
+  const picker = page.getByRole("button", { name: "Switch project" });
+  const select = async name => {
+    await picker.click();
+    await page.getByRole("button", { name }).click();
+  };
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+  const notice = page.getByText("Projects refreshed.");
+
+  await select(/lab owner/i);
+  await refresh.click();
+  await expect(notice).toBeVisible();
+
+  hold = true;
+  await refresh.click();
+  await expect(page.getByRole("button", { name: "Updating…" })).toBeVisible();
+  await select(/production owner/i);
+  await expect(notice).toHaveCount(0);
+  await select(/lab owner/i);
+  held.resolve();
+  await expect(refresh).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
 test("a changed account clears the old rows before requesting the new collection", async ({ page }) => {
   const nextAccount = { ...account, id: "00000000-0000-4000-8000-000000000007", username: "mina", display_name: "Mina" };
   let viewer = account;
