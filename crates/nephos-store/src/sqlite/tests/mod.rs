@@ -4,25 +4,31 @@ use crate::store::Store;
 use sqlx::sqlite::SqliteJournalMode;
 use std::time::Duration;
 
+struct DisposableDirectory(std::path::PathBuf);
+
+impl Drop for DisposableDirectory {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+impl DisposableDirectory {
+    fn new() -> Result<Self, Box<dyn std::error::Error>> {
+        let directory = std::env::temp_dir().join(format!(
+            "nephos-store-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+        ));
+        std::fs::create_dir(&directory)?;
+        Ok(Self(directory))
+    }
+}
+
 #[tokio::test]
 async fn migration_rerun_preserves_version_and_rows() -> Result<(), Box<dyn std::error::Error>> {
-    struct DisposableDirectory(std::path::PathBuf);
-
-    impl Drop for DisposableDirectory {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-
-    let directory = std::env::temp_dir().join(format!(
-        "nephos-migration-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)?
-            .as_nanos()
-    ));
-    std::fs::create_dir(&directory)?;
-    let directory = DisposableDirectory(directory);
+    let directory = DisposableDirectory::new()?;
     let path = directory.0.join("store.sqlite");
 
     SqliteStore::migrate_disposable(&path).await?;
@@ -122,3 +128,4 @@ async fn removal_is_visible_at_the_next_snapshot() -> Result<(), Box<dyn std::er
 }
 mod naming;
 mod proposal;
+mod restore;
