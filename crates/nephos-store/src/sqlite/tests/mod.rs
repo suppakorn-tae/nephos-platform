@@ -4,6 +4,56 @@ use crate::store::Store;
 use sqlx::sqlite::SqliteJournalMode;
 
 #[tokio::test]
+async fn migration_rerun_preserves_version_and_rows() -> Result<(), Box<dyn std::error::Error>> {
+    struct DisposableDirectory(std::path::PathBuf);
+
+    impl Drop for DisposableDirectory {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    let directory = std::env::temp_dir().join(format!(
+        "nephos-migration-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos()
+    ));
+    std::fs::create_dir(&directory)?;
+    let directory = DisposableDirectory(directory);
+    let path = directory.0.join("store.sqlite");
+
+    SqliteStore::migrate_disposable(&path).await?;
+    let pool = SqlitePool::connect_with(SqliteConnectOptions::new().filename(&path)).await?;
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&pool)
+        .await?;
+    assert_eq!(version, 6);
+    sqlx::raw_sql(include_str!("fixtures.sql"))
+        .execute(&pool)
+        .await?;
+    let projects = || {
+        sqlx::query_as::<_, (String, String, i64)>(
+            "SELECT id, name, created_at FROM project ORDER BY id",
+        )
+    };
+    let before = projects().fetch_all(&pool).await?;
+    assert_eq!(before.len(), 2);
+    pool.close().await;
+
+    SqliteStore::migrate_disposable(&path).await?;
+    let pool = SqlitePool::connect_with(SqliteConnectOptions::new().filename(&path)).await?;
+    let after_version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&pool)
+        .await?;
+    assert_eq!(after_version, version);
+    assert_eq!(projects().fetch_all(&pool).await?, before);
+    pool.close().await;
+    Ok(())
+}
+
+#[tokio::test]
 async fn removal_is_visible_at_the_next_snapshot() -> Result<(), Box<dyn std::error::Error>> {
     let file = std::env::temp_dir().join(format!(
         "nephos-read-{}-{}.db",
