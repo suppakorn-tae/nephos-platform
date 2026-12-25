@@ -33,7 +33,7 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
   const current = active && identity(active, accountId);
   const trigger = useRef<HTMLButtonElement>(null);
   return <div className="switcher">
-    <Button ref={trigger} type="button" popoverTarget="project-picker" aria-label={active && current
+    <Button ref={trigger} type="button" popoverTarget="project-picker" aria-disabled={!projects.length} aria-label={active && current
       ? `Switch project, ${active.name}, ${headings[current.group]}, ${current.label}`
       : "Switch project"}>
       {active ? <>

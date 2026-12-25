@@ -2,6 +2,7 @@
 export const operations = {
   login: { method: "POST", url: "/api/v1/auth/login" },
   getSession: { method: "GET", url: "/api/v1/auth/session" },
+  getMe: { method: "GET", url: "/api/v1/me" },
   listProjects: { method: "GET", url: "/api/v1/projects" },
   getAuthConfig: { method: "GET", url: "/api/v1/auth/config" },
   startOidc: { method: "GET", url: "/api/v1/auth/oidc/authorize", status: 302 },
@@ -29,6 +30,29 @@ export type LoginInput = LoginRequest;
 export type LoginOutput = Session;
 export type GetSessionInput = void;
 export type GetSessionOutput = Session;
+export type Account = {
+  id: string;
+  kind: "local" | "sso" | "iam";
+  username: string;
+  display_name: string;
+  email?: string | null;
+  is_admin: boolean;
+  time_zone?: string | null;
+  disabled?: boolean;
+  created_at: string;
+  last_sign_in_at?: string | null;
+};
+export type Me = {
+  account: Account;
+  project_limit: {
+    max_projects?: number | null;
+    created_projects: number;
+    over_limit: boolean;
+  };
+  can_create_projects: boolean;
+};
+export type GetMeInput = void;
+export type GetMeOutput = Me;
 export type Page = {
   next_page_token?: string | null;
   total_size: number;

@@ -48,6 +48,11 @@ test("detects an unnamed button and a button skipped by Tab", async ({ page, ope
 async function mockProjectDirectory(page) {
   await page.route("**/api/v1/auth/session", route => route.fulfill({ json: loginFixture.output }));
   await page.route("**/api/v1/projects?*", route => route.fulfill({ json: listProjectsFixture.output }));
+  await page.route("**/api/v1/me", route => route.fulfill({ json: {
+    account: { ...loginFixture.output.account, is_admin: false, created_at: "2025-01-01T00:00:00Z" },
+    project_limit: { max_projects: 5, created_projects: 1, over_limit: false },
+    can_create_projects: true,
+  } }));
 }
 
 async function expectProjectControls(page, focusColor) {
@@ -59,7 +64,13 @@ async function expectProjectControls(page, focusColor) {
   await expectTabFocus(page, picker);
   // The dark banner uses the same focus color in both themes.
   await expectFocusOutline(picker, focusColors.dark);
-  for (const control of [filter, sort, page.getByRole("button", { name: "Refresh", exact: true })]) {
+  for (const control of [
+    page.getByRole("button", { name: "Refresh", exact: true }),
+    page.getByRole("button", { name: "Create project", exact: true }),
+    filter, sort,
+    page.getByRole("listitem").getByRole("button"),
+    page.getByRole("combobox", { name: "Rows per page" }),
+  ]) {
     await expectTabFocus(page, control);
     await expectFocusOutline(control, focusColor);
   }

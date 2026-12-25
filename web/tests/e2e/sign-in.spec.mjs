@@ -22,7 +22,7 @@ async function projectsFixtures(page, kind) {
 
 async function expectUnselectedProjects(page) {
   await expect(page).toHaveURL(/\/projects\/$/);
-  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(page.locator('li[aria-current="true"]')).toHaveCount(0);
 }

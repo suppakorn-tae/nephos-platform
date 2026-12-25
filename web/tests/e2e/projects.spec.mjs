@@ -1,6 +1,7 @@
 // Exercise G3 layout, motion preferences and recovery on the exported dashboard.
 import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
+import { authConfigFixture, loginFixture } from "../contract.ts";
 
 const endpoint = /\/api\/v1\/projects\?.*/;
 const item = {
@@ -12,10 +13,104 @@ const item = {
 };
 
 const account = { id: "00000000-0000-4000-8000-000000000002", kind: "local", username: "bob", display_name: "Bob" };
+const policy = {
+  account: { ...account, is_admin: false, created_at: "2025-01-01T00:00:00Z" },
+  project_limit: { max_projects: 5, created_projects: 1, over_limit: false },
+  can_create_projects: true,
+};
+
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/auth/session", route => route.fulfill({ json: {
     account, is_admin: false, auth: "session", expires_at: "2030-01-01T00:00:00Z",
   } }));
+  await page.route("**/api/v1/me", route => route.fulfill({ json: policy }));
+});
+
+test("an administrator can leave an empty G3 directory for Administration", async ({ page }) => {
+  await page.route("**/api/v1/auth/session", route => route.fulfill({ json: {
+    account, is_admin: true, auth: "session", expires_at: "2030-01-01T00:00:00Z",
+  } }));
+  await page.route(endpoint, route => route.fulfill({ json: { items: [], total_size: 0 } }));
+  await page.goto("/projects/");
+  await expect(page.getByText("No projects yet.")).toBeVisible();
+  const administration = page.getByRole("link", { name: "Administration" });
+  await expect(administration).toBeVisible({ timeout: 2000 });
+  await administration.focus();
+  await administration.press("Enter");
+  await expect(page).toHaveURL(/\/admin\/overview\/$/);
+});
+
+test("sign-in opens unselected G3 and reload reads changed project policy without writes", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const methods = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.startsWith("/api/v1/")) methods.push(request.method());
+  });
+  const first = { ...item, name: "observatory", description: "Sensor data", created_by: { id: account.id, name: "Bob" } };
+  const nextAccount = { ...account, id: "00000000-0000-4000-8000-000000000012" };
+  const next = { ...first, id: "00000000-0000-4000-8000-000000000013", name: "archive",
+    my_role: "viewer", created_at: "2027-06-13T12:00:00Z" };
+  let rows = [first];
+  let viewer = account;
+  let me = policy;
+  await page.route("**/api/v1/auth/config", route => route.fulfill({ json: authConfigFixture }));
+  await page.route("**/api/v1/auth/login", route => route.fulfill({ json: { ...loginFixture.output, account } }));
+  await page.route("**/api/v1/auth/session", route => route.fulfill({ json: { ...loginFixture.output, account: viewer, is_admin: false } }));
+  await page.route("**/api/v1/me", route => route.fulfill({ json: me }));
+  const sizes = [];
+  await page.route(endpoint, route => {
+    sizes.push(new URL(route.request().url()).searchParams.get("page_size"));
+    return route.fulfill({ json: { items: rows, total_size: rows.length } });
+  });
+
+  await page.goto("/sign-in/");
+  await page.getByLabel("Username").fill(loginFixture.input.username);
+  await page.getByLabel("Password", { exact: true }).fill(loginFixture.input.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/$/);
+  await expect(page.getByRole("heading", { name: "Projects (1)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Switch project" })).toContainText("Select a project");
+  await expect(page.getByRole("link", { name: "Administration" })).toHaveCount(0);
+  await expect(page.getByText("Projects you belong to. You can create up to 5.")).toBeVisible();
+  await expect(page.getByRole("listitem")).toContainText("You");
+  const create = page.getByRole("button", { name: "Create project" });
+  const row = page.getByRole("button", { name: "observatory" });
+  await expect(create).toBeEnabled();
+  for (const theme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await expect(page.locator("body")).toHaveCSS("background-color",
+      theme === "dark" ? "rgb(19, 20, 22)" : "rgb(244, 245, 247)");
+    await page.screenshot({ path: testInfo.outputPath(`g3-${theme}.png`) });
+  }
+  await page.getByRole("button", { name: "Refresh", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(create).toBeFocused();
+  await expect(create).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The project creation form is unavailable.")).toBeVisible();
+  await expect(create).toBeFocused();
+  await row.press("Enter");
+  await expect(page.getByRole("listitem")).toHaveAttribute("id", first.id);
+  await expect(page.getByRole("listitem")).toHaveAttribute("aria-current", "true");
+  await page.getByLabel("Rows per page").selectOption("10");
+  await expect.poll(() => sizes.at(-1)).toBe("10");
+
+  viewer = nextAccount;
+  rows = [next];
+  me = { ...policy, account: { ...policy.account, ...nextAccount, is_admin: true },
+    project_limit: { max_projects: 2, created_projects: 3, over_limit: true }, can_create_projects: false };
+  await page.reload();
+  await expect(page.getByText("Projects you belong to. You can create up to 2.")).toBeVisible();
+  await expect(page.getByText(/over your project limit \(3 of 2\)/)).toBeVisible();
+  await expect(create).toBeDisabled();
+  await expect(page.getByRole("link", { name: "Administration" })).toHaveCount(0);
+  const changed = page.getByRole("listitem");
+  await expect(changed).toHaveAttribute("id", next.id);
+  await expect(changed).toContainText("Shared");
+  await expect(changed).toContainText("viewer");
+  await expect(changed.locator("time")).toHaveAttribute("datetime", next.created_at);
+  await expect(page.getByLabel("Rows per page")).toHaveValue("25");
+  expect(methods.filter(method => method !== "GET")).toEqual(["POST"]);
 });
 
 for (const count of [0, 1, 3]) {
@@ -134,7 +229,7 @@ test("refresh keeps the current cursor, filter, picker and keyboard focus", asyn
   const picker = page.getByRole("button", { name: "Switch project" });
   await picker.focus();
   await page.keyboard.press("Enter");
-  const entry = page.getByRole("button", { name: /production/ });
+  const entry = page.getByRole("banner").getByRole("button", { name: /production/ });
   await expect(entry).toBeFocused();
   release();
   await expect(entry).toBeFocused();
@@ -152,7 +247,7 @@ test("shared Buttons show keyboard focus in both themes", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/projects/");
   const picker = page.getByRole("button", { name: "Switch project" });
-  await expect(picker).toBeVisible();
+  await expect(picker).toBeEnabled();
   await page.keyboard.press("Tab");
   await expect(picker).toBeFocused();
   await expect(picker).toHaveCSS("outline-width", "3px");
@@ -160,8 +255,6 @@ test("shared Buttons show keyboard focus in both themes", async ({ page }) => {
   await expect(picker).toHaveCSS("outline-color", "rgb(138, 180, 248)");
 
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(refresh).toBeFocused();
   await expect(refresh).toHaveCSS("outline-color", "rgb(47, 92, 230)");
@@ -385,7 +478,7 @@ test("deep history fallback explains the destination without shifting mobile con
   await page.route(endpoint, route => route.fulfill({ json: { items: [item], total_size: 1 } }));
   await page.goto("/projects/");
   await expect(page.getByRole("listitem")).toBeVisible();
-  const heading = page.getByRole("heading", { name: "Projects" });
+  const heading = page.getByRole("heading", { name: "Projects", level: 1 });
   const before = await heading.boundingBox();
   await page.evaluate(() => {
     const history = globalThis.history;
