@@ -1,4 +1,4 @@
-"""Check extraction of the MVP 1 operation and screen coverage inventories."""
+"""Check MVP 1 coverage inventories and evidence validation."""
 import copy
 import csv
 from pathlib import Path
@@ -6,10 +6,30 @@ import unittest
 
 import yaml
 
+import inventory
 from inventory import mvp1_operations, mvp1_screens
 
 
 class InventoryTest(unittest.TestCase):
+    def test_evidence_rows(self):
+        row = {'id': 'A1', 'commit': 'abc123', 'test': 'opens',
+               'result': 'pass', 'evidence link': 'evidence/1'}
+        known_ids = {'A1', 'A2'}
+        cases = [
+            ([dict(row, id='unknown')], 'Unknown ID: unknown'),
+            ([row, row.copy()], 'Duplicate case: A1 / opens'),
+            ([dict(row, commit='old')], 'Wrong commit: old'),
+        ]
+        for rows, message in cases:
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(ValueError, message):
+                    inventory.validate_evidence(rows, known_ids, 'abc123')
+
+        self.assertEqual(inventory.validate_evidence([row], known_ids, 'abc123'), {'A2'})
+        another = dict(row, test='closes')
+        self.assertEqual(inventory.validate_evidence([row, another], known_ids, 'abc123'), {'A2'})
+        self.assertEqual(inventory.validate_evidence([], known_ids, 'abc123'), known_ids)
+
     def test_operations(self):
         doc = yaml.safe_load((Path(__file__).resolve().parents[1] / 'api/nephos-api.yaml').read_text())
         inventory = mvp1_operations(doc)
