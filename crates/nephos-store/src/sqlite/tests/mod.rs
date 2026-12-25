@@ -121,3 +121,4 @@ async fn removal_is_visible_at_the_next_snapshot() -> Result<(), Box<dyn std::er
     Ok(())
 }
 mod naming;
+mod proposal;

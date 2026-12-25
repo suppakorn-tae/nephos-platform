@@ -1,7 +1,8 @@
-//! Provides local snapshot reads and generated Strata RPC bindings.
+//! Provides local snapshot reads, versioned proposal submission and Strata bindings.
 
 pub mod error;
 pub mod naming;
+pub mod proposal;
 pub mod snapshot;
 mod sqlite;
 pub mod store;
