@@ -1,6 +1,16 @@
 // Check browser client signatures and HTTP fixtures against generated OpenAPI types.
 import type { createClient } from "../data/client";
-import type { ListProjectsInput, ListProjectsOutput, LoginInput, LoginOutput } from "../data/contract";
+import type {
+  FinishOidcInput, GetAuthConfigOutput, ListProjectsInput, ListProjectsOutput, LoginInput, LoginOutput,
+} from "../data/contract";
+
+export const authConfigFixture = {
+  cluster_name: "North Lab",
+  sso: { enabled: true, button_label: "Sign in with North Lab SSO" },
+  nephos_version: "0.2.0",
+} satisfies GetAuthConfigOutput;
+
+export const oidcCallbackFixture = { code: "fixture-code", state: "fixture-state" } satisfies FinishOidcInput;
 
 export const loginFixture = {
   input: { username: "demo", password: "synthetic" },
