@@ -2,6 +2,7 @@
 use super::*;
 use crate::store::Store;
 use sqlx::sqlite::SqliteJournalMode;
+use std::time::Duration;
 
 #[tokio::test]
 async fn migration_rerun_preserves_version_and_rows() -> Result<(), Box<dyn std::error::Error>> {
@@ -63,16 +64,13 @@ async fn removal_is_visible_at_the_next_snapshot() -> Result<(), Box<dyn std::er
             .unwrap()
             .as_nanos()
     ));
+    SqliteStore::migrate_disposable(&file).await?;
     let pool = SqlitePool::connect_with(
         SqliteConnectOptions::new()
             .filename(&file)
-            .create_if_missing(true)
-            .journal_mode(SqliteJournalMode::Wal),
+            .busy_timeout(Duration::ZERO),
     )
     .await?;
-    sqlx::raw_sql(include_str!("../../../../../database/schema.sql"))
-        .execute(&pool)
-        .await?;
     sqlx::raw_sql(include_str!("fixtures.sql"))
         .execute(&pool)
         .await?;
@@ -95,12 +93,16 @@ async fn removal_is_visible_at_the_next_snapshot() -> Result<(), Box<dyn std::er
     assert_eq!(first.project_summary("unknown", project).await?, None);
     assert_eq!(rows[0].name, "lab");
     assert!(first.projects_for("unknown").await?.is_empty());
-    sqlx::raw_sql(
-        "BEGIN; DELETE FROM project_member; UPDATE store_applied SET raft_index=1; COMMIT;",
-    )
-    .execute(&pool)
-    .await?;
+    let mut write = pool.begin().await?;
+    sqlx::query("DELETE FROM project_member")
+        .execute(&mut *write)
+        .await?;
+    sqlx::query("UPDATE store_applied SET raft_index=1")
+        .execute(&mut *write)
+        .await?;
+    write.commit().await?;
     assert_eq!(first.projects_for(id).await?, rows);
+    assert_eq!(first.raft_index(), 0);
     let mut second = store.snapshot().await?;
     assert_eq!(second.raft_index(), 1);
     assert!(second.projects_for(id).await?.is_empty());

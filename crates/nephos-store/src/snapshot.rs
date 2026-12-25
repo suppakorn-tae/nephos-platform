@@ -19,8 +19,11 @@ pub struct ProjectSummary {
     pub last_activity_ms: Option<i64>,
 }
 
+/// Read data and check access against the same applied revision for the life of this handle.
 pub trait Snapshot {
     type Error;
+
+    /// The applied Raft index of the data visible to this handle.
     fn raft_index(&self) -> i64;
 
     fn projects_for(
