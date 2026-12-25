@@ -1,6 +1,7 @@
 """Compile work packages into separately assignable issues."""
 from collections import defaultdict
 from graphlib import TopologicalSorter
+from ui_handoff import handoff
 import re
 from catalog import HERE, cards as groups, releases, ops, screens, spec, quality, order as parents
 
@@ -107,12 +108,11 @@ live_feedback_checks = {
 
 def ui(code):
     path=images[code].relative_to(HERE.parents[1])
-    calls=[n for n,(_,_,o) in ops.items() if code in o['x-ui']]
-    text=', '.join(calls) or 'local UI state, no dedicated endpoint'
+    inputs = handoff(code, g['m'], api_owner, schemas, resolve)
     area=f'web feature {group[1:]} · {code} component and focused test'
     feedback = (' Follow docs/design/dashboard.md. ' + feedback_checks[code]) if code in feedback_checks else ''
     return emit(code,'Render '+code+' '+screens[code],'web-'+group[1:],'feat',area,
-        f'Read section {code} in `{path.parent}/README.md` and check `{path}`. Search docs/design/flows/README.md for transitions. Follow docs/design/ux/README.md. Reuse the shared shell, controls and tokens. Render this state from typed inputs for {text}. Keep example values in tests only. Wire the entry and next action through callbacks. Keep other screens out of scope.',
+        f'Read section {code} in `{path.parent}/README.md` and check `{path}`. Follow docs/design/ux/README.md and docs/design/flows/transitions.md. Reuse the shell, controls and tokens. Render typed props and emit callbacks only. The owner handles API calls and checks access per action against `api/nephos-api.yaml`. Keep examples in tests.\n\n{inputs}',
         f"Mount {code} from its entry action. Assert visible controls, keyboard focus, exit or failure, both themes and narrow layout. No mutation on reload. Compare layout against the PNG. Change fixture values and permissions to prove the UI follows its inputs.{feedback} Live verification is a separate task.")
 
 def runtime():

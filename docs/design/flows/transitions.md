@@ -39,7 +39,14 @@ Resource tabs keep the same authorized resource header and selection. Back resto
 
 ### Accepted writes
 
-For a 202, use the returned operation ID and observed state to track work. Keep the resource and job reachable from the originating surface and Operations. Resume with `getOperation`, authorized events and `waitOperation` after a dropped stream. Update the resource only after reconciling its current state. Reconcile an uncertain result before retrying. Use T14 once on completion, with the link to the result or recovery. A write with a synchronous response refreshes its owning view after success.
+For a 202, read the response schema in [OpenAPI](../../../api/nephos-api.yaml). An `Accepted` response contains an `Operation` directly. A `CreateResult` carries it in `operation`. Track the returned `Operation.id` across navigation. A synchronous write refreshes its owning view after success. A validation-only response leaves the draft open.
+
+| Shared operation panel | Data and action |
+| --- | --- |
+| Progress | Show **Operation ID** and **View operation**. Use the full ID for navigation even if the label is shortened. Read `target`, `state` and `steps` from the authorized operation. Order steps by `seq`. Count only `done` steps as complete. Keep unknown progress indeterminate. |
+| Details | View operation opens the job identified by `getOperation` with its target, `created_by`, `created_at` and available timing. Require current viewer access for a project job or admin access for a cluster job. Close returns focus without cancelling. A scope change clears the old result and stops that subscription. |
+| Failure | C40, S31, S34 and M2.40 share this treatment. Keep the failed step visible, explain a safe next action and show **Request ID** from `Operation.error.request_id` when present. Omit unavailable fields. Keep the operation ID available to reopen the job. |
+| Reconnect and completion | Resume by ID with `getOperation`, authorized events or `waitOperation`. A dropped stream or wait timeout leaves the outcome unknown. Reconcile the job and current resource before retrying. Deduplicate terminal feedback by ID and use T14 once with a link to the result or recovery. |
 
 | Origin | Acceptance and result |
 | --- | --- |
@@ -51,12 +58,29 @@ For a 202, use the returned operation ID and observed state to track work. Keep 
 | Flow 7 cluster | A7 → A43 on acceptance and A44 if blocked. A70 tracks a database copy. A71 keeps the backup destination and explains recovery from full storage. Cluster operation IDs require admin scope. |
 | Flow 11 image catalog | `refreshImageCatalog` returns 204 and reloads A16 using the verified catalog. On failure A34 retains the last verified list. `enableImageRelease` → A27 on acceptance, A28 on verification failure and the updated A16 version on success. A29/A30 use the accepted job for `createImage` and any required `uploadImageFile`. A37 opens after a successful import with the new image disabled. Verify actual completion before publishing an image. |
 
+### Orb bulk actions
+
+Enter [C3](../screens/compute/README.md#c3) from C1 with selected Orb UUIDs in one project. The toolbar emits the selected action and IDs. Its feature owner checks each target’s current state and membership before dispatch. All six writes require at least member access. Keep the selection visible and explain unavailable actions. Opening the toolbar or a review sends no write.
+
+Allow mixed states in the selection. For the chosen action show which Orbs are eligible and which would be skipped, with reasons. A user can continue with the reviewed eligible set. If none qualify, explain why and keep the action disabled. Refresh unknown or stale states before treating a target as eligible. Recheck if the selection changes.
+
+| C3 action | Review and submit | Result per Orb |
+| --- | --- | --- |
+| Start | `startOrb` with the current Orb ETag and an idempotency key | 202 → C45 |
+| Stop | C25 reviews shutdown options before `stopOrb` with the Orb ETag and an idempotency key | 202 → C44 |
+| Restart | C34 reviews disruption before `restartOrb` with the Orb ETag and an idempotency key | 202 → C46 |
+| Take snapshot | C23 reviews the disks before `takeOrbSnapshot` with an idempotency key | 202 → C43 |
+| Turn on backups | S9 reviews a destination from `listWorkloadDestinations` and the schedule. Use the policy ETag from `getBackupPolicy` for `setBackupPolicy` with an idempotency key. | 200 → refresh the returned policy. Track a requested first run separately. |
+| Delete | Review [C29](#delete-an-orb) separately for each Orb and confirm its name and disk choices before `deleteOrb`. | 202 → C47 for each accepted deletion |
+
+Keep a result per Orb. Use a distinct idempotency key per target and intended action where supported. Show accepted jobs alongside any refusal or skipped target. After a 412, refresh and review the changed target. On retry, exclude successful and pending work, and reconcile unknown outcomes first. Return to C1 with its safe filters and page. Clear selection on project change.
+
 ### Delete an Orb
 
 [C1](../screens/compute/README.md#c1) row action or [C12](../screens/compute/README.md#c12) More → [C29](../screens/compute/README.md#c29) → [C47](../screens/compute/README.md#c47) → reconcile Orbs, Volumes and network allocations.
 
 1. Load the selected Orb, current ETag and attached root and data volumes with their current deletion policies. Start the name field blank and the optional disk deletion controls unchecked. List each affected volume by kind, name and size. Show the pending Keep or Delete result before submission.
-2. Apply [DeleteOrbRequest](../../../api/nephos-api.yaml#L13878). Put each retained volume ID in `keep_volume_ids`, including an unchecked volume whose stored `delete_with_workload` is true. A checked volume is eligible for deletion only when its stored policy is true. A stored false policy keeps the volume even if its ID is omitted. Show that retained outcome and give the reason if removal is unavailable here. For an unknown policy, refresh before allowing a deletion decision and keep the volume if it cannot be verified.
+2. Use the `DeleteOrbRequest` schema in [OpenAPI](../../../api/nephos-api.yaml). Put each retained volume ID in `keep_volume_ids`, including an unchecked volume whose stored `delete_with_workload` is true. A checked volume is eligible for deletion only when its stored policy is true. A stored false policy keeps the volume even if its ID is omitted. Show that retained outcome and give the reason if removal is unavailable here. For an unknown policy, refresh before allowing a deletion decision and keep the volume if it cannot be verified.
 3. Enable Delete only after the current name matches exactly, permissions are current and the impact has been resolved. Cancel or Escape returns focus without a write. Submit `deleteOrb` with the ETag and explicit keep IDs. A stale response refreshes the target and requires a fresh impact review and name confirmation.
 4. On 202, enter C47 with the returned operation ID. A disconnected node can delay execution. Keep the pending operation visible and report the last observed step. On success reconcile the Orb list and show retained detached volumes. On failure keep the failed step, request ID and actual resource state, then offer recovery based on those observations.
 
@@ -64,7 +88,18 @@ For a 202, use the returned operation ID and observed state to track work. Keep 
 
 [S10](../screens/storage/README.md#s10) defaults to a new Orb. Review the backup, destination and restored disks before submitting. Selecting Replace opens [S21](../screens/storage/README.md#s21), which names the current Orb and each disk it will overwrite. Explain the stop and loss of the current disk contents. Recheck the target, permission and current restore eligibility. Cancel returns to S10 with the selected restore point and sends no write. An unknown or unreachable source stays on the new-Orb path until the replacement preconditions can be confirmed.
 
-Send `restoreBackup` with the selected mode and idempotency key after its review. On 202, show S33 with the operation ID. On success open the new or restored Orb and refresh its disks. On failure show S34, preserve the restore point and reconcile the status before a deliberate retry.
+Use `getBackup` for the selected project and backup. Read `workload`, `files[].volume` and the backup time. Match source volume IDs to the current `getOrb` response’s `volumes[]` and show each affected name, kind and size. A missing workload, null volume reference or unresolved disk mapping blocks Replace. Keep the new-Orb choice available subject to its own prerequisites. Recheck before committing. If the impact changes, show it again for confirmation.
+
+After member confirmation, send `restoreBackup` for that backup ID with the selected `RestoreRequest.mode` and an idempotency key. A 202 opens S33 with the returned operation ID. Both modes use S33 and S34. Carry the accepted mode with the job and show only verified consequences when resuming.
+
+S10 illustrates the safe new-Orb default. The replacement example in S21 uses a different eligible target, `web-1`, and one affected volume, `web-1-root` (20 GiB). S33 and S34 continue that replacement example. Keep the actual target, restore point and mode consistent from review through completion.
+
+| Mode | S33 progress | S34 failure and return |
+| --- | --- | --- |
+| `new_orb` | Identify the new destination and distinguish it from the source. Show allocation and startup only as reported. | Preserve the restore point and check whether the new Orb or disks already exist before another attempt. |
+| `replace` | Name the existing Orb and affected disks. Follow the reported stop, overwrite and restart steps. | Show the failed step and request ID when available. Reconcile the current power and disk states before recovery. Never assume the source is unchanged or rollback succeeded. |
+
+On success open the returned or verified target and refresh its disks. After failure retain the restore point and require a deliberate retry with a fresh impact review for Replace.
 
 ### Backup administration
 
@@ -88,11 +123,32 @@ Flow numbering follows the MVP 2 diagrams. Use the [operation tracking rules](#a
 | 4 · Cubes | A 202 from `createCube` in M2.12 enters M2.39 with the Pulling row in M2.11. Success opens M2.13. A failed image pull enters M2.40. Display the failed step and safe registry error. Retain non-secret draft values for correction after reconciling the job and any created resource. M2.38 opens actions. Restart M2.42 → M2.43, Start → M2.44, Stop → M2.45 and Delete M2.46 → M2.47. Return to the selected Cube or its filtered list after deletion. |
 | 5 · VPC peering | N3 → M2.48 Peering for the selected VPC. Use `listPeeringCandidates` and show both project scopes and CIDRs. Require membership in both owner projects and recheck the ranges on submit. Show M2.50 when the ranges overlap or the API reports an overlap after selection. Return to the chooser with the local VPC selected. Remove opens M2.49 with both VPCs, CIDRs and loss of reachability via the peering. Cancel returns to M2.48. A successful `deletePeering` refreshes the authorized peering list. |
 
+### MVP 2 data and permissions
+
+Read current impact data before enabling a destructive action. Follow pagination until the affected set is known. A failed read leaves confirmation disabled with a retry. When scope, permissions or impact change, discard the obsolete review. A 412 requires a fresh read and confirmation.
+
+| Screens | Data source | Action boundary |
+| --- | --- | --- |
+| M2.1, M2.6, M2.7 | Open menus locally from the authorized shell. Project viewers read `getProjectSummary` for dashboard counts. | Keep project and cluster permissions separate. A missing panel gets its own unavailable state and retry. |
+| M2.2, M2.3, M2.18–M2.22 | Project viewers read `getVpcTailscale` for tailnet, replicas and ETag. Join `listVpcTailscaleRoutes` on the selected VPC. List advertised CIDRs, including any awaiting approval, in M2.20. | A member may connect or change advertisement. M2.20 confirms `disconnectVpcTailscale` with the current ETag. Keep the write-only auth key out of previews, history and feedback. |
+| M2.4, M2.5, M2.23–M2.28 | Admins read `getCloudflareTunnel` for tunnel name, replicas and ETag. M2.26 lists all affected hostnames from unfiltered `listPublishedHostnames` with their project and workload. | M2.25 invokes `unpublishHostname` for one route using its ETag. M2.26 invokes `disconnectCloudflareTunnel` with the tunnel ETag. Keep the write-only tunnel token out of all reads and drafts. |
+| M2.8–M2.13, M2.29–M2.47 | Viewers use `listSparks` / `getSpark` and `listCubes` / `getCube` by project and resource ID. Show server state and message. Use the selected Cube’s `mounts[].volume_id` and path to review attachments before M2.46. | M2.29 and M2.38 are local menus. Member actions use the selected resource. For `createSpark` and `createCube`, 200 `PlacementCheck` reports validation, while 202 `CreateResult` starts tracking. A delete targets the workload only. Never infer a volume deletion from a detach step. |
+| M2.14, M2.15 | Use `getQuotas` for the project’s usage and caps. Read metric names and units from `listMetricDescriptors` and query authorized project data with `queryMetrics`. | Opening the picker performs no save. A member creating a dashboard explicitly submits `createDashboard`. |
+| M2.16, M2.17 | Admins read `getClusterOverview` and `queryClusterMetrics` independently. Use `listCatalogReleases` and `listAdminImages` for the image picker. | `enableImageRelease` starts an operation. `updateImage` returns the updated image. Follow the image catalog flow above. |
+| M2.48–M2.50 | Use `listPeeringCandidates` for creation and `listPeerings` for existing links. Resolve each endpoint with authorized `getVpc` data for its project, name and CIDR. The existing peering contains references, so a missing range needs a read before M2.49. | Keep candidate eligibility separate from existing links. Require member access for writes. Confirm both endpoints in M2.49, call `deletePeering` by peering ID, then refresh on 204. |
+
 For Cube logs in M2.13, use `getCubeLogs` for the same Cube and range. Keep search, Follow new lines and Download individually operable at narrow widths and zoom. Use bounded pages and a bounded live buffer. Pausing keeps scroll and selection steady. Mark a dropped connection and resume within the authorized log scope.
 
 ## MVP 3 transitions
 
 ### Personal tokens and IAM accounts
+
+| Screens | Read and scope | Write or local action |
+| --- | --- | --- |
+| M3.1–M3.4, M3.12–M3.15 | `listMyTokens` supplies the signed-in user’s token metadata. Resolve M3.13 by token ID and show current state, project scope and expiry. | Opening the menu or details is local. On explicit submission, `createMyToken` returns `ApiTokenSecret` for M3.4. M3.14 uses the selected token ID for revocation. |
+| M3.5–M3.8, M3.16–M3.22 | Project viewers read `listIamAccounts`, `getIamAccount` and `listMembers`. Only owners can read `listIamTokens` or manage IAM accounts and tokens. A hidden token list gives no evidence of a zero count. | M3.16 is local. Use `createIamAccount` for creation and the current account ETag for `updateIamAccount` or `deleteIamAccount`. Scope token writes by project and IAM account. |
+
+M3.4 and M3.21 display `ApiTokenSecret.secret` only from the creating response. M3.6 may supply it through `IamAccountCreated.first_token`. If absent, go straight to M3.7. Announce copy success only after the clipboard write succeeds. On failure keep the value available for manual copy until dismissal. Clear it on exit or scope change and exclude it from URLs, logs, history, toasts and saved drafts.
 
 - From M3.2, M3.12 opens row actions, M3.13 shows safe token metadata and M3.14 confirms revocation for the selected token with its actual project scope and caller impact. Cancel leaves the row unchanged. On a successful `revokeMyToken` refresh M3.2 and disclose the result once. An expired token appears as Expired and opens M3.15 for replacement guidance. Use the server expiry and revocation status.
 - M3.5 or M3.16 → M3.7 for the current project and IAM account. M3.17 edits, M3.18 disables and M3.19 confirms permanent removal. After a successful change refresh the record or return to the list for deletion. An IAM token acts within the account's current project and role.
@@ -100,7 +156,16 @@ For Cube logs in M2.13, use `getCubeLogs` for the same Cube and range. Keep sear
 
 ### CLI authorization and status
 
-M3.10 → `requestDeviceCode` from the CLI → M3.11 via the user verification code. Show the signed-in account, requested scope and matching code. Approval calls `approveDevice` and goes to M3.23. Explicit refusal calls `denyDevice` and goes to M3.24. An expired challenge, including a lost pending challenge after leader change, offers the M3.25 restart path. The three outcomes must be distinct in both browser and terminal. An approval authorizes one token exchange. The terminal honors the polling interval and `slow_down`, waits on `authorization_pending`, stops on `access_denied` or `expired_token`, and stores the token only after a successful `pollDeviceToken`. Return to the CLI after browser completion. The issued token appears under M3.2 and revocation takes the personal token path above.
+M3.9 opens M3.10 as help. The CLI calls `requestDeviceCode` and displays the verification address and user code. The browser opens M3.11 with that user code. Read the signed-in identity from `getSession` and challenge details from `getDeviceApproval`. Show the matching code, device, requested scope, token lifetime and expiry as provided. Explain any unavailable details and never substitute an example scope.
+
+| M3.11 action or event | Browser behavior |
+| --- | --- |
+| Allow | Send `approveDevice` once for the reviewed code. Only a successful 204 opens M3.23. The CLI still has to exchange the code. |
+| Deny | Send `denyDevice` once for that code. Only a successful 204 opens M3.24. |
+| Close or Escape | Dismiss without a write or outcome announcement. The pending challenge can still expire. |
+| Expired or lost challenge | Prevent approval and offer M3.25 to restart from the CLI. A transient read error offers retry. |
+
+Only the CLI holds the device code and calls `pollDeviceToken`. Honor the polling interval and `slow_down`, wait on `authorization_pending` and stop on `access_denied` or `expired_token`. Approval authorizes one token exchange. Store the token only after that exchange succeeds. The issued token appears under M3.2 and revocation takes the personal token path above.
 
 M3.26 shows accepted operation status by the operation ID given to the CLI. Terminal and dashboard read the same authorized operation and terminal result. After interruption, resume the existing operation by ID.
 

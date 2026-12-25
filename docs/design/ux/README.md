@@ -4,6 +4,21 @@
 
 [Screen and operation inventory](inventory.md) · [20 rules and findings](review.md) · [Flow transitions](../flows/README.md) · [Visual acceptance](../ui-review.md)
 
+## Start from a screen ID
+
+Look up the ID in the [inventory](inventory.md). Use the image for layout, the flow for the trigger and return path, and [OpenAPI](../../../api/nephos-api.yaml) for allowed inputs, roles and results. A screen can show a command owned by a different screen or client. Trace the controls as well as the listed operations.
+
+| If the task names | Read first | Implementation boundary |
+| --- | --- | --- |
+| G3 Projects | [Projects feature](../../../web/app/projects/use-projects.ts) | In the read-only directory, `getSession` establishes the current account. `listProjects` supplies rows, total and next cursor. Use each row’s `created_by` for creator identity and `my_role` for membership. A missing creator stays unavailable. |
+| C3 bulk actions | [All six actions](../flows/transitions.md#orb-bulk-actions) | Expose six callbacks or one typed action with six choices. Pass selected UUIDs to the owner. Other screens own the confirmations, requests and results. |
+| S10, S21, S33, S34 | [Restore modes and disk impact](../flows/transitions.md#restore-from-a-backup) | Read the backup and current Orb before Replace. Test both modes against the same progress and failure components. |
+| Progress, failure or completion | [Accepted writes](../flows/transitions.md#accepted-writes) | Use the returned operation ID. Show the failed request ID separately when available. Reopening a job performs a read. |
+| M2.1–M2.50 | [MVP 2 transitions](../flows/transitions.md#mvp-2-transitions) and [sources and roles](../flows/transitions.md#mvp-2-data-and-permissions) | Resolve affected routes, hostnames, VPCs or workloads from current scoped reads. Keep menu clicks separate from writes. |
+| M3.1–M3.26 | [Token and IAM ownership](../flows/transitions.md#personal-tokens-and-iam-accounts) and [CLI authorization](../flows/transitions.md#cli-authorization-and-status) | Distinguish signed-in user, project owner and terminal actions. Only the terminal polls for a device token. |
+
+For each control, identify the displayed field and its data owner, the action that enables it, the allowed role, the callback or request and the success, failure and cancel destinations. If a field has no authorized source, describe the gap in the task evidence and use the feature’s unavailable state. Never infer an endpoint from a button label.
+
 ## Before editing
 
 1. Find the ID in the inventory and open its image, [category transcript](../../README.md#dashboard), entry action and adjacent states. Identify the base view, selected resource, overlay or tab, exit and recovery path. A drawer is a state of its owning feature. Preserve the underlying list and scroll position.
