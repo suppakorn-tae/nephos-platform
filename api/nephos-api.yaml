@@ -2096,6 +2096,7 @@ paths:
       - workload_label
       x-ui:
       - C29
+      - C3
       - C47
       x-strata:
       - OrderService.Apply
@@ -2199,6 +2200,7 @@ paths:
       x-ui:
       - C2
       - C25
+      - C3
       - C44
       x-strata:
       - OrderService.Apply
@@ -2253,6 +2255,7 @@ paths:
       - idempotency_key
       x-ui:
       - C2
+      - C3
       - C34
       - C46
       x-strata:
@@ -2509,6 +2512,7 @@ paths:
       x-ui:
       - C2
       - C23
+      - C3
       - C43
       x-strata:
       - OrderService.RunTask

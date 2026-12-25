@@ -39,7 +39,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [G17 dashboard read only](../screens/account/G17-dashboard-read-only.png) | Monitor | [G6 Project dashboard](../flows/../screens/account/README.md#g6) | getProjectSummary, streamEvents, getClusterStatus | — | 3 5 15 | —
 [C1 orbs](../screens/compute/C1-orbs.png) | Collection | 1, 4, 10 | listOrbs, streamEvents | — | 2 5 8 10 12 17 | —
 [C2 orb row menu](../screens/compute/C2-orb-row-menu.png) | Navigate | [C1 Orb collection](../flows/../screens/compute/README.md#c1) | startOrb, stopOrb, restartOrb, takeOrbSnapshot | 202, 412 | 2 5 8 10 12 17 | —
-[C3 bulk actions](../screens/compute/C3-bulk-actions.png) | Confirm | [C1 Orb collection](../flows/../screens/compute/README.md#c1) | startOrb, setBackupPolicy | 202, 412 | 2 5 8 10 12 17 | —
+[C3 bulk actions](../screens/compute/C3-bulk-actions.png) | Confirm | [C1 Orb collection](../flows/../screens/compute/README.md#c1) | deleteOrb, startOrb, stopOrb, restartOrb, takeOrbSnapshot, setBackupPolicy | 202, 412, DELETE | 2 5 8 10 11 12 17 | —
 [C4 filter by status](../screens/compute/C4-filter-by-status.png) | Navigate | 10 | listNodesSummary, listOrbs | — | 2 5 10 12 17 | —
 [C5 create orb name image size](../screens/compute/C5-create-orb-name-image-size.png) | Edit | 4 | getQuotas, checkPlacement, listSizes, listImages, createOrb | 202 | 8 9 | —
 [C6 create orb network and access](../screens/compute/C6-create-orb-network-and-access.png) | Edit | 4 | listSshKeys, listRulePresets, listIpPools, createOrb, listVpcs, listSubnets, listSecurityGroups | 202 | 2 8 9 10 | —
@@ -183,7 +183,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [G23 project operations](../screens/account/G23-project-operations.png) | Collection | [Projects, notifications and operations](../flows/transitions.md#projects-notifications-and-operations) | listOperations | — | 3 5 6 15 | —
 [G24 cancel queued operation](../screens/account/G24-cancel-queued-operation.png) | Confirm | [Projects, notifications and operations](../flows/transitions.md#projects-notifications-and-operations) | cancelOperation | — | 2 3 5 15 | —
 [G25 cancellation refused](../screens/account/G25-cancellation-refused.png) | Recover | [Projects, notifications and operations](../flows/transitions.md#projects-notifications-and-operations) | getOperation, cancelOperation | — | 2 3 4 5 6 15 | —
-[G26 operation complete](../screens/account/G26-operation-complete.png) | Operation | [Projects, notifications and operations](../flows/transitions.md#projects-notifications-and-operations) | getOperation, waitOperation | — | 3 5 15 | —
+[G26 operation complete](../screens/account/G26-operation-complete.png) | Operation | [Projects, notifications and operations](../flows/transitions.md#projects-notifications-and-operations) | getOperation, waitOperation | — | 3 5 6 15 | —
 [G27 ssh key actions](../screens/account/G27-ssh-key-actions.png) | Navigate | [G15 SSH keys](../flows/../screens/account/README.md#g15) | — | — | 10 17 | —
 [G28 no active operations](../screens/account/G28-no-active-operations.png) | Recover | [Projects, notifications and operations](../flows/transitions.md#projects-notifications-and-operations) | listOperations | — | 3 5 6 15 | —
 [C34 restart orb](../screens/compute/C34-restart-orb.png) | Confirm | [C12 Orb details](../flows/../screens/compute/README.md#c12) | restartOrb | 202, 412 | 2 5 8 10 12 17 | —
@@ -191,16 +191,16 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [C36 edit security groups](../screens/compute/C36-edit-security-groups.png) | Edit | [C12 Orb details](../flows/../screens/compute/README.md#c12) | updateOrbInterface | 412 | 5 8 9 10 15 | —
 [C37 ssh connection](../screens/compute/C37-ssh-connection.png) | Edit | [C12 Orb details](../flows/../screens/compute/README.md#c12) | getOrbSshConfig | — | 2 3 5 8 9 15 | —
 [C38 retry placement](../screens/compute/C38-retry-placement.png) | Edit | [C31 Failed Orb](../flows/../screens/compute/README.md#c31) | retryOrb | 202, 412 | 2 4 5 7 8 9 15 | —
-[C39 cold move](../screens/compute/C39-cold-move.png) | Operation | [C27 Move](../flows/../screens/compute/README.md#c27) | moveOrb, getOperation | 202, 412 | 2 3 5 8 9 15 | —
-[C40 move interrupted](../screens/compute/C40-move-interrupted.png) | Recover | [C27 Move](../flows/../screens/compute/README.md#c27) | moveOrb, getOperation | 202, 412 | 2 3 4 5 7 8 9 15 | —
-[C41 resize in progress](../screens/compute/C41-resize-in-progress.png) | Operation | [C26 Resize](../flows/../screens/compute/README.md#c26) | resizeOrb, getOperation | 202, 412 | 2 3 5 8 9 15 | —
+[C39 cold move](../screens/compute/C39-cold-move.png) | Operation | [C27 Move](../flows/../screens/compute/README.md#c27) | moveOrb, getOperation | 202, 412 | 2 3 5 6 8 9 15 | —
+[C40 move interrupted](../screens/compute/C40-move-interrupted.png) | Recover | [C27 Move](../flows/../screens/compute/README.md#c27) | moveOrb, getOperation | 202, 412 | 2 3 4 5 6 7 8 9 15 | —
+[C41 resize in progress](../screens/compute/C41-resize-in-progress.png) | Operation | [C26 Resize](../flows/../screens/compute/README.md#c26) | resizeOrb, getOperation | 202, 412 | 2 3 5 6 8 9 15 | —
 [C42 resize needs a stop](../screens/compute/C42-resize-needs-a-stop.png) | Recover | [C26 Resize](../flows/../screens/compute/README.md#c26) | resizeOrb | 202, 412 | 2 3 4 5 8 9 15 | —
-[C43 snapshot progress](../screens/compute/C43-snapshot-progress.png) | Operation | [C23 Snapshots](../flows/../screens/compute/README.md#c23) | takeOrbSnapshot, getOperation | 202 | 2 3 5 8 9 15 | —
-[C44 stop progress](../screens/compute/C44-stop-progress.png) | Operation | [Orb lifecycle](../flows/transitions.md#accepted-writes) | stopOrb, getOperation | 202, 412 | 2 3 5 8 10 11 12 17 | —
-[C45 start progress](../screens/compute/C45-start-progress.png) | Operation | [Orb lifecycle](../flows/transitions.md#accepted-writes) | startOrb, getOperation | 202, 412 | 2 3 5 8 10 11 12 17 | —
-[C46 restart progress](../screens/compute/C46-restart-progress.png) | Operation | [Orb lifecycle](../flows/transitions.md#accepted-writes) | restartOrb, getOperation | 202, 412 | 2 3 5 8 10 11 12 17 | —
-[C47 delete progress](../screens/compute/C47-delete-progress.png) | Operation | 5 | deleteOrb, getOperation | 202, 412, DELETE | 2 3 5 8 10 12 17 | —
-[C48 retry progress](../screens/compute/C48-retry-progress.png) | Operation | [C31 Failed Orb](../flows/../screens/compute/README.md#c31) | retryOrb, getOperation | 202, 412 | 2 3 4 5 7 8 15 | —
+[C43 snapshot progress](../screens/compute/C43-snapshot-progress.png) | Operation | [C23 Snapshots](../flows/../screens/compute/README.md#c23) | takeOrbSnapshot, getOperation | 202 | 2 3 5 6 8 9 15 | —
+[C44 stop progress](../screens/compute/C44-stop-progress.png) | Operation | [Orb lifecycle](../flows/transitions.md#accepted-writes) | stopOrb, getOperation | 202, 412 | 2 3 5 6 8 10 11 12 17 | —
+[C45 start progress](../screens/compute/C45-start-progress.png) | Operation | [Orb lifecycle](../flows/transitions.md#accepted-writes) | startOrb, getOperation | 202, 412 | 2 3 5 6 8 10 11 12 17 | —
+[C46 restart progress](../screens/compute/C46-restart-progress.png) | Operation | [Orb lifecycle](../flows/transitions.md#accepted-writes) | restartOrb, getOperation | 202, 412 | 2 3 5 6 8 10 11 12 17 | —
+[C47 delete progress](../screens/compute/C47-delete-progress.png) | Operation | 5 | deleteOrb, getOperation | 202, 412, DELETE | 2 3 5 6 8 10 12 17 | —
+[C48 retry progress](../screens/compute/C48-retry-progress.png) | Operation | [C31 Failed Orb](../flows/../screens/compute/README.md#c31) | retryOrb, getOperation | 202, 412 | 2 3 4 5 6 7 8 15 | —
 [C49 no enabled images](../screens/compute/C49-no-enabled-images.png) | Recover | [Create an Orb](../flows/README.md#flow-4) | listImages | — | 8 9 | —
 [C50 device unavailable](../screens/compute/C50-device-unavailable.png) | Recover | [Create an Orb](../flows/README.md#flow-4) | listProjectDevices | — | 4 10 17 | —
 [C51 stopped orb actions](../screens/compute/C51-stopped-orb-actions.png) | Navigate | [C12 Orb details](../flows/../screens/compute/README.md#c12) | — | — | 2 5 8 10 12 17 | —
@@ -217,19 +217,19 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [S19 run backup now](../screens/storage/S19-run-backup-now.png) | Edit | [S8 Backups](../flows/../screens/storage/README.md#s8) | runBackupNow | 202 | 5 10 12 17 | —
 [S20 delete restore point](../screens/storage/S20-delete-restore-point.png) | Confirm | [S8 Backups](../flows/../screens/storage/README.md#s8) | deleteBackup | 202, DELETE | 10 12 17 | —
 [S21 replace disks](../screens/storage/S21-replace-disks.png) | Confirm | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | restoreBackup | 202 | 10 12 17 | —
-[S22 volume creation](../screens/storage/S22-volume-creation.png) | Operation | [S1 Volumes](../flows/../screens/storage/README.md#s1) | createVolume, getOperation | 202 | 3 5 10 11 12 17 | —
-[S23 volume deletion](../screens/storage/S23-volume-deletion.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | deleteVolume, getOperation | 202, 412, DELETE | 2 3 5 10 12 17 | —
-[S24 attachment progress](../screens/storage/S24-attachment-progress.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | attachVolume, getOperation | 202, 412 | 2 3 5 10 11 12 17 | —
-[S25 detachment progress](../screens/storage/S25-detachment-progress.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | detachVolume, getOperation | 202, 412 | 2 3 5 8 15 | —
-[S26 growth progress](../screens/storage/S26-growth-progress.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | growVolume, getOperation | 202, 412 | 2 3 5 8 15 | —
-[S27 snapshot creation](../screens/storage/S27-snapshot-creation.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | createSnapshot, getOperation | 202 | 2 3 5 8 15 | —
-[S28 snapshot deletion](../screens/storage/S28-snapshot-deletion.png) | Operation | [S6 Snapshots](../flows/../screens/storage/README.md#s6) | deleteSnapshot, getOperation | 202, 412, DELETE | 5 10 12 17 | —
-[S29 rollback progress](../screens/storage/S29-rollback-progress.png) | Operation | [S6 Snapshots](../flows/../screens/storage/README.md#s6) | rollbackSnapshot, getOperation | 202, 412 | 2 3 5 7 10 11 12 17 | —
-[S30 backup progress](../screens/storage/S30-backup-progress.png) | Operation | [S8 Backups](../flows/../screens/storage/README.md#s8) | runBackupNow, getOperation | 202 | 2 3 5 10 12 17 | —
-[S31 backup failed](../screens/storage/S31-backup-failed.png) | Recover | [S8 Backups](../flows/../screens/storage/README.md#s8) | runBackupNow, getOperation | 202 | 5 10 12 17 | —
-[S32 backup deletion](../screens/storage/S32-backup-deletion.png) | Operation | [S8 Backups](../flows/../screens/storage/README.md#s8) | deleteBackup, getOperation | 202, DELETE | 5 10 12 17 | —
-[S33 restore progress](../screens/storage/S33-restore-progress.png) | Operation | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | restoreBackup, getOperation | 202 | 2 3 5 10 11 12 17 | —
-[S34 restore failed](../screens/storage/S34-restore-failed.png) | Recover | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | restoreBackup, getOperation | 202 | 4 5 7 10 12 17 | —
+[S22 volume creation](../screens/storage/S22-volume-creation.png) | Operation | [S1 Volumes](../flows/../screens/storage/README.md#s1) | createVolume, getOperation | 202 | 3 5 6 10 11 12 17 | —
+[S23 volume deletion](../screens/storage/S23-volume-deletion.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | deleteVolume, getOperation | 202, 412, DELETE | 2 3 5 6 10 12 17 | —
+[S24 attachment progress](../screens/storage/S24-attachment-progress.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | attachVolume, getOperation | 202, 412 | 2 3 5 6 10 11 12 17 | —
+[S25 detachment progress](../screens/storage/S25-detachment-progress.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | detachVolume, getOperation | 202, 412 | 2 3 5 6 8 15 | —
+[S26 growth progress](../screens/storage/S26-growth-progress.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | growVolume, getOperation | 202, 412 | 2 3 5 6 8 15 | —
+[S27 snapshot creation](../screens/storage/S27-snapshot-creation.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | createSnapshot, getOperation | 202 | 2 3 5 6 8 15 | —
+[S28 snapshot deletion](../screens/storage/S28-snapshot-deletion.png) | Operation | [S6 Snapshots](../flows/../screens/storage/README.md#s6) | deleteSnapshot, getOperation | 202, 412, DELETE | 5 6 10 12 17 | —
+[S29 rollback progress](../screens/storage/S29-rollback-progress.png) | Operation | [S6 Snapshots](../flows/../screens/storage/README.md#s6) | rollbackSnapshot, getOperation | 202, 412 | 2 3 5 6 7 10 11 12 17 | —
+[S30 backup progress](../screens/storage/S30-backup-progress.png) | Operation | [S8 Backups](../flows/../screens/storage/README.md#s8) | runBackupNow, getOperation | 202 | 2 3 5 6 10 12 17 | —
+[S31 backup failed](../screens/storage/S31-backup-failed.png) | Recover | [S8 Backups](../flows/../screens/storage/README.md#s8) | runBackupNow, getOperation | 202 | 5 6 7 10 12 17 | —
+[S32 backup deletion](../screens/storage/S32-backup-deletion.png) | Operation | [S8 Backups](../flows/../screens/storage/README.md#s8) | deleteBackup, getOperation | 202, DELETE | 5 6 10 12 17 | —
+[S33 restore progress](../screens/storage/S33-restore-progress.png) | Operation | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | restoreBackup, getOperation | 202 | 2 3 5 6 10 12 17 | —
+[S34 restore failed](../screens/storage/S34-restore-failed.png) | Recover | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | restoreBackup, getOperation | 202 | 4 5 6 7 10 12 17 | —
 [S35 detached volume actions](../screens/storage/S35-detached-volume-actions.png) | Navigate | [S3 Volume details](../flows/../screens/storage/README.md#s3) | — | — | 3 5 10 12 17 | —
 [S36 attached data volume actions](../screens/storage/S36-attached-data-volume-actions.png) | Navigate | [S3 Volume details](../flows/../screens/storage/README.md#s3) | — | — | 3 5 10 12 17 | —
 [S37 backup actions](../screens/storage/S37-backup-actions.png) | Navigate | [S8 Backups](../flows/../screens/storage/README.md#s8) | — | — | 5 10 12 17 | —
@@ -274,7 +274,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [A40 control preferences](../screens/admin/A40-control-preferences.png) | Edit | [Node details](../flows/README.md#flow-7) | updateNode | 412 | 3 4 5 8 9 10 12 17 | —
 [A41 node certificate](../screens/admin/A41-node-certificate.png) | Detail | [Node details](../flows/README.md#flow-7) | getNode | — | 3 4 5 8 9 10 12 17 | —
 [A42 join token expired](../screens/admin/A42-join-token-expired.png) | Recover | [A4 Add node](../flows/../screens/admin/README.md#a4) | createJoinToken | — | 3 4 5 8 10 12 17 | —
-[A43 removal progress](../screens/admin/A43-removal-progress.png) | Operation | [Node details](../flows/README.md#flow-7) | getOperation, removeNode | 202, 412, DELETE | 2 3 5 15 | —
+[A43 removal progress](../screens/admin/A43-removal-progress.png) | Operation | [Node details](../flows/README.md#flow-7) | getOperation, removeNode | 202, 412, DELETE | 2 3 5 6 15 | —
 [A44 removal blocked](../screens/admin/A44-removal-blocked.png) | Recover | [Node details](../flows/README.md#flow-7) | removeNode | 202, 412, DELETE | 2 3 4 5 15 | —
 [A45 pool actions](../screens/admin/A45-pool-actions.png) | Navigate | [A8 Storage pools](../flows/../screens/admin/README.md#a8) | — | — | 3 5 9 10 12 17 | —
 [A46 pool thresholds](../screens/admin/A46-pool-thresholds.png) | Edit | [A8 Storage pools](../flows/../screens/admin/README.md#a8) | updateStoragePool | 412 | 3 5 9 10 12 17 | —
@@ -301,7 +301,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [A67 ip pool actions](../screens/admin/A67-ip-pool-actions.png) | Navigate | [A19 Network settings](../flows/../screens/admin/README.md#a19) | — | — | 5 9 | —
 [A68 edit ip pool](../screens/admin/A68-edit-ip-pool.png) | Edit | [A19 Network settings](../flows/../screens/admin/README.md#a19) | updateIpPool | 412 | 5 9 | —
 [A69 pool in use](../screens/admin/A69-pool-in-use.png) | Recover | [A19 Network settings](../flows/../screens/admin/README.md#a19) | deleteIpPool | 412, DELETE | 4 5 7 9 | —
-[A70 database copy](../screens/admin/A70-database-copy.png) | Operation | [Backup administration](../flows/transitions.md#backup-administration) | getOperation, copyDatabaseNow | 202 | 2 5 | —
+[A70 database copy](../screens/admin/A70-database-copy.png) | Operation | [Backup administration](../flows/transitions.md#backup-administration) | getOperation, copyDatabaseNow | 202 | 2 5 6 | —
 [A71 backup folder full](../screens/admin/A71-backup-folder-full.png) | Recover | [Backup administration](../flows/transitions.md#backup-administration) | listBackupRuns | — | 2 4 5 7 | —
 [A72 cluster audit event](../screens/admin/A72-cluster-audit-event.png) | Detail | [A22 Cluster audit log](../flows/../screens/admin/README.md#a22) | listClusterAuditEvents | — | 2 3 5 10 12 15 17 | —
 [A73 choose serving interface](../screens/admin/A73-choose-serving-interface.png) | Edit | 6 | listNodeInterfaces | — | 5 9 11 | —
@@ -337,33 +337,33 @@ M2.17 images | Collection | 3 | listCatalogReleases, enableImageRelease, listAdm
 M2.18 advertise subnet | Edit | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | setVpcTailscaleRoute | — | 2 3 5 | —
 M2.19 route approval pending | Operation | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | listVpcTailscaleRoutes | — | 2 3 5 7 | —
 M2.20 disconnect tailscale | Confirm | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | disconnectVpcTailscale | 202, 412, DELETE | — | —
-M2.21 router setup | Operation | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | getOperation, connectVpcTailscale | 202, 412 | 5 10 | —
-M2.22 router shutdown | Operation | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | getOperation, disconnectVpcTailscale | 202, 412, DELETE | 5 11 | —
+M2.21 router setup | Operation | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | getOperation, connectVpcTailscale | 202, 412 | 5 6 10 | —
+M2.22 router shutdown | Operation | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | getOperation, disconnectVpcTailscale | 202, 412, DELETE | 5 6 11 | —
 M2.23 edit cloudflare tunnel | Edit | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | connectCloudflareTunnel | 202, 412 | — | —
 M2.24 edit published hostname | Edit | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | updatePublishedHostname | 412 | 10 | —
 M2.25 unpublish hostname | Confirm | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | unpublishHostname | 412, DELETE | 5 | —
 M2.26 disconnect tunnel | Confirm | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | disconnectCloudflareTunnel | 202, 412, DELETE | — | —
-M2.27 tunnel startup | Operation | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | getOperation, connectCloudflareTunnel | 202, 412 | 5 | —
-M2.28 tunnel shutdown | Operation | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | getOperation, disconnectCloudflareTunnel | 202, 412, DELETE | 5 11 | —
+M2.27 tunnel startup | Operation | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | getOperation, connectCloudflareTunnel | 202, 412 | 5 6 | —
+M2.28 tunnel shutdown | Operation | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | getOperation, disconnectCloudflareTunnel | 202, 412, DELETE | 5 6 11 | —
 M2.29 spark actions | Navigate | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | — | — | 2 5 10 12 17 | —
-M2.30 spark launch | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | createSpark, getOperation | 202 | 2 5 10 12 17 | —
+M2.30 spark launch | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | createSpark, getOperation | 202 | 2 5 6 10 12 17 | —
 M2.31 spark image unavailable | Recover | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | createSpark | 202 | 2 4 5 10 12 17 | —
-M2.32 spark startup | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | startSpark, getOperation | 202, 412 | 2 5 10 11 12 17 | —
+M2.32 spark startup | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | startSpark, getOperation | 202, 412 | 2 5 6 10 11 12 17 | —
 M2.33 stop spark | Confirm | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | stopSpark | 202, 412 | 2 3 5 8 9 15 | —
-M2.34 spark shutdown | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | stopSpark, getOperation | 202, 412 | 2 3 5 8 9 15 | —
+M2.34 spark shutdown | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | stopSpark, getOperation | 202, 412 | 2 3 5 6 8 9 15 | —
 M2.35 delete spark | Confirm | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | deleteSpark | 202, 412, DELETE | 2 3 5 8 9 15 | —
 M2.36 spark deletion | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | deleteSpark, getOperation | 202, 412, DELETE | 2 5 6 10 12 15 17 | —
 M2.37 command output | Detail | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | streamSparkOutput | — | 2 3 5 8 9 15 | —
 M2.38 cube actions | Navigate | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | — | — | 2 5 10 12 15 17 | —
-M2.39 cube deployment | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | createCube, getOperation | 202 | 2 5 7 10 11 12 15 17 | —
-M2.40 image pull failed | Recover | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | createCube, getOperation | 202 | 2 5 7 10 12 17 | —
+M2.39 cube deployment | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | createCube, getOperation | 202 | 2 5 6 7 10 11 12 15 17 | —
+M2.40 image pull failed | Recover | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | createCube, getOperation | 202 | 2 5 6 7 10 12 17 | —
 M2.41 edit cube labels | Edit | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | updateCube | 412 | 2 5 8 15 | —
 M2.42 restart cube | Confirm | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | restartCube | 202, 412 | 2 5 8 15 | —
-M2.43 cube restart | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | restartCube, getOperation | 202, 412 | 2 5 8 11 15 | —
-M2.44 cube startup | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | startCube, getOperation | 202, 412 | 2 5 8 10 11 12 17 | —
-M2.45 cube shutdown | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | stopCube, getOperation | 202, 412 | 2 5 8 15 | —
+M2.43 cube restart | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | restartCube, getOperation | 202, 412 | 2 5 6 8 11 15 | —
+M2.44 cube startup | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | startCube, getOperation | 202, 412 | 2 5 6 8 10 11 12 17 | —
+M2.45 cube shutdown | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | stopCube, getOperation | 202, 412 | 2 5 6 8 15 | —
 M2.46 delete cube | Confirm | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | deleteCube | 202, 412, DELETE | 2 5 8 15 | —
-M2.47 cube deletion | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | deleteCube, getOperation | 202, 412, DELETE | 2 5 10 12 17 | —
+M2.47 cube deletion | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | deleteCube, getOperation | 202, 412, DELETE | 2 5 6 10 12 17 | —
 M2.48 vpc peering | Collection | 5 | listPeerings, createPeering, listPeeringCandidates | — | 8 9 15 | —
 M2.49 remove peering | Confirm | 5 | deletePeering | DELETE | 8 9 15 | —
 M2.50 overlapping vpc ranges | Recover | 5 | createPeering | — | 4 8 9 15 | —
@@ -382,7 +382,7 @@ M3.7 iam account tokens | Collection | 1 · [Tabs](../flows/transitions.md#share
 M3.8 members | Collection | 1 | listMembers | — | 5 10 12 17 | —
 M3.9 help menu | Navigate | 2 | — | — | 3 5 15 | —
 M3.10 nephos cli | Detail | 2 · [Tabs](../flows/transitions.md#shared-tab-views) | requestDeviceCode | — | 5 9 15 | —
-M3.11 approve cli sign in | Confirm | 2 | pollDeviceToken, getDeviceApproval, approveDevice, denyDevice | — | — | —
+M3.11 approve cli sign in | Confirm | 2 | pollDeviceToken, getDeviceApproval, approveDevice, denyDevice | — | 2 3 5 | —
 M3.12 personal token actions | Navigate | [Personal token states](../flows/transitions.md#personal-tokens-and-iam-accounts) | — | — | 2 10 17 | —
 M3.13 personal token details | Detail | [Personal token states](../flows/transitions.md#personal-tokens-and-iam-accounts) | listMyTokens | — | 2 10 17 | —
 M3.14 revoke personal token | Confirm | [Personal token states](../flows/transitions.md#personal-tokens-and-iam-accounts) | revokeMyToken | DELETE | 2 10 17 | —
