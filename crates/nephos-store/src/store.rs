@@ -8,5 +8,6 @@ pub trait Store {
     type Error;
     type Snapshot: Snapshot<Error = Self::Error>;
 
+    /// Open a read view at the locally applied revision.
     fn snapshot(&self) -> impl Future<Output = Result<Self::Snapshot, Self::Error>> + Send;
 }
