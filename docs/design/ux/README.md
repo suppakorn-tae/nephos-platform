@@ -4,6 +4,13 @@
 
 [Screen and operation inventory](inventory.md) · [20 rules and findings](review.md) · [Flow transitions](../flows/README.md) · [Visual acceptance](../ui-review.md)
 
+## Visual hierarchy and proximity
+
+- Lead with the affected resource and its state. In an operation drawer, highlight the current or failed step and place the explanation beside the steps. Keep the request ID available for support.
+- Give one action visual priority within the task. In the operation footer, place Close 8 px before View operation and give View operation the filled style. Keep unrelated forms and their submit buttons in separate groups.
+- Place a field hint close to its control, typically 10 px below it. Put section dividers outside the group. For destructive selections, show the impact first, keep all options together and explain what happens to excluded items before confirmation.
+- Pair status colors with words. Check dense rows, disabled controls, dialogs and both dashboard themes at actual size. Check narrow layouts and keyboard focus in the running console.
+
 ## Showing relationships and quantities
 
 [Browse the 39 revised screens and their design rationale](visual-decisions.md)
