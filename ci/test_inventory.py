@@ -11,6 +11,15 @@ from inventory import mvp1_operations, mvp1_screens
 
 
 class InventoryTest(unittest.TestCase):
+    def test_missing_evidence_only_fails_in_freeze(self):
+        row = {'id': 'A1', 'commit': 'abc123', 'test': 'opens',
+               'result': 'pass', 'evidence link': 'evidence/1'}
+        known_ids = {'A1', 'A2'}
+        self.assertEqual(inventory.missing_evidence([row], known_ids, 'abc123', False), ['A2'])
+        with self.assertRaisesRegex(ValueError, 'A2'):
+            inventory.missing_evidence([row], known_ids, 'abc123', True)
+        self.assertEqual(inventory.missing_evidence([row], {'A1'}, 'abc123', True), [])
+
     def test_evidence_rows(self):
         row = {'id': 'A1', 'commit': 'abc123', 'test': 'opens',
                'result': 'pass', 'evidence link': 'evidence/1'}

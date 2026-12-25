@@ -49,3 +49,11 @@ def validate_evidence(rows, known_ids, expected_commit):
         cases.add(case)
         covered.add(identifier)
     return known - covered
+
+
+def missing_evidence(rows, known_ids, expected_commit, freeze):
+    """Report missing IDs, failing on missing evidence during feature freeze."""
+    missing = sorted(validate_evidence(rows, known_ids, expected_commit))
+    if freeze and missing:
+        raise ValueError(f"Missing evidence: {', '.join(missing)}")
+    return missing
