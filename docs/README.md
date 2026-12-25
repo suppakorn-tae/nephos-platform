@@ -21,6 +21,6 @@
 ## Development
 
 - [Setup](../README.md#getting-started), [Rust workspace](../crates/) and [contributing](../CONTRIBUTING.md)
-- [Coding standard](CODING_STANDARD.md), [implementation and acceptance](design/handoff.md) and [CI and releases](CI.md)
+- [Test quickstart](testing.md), [coding standard](CODING_STANDARD.md), [implementation and acceptance](design/handoff.md) and [CI and releases](CI.md)
 - [Dashboard behavior](design/dashboard.md) and [brand assets](../brand/README.md)
 - [Agent guide](../AGENTS.md), [agent operations](agent-operations.md) and [GitHub Project administration](../tools/mvp1/README.md)
