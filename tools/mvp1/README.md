@@ -25,6 +25,20 @@ After updating the inventory or contract, run `python3 tools/mvp1/render.py` and
 
 After publication, run `python3 tools/mvp1/activity.py setup` once as owner. It adds missing Status choices, preserves existing option IDs and updates the planned cards in batches. Rerun after interruption. Both repositories support [claim and release](../../AGENTS.md#claim-and-release) with a Project-authorized local `gh` session. Claiming writes the assignment and a handoff comment with agent, model, effort and branch. Release checks the latest claim and removes only the caller’s assignment.
 
+The first claim builds a task-to-issue ID map in the common Git directory
+(`mvp1-issue-ids.json`). Linked worktrees share it. The map contains no
+credentials or issue state. Claims read the target, its full prerequisite chain
+and tasks sharing its locks from GitHub before and after assignment. They also
+check linked PRs across both repositories. A missing or invalid map triggers a
+full inventory read. A stale lookup, truncated result or missing Project card
+falls back to full reconciliation. API errors stop the command. If it stops
+after assignment, inspect the issue and handoff before retrying.
+
+A successful targeted claim updates only its own Project card. Other cards,
+including lock peers, catch up through the workflows below or an explicit
+`activity.py sync`. Full scans still check for missing or duplicate markers
+elsewhere in the plan. Delete the ID map to force rediscovery on the next claim.
+
 | Task event | Availability | Status |
 | --- | --- | --- |
 | Waiting for prerequisites or held before work | Blocked | Todo |
