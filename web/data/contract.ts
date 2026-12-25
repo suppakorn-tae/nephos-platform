@@ -3,6 +3,9 @@ export const operations = {
   login: { method: "POST", url: "/api/v1/auth/login" },
   getSession: { method: "GET", url: "/api/v1/auth/session" },
   listProjects: { method: "GET", url: "/api/v1/projects" },
+  getAuthConfig: { method: "GET", url: "/api/v1/auth/config" },
+  startOidc: { method: "GET", url: "/api/v1/auth/oidc/authorize", status: 302 },
+  finishOidc: { method: "GET", url: "/api/v1/auth/oidc/callback", status: 302 },
 } as const;
 
 export type LoginRequest = {
@@ -55,3 +58,22 @@ export type ListProjectsInput = {
   all?: boolean;
 };
 export type ListProjectsOutput = ProjectList;
+export type AuthConfig = {
+  cluster_name: string;
+  sso: {
+    enabled: boolean;
+    button_label?: string | null;
+  };
+  nephos_version: string;
+};
+export type GetAuthConfigInput = void;
+export type GetAuthConfigOutput = AuthConfig;
+export type StartOidcInput = {
+  return_to?: string;
+};
+export type StartOidcOutput = void;
+export type FinishOidcInput = {
+  code: string;
+  state: string;
+};
+export type FinishOidcOutput = void;

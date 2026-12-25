@@ -1,8 +1,8 @@
 // Exercises the dashboard HTTP boundary with synthetic responses.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createClient } from "../data/client.ts";
-import { loginFixture, listProjectsFixture } from "./contract.ts";
+import { createClient, startOidcUrl } from "../data/client.ts";
+import { authConfigFixture, loginFixture, listProjectsFixture } from "./contract.ts";
 
 test("login and listProjects accept their typed contract fixtures", async () => {
   const login = createClient(async () => globalThis.Response.json(loginFixture.output));
@@ -10,6 +10,21 @@ test("login and listProjects accept their typed contract fixtures", async () => 
 
   const projects = createClient(async () => globalThis.Response.json(listProjectsFixture.output));
   assert.deepEqual(await projects.listProjects(listProjectsFixture.input), listProjectsFixture.output);
+});
+
+test("auth config is a cancellable read and accepts the nullable SSO label", async () => {
+  const signal = new globalThis.AbortController().signal;
+  const config = { ...authConfigFixture, sso: { enabled: false, button_label: null } };
+  const api = createClient(async (url, options) => {
+    assert.equal(url, "/api/v1/auth/config");
+    assert.equal(options.method, "GET");
+    assert.equal(options.signal, signal);
+    return globalThis.Response.json(config);
+  });
+  assert.deepEqual(await api.getAuthConfig(signal), config);
+  const malformed = createClient(async () => globalThis.Response.json({ ...config, sso: { enabled: "false" } }));
+  await assert.rejects(malformed.getAuthConfig(), { status: 0 });
+  assert.equal(startOidcUrl({ return_to: "/projects/" }), "/api/v1/auth/oidc/authorize?return_to=%2Fprojects%2F");
 });
 
 test("project reads encode tokens and cancel with their caller", async () => {

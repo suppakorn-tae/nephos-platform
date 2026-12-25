@@ -1,0 +1,71 @@
+/* G1 layout using the shared theme, spacing and controls. */
+.sign-in-shell {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 25rem);
+  justify-content: center;
+  align-content: center;
+  min-height: 100dvh;
+  padding-block: 2rem 5rem;
+  overflow-wrap: anywhere;
+}
+
+.sign-in-brand {
+  display: grid;
+  justify-items: center;
+  margin-block-end: clamp(1.5rem, 5vw, 3rem);
+}
+.sign-in-brand img { max-width: 100%; height: auto; }
+.sign-in-brand .brand-dark { display: none; }
+:root[data-theme="dark"] .sign-in-brand .brand-dark { display: block; }
+:root[data-theme="dark"] .sign-in-brand .brand-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sign-in-brand .brand-dark { display: block; }
+  :root:not([data-theme="light"]) .sign-in-brand .brand-light { display: none; }
+}
+
+.sign-in-card {
+  display: grid;
+  padding: clamp(var(--panel-padding), 5vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: var(--dialog-radius);
+  background: var(--surface);
+}
+.sign-in-card h1 { margin: 0; }
+.sign-in-cluster, .sign-in-divider, .sign-in-help {
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+.sign-in-cluster { margin: 0; }
+.sign-in-card form { display: grid; gap: var(--panel-gap); margin-block-start: 1.25rem; }
+.sign-in-card form > .dashboard-button { margin-block-start: .25rem; }
+
+.sign-in-password { position: relative; }
+.sign-in-password input { width: 100%; padding-inline-end: var(--target-size); }
+.sign-in-password .sign-in-visibility {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.sign-in-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--panel-gap);
+  margin: var(--panel-gap) 0 .75rem;
+}
+.sign-in-divider::before, .sign-in-divider::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px solid var(--line);
+}
+.sign-in-help { margin: var(--panel-gap) 0 0; text-align: center; }
+
+@media (max-width: 47.99rem) {
+  .sign-in-shell { padding-block: var(--gutter); }
+}

@@ -1,6 +1,9 @@
 // Owns same-origin JSON requests, cancellation and response checks for the static dashboard.
 import { operations } from "./contract.ts";
-import type { GetSessionOutput, LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput } from "./contract.ts";
+import type {
+  GetAuthConfigOutput, GetSessionOutput, LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput,
+  StartOidcInput,
+} from "./contract.ts";
 
 // The displayable fields projected from a Problem violation.
 export type FieldViolation = { field?: string; message: string };
@@ -58,6 +61,17 @@ function isSession(value: unknown): value is LoginOutput {
     && (value.account.kind === "local" || value.account.kind === "sso" || value.account.kind === "iam");
 }
 
+function isAuthConfig(value: unknown): value is GetAuthConfigOutput {
+  return object(value) && typeof value.cluster_name === "string" && typeof value.nephos_version === "string"
+    && object(value.sso) && typeof value.sso.enabled === "boolean"
+    && (value.sso.button_label == null || typeof value.sso.button_label === "string");
+}
+
+export function startOidcUrl({ return_to }: StartOidcInput) {
+  const { url } = operations.startOidc;
+  return return_to === undefined ? url : `${url}?${new URLSearchParams({ return_to })}`;
+}
+
 function safeRequestId(value: unknown) {
   return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value) ? value : undefined;
 }
@@ -96,6 +110,12 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
   }
 
   return {
+    async getAuthConfig(signal?: AbortSignal): Promise<GetAuthConfigOutput> {
+      const { url, method } = operations.getAuthConfig;
+      const { body, requestId } = await request(url, { method, signal });
+      if (!isAuthConfig(body)) throw new ApiError(0, requestId);
+      return body;
+    },
     async getSession(signal?: AbortSignal): Promise<GetSessionOutput> {
       const { url, method } = operations.getSession;
       const { body, requestId } = await request(url, { method, signal });
