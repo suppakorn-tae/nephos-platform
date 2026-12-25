@@ -1,4 +1,4 @@
-"""Extract operation and screen IDs used to track MVP 1 coverage."""
+"""Extract MVP 1 coverage IDs and validate evidence against them."""
 
 
 def mvp1_operations(doc):
@@ -30,3 +30,22 @@ def mvp1_screens(rows):
                 raise ValueError(f'Duplicate screen code: {code}')
             inventory[code] = row
     return inventory
+
+
+def validate_evidence(rows, known_ids, expected_commit):
+    """Reject invalid evidence rows and return IDs with no evidence."""
+    known = set(known_ids)
+    covered = set()
+    cases = set()
+    for row in rows:
+        identifier = row['id']
+        if identifier not in known:
+            raise ValueError(f'Unknown ID: {identifier}')
+        case = (identifier, row['test'])
+        if case in cases:
+            raise ValueError(f'Duplicate case: {identifier} / {case[1]}')
+        if row['commit'] != expected_commit:
+            raise ValueError(f"Wrong commit: {row['commit']} (expected {expected_commit})")
+        cases.add(case)
+        covered.add(identifier)
+    return known - covered
