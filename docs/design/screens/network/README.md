@@ -6,13 +6,13 @@ Text extracted from design cells, including sample data and background layers. C
 
 [VPCs](N1-vpcs.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 6](../../flows/README.md#flow-6)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status: any · Clear filters · Name · Range · Subnets · Owner project · Shared with · Status · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · lab-legacy is in conflict. An admin reserved 192.168.50.0/24 for the home LAN after this VPC was made. It keeps running; new Orbs can’t join it. · Details
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status · Name · Range · Subnets · Owner project · Shared with · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · lab-legacy is in conflict. An admin reserved 192.168.50.0/24 for the home LAN after this VPC was made. It keeps running; new Orbs can’t join it. · Details
 
 ## N2
 
 [Create VPC](N2-create-vpc.png) · [Flow 6](../../flows/README.md#flow-6)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status: any · Clear filters · Name · Range · Subnets · Owner project · Shared with · Status · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · Owned by ml. You can share it into other projects later. · Cancel · vpc-20260731-1950 · 10.30.0.0/16 · Free: no reserved range or visible VPC uses it. · Suggest another · First subnet range · 10.30.1.0/24 · NAT to the internet · Error state: a reserved range · 100.64.10.0/24 · Reserved for Tailscale (100.64.0.0/10). Pick another range. · First subnet name · subnet-20260731-1950
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status · Name · Range · Subnets · Owner project · Shared with · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · Owned by ml. You can share it into other projects later. · Cancel · vpc-20260731-1950 · 10.30.0.0/16 · Free: no reserved range or visible VPC uses it. · Suggest another · First subnet range · 10.30.1.0/24 · NAT to the internet · Error state: a reserved range · 100.64.10.0/24 · Reserved for Tailscale (100.64.0.0/10). Pick another range. · First subnet name · subnet-20260731-1950
 
 ## N3
 
@@ -30,7 +30,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Security groups](N6-security-groups.png) · [Flow 6](../../flows/README.md#flow-6)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · VPC: any · Clear filters · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4
 
 ## N7
 
@@ -60,19 +60,19 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [DNS records](N11-dns-records.png) · [Flow 6](../../flows/README.md#flow-6)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type: any · Source: any · Clear filters · Name · Type · Value · TTL · Source · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type · Source · Name · Value · TTL · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1
 
 ## N12
 
 [Add DNS record](N12-add-dns-record.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 6](../../flows/README.md#flow-6)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type: any · Source: any · Clear filters · Name · Type · Value · TTL · Source · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1 · Add DNS record · In train-net. Supported: A, AAAA, CNAME, TXT, SRV. · Cancel · mail · .train-net · MX · MX and NS aren’t supported. · 10.20.1.30 · s
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type · Source · Name · Value · TTL · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1 · Add DNS record · In train-net. Supported: A, AAAA, CNAME, TXT, SRV. · Cancel · mail · .train-net · MX · MX and NS aren’t supported. · 10.20.1.30 · s
 
 ## N13
 
 [VPC actions](N13-vpc-actions.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status: any · Clear filters · Name · Range · Subnets · Owner project · Shared with · Status · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · lab-legacy is in conflict. An admin reserved 192.168.50.0/24 for the home LAN after this VPC was made. It keeps running; new Orbs can’t join it. · Details · View subnets · Rename · Sharing · Delete VPC
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status · Name · Range · Subnets · Owner project · Shared with · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · lab-legacy is in conflict. An admin reserved 192.168.50.0/24 for the home LAN after this VPC was made. It keeps running; new Orbs can’t join it. · Details · View subnets · Rename · Sharing · Delete VPC
 
 ## N14
 
@@ -84,7 +84,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Subnet range conflict](N15-subnet-range-conflict.png) · [Flow 6](../../flows/README.md#flow-6)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Add subnet · Name · Range · Addresses · Orbs · Gateway · NAT · train-a · 10.20.1.0/24 · 245 of 251 free · 2 · 10.20.1.1 · On · train-b · 10.20.2.0/24 · 249 of 251 free · 1 · 10.20.2.1 · Off · Subnet range conflict · Networking / Review · Close · Requested · 10.20.1.0/25 · Overlaps · train-a · 10.20.1.0/24 · Action unavailable · Choose an unused range such as 10.20.3.0/24. The existing subnet is unchanged.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Add subnet · Name · Range · Addresses · Orbs · Gateway · NAT · train-a · 10.20.1.0/24 · 245 of 251 free · 2 · 10.20.1.1 · On · train-b · 10.20.2.0/24 · 249 of 251 free · 1 · 10.20.2.1 · Off · Subnet range conflict · Create subnet · Close · Requested · 10.20.1.0/25 · Overlaps · train-a · 10.20.1.0/24 · Overlapping addresses · Choose an unused range in train-net. Verify availability before submitting. · Edit subnet range
 
 **Visual guidance** Align both CIDRs on the same address axis. Count all addresses, including reserved ones. Check the full authorized listSubnets result and keep server validation.
 
@@ -92,7 +92,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Subnet in use](N16-subnet-in-use.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Add subnet · Name · Range · Addresses · Orbs · Gateway · NAT · train-a · 10.20.1.0/24 · 245 of 251 free · 2 · 10.20.1.1 · On · train-b · 10.20.2.0/24 · 249 of 251 free · 1 · 10.20.2.1 · Off · Subnet in use · Networking / Review · Close · Subnet · Action unavailable · Remove the resources using this subnet before deleting it.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Add subnet · Name · Range · Addresses · Orbs · Gateway · NAT · train-a · 10.20.1.0/24 · 245 of 251 free · 2 · 10.20.1.1 · On · train-b · 10.20.2.0/24 · 249 of 251 free · 1 · 10.20.2.1 · Off · Subnet in use · Delete subnet · Close · Subnet · Attached Orbs block deletion · Remove the resources using this subnet before deleting it. · Back to subnet details
 
 **Visual guidance** Show the subnet and its workload dependency without inventing names.
 
@@ -106,7 +106,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [VPC in use](N18-vpc-in-use.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status: any · Clear filters · Name · Range · Subnets · Owner project · Shared with · Status · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · lab-legacy is in conflict. An admin reserved 192.168.50.0/24 for the home LAN after this VPC was made. It keeps running; new Orbs can’t join it. · Details · VPC in use · Networking / Review · Close · Network · Action unavailable · Move or remove the workloads using this VPC first. Only the owner project can delete it.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status · Name · Range · Subnets · Owner project · Shared with · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · lab-legacy is in conflict. An admin reserved 192.168.50.0/24 for the home LAN after this VPC was made. It keeps running; new Orbs can’t join it. · Details · VPC in use · Delete VPC · Close · Network · Resources block deletion · Move or remove the workloads using this VPC first. Only the owner project can delete it. · Back to VPC details
 
 **Visual guidance** Distinguish subnet membership from sharing with another project.
 
@@ -114,13 +114,13 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Delete empty VPC](N19-delete-empty-vpc.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status: any · Clear filters · Name · Range · Subnets · Owner project · Shared with · Status · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · lab-legacy is in conflict. An admin reserved 192.168.50.0/24 for the home LAN after this VPC was made. It keeps running; new Orbs can’t join it. · Details · Delete lab-legacy? · Delete VPC · Cancel · Remove all attached resources before deleting this VPC.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status · Name · Range · Subnets · Owner project · Shared with · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · lab-legacy is in conflict. An admin reserved 192.168.50.0/24 for the home LAN after this VPC was made. It keeps running; new Orbs can’t join it. · Details · Delete lab-legacy? · Delete VPC · Cancel · Remove all attached resources before deleting this VPC.
 
 ## N20
 
 [Sharing in use](N20-sharing-in-use.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · Shared with · (1) · The whole VPC is shared. ml keeps the range, the quota and the right to delete it. · Share with project · Project · Their Orbs here · Shared · course-sen201 · 3 · 1 Dec 2026 by Tae · Sharing in use · Networking / Review · Close · Network · Active Orbs · Action unavailable · The other project must move or remove its Orbs before you can stop sharing this VPC.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · Shared with · (1) · The whole VPC is shared. ml keeps the range, the quota and the right to delete it. · Share with project · Project · Their Orbs here · Shared · course-sen201 · 3 · 1 Dec 2026 by Tae · Sharing in use · Stop sharing VPC · Close · Network · Active Orbs · Peer project still uses this network · The other project must move or remove its Orbs before you can stop sharing this VPC. · Back to VPC sharing
 
 **Visual guidance** Trace the shared network to workloads in the consuming project.
 
@@ -128,13 +128,13 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Security group actions](N21-security-group-actions.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · VPC: any · Clear filters · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4 · View rules · Rename · Add rule · Delete group
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4 · View rules · Rename · Add rule · Delete group
 
 ## N22
 
 [Create security group](N22-create-security-group.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · VPC: any · Clear filters · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4 · Create security group · Networking / Create group · Cancel · sg-20260731-1950 · Description · Monitoring traffic · The group belongs to one VPC. Add rules before attaching it to workloads.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4 · Create security group · Networking / Create group · Cancel · sg-20260731-1950 · Description · Monitoring traffic · The group belongs to one VPC. Add rules before attaching it to workloads.
 
 ## N23
 
@@ -152,7 +152,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Group in use](N25-group-in-use.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · VPC: any · Clear filters · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4 · Group in use · Networking / Review · Close · Group · Attached to · Action unavailable · Remove the group from both Orbs before deleting it. Check that the remaining rules still allow access.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4 · Group in use · Close · Group · Attached to · Attached Orbs block deletion · Remove the group from both Orbs before deleting it. Check that the remaining rules still allow access. · Back to group details
 
 **Visual guidance** Show each attached Orb before the group can be removed.
 
@@ -204,22 +204,22 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [DNS record actions](N32-dns-record-actions.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type: any · Source: any · Clear filters · Name · Type · Value · TTL · Source · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1 · Edit record · Copy value · Delete record
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type · Source · Name · Value · TTL · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1 · Edit record · Copy value · Delete record
 
 ## N33
 
 [Edit DNS record](N33-edit-dns-record.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type: any · Source: any · Clear filters · Name · Type · Value · TTL · Source · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1 · Edit DNS record · Networking / Save record · Save record · Cancel · api · lb-2.train-net · TTL in seconds · Clients may continue using the old value until their cached record expires.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type · Source · Name · Value · TTL · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1 · Edit DNS record · Networking / Save record · Save record · Cancel · api · lb-2.train-net · TTL in seconds · Clients may continue using the old value until their cached record expires.
 
 ## N34
 
 [Delete DNS record](N34-delete-dns-record.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type: any · Source: any · Clear filters · Name · Type · Value · TTL · Source · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1 · Delete api.train-net? · Delete record · Cancel · This removes the manual CNAME. The A and PTR records created for lb-1 stay in place.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type · Source · Name · Value · TTL · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1 · Delete api.train-net? · Delete record · Cancel · This removes the manual CNAME. The A and PTR records created for lb-1 stay in place.
 
 ## N35
 
 [Automatic DNS record](N35-automatic-dns-record.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type: any · Source: any · Clear filters · Name · Type · Value · TTL · Source · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1 · Automatic DNS record · Networking / Review · Close · Next step · Change the associated workload to update this record. Its reverse record follows the address.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · DNS · Records · Names that resolve inside a VPC. Every Orb gets an A and a PTR record automatically. · VPC · train-net · (5) · Add record · Filter records · Type · Source · Name · Value · TTL · lb-1.train-net · A · 10.20.1.11 · 60 · Automatic · 11.1.20.10.in-addr.arpa · PTR · api.train-net · CNAME · 300 · Tae · _grpc._tcp.train-net · SRV · 10 5 50051 lb-1.train-net · Mai · TXT · "owner=ml" · Rows per page · 25 · 1–5 of 5 · 1 · Automatic DNS record · DNS records · Close · Next step · Change the associated workload to update this record. Its reverse record follows the address.
