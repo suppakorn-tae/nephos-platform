@@ -40,7 +40,7 @@ function ToastItem({ toast, dismiss }: { toast: Toast; dismiss: () => void }) {
       {toast.requestId && <p>Request ID <code>{toast.requestId}</code></p>}
     </div>
     {toast.recovery}
-    <Button aria-label={`Dismiss notification: ${toast.message}`} onClick={dismiss}>Close</Button>
+    <Button aria-label={`Dismiss notification: ${toast.message}`} onClick={dismiss}>Dismiss</Button>
   </div>;
 }
 

@@ -1,7 +1,6 @@
 // Checks the browser route contract against the built static export.
-import { readdir } from "node:fs/promises";
-import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
+import { exportedPageFiles } from "./exported-routes.mjs";
 
 test("the export contains exactly the MVP 1 browser routes", async () => {
   // This allowlist comes from the browser route table in docs/design/handoff.md.
@@ -18,8 +17,5 @@ test("the export contains exactly the MVP 1 browser routes", async () => {
     ].map(page => "admin/" + page),
   ].map(path => path ? path + "/index.html" : "index.html");
 
-  const files = await readdir(new URL("../../out/", import.meta.url), { recursive: true });
-  const pages = files.filter(path => path.endsWith(".html")
-    && !["404.html", "404/index.html", "_not-found/index.html"].includes(path));
-  expect(pages.sort()).toEqual(expected.sort());
+  expect(await exportedPageFiles()).toEqual(expected.sort());
 });
