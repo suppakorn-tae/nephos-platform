@@ -2,6 +2,16 @@
 
 [MVP 1 roadmap](mvp1/README.md) · [Agent guide](../AGENTS.md) · [Architecture](design/README.md)
 
+## MVP 1 resource map
+
+Start with **Project & Orb** in the middle. Follow the arrows to networking and storage. The top row shows what the platform and accounts provide. The bottom row covers monitoring, operations and system recovery.
+
+[![Nephos MVP 1 resource map showing how accounts, cluster nodes and catalogs support project workloads, networks, volumes and backups.](resource-map.svg)](resource-map.svg)
+
+[View full map](resource-map.svg) · [Editable draw.io source](resource-map.drawio)
+
+The map shows planned MVP 1 scope. For individual operations, see the entries marked `x-mvp: 1` in the [API contract](../api/nephos-api.yaml). The [backup guide](design/backup-recovery.md) explains how Orb backups differ from system archives.
+
 ## How project resources work together
 
 Start with **web-01**, an Orb (virtual machine) in the storefront project. Follow its virtual network interface (vNIC) to the left and its disks to the right.
@@ -12,7 +22,7 @@ Start with **web-01**, an Orb (virtual machine) in the storefront project. Follo
 
 The example project owns its virtual private cloud (VPC). A workload can also use a VPC shared with its project. The security groups must belong to the same VPC as the vNIC’s subnet.
 
-To edit the diagram, download the source and open it in draw.io. Export the same page as `resources.svg` and commit both files together.
+To edit either diagram, open its source in draw.io. Export the page as an SVG with the same base name and commit both files together.
 
 ## Development
 
