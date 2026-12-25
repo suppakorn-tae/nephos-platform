@@ -4,6 +4,18 @@
 
 [Screen and operation inventory](inventory.md) · [20 rules and findings](review.md) · [Flow transitions](../flows/README.md) · [Visual acceptance](../ui-review.md)
 
+## Showing relationships and quantities
+
+[Browse the 39 revised screens and their design rationale](visual-decisions.md)
+
+Keep exact values, units and consequences in text. Use the same scoped data for the visual and its accessible description. Hide decorative connectors from screen readers. Stack related items in reading order on narrow screens. Preserve focus, action labels and destructive warnings.
+
+- [Disk usage](../screens/compute/README.md#c21) pairs percentage used with absolute space left. A missing reading means unknown. [Growth](../screens/storage/README.md#s5) shows the capacity added by the draft.
+- [Subnet conflict](../screens/network/README.md#n15) uses a shared IPv4 scale. Partial results cannot establish availability. [Network attachments](../screens/compute/README.md#c22) describe membership. Firewall and routing policy determine reachability.
+- [Alert duration](../screens/operations/README.md#o23) counts a continuous breach. Suppress the duration when samples or evaluation rules are missing. Never interpolate across a gap.
+- [Restore impact](../screens/storage/README.md#s21) maps the source to each affected disk before confirmation. Repeat the mapping for multiple disks. Block replacement until every target is known.
+- [Lease timing](../screens/admin/README.md#a48) compares the lease plus drift to the timeout in the same units. Keep each value visible and enforce the strict inequality even when rounded labels appear equal.
+
 ## Start from a screen ID
 
 Look up the ID in the [inventory](inventory.md). Use the image for layout, the flow for the trigger and return path, and [OpenAPI](../../../api/nephos-api.yaml) for allowed inputs, roles and results. A screen can show a command owned by a different screen or client. Trace the controls as well as the listed operations.

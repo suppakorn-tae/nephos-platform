@@ -132,6 +132,8 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orb · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · (2) · Create volume · Attach volume · Name · Kind · Size · Used · Pool · Delete with Orb · Device · dev-1-root · Root · 20 GiB · 62% · nvme-thin · Yes · vda · dev-1-data · Data · 100 GiB · 18% · vdb · Disks stay on forge-1 with dev-1. Grow a disk from its menu. Disks never shrink.
 
+**Visual guidance** Compare remaining GiB beside percentage used. Subtract Volume.used_bytes from size_gib converted to bytes before rounding. Hide the comparison for missing or stale readings.
+
 ## C22
 
 Use the heading “Virtual network interface (vNIC)” and label the interface column “vNIC”. Show “This vNIC connects your Orb to its subnet. Deleting the Orb also deletes the vNIC.” Keep the private IP, pseudo public IP, MAC address and security groups together. Show the guest interface name only when known.
@@ -139,6 +141,8 @@ Use the heading “Virtual network interface (vNIC)” and label the interface c
 [Networking](C22-networking.png)
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orb · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · Virtual network interface (vNIC) · This vNIC connects your Orb to its subnet. Deleting the Orb also deletes the vNIC. · Edit security groups · vNIC · VPC / subnet · Private IP · Pseudo public IP · MAC · Security groups · eth0 · default / default-a · 10.0.1.21 · 10.10.40.121 · 52:54:00:3a:8f:21 · default · ssh · DNS names · (2) · Add record · Name · Type · Value · Source · dev-1.default · A · Automatic · 21.1.0.10.in-addr.arpa · PTR
+
+**Visual guidance** Trace the selected Orb through its vNIC to the subnet and VPC. Lines show attachment only.
 
 ## C23
 

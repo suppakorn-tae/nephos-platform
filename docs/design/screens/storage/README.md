@@ -32,6 +32,8 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status: any · Node: any · Clear filters · Name · Status · Size · Used · Attached to · Node · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Rows per page · 25 · 1–5 of 5 · Grow dev-1-data · Grow to 150 GiB · Cancel · New size · 150 · GiB · Now 100 GiB. Volumes never shrink. · dev-1 sees the new size at once. Grow the file system inside it with resize2fs.
 
+**Visual guidance** Split the proposed disk size into current capacity and irreversible growth.
+
 ## S6
 
 [Snapshots · row menu](S6-snapshots-row-menu.png) · [Flow 5](../../flows/README.md#flow-5)
@@ -80,6 +82,8 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · train-data · In use · More · Take snapshot · Grow · Detach · Details · Snapshots · Observability · Activity · Size · 500 GiB · Used · 355 GiB (71%) · Attached to · train-3 · vdb · Node · forge-1 · Pool · nvme-thin · Created · 28 Nov 2026 by Mai · Delete with Orb · No · Backups · Through train-3 · off · ID · vol-7f2c91 · Disk throughput · Last 1 day · MiB/s · 400 · 300 · 200 · 100 · 0 · 18:00 · 18 Dec · 06:00 · 12:00 · read · write · train-data lives on forge-1. It can only attach to Orbs on forge-1. Moving train-3 moves this volume with it. · Detach train-data from train-3? · Cancel · Unmount the filesystem inside the guest first. The volume stays on forge-1 after detachment.
 
+**Visual guidance** Show the disk remaining on its node after detachment.
+
 ## S14
 
 [Volume snapshot](S14-volume-snapshot.png)
@@ -92,17 +96,23 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Snapshots · Point-in-time copies kept on the same pool. Fast, but lost if the node’s disks are lost. · (4) · Filter snapshots · Volume: any · Clear filters · Name · Orb · Taken · By · Space used · before-upgrade · dev-1-root · dev-1 · Today, 09:02 · Tae · 1.2 GiB · dev-1-data · 0.4 GiB · nightly-1217 · db-1-data · db-1 · 17 Dec, 02:00 · Mai · 6.1 GiB · clean-install · 2 Dec 2026, 10:15 · 3.8 GiB · Rows per page · 25 · 1–4 of 4 · 1 · Delete clean-install? · Delete · Cancel · This removes the restore point for dev-1-root. The current disk contents stay unchanged.
 
+**Visual guidance** Distinguish the lost snapshot from the retained disk.
+
 ## S16
 
 [Volume from snapshot](S16-volume-from-snapshot.png)
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Snapshots · Point-in-time copies kept on the same pool. Fast, but lost if the node’s disks are lost. · (4) · Filter snapshots · Volume: any · Clear filters · Name · Orb · Taken · By · Space used · before-upgrade · dev-1-root · dev-1 · Today, 09:02 · Tae · 1.2 GiB · dev-1-data · 0.4 GiB · nightly-1217 · db-1-data · db-1 · 17 Dec, 02:00 · Mai · 6.1 GiB · clean-install · 2 Dec 2026, 10:15 · 3.8 GiB · Rows per page · 25 · 1–4 of 4 · 1 · Volume from snapshot · Storage / Create volume · Create volume · Cancel · Snapshot · clean-install · dev-1-root · dev-1-recovery · Size · 20 GiB · Pool · forge-1 · nvme-thin · The new volume is detached. The original disk is unchanged.
 
+**Visual guidance** Show the snapshot and its detached copy as distinct resources.
+
 ## S17
 
 [Wrong node](S17-wrong-node.png)
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status: any · Node: any · Clear filters · Name · Status · Size · Used · Attached to · Node · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Rows per page · 25 · 1–5 of 5 · Wrong node · Storage / Review · Close · scratch-old · hestia · Orb · dev-1 · forge-1 · Action unavailable · The volume and Orb must be on the same node. Pick an Orb on hestia.
+
+**Visual guidance** Compare node identities before attaching. A failed match blocks attachment.
 
 ## S18
 
@@ -126,7 +136,9 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Replace disks](S21-replace-disks.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Restore points · Every finished backup. Restore to a new Orb or over the old disks. · (11) · Filter by Orb · Orb: any · Last 30 days · Clear filters · Orb · Taken · Disks · Size · Status · db-1 · Today, 03:12 · db-1-root, db-1-data · 5.4 GiB · Finished · 17 Dec, 03:10 · 5.1 GiB · 16 Dec, 03:11 · 5.2 GiB · 15 Dec, 03:09 · 5.0 GiB · 14 Dec, 03:12 · web-1 · 14 Dec, 03:05 · web-1-root · 0.8 GiB · 13 Dec, 03:10 · 4.9 GiB · 12 Dec, 03:08 · 7 Dec, 03:04 · 0.7 GiB · 30 Nov, 03:06 · 23 Nov, 03:05 · Rows per page · 25 · 1–11 of 11 · 1 · Replace the disks of web-1? · Replace disks · Cancel · web-1 will stop. This will overwrite the current disk contents. · Restore point · 14 Dec at 03:05 · Root disk · web-1-root · 20 GiB
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Restore points · Every finished backup. Restore to a new Orb or over the old disks. · (11) · Filter by Orb · Orb: any · Last 30 days · Clear filters · Orb · Taken · Disks · Size · Status · db-1 · Today, 03:12 · db-1-root, db-1-data · 5.4 GiB · Finished · 17 Dec, 03:10 · 5.1 GiB · 16 Dec, 03:11 · 5.2 GiB · 15 Dec, 03:09 · 5.0 GiB · 14 Dec, 03:12 · web-1 · 14 Dec, 03:05 · web-1-root · 0.8 GiB · 13 Dec, 03:10 · 4.9 GiB · 12 Dec, 03:08 · 7 Dec, 03:04 · 0.7 GiB · 30 Nov, 03:06 · 23 Nov, 03:05 · Rows per page · 25 · 1–11 of 11 · 1 · Replace the disks of web-1? · Replace disks · Cancel · web-1 will stop. This will overwrite the current disk contents. · Restore point · 14 Dec at 03:05 → Root disk · web-1-root · 20 GiB
+
+**Visual guidance** Map each restore point to the disk it overwrites. Block unresolved or ambiguous targets.
 
 ## S22
 

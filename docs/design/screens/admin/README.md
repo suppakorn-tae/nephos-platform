@@ -296,17 +296,23 @@ Services · Administration · Search resources, services and docs · / · 1 node
 
 Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Storage pools · Edit defaults · Each disk must fit in one pool. The block threshold applies even when promised space remains. · Pools · (4) · Filter pools · Node: any · Clear filters · Pool · Node · Used · Size · Promised · ratio · Warn at · Block at · Status · nvme-thin · forge-1 · 62% · 1.24 of 2 TiB · 2.6 of 4 TiB · 2× · 80% · 90% · Healthy · ssd-thin · forge-2 · 84% · 0.84 of 1 TiB · 1.9 of 2 TiB · 2× · Warning · hdd-thin · hestia · 41% · 1.64 of 4 TiB · 3.0 of 12 TiB · 3× · 70% · 85% · atlas · 10% · 0.1 of 1 TiB · 0.3 of 2 TiB · 2× · Rows per page · 25 · 1–4 of 4 · 1 · Bold values override cluster defaults. Existing workloads continue running when a pool reaches its limit. · Pool limits · Administration / Save limits · Save limits · Cancel · nvme-thin · forge-1 · Warn at (%) · 75 · Block new disks at (%) · 88 · Current use · The warning level must be lower than the block level. Existing workloads continue running. · Disk overcommit (×) · 1.5 · Minimum 1×. Clear to use the cluster default of 2×. · New limit: 3 TiB (2 TiB × 1.5). Already promised: 2.6 TiB.
 
+**Visual guidance** Compare promised space with the proposed logical limit independently of physical usage.
+
 ## A47
 
 [Invalid pool limits](A47-invalid-pool-limits.png)
 
 Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Storage pools · Edit defaults · Each disk must fit in one pool. The block threshold applies even when promised space remains. · Pools · (4) · Filter pools · Node: any · Clear filters · Pool · Node · Used · Size · Promised · ratio · Warn at · Block at · Status · nvme-thin · forge-1 · 62% · 1.24 of 2 TiB · 2.6 of 4 TiB · 2× · 80% · 90% · Healthy · ssd-thin · forge-2 · 84% · 0.84 of 1 TiB · 1.9 of 2 TiB · 2× · Warning · hdd-thin · hestia · 41% · 1.64 of 4 TiB · 3.0 of 12 TiB · 3× · 70% · 85% · atlas · 10% · 0.1 of 1 TiB · 0.3 of 2 TiB · 2× · Rows per page · 25 · 1–4 of 4 · 1 · Bold values override cluster defaults. Existing workloads continue running when a pool reaches its limit. · Invalid pool limits · Administration / Review · Close · Block · Current limits · 80% and 90% · Action unavailable · Warning must be below block. Disk overcommit must be at least 1×. Existing limits still apply.
 
+**Visual guidance** Compare draft thresholds on one percentage scale. Preserve the last saved values.
+
 ## A48
 
 [Unsafe lease timing](A48-unsafe-lease-timing.png)
 
 Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Cluster settings · Save changes · Manage control nodes, leader elections, networking and metric retention. · Control nodes · Number of control nodes · 3 · If the cluster has fewer nodes than this target, all available nodes vote. · Preferred control nodes · forge-1 · forge-2 · hestia · Promote a stand-in after · 5 · min · Wait this long before replacing an unreachable control node. · Leader rank · Lower numbers have higher priority. Only eligible nodes can lead. · Node · Rank · 1 · 2 · Leader lease · The lease plus the clock drift margin must be less than the election timeout. · Lease duration · 5.6 · s · Election timeout · 6 · Clock drift margin · 0.5 · Lease plus drift is 6.1 s, above the 6 s timeout. · Reduce the lease to less than 5.5 s or increase the timeout above 6.1 s. · Network · Underlay MTU in bytes · 1500 · Orbs use an MTU of 1450 bytes. · 9000 · Orbs use 1500 bytes. The network must support jumbo frames. · Monitoring history · Choose how long to keep each level of metric detail. · Full resolution · 7 · days · Hourly averages · 365 · Unsafe lease timing · Cluster settings / Leader lease · Edit timing · Lease · 5.6 s · Drift margin · 0.5 s · 6 s · Changes were not saved · The lease plus drift is 6.1 s, above the 6 s timeout. Reduce the lease below 5.5 s or raise the timeout above 6.1 s. Your draft is still available.
+
+**Visual guidance** Place lease and drift on one scale against the election timeout. Equality is invalid.
 
 ## A49
 
@@ -434,6 +440,8 @@ Services · Administration · Search resources, services and docs · / · 1 node
 
 Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Network settings · Save · Ranges VPCs must avoid, and the pools that pseudo public IPs come from. · Reserved ranges · (4) · Add range · Range · Why · 10.10.40.0/24 · Home LAN, pool home-lan · 10.10.60.0/24 · Lab LAN, pool lab-net · 100.64.0.0/10 · Tailscale · 192.168.50.0/24 · Old lab LAN · 1 VPC is in conflict: lab-legacy in ml. New VPCs can’t use these ranges. Older ones keep running. · Pseudo public IP pools · (2) · Add pool · Name · Subnet · Nodes that can serve it · In use · home-lan · 10.10.40.100 – 10.10.40.199 · forge-1, forge-2, hestia, atlas · 14 of 100 · Default · lab-net · 10.10.60.10 – 10.10.60.59 · forge-1, hestia · 0 of 50 · A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted. · Pool in use · Administration / Review · Close · Pool · Address · 10.10.40.121 · Used by · dev-1 · Action unavailable · Release all addresses in the pool and choose another default before deleting it.
 
+**Visual guidance** Trace the allocation from its pool to the Orb preventing deletion.
+
 ## A70
 
 [Database copy](A70-database-copy.png)
@@ -445,6 +453,8 @@ Services · Administration · Search resources, services and docs · / · 1 node
 [Backup folder full](A71-backup-folder-full.png)
 
 Services · Administration · Search resources, services and docs · / · 1 node down · TK · Cluster · Backups · Manage backup destinations, protect cluster settings and review recent runs. · Backup destinations · Add destination · Name · Type · Source · Space used · Status · Home NAS · NFSv4 · nas.local:/nephos · 2 of 2 TiB · Full · Test connection · Recovery drive · USB · forge-1 / USB-02 · 216 of 512 GiB · Available · System backup · Run now · Encrypted cluster state and configuration. Orb disks are separate. · Destination · Schedule · Weekly on Sunday at 03:00 UTC · Next run · 27 Dec 2026, 03:00 UTC · Retention · Last 7 verified backups · Recovery key · Home lab · Public key · Edit schedule · Edit settings · Recent runs · All times in UTC · Backup · Started · Size · web-1 · Today, 13:51 · — · Failed · Nephos database · Today, 04:00 · 18 MiB · Done · db-1 · Today, 03:12 · 5.4 GiB · 20 Dec, 03:00 · 36 MiB · 4 recent runs · Copy database now · Bandwidth limit · Shared across all running backups. · 1 Gbit/s · Edit · Backup folder full · Administration / Review · Close · Run · web-1 · 13:51 · Project · ml · Usage · Next step · Free space or choose another destination. Then retry the backup.
+
+**Visual guidance** Show the full destination using measured capacity and remaining space. A failed run alone cannot establish a usage percentage.
 
 ## A72
 

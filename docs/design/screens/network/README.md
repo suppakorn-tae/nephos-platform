@@ -86,11 +86,15 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Add subnet · Name · Range · Addresses · Orbs · Gateway · NAT · train-a · 10.20.1.0/24 · 245 of 251 free · 2 · 10.20.1.1 · On · train-b · 10.20.2.0/24 · 249 of 251 free · 1 · 10.20.2.1 · Off · Subnet range conflict · Networking / Review · Close · Requested · 10.20.1.0/25 · Overlaps · train-a · 10.20.1.0/24 · Action unavailable · Choose an unused range such as 10.20.3.0/24. The existing subnet is unchanged.
 
+**Visual guidance** Align both CIDRs on the same address axis. Count all addresses, including reserved ones. Check the full authorized listSubnets result and keep server validation.
+
 ## N16
 
 [Subnet in use](N16-subnet-in-use.png)
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Add subnet · Name · Range · Addresses · Orbs · Gateway · NAT · train-a · 10.20.1.0/24 · 245 of 251 free · 2 · 10.20.1.1 · On · train-b · 10.20.2.0/24 · 249 of 251 free · 1 · 10.20.2.1 · Off · Subnet in use · Networking / Review · Close · Subnet · Action unavailable · Remove the resources using this subnet before deleting it.
+
+**Visual guidance** Show the subnet and its workload dependency without inventing names.
 
 ## N17
 
@@ -104,6 +108,8 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · Private networks are isolated. Different VPCs can use overlapping ranges. · (4) · Create VPC · Filter by name or range · Status: any · Clear filters · Name · Range · Subnets · Owner project · Shared with · Status · default · 10.0.0.0/16 · 1 · — · Healthy · train-net · 10.20.0.0/16 · 2 · course-sen201 · lab-legacy · 192.168.50.0/24 · In conflict · dns-shared · 10.99.0.0/24 · shared-dns · Shared to ml · Rows per page · 25 · 1–4 of 4 · lab-legacy is in conflict. An admin reserved 192.168.50.0/24 for the home LAN after this VPC was made. It keeps running; new Orbs can’t join it. · Details · VPC in use · Networking / Review · Close · Network · Action unavailable · Move or remove the workloads using this VPC first. Only the owner project can delete it.
 
+**Visual guidance** Distinguish subnet membership from sharing with another project.
+
 ## N19
 
 [Delete empty VPC](N19-delete-empty-vpc.png)
@@ -115,6 +121,8 @@ Services · M · ml · Model training · Search resources, services and docs · 
 [Sharing in use](N20-sharing-in-use.png)
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · Shared with · (1) · The whole VPC is shared. ml keeps the range, the quota and the right to delete it. · Share with project · Project · Their Orbs here · Shared · course-sen201 · 3 · 1 Dec 2026 by Tae · Sharing in use · Networking / Review · Close · Network · Active Orbs · Action unavailable · The other project must move or remove its Orbs before you can stop sharing this VPC.
+
+**Visual guidance** Trace the shared network to workloads in the consuming project.
 
 ## N21
 
@@ -146,6 +154,8 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Security groups · Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked. · (4) · Create group · Filter groups · VPC: any · Clear filters · Name · Inbound rules · Outbound · Used by · From preset · default · 0 · All open · dev-1, train-3, db-1, web-1 · — · ssh · 1 · dev-1, train-3 · web · 3 · web-1, dev-1 · db-internal · db-1 · Rows per page · 25 · 1–4 of 4 · Group in use · Networking / Review · Close · Group · Attached to · Action unavailable · Remove the group from both Orbs before deleting it. Check that the remaining rules still allow access.
 
+**Visual guidance** Show each attached Orb before the group can be removed.
+
 ## N26
 
 [Allocate pseudo public IP](N26-allocate-pseudo-public-ip.png)
@@ -158,11 +168,15 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Pseudo public IPs · LAN addresses that map 1:1 to an Orb. New Orbs get one by default. · Pseudo public IPs in ml · 3 of 5 · (3) · Assign to Orb · Filter addresses · Address · Pool · Orb · Private IP · Node · Since · 10.10.40.121 · home-lan · dev-1 · 10.0.1.21 · default · forge-1 · 2 Dec 2026 · 10.10.40.130 · train-3 · 10.0.1.30 · 28 Nov 2026 · 10.10.40.113 · web-1 · 10.0.1.13 · hestia · 18 Nov 2026 · Rows per page · 25 · 1–3 of 3 · 1 · Move pseudo public IP · Networking / Move address · Move address · Cancel · Current Orb · web-1 · hestia · New Orb · scratch-2 · hestia · Existing connections to web-1 can drop when the mapping changes.
 
+**Visual guidance** Compare the current and proposed Orb before transferring the address.
+
 ## N28
 
 [Unassign address](N28-unassign-address.png)
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Pseudo public IPs · LAN addresses that map 1:1 to an Orb. New Orbs get one by default. · Pseudo public IPs in ml · 3 of 5 · (3) · Assign to Orb · Filter addresses · Address · Pool · Orb · Private IP · Node · Since · 10.10.40.121 · home-lan · dev-1 · 10.0.1.21 · default · forge-1 · 2 Dec 2026 · 10.10.40.130 · train-3 · 10.0.1.30 · 28 Nov 2026 · 10.10.40.113 · web-1 · 10.0.1.13 · hestia · 18 Nov 2026 · Rows per page · 25 · 1–3 of 3 · 1 · Unassign 10.10.40.113 from web-1? · Unassign · Cancel · The address stays allocated to ml. Assign it to another Orb or release it to the pool later.
+
+**Visual guidance** Show that the project keeps the address after unassignment.
 
 ## N29
 
@@ -170,11 +184,15 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · Pseudo public IPs · LAN addresses that map 1:1 to an Orb. New Orbs get one by default. · Pseudo public IPs in ml · 3 of 5 · (3) · Assign to Orb · Filter addresses · Address · Pool · Orb · Private IP · Node · Since · 10.10.40.121 · home-lan · dev-1 · 10.0.1.21 · default · forge-1 · 2 Dec 2026 · 10.10.40.130 · train-3 · 10.0.1.30 · 28 Nov 2026 · 10.10.40.113 · web-1 · 10.0.1.13 · hestia · 18 Nov 2026 · Rows per page · 25 · 1–3 of 3 · 1 · Release 10.10.40.113 to home-lan? · Release · Cancel · Once released, another workload can receive the address. Update any clients that still use it.
 
+**Visual guidance** Show return to the shared pool and loss of the allocation.
+
 ## N30
 
 [Allowed Orbs](N30-allowed-orbs.png) · [Flow 6](../../flows/README.md#flow-6)
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · VPC · VPCs · train-net · Healthy · More · Share · Owner project ml · 10.20.0.0/16 · Subnets · Sharing · Security groups · Virtual IPs · Activity · (2) · Create virtual IP · Address · Subnet · Allowed Orbs · Held by · Status · 10.20.1.250 · train-a · lb-1, lb-2 · lb-1 · Held · 10.20.1.249 · nobody · Unheld · Networking / Save changes · Save changes · Cancel · Virtual IP · Current holder · Only selected Orbs on this subnet may hold the virtual IP.
+
+**Visual guidance** Distinguish the current holder from eligible Orbs. Never infer failover order.
 
 ## N31
 
