@@ -1,11 +1,12 @@
-"""Check extraction of the MVP 1 operation coverage inventory."""
+"""Check extraction of the MVP 1 operation and screen coverage inventories."""
 import copy
+import csv
 from pathlib import Path
 import unittest
 
 import yaml
 
-from inventory import mvp1_operations
+from inventory import mvp1_operations, mvp1_screens
 
 
 class InventoryTest(unittest.TestCase):
@@ -32,3 +33,19 @@ class InventoryTest(unittest.TestCase):
         duplicate['paths']['/duplicate'] = {'get': copy.deepcopy(first)}
         with self.assertRaisesRegex(ValueError, 'Duplicate operation ID'):
             mvp1_operations(duplicate)
+
+    def test_screens(self):
+        path = Path(__file__).resolve().parents[1] / 'api/src/hifi-screens.tsv'
+        with path.open(encoding='utf-8', newline='') as source:
+            rows = list(csv.DictReader(source, delimiter='\t'))
+        inventory = mvp1_screens(rows)
+        expected = [row['code'] for row in rows if row['mvp'] == '1']
+        self.assertEqual(len(expected), 282)
+        self.assertEqual(len(set(expected)), 282)
+        self.assertEqual(set(inventory), set(expected))
+        later = next(row['code'] for row in rows if row['mvp'] != '1')
+        self.assertNotIn(later, inventory)
+
+        duplicate = rows + [next(row.copy() for row in rows if row['mvp'] == '1')]
+        with self.assertRaisesRegex(ValueError, 'Duplicate screen code: ' + duplicate[-1]['code']):
+            mvp1_screens(duplicate)
