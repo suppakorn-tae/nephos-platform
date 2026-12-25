@@ -2,6 +2,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createClient } from "../data/client.ts";
+import { loginFixture, listProjectsFixture } from "./contract.ts";
+
+test("login and listProjects accept their typed contract fixtures", async () => {
+  const login = createClient(async () => globalThis.Response.json(loginFixture.output));
+  assert.deepEqual(await login.login(loginFixture.input), loginFixture.output);
+
+  const projects = createClient(async () => globalThis.Response.json(listProjectsFixture.output));
+  assert.deepEqual(await projects.listProjects(listProjectsFixture.input), listProjectsFixture.output);
+});
 
 test("project reads encode tokens and cancel with their caller", async () => {
   const signal = new globalThis.AbortController().signal;
