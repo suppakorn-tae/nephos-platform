@@ -10,7 +10,10 @@ the static export in `out/`.
 
 Run `pnpm lint`, `pnpm typecheck`, and `pnpm test` to check the dashboard source
 and installed toolchain. After building, `pnpm test:e2e` installs headless
-Chromium and checks the export using a temporary loopback server.
+Chromium and checks the export using a temporary loopback server. The shared
+controls tests mount a Playwright-only fixture with the compiled dashboard
+styles, injected mutation outcomes and a controlled browser clock. Run them
+after building with `pnpm exec playwright test shared-controls.spec.mjs`.
 
 ## Projects and the API client
 
