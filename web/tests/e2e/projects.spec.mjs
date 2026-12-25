@@ -147,6 +147,30 @@ test("refresh keeps the current cursor, filter, picker and keyboard focus", asyn
   await expect(page.getByRole("complementary", { name: "Notifications" })).toContainText("Projects refreshed.");
 });
 
+test("shared Buttons show keyboard focus in both themes", async ({ page }) => {
+  await page.route(endpoint, route => route.fulfill({ json: { items: [item], total_size: 1 } }));
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/projects/");
+  const picker = page.getByRole("button", { name: "Switch project" });
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveCSS("outline-width", "3px");
+  // This header Button uses the header's theme-independent focus token.
+  await expect(picker).toHaveCSS("outline-color", "rgb(138, 180, 248)");
+
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(refresh).toBeFocused();
+  await expect(refresh).toHaveCSS("outline-color", "rgb(47, 92, 230)");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(refresh).toBeFocused();
+  await expect(refresh).toHaveCSS("outline-width", "3px");
+  await expect(refresh).toHaveCSS("outline-color", "rgb(138, 180, 248)");
+});
+
 test("selection and filtering are restored and a removed ID is revalidated", async ({ page }) => {
   const second = { ...item, id: "00000000-0000-4000-8000-000000000006", name: "production", my_role: "viewer" };
   let items = [item, second];

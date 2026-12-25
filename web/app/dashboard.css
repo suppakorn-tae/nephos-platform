@@ -1,4 +1,9 @@
 /* Shared dashboard typography, theme, control sizing and opt-in motion. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "shadcn/tailwind.css";
+
 @font-face {
   font-family: Inter;
   src: url("/fonts/inter-variable.woff2") format("woff2");
@@ -94,6 +99,17 @@ body {
 .dashboard-button:enabled:not([aria-disabled="true"]) { cursor: pointer; }
 .dashboard-button:enabled:not([aria-disabled="true"]):hover { background: var(--accent-tint); color: var(--accent-text); }
 .dashboard-button:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"]) { color: var(--muted); }
+.dashboard-button[data-variant="primary"] { --button-accent: var(--accent); --button-tint: var(--accent-tint); }
+.dashboard-button[data-variant="destructive"] { --button-accent: var(--danger-text); --button-tint: var(--danger-tint); }
+.dashboard-button:is([data-variant="primary"], [data-variant="destructive"]):is([aria-busy="true"], :enabled:not([aria-disabled="true"])) {
+  border-color: var(--button-accent);
+  background: var(--button-accent);
+  color: var(--surface);
+}
+.dashboard-button:is([data-variant="primary"], [data-variant="destructive"]):enabled:not([aria-disabled="true"]):hover {
+  background: var(--button-tint);
+  color: var(--button-accent);
+}
 .button-label, .button-pending { grid-area: 1 / 1; }
 .button-pending::before {
   content: "";
@@ -105,7 +121,46 @@ body {
   border-inline-end-color: transparent;
   border-radius: 50%;
 }
-.dashboard-button[aria-busy="true"] .button-label { visibility: hidden; }
+.dashboard-button :is(.button-label, .button-pending)[aria-hidden="true"] { visibility: hidden; }
+.form-field { @apply grid gap-2; }
+.form-field-label { font-weight: 600; }
+.form-field-hint { color: var(--muted); }
+.form-field-hint, .validation-message { margin: 0; font-size: .75rem; }
+.form-field-control {
+  min-height: var(--target-size);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: .5rem .75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.form-field-control[aria-invalid="true"] { border-color: var(--danger-text); }
+.validation-message { color: var(--danger-text); }
+.validation-message ul { margin: 0; padding-inline-start: 1.25rem; }
+.validation-message[role="alert"] {
+  padding: .5rem .75rem;
+  border-radius: var(--control-radius);
+  background: var(--danger-tint);
+}
+.confirm-overlay { @apply fixed inset-0 z-20 bg-black/50; }
+.confirm-dialog {
+  @apply fixed top-1/2 left-1/2 z-30 grid -translate-x-1/2 -translate-y-1/2 gap-4 overflow-auto p-4;
+  width: min(28rem, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100dvh - 2 * var(--gutter));
+  box-sizing: border-box;
+  border: 1px solid var(--control-border);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.confirm-dialog-title { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+.confirm-dialog-description { margin: 0; }
+.confirm-dialog-form { @apply grid gap-4; }
+.confirm-dialog-actions { @apply flex flex-wrap justify-end gap-2; }
 .status-badge {
   display: inline-flex;
   align-items: center;
@@ -164,7 +219,7 @@ body {
 }
 @media (prefers-reduced-motion: no-preference) {
   .dashboard-button { transition: background-color var(--feedback), color var(--feedback); }
-  .button-pending::before { animation: spin .85s linear infinite; }
+  .dashboard-button[aria-busy="true"] .button-pending::before { animation: spin .85s linear infinite; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes reveal {

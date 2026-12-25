@@ -10,6 +10,7 @@
     "noEmit": true,
     "module": "esnext",
     "moduleResolution": "bundler",
+    "paths": { "@/*": ["./*"] },
     "isolatedModules": true,
     "jsx": "react-jsx",
     "plugins": [{ "name": "next" }],
@@ -24,6 +25,8 @@
     "app/**/*.jsx",
     "app/**/*.tsx",
     "app/**/*.ts",
+    "components/**/*.tsx",
+    "components/**/*.ts",
     "data/*.ts",
     "tests/*.ts"
   ],

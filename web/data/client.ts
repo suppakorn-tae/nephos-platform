@@ -2,15 +2,21 @@
 import { operations } from "./contract.ts";
 import type { GetSessionOutput, LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput } from "./contract.ts";
 
+// The displayable fields projected from a Problem violation.
+export type FieldViolation = { field?: string; message: string };
+
 export class ApiError extends Error {
   readonly status: number;
 
   readonly requestId?: string;
 
-  constructor(status: number, requestId?: string) {
+  readonly violations: readonly FieldViolation[];
+
+  constructor(status: number, requestId?: string, violations: readonly FieldViolation[] = []) {
     super(status ? `Request failed (HTTP ${status})` : "Invalid response");
     this.status = status;
     this.requestId = requestId;
+    this.violations = violations;
   }
 }
 
@@ -56,6 +62,17 @@ function safeRequestId(value: unknown) {
   return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value) ? value : undefined;
 }
 
+function readViolations(problem: Record<string, unknown>) {
+  if (!Array.isArray(problem.violations)) return [];
+  return problem.violations.flatMap((value: unknown): FieldViolation[] => {
+    if (!object(value) || typeof value.code !== "string" || typeof value.message !== "string"
+      || !value.message.trim()) return [];
+    return [typeof value.field === "string"
+      ? { field: value.field, message: value.message }
+      : { message: value.message }];
+  });
+}
+
 export function createClient(send: typeof fetch = globalThis.fetch.bind(globalThis)) {
   async function request(url: string, options: RequestInit) {
     const response = await send(url, {
@@ -65,7 +82,10 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
     if (!response.ok) {
       const problem: unknown = await response.json().catch(() => undefined);
       const problemId = object(problem) ? safeRequestId(problem.request_id) : undefined;
-      throw new ApiError(response.status, headerId ?? problemId);
+      const isProblem = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()
+        === "application/problem+json";
+      const violations = isProblem && object(problem) ? readViolations(problem) : [];
+      throw new ApiError(response.status, headerId ?? problemId, violations);
     }
     try {
       return { body: await response.json(), requestId: headerId };
