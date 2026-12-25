@@ -23,6 +23,7 @@ function Controls() {
   const input = useRef<HTMLInputElement>(null);
 
   return <main className="route-shell">
+    <h1>Shared controls fixture</h1>
     <ConfirmDialog trigger={<Button>Remove interface</Button>}
       open={open} onOpenChange={setOpen}
       title="Remove tenant uplink?" description="Traffic through this interface will stop."
