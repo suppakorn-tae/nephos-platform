@@ -337,33 +337,33 @@ M2.17 images | Collection | 3 | listCatalogReleases, enableImageRelease, listAdm
 M2.18 advertise subnet | Edit | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | setVpcTailscaleRoute | — | 2 3 5 | —
 M2.19 route approval pending | Operation | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | listVpcTailscaleRoutes | — | 2 3 5 7 | —
 [M2.20 disconnect tailscale](../ux/examples/M2.20-disconnect-tailscale.png) | Confirm | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | disconnectVpcTailscale | 202, 412, DELETE | — | —
-M2.21 router setup | Operation | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | getOperation, connectVpcTailscale | 202, 412 | 5 6 10 | —
-M2.22 router shutdown | Operation | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | getOperation, disconnectVpcTailscale | 202, 412, DELETE | 5 6 11 | —
+[M2.21 router setup](../ux/examples/M2.21-router-setup.png) | Operation | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | getOperation, connectVpcTailscale | 202, 412 | 5 6 10 | —
+[M2.22 router shutdown](../ux/examples/M2.22-router-shutdown.png) | Operation | [MVP 2 flow 1 · Tailscale](../flows/transitions.md#mvp-2-transitions) | getOperation, disconnectVpcTailscale | 202, 412, DELETE | 5 6 11 | —
 [M2.23 edit cloudflare tunnel](../ux/examples/M2.23-edit-cloudflare-tunnel.png) | Edit | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | connectCloudflareTunnel | 202, 412 | — | —
 [M2.24 edit published hostname](../ux/examples/M2.24-edit-published-hostname.png) | Edit | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | updatePublishedHostname | 412 | 2 10 | —
 [M2.25 unpublish hostname](../ux/examples/M2.25-unpublish-hostname.png) | Confirm | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | unpublishHostname | 412, DELETE | 5 | —
 [M2.26 disconnect tunnel](../ux/examples/M2.26-disconnect-tunnel.png) | Confirm | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | disconnectCloudflareTunnel | 202, 412, DELETE | — | —
-M2.27 tunnel startup | Operation | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | getOperation, connectCloudflareTunnel | 202, 412 | 5 6 | —
-M2.28 tunnel shutdown | Operation | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | getOperation, disconnectCloudflareTunnel | 202, 412, DELETE | 5 6 11 | —
-M2.29 spark actions | Navigate | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | — | — | 2 5 10 12 17 | —
-M2.30 spark launch | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | createSpark, getOperation | 202 | 2 5 6 10 12 17 | —
-M2.31 spark image unavailable | Recover | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | createSpark | 202 | 2 4 5 10 12 17 | —
-M2.32 spark startup | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | startSpark, getOperation | 202, 412 | 2 5 6 10 11 12 17 | —
+[M2.27 tunnel startup](../ux/examples/M2.27-tunnel-startup.png) | Operation | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | getOperation, connectCloudflareTunnel | 202, 412 | 5 6 | —
+[M2.28 tunnel shutdown](../ux/examples/M2.28-tunnel-shutdown.png) | Operation | [MVP 2 flow 2 · Cloudflare Tunnel](../flows/transitions.md#mvp-2-transitions) | getOperation, disconnectCloudflareTunnel | 202, 412, DELETE | 5 6 11 | —
+[M2.29 spark actions](../ux/examples/M2.29-spark-actions.png) | Navigate | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | — | — | 2 5 10 12 17 | —
+[M2.30 spark launch](../ux/examples/M2.30-spark-launch.png) | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | createSpark, getOperation | 202 | 2 5 6 10 12 17 | —
+[M2.31 spark image unavailable](../ux/examples/M2.31-spark-image-unavailable.png) | Recover | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | createSpark | 202 | 2 4 5 10 12 17 | —
+[M2.32 spark startup](../ux/examples/M2.32-spark-startup.png) | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | startSpark, getOperation | 202, 412 | 2 5 6 10 11 12 17 | —
 M2.33 stop spark | Confirm | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | stopSpark | 202, 412 | 2 3 5 8 9 15 | —
-M2.34 spark shutdown | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | stopSpark, getOperation | 202, 412 | 2 3 5 6 8 9 15 | —
+[M2.34 spark shutdown](../ux/examples/M2.34-spark-shutdown.png) | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | stopSpark, getOperation | 202, 412 | 2 3 5 6 8 9 15 | —
 M2.35 delete spark | Confirm | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | deleteSpark | 202, 412, DELETE | 2 3 5 8 9 15 | —
-M2.36 spark deletion | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | deleteSpark, getOperation | 202, 412, DELETE | 2 5 6 10 12 15 17 | —
+[M2.36 spark deletion](../ux/examples/M2.36-spark-deletion.png) | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | deleteSpark, getOperation | 202, 412, DELETE | 2 5 6 10 12 15 17 | —
 M2.37 command output | Detail | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | streamSparkOutput | — | 2 3 5 8 9 15 | —
-M2.38 cube actions | Navigate | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | — | — | 2 5 10 12 15 17 | —
-M2.39 cube deployment | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | createCube, getOperation | 202 | 2 5 6 7 10 11 12 15 17 | —
-M2.40 image pull failed | Recover | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | createCube, getOperation | 202 | 2 5 6 7 10 12 17 | —
+[M2.38 cube actions](../ux/examples/M2.38-cube-actions.png) | Navigate | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | — | — | 2 5 10 12 15 17 | —
+[M2.39 cube deployment](../ux/examples/M2.39-cube-deployment.png) | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | createCube, getOperation | 202 | 2 5 6 7 10 11 12 15 17 | —
+[M2.40 image pull failed](../ux/examples/M2.40-image-pull-failed.png) | Recover | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | createCube, getOperation | 202 | 2 5 6 7 10 12 17 | —
 M2.41 edit cube labels | Edit | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | updateCube | 412 | 2 5 8 15 | —
 M2.42 restart cube | Confirm | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | restartCube | 202, 412 | 2 5 8 15 | —
-M2.43 cube restart | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | restartCube, getOperation | 202, 412 | 2 5 6 8 11 15 | —
-M2.44 cube startup | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | startCube, getOperation | 202, 412 | 2 5 6 8 10 11 12 17 | —
-M2.45 cube shutdown | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | stopCube, getOperation | 202, 412 | 2 5 6 8 15 | —
+[M2.43 cube restart](../ux/examples/M2.43-cube-restart.png) | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | restartCube, getOperation | 202, 412 | 2 5 6 8 11 15 | —
+[M2.44 cube startup](../ux/examples/M2.44-cube-startup.png) | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | startCube, getOperation | 202, 412 | 2 5 6 8 10 11 12 17 | —
+[M2.45 cube shutdown](../ux/examples/M2.45-cube-shutdown.png) | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | stopCube, getOperation | 202, 412 | 2 5 6 8 15 | —
 M2.46 delete cube | Confirm | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | deleteCube | 202, 412, DELETE | 2 5 8 15 | —
-M2.47 cube deletion | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | deleteCube, getOperation | 202, 412, DELETE | 2 5 6 10 12 17 | —
+[M2.47 cube deletion](../ux/examples/M2.47-cube-deletion.png) | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | deleteCube, getOperation | 202, 412, DELETE | 2 5 6 10 12 17 | —
 M2.48 vpc peering | Collection | 5 | listPeerings, createPeering, listPeeringCandidates | — | 8 9 15 | —
 [M2.49 remove peering](../ux/examples/M2.49-remove-peering.png) | Confirm | 5 | deletePeering | DELETE | 8 9 15 | —
 [M2.50 overlapping vpc ranges](../ux/examples/M2.50-overlapping-vpc-ranges.png) | Recover | 5 | createPeering | — | 4 8 9 15 | —
@@ -380,23 +380,23 @@ M3.5 iam accounts | Collection | 1 | listIamAccounts | — | 2 10 12 17 | —
 M3.6 create iam account | Edit | 1 | createIamAccount | — | 2 5 8 10 12 17 | —
 [M3.7 iam account tokens](../ux/examples/M3.7-iam-account-tokens.png) | Collection | 1 · [Tabs](../flows/transitions.md#shared-tab-views) | getIamAccount, updateIamAccount, deleteIamAccount, listIamTokens, createIamToken, revokeIamToken | 412, DELETE | 2 8 10 15 17 | —
 M3.8 members | Collection | 1 | listMembers | — | 5 10 12 17 | —
-M3.9 help menu | Navigate | 2 | — | — | 3 5 15 | —
+[M3.9 help menu](../ux/examples/M3.9-help-menu.png) | Navigate | 2 | — | — | 3 5 15 | —
 M3.10 nephos cli | Detail | 2 · [Tabs](../flows/transitions.md#shared-tab-views) | requestDeviceCode | — | 5 9 15 | —
 M3.11 approve cli sign in | Confirm | 2 | pollDeviceToken, getDeviceApproval, approveDevice, denyDevice | — | 2 3 5 | —
-M3.12 personal token actions | Navigate | [Personal token states](../flows/transitions.md#personal-tokens-and-iam-accounts) | — | — | 2 10 17 | —
+[M3.12 personal token actions](../ux/examples/M3.12-personal-token-actions.png) | Navigate | [Personal token states](../flows/transitions.md#personal-tokens-and-iam-accounts) | — | — | 2 10 17 | —
 M3.13 personal token details | Detail | [Personal token states](../flows/transitions.md#personal-tokens-and-iam-accounts) | listMyTokens | — | 2 10 17 | —
 M3.14 revoke personal token | Confirm | [Personal token states](../flows/transitions.md#personal-tokens-and-iam-accounts) | revokeMyToken | DELETE | 2 10 17 | —
 [M3.15 expired token](../ux/examples/M3.15-expired-token.png) | Recover | [Personal token states](../flows/transitions.md#personal-tokens-and-iam-accounts) | listMyTokens | — | 2 10 17 | —
-M3.16 iam account actions | Navigate | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | — | — | 2 10 12 17 | —
+[M3.16 iam account actions](../ux/examples/M3.16-iam-account-actions.png) | Navigate | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | — | — | 2 10 12 17 | —
 M3.17 edit iam account | Edit | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | updateIamAccount | 412 | 2 8 10 15 17 | —
 [M3.18 disable iam account](../ux/examples/M3.18-disable-iam-account.png) | Confirm | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | updateIamAccount | 412 | 2 8 10 15 17 | —
 M3.19 delete iam account | Confirm | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | deleteIamAccount | 412, DELETE | 2 10 11 12 17 | —
 M3.20 create iam token | Edit | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | createIamToken | — | 2 8 10 15 17 | —
-M3.21 iam token shown once | Secret | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | createIamToken | — | 2 8 10 15 17 | —
+[M3.21 iam token shown once](../ux/examples/M3.21-iam-token-shown-once.png) | Secret | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | createIamToken | — | 2 8 10 15 17 | —
 [M3.22 revoke iam token](../ux/examples/M3.22-revoke-iam-token.png) | Confirm | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | revokeIamToken | DELETE | 2 8 10 15 17 | —
-M3.23 cli sign in approved | Operation | 2 | approveDevice | — | — | —
-M3.24 cli sign in denied | Recover | 2 | denyDevice | — | — | —
-M3.25 cli code expired | Recover | 2 | getDeviceApproval | — | — | —
+[M3.23 cli sign in approved](../ux/examples/M3.23-cli-sign-in-approved.png) | Operation | 2 | approveDevice | — | — | —
+[M3.24 cli sign in denied](../ux/examples/M3.24-cli-sign-in-denied.png) | Recover | 2 | denyDevice | — | — | —
+[M3.25 cli code expired](../ux/examples/M3.25-cli-code-expired.png) | Recover | 2 | getDeviceApproval | — | — | —
 [M3.26 cli operation status](../ux/examples/M3.26-cli-operation-status.png) | Operation | [CLI operation status](../flows/transitions.md#cli-authorization-and-status) | waitOperation | — | 2 3 5 9 15 | —
 
 ## Rename drawers
