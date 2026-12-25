@@ -1,9 +1,12 @@
 //! Force competing requests to read the same index before either can write.
+use super::proposal::FakeProposalTransport;
 use super::*;
 use crate::{
     naming::*,
+    proposal::ProposalTransport,
     strata::v1::{ProposeRequest, ProposeResponse},
 };
+use sqlx::SqliteConnection;
 use tokio::sync::Barrier;
 use tonic::{Code, Status};
 
@@ -36,31 +39,31 @@ async fn apply(
     key: &str,
     wire: ProposeRequest,
 ) -> Result<ProposeResponse, Status> {
-    assert_eq!(wire.leader_term, 7);
-    let base = wire.base_applied_index.expect("required even at zero");
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
-    let index: i64 = sqlx::query_scalar("SELECT raft_index FROM store_applied WHERE id=1")
-        .fetch_one(&mut *tx)
-        .await
-        .unwrap();
-    if base != index as u64 {
-        tx.rollback().await.unwrap();
-        return Err(Status::aborted("base changed"));
-    }
+    let key = key.to_owned();
+    FakeProposalTransport::new(pool, move |transaction, proposal| {
+        let key = key.clone();
+        Box::pin(async move { apply_fixture(transaction, &key, proposal).await })
+    })
+    .propose(wire)
+    .await
+}
+
+async fn apply_fixture(
+    transaction: &mut SqliteConnection,
+    key: &str,
+    wire: ProposeRequest,
+) -> Result<(), Status> {
     let id = wire.request_id;
-    let name = String::from_utf8(wire.changeset).unwrap();
-    sqlx::query("UPDATE store_applied SET raft_index=raft_index+1, raft_term=7 WHERE id=1")
-        .execute(&mut *tx)
-        .await
-        .unwrap();
+    let name = String::from_utf8(wire.changeset)
+        .map_err(|_| Status::invalid_argument("fixture changeset must contain a UTF-8 name"))?;
     sqlx::query("INSERT INTO security_group(id,vpc_id,name,created_at) VALUES(?,?,?,?)")
         .bind(&id)
         .bind(PROJECT)
         .bind(&name)
         .bind(NOW)
-        .execute(&mut *tx)
+        .execute(&mut *transaction)
         .await
-        .unwrap();
+        .map_err(|_| Status::invalid_argument("security group rejected"))?;
     let body = format!("{id} {name}").into_bytes();
     sqlx::query("INSERT INTO idempotency_key VALUES(?,?,?,201,?,?,?)")
         .bind(request(key).account)
@@ -69,14 +72,10 @@ async fn apply(
         .bind(&body)
         .bind(NOW)
         .bind(NOW + 60000)
-        .execute(&mut *tx)
+        .execute(&mut *transaction)
         .await
         .map_err(|_| Status::invalid_argument("key rejected"))?;
-    tx.commit().await.unwrap();
-    Ok(ProposeResponse {
-        log_index: base + 1,
-        term: 7,
-    })
+    Ok(())
 }
 
 async fn compete(store: &SqliteStore, pool: &SqlitePool, barrier: &Barrier, key: &str) -> Response {
@@ -118,6 +117,55 @@ async fn fixture() -> Result<(SqliteStore, SqlitePool, std::path::PathBuf), sqlx
         .execute(&pool)
         .await?;
     Ok((SqliteStore::open(&file).await.unwrap(), pool, file))
+}
+
+#[tokio::test]
+async fn concurrent_stale_proposal_fails() -> Result<(), Box<dyn std::error::Error>> {
+    let (store, pool, file) = fixture().await?;
+    let first = store.snapshot().await?;
+    let second = store.snapshot().await?;
+    assert_eq!(first.raft_index(), 0);
+    assert_eq!(second.raft_index(), first.raft_index());
+    let proposal = |snapshot: &SqliteSnapshot, id: &str, name: &str| ProposeRequest {
+        leader_term: 7,
+        request_id: id.to_owned(),
+        base_applied_index: Some(snapshot.raft_index().try_into().unwrap()),
+        changeset: name.as_bytes().to_vec(),
+    };
+    let winner = proposal(&first, PROJECT, "winner");
+    let stale = proposal(&second, OTHER, "stale");
+    assert_eq!(apply(&pool, "winner", winner).await?.log_index, 1);
+
+    let error = apply(&pool, "next", stale).await.unwrap_err();
+    assert_eq!(error.code(), Code::Aborted);
+    assert_eq!(
+        error.message(),
+        "proposal expected revision 0, current revision is 1"
+    );
+    assert_eq!(second.raft_index(), 0);
+
+    let fresh = store.snapshot().await?;
+    assert_eq!(fresh.raft_index(), 1);
+    let next = proposal(&fresh, OTHER, "next");
+    let mut malformed = next.clone();
+    malformed.changeset = vec![0xff];
+    assert_eq!(
+        apply(&pool, "next", malformed).await.unwrap_err().code(),
+        Code::InvalidArgument
+    );
+    assert_eq!(store.snapshot().await?.raft_index(), 1);
+    assert_eq!(apply(&pool, "next", next).await?.log_index, 2);
+    assert_eq!(store.snapshot().await?.raft_index(), 2);
+    let names: Vec<String> = sqlx::query_scalar("SELECT name FROM security_group ORDER BY name")
+        .fetch_all(&pool)
+        .await?;
+    assert_eq!(names, ["next", "winner"]);
+
+    drop((first, second, fresh));
+    store.pool.close().await;
+    pool.close().await;
+    std::fs::remove_file(file)?;
+    Ok(())
 }
 
 #[tokio::test]
