@@ -1,12 +1,13 @@
 //! Verify the API and browser route boundaries.
 
 use std::{
+    fs,
     net::SocketAddr,
     time::{Duration, SystemTime},
 };
 
 use nephos_api::{
-    router,
+    router, router_with_static_dir,
     session::{FakeSessionExtractor, Session},
 };
 use serde_json::Value;
@@ -16,6 +17,70 @@ use tokio::{
     sync::oneshot,
     time::timeout,
 };
+
+#[tokio::test]
+async fn injected_static_directory_keeps_browser_and_api_routes_separate() {
+    let export = tempfile::tempdir().unwrap();
+    let index = "<!doctype html><title>Injected dashboard</title>";
+    fs::write(export.path().join("index.html"), index).unwrap();
+    fs::write(export.path().join("dashboard.css"), "body {}\n").unwrap();
+    fs::create_dir(export.path().join("projects")).unwrap();
+    fs::write(export.path().join("projects/index.html"), "Protected page").unwrap();
+    fs::create_dir_all(export.path().join("api/v1")).unwrap();
+    fs::write(export.path().join("api/v1/missing"), "Static file").unwrap();
+
+    let app = router_with_static_dir(
+        FakeSessionExtractor::new(None, SystemTime::UNIX_EPOCH),
+        export.path(),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let server = axum::serve(listener, app).with_graceful_shutdown(async {
+        let _ = stopped.await;
+    });
+    let requests = async move {
+        let _stop = stop;
+        for (path, content_type, expected_body) in [
+            ("/", "text/html", index),
+            ("/dashboard.css", "text/css", "body {}\n"),
+        ] {
+            let response = get(address, path).await;
+            let (head, body) = response.split_once("\r\n\r\n").unwrap();
+            assert!(head.starts_with("HTTP/1.1 200 "), "{path}: {head}");
+            assert!(
+                head.lines()
+                    .any(|line| line.strip_prefix("content-type: ") == Some(content_type)),
+                "{head}"
+            );
+            assert_eq!(body, expected_body);
+        }
+
+        let missing = get(address, "/missing.js").await;
+        assert!(missing.starts_with("HTTP/1.1 404 "), "{missing}");
+        assert_eq!(missing.split_once("\r\n\r\n").unwrap().1, "");
+
+        let api = get(address, "/api/v1/missing").await;
+        assert!(api.starts_with("HTTP/1.1 404 "), "{api}");
+        assert!(
+            api.lines()
+                .any(|line| line == "content-type: application/problem+json"),
+            "{api}"
+        );
+
+        let projects = get(address, "/projects/").await;
+        assert!(projects.starts_with("HTTP/1.1 303 "), "{projects}");
+        let alias = get(address, "/%70rojects/index.html").await;
+        assert!(alias.starts_with("HTTP/1.1 404 "), "{alias}");
+    };
+
+    let (served, ()) = timeout(Duration::from_secs(5), async {
+        tokio::join!(async { server.await }, requests)
+    })
+    .await
+    .expect("requests and shutdown must finish");
+    served.unwrap();
+}
 
 #[tokio::test]
 async fn unknown_api_path_returns_problem() {

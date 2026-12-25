@@ -11,8 +11,10 @@ axum = { workspace = true, features = ["http1", "tokio"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "signal"] }
+tower-http = { workspace = true, features = ["fs"] }
 
 [dev-dependencies]
+tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "sync", "time"] }
 
 [lints]
