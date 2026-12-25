@@ -19,10 +19,57 @@ use tokio::{
 };
 
 #[tokio::test]
+async fn root_routes_by_session() {
+    let export = tempfile::tempdir().unwrap();
+    fs::write(export.path().join("index.html"), "Export root").unwrap();
+    fs::create_dir(export.path().join("projects")).unwrap();
+    fs::write(export.path().join("projects/index.html"), "Projects entry").unwrap();
+
+    let now = SystemTime::UNIX_EPOCH;
+    let session = Session {
+        account: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07".into(),
+        expires_at: now + Duration::from_secs(1),
+    };
+    for (session, expected_location) in [(None, "/sign-in/"), (Some(session), "/projects/")] {
+        let app = router_with_static_dir(FakeSessionExtractor::new(session, now), export.path());
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, stopped) = oneshot::channel::<()>();
+        let server = axum::serve(listener, app).with_graceful_shutdown(async {
+            let _ = stopped.await;
+        });
+        let requests = async move {
+            let _stop = stop;
+            let root = get(address, "/?return_to=//example.invalid/").await;
+            let (head, _) = root.split_once("\r\n\r\n").unwrap();
+            assert!(head.starts_with("HTTP/1.1 303 "), "{head}");
+            let location = head
+                .lines()
+                .find_map(|line| line.strip_prefix("location: "))
+                .unwrap();
+            assert_eq!(location, expected_location);
+            if location == "/projects/" {
+                let projects = get(address, location).await;
+                let (head, body) = projects.split_once("\r\n\r\n").unwrap();
+                assert!(head.starts_with("HTTP/1.1 200 "), "{head}");
+                assert_eq!(body, "Projects entry");
+            }
+        };
+        let (served, ()) = timeout(Duration::from_secs(5), async {
+            tokio::join!(async { server.await }, requests)
+        })
+        .await
+        .expect("requests and shutdown must finish");
+        served.unwrap();
+    }
+}
+
+#[tokio::test]
 async fn injected_static_directory_keeps_browser_and_api_routes_separate() {
     let export = tempfile::tempdir().unwrap();
-    let index = "<!doctype html><title>Injected dashboard</title>";
-    fs::write(export.path().join("index.html"), index).unwrap();
+    let sign_in = "<!doctype html><title>Sign in</title>";
+    fs::create_dir(export.path().join("sign-in")).unwrap();
+    fs::write(export.path().join("sign-in/index.html"), sign_in).unwrap();
     fs::write(export.path().join("dashboard.css"), "body {}\n").unwrap();
     fs::create_dir(export.path().join("projects")).unwrap();
     fs::write(export.path().join("projects/index.html"), "Protected page").unwrap();
@@ -42,7 +89,7 @@ async fn injected_static_directory_keeps_browser_and_api_routes_separate() {
     let requests = async move {
         let _stop = stop;
         for (path, content_type, expected_body) in [
-            ("/", "text/html", index),
+            ("/sign-in/", "text/html", sign_in),
             ("/dashboard.css", "text/css", "body {}\n"),
         ] {
             let response = get(address, path).await;
