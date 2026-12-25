@@ -1,4 +1,4 @@
-/* G1 layout using the shared theme, spacing and controls. */
+/* G1 and G2 layouts using the shared theme, spacing and controls. */
 .sign-in-shell {
   box-sizing: border-box;
   display: grid;
@@ -40,6 +40,13 @@
 .sign-in-cluster { margin: 0; }
 .sign-in-card form { display: grid; gap: var(--panel-gap); margin-block-start: 1.25rem; }
 .sign-in-card form > .dashboard-button { margin-block-start: .25rem; }
+.sign-in-card form > .feedback-alert {
+  padding: .625rem .75rem;
+  border: 1px solid var(--danger-text);
+  border-radius: var(--control-radius);
+  font-weight: 600;
+}
+.sign-in-card form > .feedback-alert ul { margin: 0; padding-inline-start: 1.25rem; }
 
 .sign-in-password { position: relative; }
 .sign-in-password input { width: 100%; padding-inline-end: var(--target-size); }

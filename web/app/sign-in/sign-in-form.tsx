@@ -1,8 +1,8 @@
-// Renders G1 with the feature's current draft, action availability and feedback.
+// Renders G1 and G2 with the feature's current draft, actions and feedback.
 import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
+import { Alert } from "../../components/feedback/alert";
 import { FormField } from "../../components/forms/form-field";
-import { ValidationMessage } from "../../components/forms/validation-message";
 import { Button } from "../../components/ui/button";
 import type { LoginInput } from "../../data/contract";
 
@@ -17,14 +17,14 @@ export type SignInFormProps = {
   pending: Action | null;
   messages: readonly string[];
   fieldErrors: Partial<Record<Field, readonly string[]>>;
-  invalidField?: Field;
+  invalidFocus?: { field: Field };
   onEdit: (field: Field, value: string) => void;
   onFieldBlur: (field: Field) => void;
   onSubmit: (action: Action) => void;
 };
 
 export function SignInForm({
-  draft, clusterName, ssoLabel, configFeedback, pending, messages, fieldErrors, invalidField,
+  draft, clusterName, ssoLabel, configFeedback, pending, messages, fieldErrors, invalidFocus,
   onEdit, onFieldBlur, onSubmit,
 }: SignInFormProps) {
   const id = useId();
@@ -32,8 +32,8 @@ export function SignInForm({
   const visibilityLabel = revealed ? "Hide password" : "Show password";
 
   useEffect(() => {
-    if (invalidField) document.getElementById(`${id}-${invalidField}`)?.focus();
-  }, [id, invalidField]);
+    if (invalidFocus) document.getElementById(`${id}-${invalidFocus.field}`)?.focus();
+  }, [id, invalidFocus]);
 
   return <>
     <div className="sign-in-brand">
@@ -46,24 +46,28 @@ export function SignInForm({
         {clusterName && <p className="sign-in-cluster">cluster {clusterName}</p>}
         {configFeedback}
       </header>
-      <form method="post" onSubmit={event => {
+      <form method="post" noValidate onSubmit={event => {
         event.preventDefault();
         setRevealed(false);
         onSubmit("local");
       }}>
-        <ValidationMessage scope="form" messages={messages} />
+        {messages.length > 0 && <Alert tone="error">
+          {messages.length === 1 ? messages[0] : <ul>
+            {messages.map((message, index) => <li key={index}>{message}</li>)}
+          </ul>}
+        </Alert>}
         <FormField id={`${id}-username`} label="Username" messages={fieldErrors.username}>
           {control => <input {...control} name="username" autoComplete="username" autoCapitalize="none"
             spellCheck={false} required readOnly={pending !== null} value={draft.username}
             onChange={event => onEdit("username", event.target.value)}
-            onBlur={() => onFieldBlur("username")} onInvalid={() => onFieldBlur("username")} />}
+            onBlur={() => onFieldBlur("username")} />}
         </FormField>
         <FormField id={`${id}-password`} label="Password" messages={fieldErrors.password}>
           {control => <div className="sign-in-password">
             <input {...control} name="password" type={revealed ? "text" : "password"}
               autoComplete="current-password" required readOnly={pending !== null} value={draft.password}
               onChange={event => onEdit("password", event.target.value)}
-              onBlur={() => onFieldBlur("password")} onInvalid={() => onFieldBlur("password")} />
+              onBlur={() => onFieldBlur("password")} />
             <Button className="sign-in-visibility" aria-label={visibilityLabel} title={visibilityLabel}
               aria-controls={control.id} onClick={() => setRevealed(value => !value)}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
