@@ -65,7 +65,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [C26 resize](../screens/compute/C26-resize.png) | Edit | 5 | listSizes, resizeOrb | 202, 412 | 2 3 5 8 9 15 | —
 [C27 move to node](../screens/compute/C27-move-to-node.png) | Edit | 5 | listNodesSummary, moveOrb | 202, 412 | 2 3 5 8 9 15 | —
 [C28 change refused without quorum](../screens/compute/C28-change-refused-without-quorum.png) | Recover | 5 | moveOrb, getClusterStatus | 202, 412 | 2 3 4 5 7 8 9 15 | —
-[C29 delete orb](../screens/compute/C29-delete-orb.png) | Confirm | 5 | deleteOrb | 202, 412, DELETE | 2 5 8 10 11 17 | —
+[C29 delete orb](../screens/compute/C29-delete-orb.png) | Confirm | 5 | getOrb, deleteOrb | 202, 412, DELETE | 2 5 8 10 11 17 | —
 [C30 unknown](../screens/compute/C30-unknown.png) | Recover | 5 | getOrb, listBackups | — | 5 8 15 | —
 [C31 failed](../screens/compute/C31-failed.png) | Recover | 4 | getOrb, retryOrb | 202, 412 | 2 4 5 7 8 15 | —
 [C32 images](../screens/compute/C32-images.png) | Detail | [A16 and image catalog](../flows/README.md#flow-11) | listImages, getImage | — | 9 10 17 | —
@@ -78,8 +78,8 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [S6 snapshots row menu](../screens/storage/S6-snapshots-row-menu.png) | Navigate | 5 | createVolume, listSnapshots, getSnapshot, deleteSnapshot | 202, 412, DELETE | 10 17 | —
 [S7 roll back](../screens/storage/S7-roll-back.png) | Confirm | 5 | rollbackSnapshot | 202, 412 | 10 17 | —
 [S8 backups](../screens/storage/S8-backups.png) | Collection | 5 | listBackupPolicies, getBackupPolicy, disableBackups | 412, DELETE | 5 10 17 | —
-[S9 turn on backups](../screens/storage/S9-turn-on-backups.png) | Edit | 5 | setBackupPolicy, runBackupNow, listWorkloadDestinations | 202, 412 | 5 10 17 | —
-[S10 restore](../screens/storage/S10-restore.png) | Edit | 5 | listBackups, getBackup, deleteBackup, restoreBackup | 202, DELETE | 5 10 12 17 | —
+[S9 turn on backups](../screens/storage/S9-turn-on-backups.png) | Edit | 5 | getBackupPolicy, setBackupPolicy, runBackupNow, listWorkloadDestinations | 202, 412 | 5 10 17 | —
+[S10 restore](../screens/storage/S10-restore.png) | Edit | 5 | listBackups, getBackup, deleteBackup, restoreBackup | 202, 412, DELETE | 5 10 12 17 | —
 [N1 vpcs](../screens/network/N1-vpcs.png) | Collection | 1, 6 | listVpcs, deleteVpc | 412, DELETE | 5 9 10 17 | —
 [N2 create vpc](../screens/network/N2-create-vpc.png) | Edit | 6 | createVpc, suggestVpcRange | — | 9 10 17 | —
 [N3 vpc subnets](../screens/network/N3-vpc-subnets.png) | Collection | [VPC collection, detail and sharing](../flows/README.md#flow-6) · [Tabs](../flows/transitions.md#shared-tab-views) | getVpc, updateVpc, listSubnets, createSubnet, updateSubnet, deleteSubnet | 412, DELETE | 8 15 | —
@@ -216,7 +216,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [S18 turn off backups](../screens/storage/S18-turn-off-backups.png) | Confirm | [S8 Backups](../flows/../screens/storage/README.md#s8) | disableBackups | 412, DELETE | 5 10 17 | —
 [S19 run backup now](../screens/storage/S19-run-backup-now.png) | Edit | [S8 Backups](../flows/../screens/storage/README.md#s8) | runBackupNow | 202 | 5 10 17 | —
 [S20 delete restore point](../screens/storage/S20-delete-restore-point.png) | Confirm | [S8 Backups](../flows/../screens/storage/README.md#s8) | deleteBackup | 202, DELETE | 10 12 17 | —
-[S21 replace disks](../screens/storage/S21-replace-disks.png) | Confirm | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | restoreBackup | 202 | 10 12 17 | —
+[S21 replace disks](../screens/storage/S21-replace-disks.png) | Confirm | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | getOrb, getBackup, restoreBackup | 202, 412 | 10 12 17 | —
 [S22 volume creation](../screens/storage/S22-volume-creation.png) | Operation | [S1 Volumes](../flows/../screens/storage/README.md#s1) | createVolume, getOperation | 202 | 3 5 6 10 11 17 | —
 [S23 volume deletion](../screens/storage/S23-volume-deletion.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | deleteVolume, getOperation | 202, 412, DELETE | 2 3 5 6 10 17 | —
 [S24 attachment progress](../screens/storage/S24-attachment-progress.png) | Operation | [S3 Volume details](../flows/../screens/storage/README.md#s3) | attachVolume, getOperation | 202, 412 | 2 3 5 6 10 11 17 | —
@@ -228,8 +228,8 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [S30 backup progress](../screens/storage/S30-backup-progress.png) | Operation | [S8 Backups](../flows/../screens/storage/README.md#s8) | runBackupNow, getOperation | 202 | 2 3 5 6 10 17 | —
 [S31 backup failed](../screens/storage/S31-backup-failed.png) | Recover | [S8 Backups](../flows/../screens/storage/README.md#s8) | runBackupNow, getOperation | 202 | 5 6 7 10 17 | —
 [S32 backup deletion](../screens/storage/S32-backup-deletion.png) | Operation | [S8 Backups](../flows/../screens/storage/README.md#s8) | deleteBackup, getOperation | 202, DELETE | 5 6 10 12 17 | —
-[S33 restore progress](../screens/storage/S33-restore-progress.png) | Operation | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | restoreBackup, getOperation | 202 | 2 3 5 6 10 12 17 | —
-[S34 restore failed](../screens/storage/S34-restore-failed.png) | Recover | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | restoreBackup, getOperation | 202 | 4 5 6 7 10 12 17 | —
+[S33 restore progress](../screens/storage/S33-restore-progress.png) | Operation | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | restoreBackup, getOperation | 202, 412 | 2 3 5 6 10 12 17 | —
+[S34 restore failed](../screens/storage/S34-restore-failed.png) | Recover | [Restore from a backup](../flows/transitions.md#restore-from-a-backup) | restoreBackup, getOperation | 202, 412 | 4 5 6 7 10 12 17 | —
 [S35 detached volume actions](../screens/storage/S35-detached-volume-actions.png) | Navigate | [S3 Volume details](../flows/../screens/storage/README.md#s3) | — | — | 3 5 10 17 | —
 [S36 attached data volume actions](../screens/storage/S36-attached-data-volume-actions.png) | Navigate | [S3 Volume details](../flows/../screens/storage/README.md#s3) | — | — | 3 5 10 17 | —
 [S37 backup actions](../screens/storage/S37-backup-actions.png) | Navigate | [S8 Backups](../flows/../screens/storage/README.md#s8) | — | — | 5 10 17 | —
@@ -364,7 +364,7 @@ M2.15 pick a metric | Navigate | 3 | listMetricDescriptors, createDashboard | �
 [M2.45 cube shutdown](../ux/examples/M2.45-cube-shutdown.png) | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | stopCube, getOperation | 202, 412 | 2 5 6 8 15 | —
 [M2.46 delete cube](../ux/examples/M2.46-delete-cube.png) | Confirm | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | deleteCube | 202, 412, DELETE | 2 5 8 15 | —
 [M2.47 cube deletion](../ux/examples/M2.47-cube-deletion.png) | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | deleteCube, getOperation | 202, 412, DELETE | 2 5 6 10 17 | —
-M2.48 vpc peering | Collection | 5 | listPeerings, createPeering, listPeeringCandidates | — | 8 9 15 | —
+[M2.48 vpc peering](../ux/examples/M2.48-vpc-peering.png) | Collection | 5 | listPeerings, createPeering, listPeeringCandidates | — | 8 9 15 | —
 [M2.49 remove peering](../ux/examples/M2.49-remove-peering.png) | Confirm | 5 | deletePeering | DELETE | 8 9 15 | —
 [M2.50 overlapping vpc ranges](../ux/examples/M2.50-overlapping-vpc-ranges.png) | Recover | 5 | createPeering | — | 7 8 9 15 | —
 
@@ -377,7 +377,7 @@ M3.2 api tokens | Collection | 1, 2 | listMyTokens, revokeMyToken | DELETE | 2 1
 M3.3 create api token | Edit | 1 | createMyToken | — | 2 10 17 | —
 [M3.4 token shown once](../ux/examples/M3.4-token-shown-once.png) | Secret | 1 | createMyToken | — | 2 10 17 | —
 [M3.5 iam accounts](../ux/examples/M3.5-iam-accounts.png) | Collection | 1 | listIamAccounts | — | 2 10 17 | —
-[M3.6 create iam account](../ux/examples/M3.6-create-iam-account.png) | Edit | 1 | createIamAccount | — | 2 5 8 10 17 | —
+[M3.6 create iam account](../ux/examples/M3.6-create-iam-account.png) | Edit | 1 | createIamAccount | — | 2 4 5 8 10 17 | —
 [M3.7 iam account tokens](../ux/examples/M3.7-iam-account-tokens.png) | Collection | 1 · [Tabs](../flows/transitions.md#shared-tab-views) | getIamAccount, updateIamAccount, deleteIamAccount, listIamTokens, createIamToken, revokeIamToken | 412, DELETE | 2 8 10 15 17 | —
 [M3.8 members](../ux/examples/M3.8-members.png) | Collection | 1 | listMembers | — | 5 10 17 | —
 [M3.9 help menu](../ux/examples/M3.9-help-menu.png) | Navigate | 2 | — | — | 3 5 15 | —
@@ -392,7 +392,7 @@ M3.10 nephos cli | Detail | 2 · [Tabs](../flows/transitions.md#shared-tab-views
 [M3.18 disable iam account](../ux/examples/M3.18-disable-iam-account.png) | Confirm | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | updateIamAccount | 412 | 2 8 10 15 17 | —
 [M3.19 delete iam account](../ux/examples/M3.19-delete-iam-account.png) | Confirm | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | deleteIamAccount | 412, DELETE | 2 10 11 17 | —
 [M3.20 create iam token](../ux/examples/M3.20-create-iam-token.png) | Edit | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | createIamToken | — | 2 8 10 15 17 | —
-[M3.21 iam token shown once](../ux/examples/M3.21-iam-token-shown-once.png) | Secret | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | createIamToken | — | 2 8 10 15 17 | —
+[M3.21 iam token shown once](../ux/examples/M3.21-iam-token-shown-once.png) | Secret | 1 | createIamAccount, createIamToken | — | 2 8 10 15 17 | —
 [M3.22 revoke iam token](../ux/examples/M3.22-revoke-iam-token.png) | Confirm | [M3.7 IAM accounts](../flows/transitions.md#personal-tokens-and-iam-accounts) | revokeIamToken | DELETE | 2 8 10 15 17 | —
 [M3.23 cli sign in approved](../ux/examples/M3.23-cli-sign-in-approved.png) | Operation | 2 | approveDevice | — | — | —
 [M3.24 cli sign in denied](../ux/examples/M3.24-cli-sign-in-denied.png) | Recover | 2 | denyDevice | — | — | —

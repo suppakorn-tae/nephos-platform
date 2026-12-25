@@ -16,6 +16,7 @@ def export(repo_root,repo):
                       file=f"{releases[c['m']-1][0]}/{c['group']}.md")
     (tools/'index.json').write_text('{"repo": '+json.dumps(repo)+', "tasks": {\n'+',\n'.join(json.dumps(k)+': '+json.dumps(v) for k,v in items.items())+'\n}}'+'\n')
     intro=['# MVP 1 · '+repo,'','Run `python3 tools/mvp1/next.py` from the repository root to read one available issue. [Agent instructions](../../AGENTS.md) · [Architecture](../design/README.md)','','Milestone | Focus | Tasks here','---|---|---:']
+    intro[2:2] = ['MVP 1 provisions IPv4 workloads. Full IPv6 support is the first priority immediately after MVP 1. Multiple vNICs per workload remain parked.', '']
     if repo=='nephos-platform':
         intro.insert(2,'[Implementation rules](../design/handoff.md) · [Project administration](../../tools/mvp1/README.md)\n')
     for m,(version,title,demo) in enumerate(releases,1):

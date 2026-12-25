@@ -20,13 +20,19 @@ Validate `lease_ms + drift_margin_ms < election_timeout_ms` using integer millis
 
 ## Backup controls
 
-[Backups](screens/admin/README.md#a21) · [Add destination](screens/admin/README.md#a78) · [Edit backup schedule](screens/admin/README.md#a79) · [Recovery guide](backup-recovery.md)
+[Backups](screens/admin/README.md#a21) · [Add destination](screens/admin/README.md#a78) · [Edit backup schedule](screens/admin/README.md#a79) · [Backup policies](backup-recovery.md)
 
 ### Destinations
 
 The primary **+ Add destination** button opens a drawer. Each row has **Test connection** and a **More actions** menu for Edit and Remove. Give the menu button an accessible name that includes the destination name and a tooltip. Keep actions separate from the heading.
 
 Show fields for the chosen target only. For SMB3 use a share and write-only credentials. For USB use the host and filesystem UUID. For an existing mount use its absolute path and expected identity. Only verified external storage qualifies for system backups. A successful test applies to the current inputs. Changing the target invalidates it. Keep errors in the drawer, preserve the draft and disable submission until verification succeeds.
+
+### Orb backup schedule
+
+S9 shows a read-only list of included disks. Explain that every run includes the root and all data disks attached at run start, including later attachments. A member sees approved destination names and IDs only.
+
+Distinguish intervals measured from enablement from a five-field UTC calendar expression. Show the next dated execution and time zone. For example, enabling a daily interval on Tuesday 15 December 2026 at 14:20 UTC gives Wednesday 16 December at 14:20 UTC. Monday at 03:00 UTC gives 21 December at 03:00 UTC. Start now queues one additional run without shifting either schedule. Replace the preview with the server's committed next run after save. On a stale tag preserve the draft and show the changed policy before resubmission.
 
 ### System backup schedule
 

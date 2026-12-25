@@ -73,6 +73,7 @@ NAME = s('Lowercase letters, digits and dashes; starts with a letter.', pattern=
 CIDR = s('IPv4 range in CIDR form.', examples=['10.20.0.0/16'])
 IPV4 = s(format='ipv4')
 ETAG = s('Strong entity tag of this representation; send it back in If-Match.', readOnly=True)
+STRONG_ETAG = s(pattern=r'^"[\x21\x23-\x7e]+"$')
 
 C = {'schemas': {}, 'parameters': {}, 'responses': {}, 'headers': {}, 'securitySchemes': {}}
 SC = C['schemas']
@@ -101,7 +102,7 @@ SC['Violation'] = obj({
 }, ['code', 'message'])
 SC['ErrorCode'] = enum([
     'INVALID_ARGUMENT', 'UNAUTHENTICATED', 'SESSION_EXPIRED', 'CSRF_MISMATCH', 'PERMISSION_DENIED',
-    'NOT_FOUND', 'ALREADY_EXISTS', 'CONFLICT', 'PRECONDITION_FAILED', 'IDEMPOTENCY_KEY_REUSED',
+    'NOT_FOUND', 'ALREADY_EXISTS', 'CONFLICT', 'PRECONDITION_FAILED', 'PRECONDITION_REQUIRED', 'IDEMPOTENCY_KEY_REUSED',
     'FAILED_PRECONDITION', 'QUOTA_EXCEEDED', 'PROJECT_LIMIT_REACHED', 'PROJECT_CREATION_DISABLED',
     'NO_CAPACITY', 'NODE_UNAVAILABLE', 'POOL_FULL', 'RANGE_RESERVED', 'RANGE_OVERLAP',
     'RESOURCE_IN_USE', 'PROJECT_NOT_EMPTY', 'DEVICE_PINNED', 'RESIZE_NEEDS_STOP', 'RESIZE_NEEDS_RESTART',
@@ -266,7 +267,7 @@ SC['Interface'] = obj({'id': UUID, 'vpc': ref('Ref'), 'subnet': ref('Ref'), 'pri
                        'dns_names': arr(s(), 'Automatic names, e.g. dev-1.default (H-43).')}, ['id', 'vpc', 'subnet', 'private_ip', 'mac'],
                       'A virtual network interface (vNIC) connects a workload to a subnet. MVP 1 supports one vNIC per workload.')
 SC['AttachedVolume'] = obj({'id': UUID, 'name': s(), 'kind': enum(['root', 'data']), 'size_gib': i(), 'device_name': nullable(s(examples=['vda'])),
-                            'delete_with_workload': b()}, ['id', 'name', 'kind', 'size_gib'])
+                            'delete_with_workload': b()}, ['id', 'name', 'kind', 'size_gib', 'delete_with_workload'])
 SC['RecipeChoice'] = obj({'recipe_id': UUID, 'version': s()}, ['recipe_id', 'version'])
 NETWORK_NAME = s(minLength=1, maxLength=63)
 DISPLAY_NAME = {**NAME, 'description': 'Editable even while running. Renaming preserves the UUIDv7, hostname, DNS and runtime.'}
@@ -293,7 +294,7 @@ SC['Orb'] = {'allOf': [ref('Workload'), obj({
     'image': nullable(ref('Ref')), 'volumes': arr(ref('AttachedVolume')), 'recipes': arr(obj({'recipe': ref('Ref'), 'version': s()}, ['recipe', 'version'])),
     'ssh_keys': arr(ref('Ref')), 'has_console_password': b('D-107, D-108. False means the Console tab warns that nobody can log in there.'),
     'device': nullable(ref('Ref')), 'backup_policy': nullable(ref('BackupPolicy')),
-    'connect': obj({'ssh_command': nullable(s(examples=['ssh ubuntu@10.10.40.121'])), 'inside_vpc_ip': IPV4})})],
+    'connect': obj({'ssh_command': nullable(s(examples=['ssh ubuntu@10.10.40.121'])), 'inside_vpc_ip': IPV4})}, ['volumes', 'etag'])],
     'description': 'An Orb (VM on Cloud Hypervisor, D-08, D-24).'}
 SC['OrbCreate'] = obj({
     'name': initial_name('orb', NAME), 'labels': ref('Labels'), 'image_id': UUID,
@@ -345,7 +346,9 @@ SC['MoveRequest'] = obj({'node_id': UUID}, ['node_id'])
 SC['MovePlan'] = obj({'targets': arr(ref('NodeFit')), 'copy_bytes': i(), 'estimated_downtime_s': i(),
                       'public_ip_kept': b(), 'violations': arr(ref('Violation'))}, ['targets', 'violations'])
 SC['RetryRequest'] = obj({'size': ref('OrbSizeChoice')}, desc='Retry a failed create, optionally with a smaller size (C31).')
-SC['DeleteOrbRequest'] = obj({'keep_volume_ids': arr(UUID, 'Volumes to keep as detached volumes; others follow delete_with_workload (D-28, D-74).')})
+SC['DeleteOrbRequest'] = obj({
+    'keep_volume_ids': {**arr(UUID, 'Attached volumes to retain as detached volumes. An explicit empty list leaves every disk subject to its reviewed delete_with_workload policy. Volumes with that policy off are always retained (D-28, D-74).'),
+                        'uniqueItems': True}}, ['keep_volume_ids'], extra={'additionalProperties': False})
 SC['InterfaceUpdate'] = obj({'security_group_ids': arr(UUID)}, ['security_group_ids'], 'Replaces the vNIC\'s security groups (C22).')
 
 SC['Spark'] = {'allOf': [ref('Workload'), obj({
@@ -413,22 +416,59 @@ SC['SystemBackupPolicy'] = obj({
     'keep_last': i(minimum=1, default=7)}, ['destination_id', 'revision', 'public_recipient', 'cron_expr'],
     'External verified targets only. Encrypt every run. Never supply the offline private key.',
     extra={'additionalProperties': False})
-SC['BackupPolicy'] = obj({'destination_id': nullable(UUID), 'workload': ref('Ref'), 'mode': enum(['interval', 'cron']), 'every_n': nullable(i(minimum=1)),
-                          'unit': nullable(enum(['day', 'week', 'month'])), 'cron_expr': nullable(s(examples=['0 3 * * *'])),
-                          'keep_last': i(minimum=1), 'enabled_by': nullable(ref('Ref')), 'enabled_at': TS,
-                          'last_backup': nullable(obj({'id': UUID, 'state': s(), 'finished_at': nullable(TS), 'error': nullable(s())}, ['id', 'state'])),
-                          'next_run_at': nullable(TS), 'size_bytes': i('Total size of kept backups.'), 'etag': ETAG},
-                         ['workload', 'mode', 'keep_last', 'enabled_at'],
-                         'A row in backup_schedule means backups are on (D-94). Interval schedules count from enabled_at (D-95).')
-SC['BackupPolicySet'] = obj({'destination_id': UUID, 'mode': enum(['interval', 'cron']), 'every_n': i(minimum=1), 'unit': enum(['day', 'week', 'month']),
-                             'cron_expr': s(), 'keep_last': i(minimum=1, default=7), 'start_now': b('Run the first backup now (S9).', default=False)},
-                            ['mode', 'destination_id'])
+backup_schedule_fields = {
+    'mode': enum(['interval', 'cron']),
+    'every_n': i('Count from enabled_at (D-95).', minimum=1),
+    'unit': enum(['day', 'week', 'month'], 'Days and weeks are elapsed time. Months use the UTC enablement day and time, clamped to the last day for shorter months.'),
+    'cron_expr': s('Five-field cron evaluated in UTC. Validate the expression before committing.', minLength=1, examples=['0 3 * * 1']),
+}
+backup_schedule_variants = {'oneOf': [
+    {'properties': {'mode': {'const': 'interval'}, 'cron_expr': False}, 'required': ['every_n', 'unit']},
+    {'properties': {'mode': {'const': 'cron'}, 'every_n': False, 'unit': False}, 'required': ['cron_expr']},
+]}
+backup_coverage = 'Each run includes the Orb root disk and all data disks attached when the run starts, including disks attached after enablement.'
+SC['BackupPolicy'] = obj({
+    'workload': ref('Ref'), 'enabled': b(const=True), 'etag': ETAG,
+    'destination_id': nullable(UUID), **backup_schedule_fields,
+    'keep_last': i(minimum=1), 'enabled_by': nullable(ref('Ref')), 'enabled_at': TS,
+    'last_backup': nullable(obj({'id': UUID, 'state': s(), 'finished_at': nullable(TS), 'error': nullable(s())}, ['id', 'state'])),
+    'next_run_at': TS, 'size_bytes': i('Total size of kept backups.'),
+}, ['workload', 'enabled', 'etag', 'mode', 'keep_last', 'enabled_at', 'next_run_at'], backup_coverage,
+    extra=backup_schedule_variants)
+SC['BackupPolicyDisabled'] = obj({'workload': ref('Ref'), 'enabled': b(const=False), 'etag': ETAG},
+                                ['workload', 'enabled', 'etag'], 'No recurring backup schedule is active.',
+                                extra={'additionalProperties': False})
+SC['BackupPolicyState'] = {'oneOf': [ref('BackupPolicyDisabled'), ref('BackupPolicy')]}
+SC['BackupPolicySet'] = obj({
+    'destination_id': UUID, **backup_schedule_fields, 'keep_last': i(minimum=1, default=7),
+    'start_now': b('Queue one immediate run in the same commit. The recurring schedule remains anchored independently.', default=False),
+}, ['mode', 'destination_id'], backup_coverage, extra={**backup_schedule_variants, 'additionalProperties': False})
+SC['BackupFile'] = obj({
+    'volume': nullable(ref('Ref')), 'size_bytes': i('Stored file size in bytes.'),
+    'source_volume_id': {**UUID, 'description': 'Immutable volume identity from the verified manifest, even if the source volume was deleted.'},
+    'kind': enum(['root', 'data']), 'source_size_bytes': i('Original disk size in bytes.', minimum=1),
+}, ['size_bytes'])
 SC['Backup'] = obj({'destination_id': nullable(UUID), 'id': UUID, 'project_id': UUID, 'workload': nullable(ref('Ref')),
                     'state': enum(['queued', 'running', 'succeeded', 'failed']), 'started_at': nullable(TS), 'finished_at': nullable(TS),
-                    'error': nullable(s()), 'files': arr(obj({'volume': nullable(ref('Ref')), 'size_bytes': i()}, ['size_bytes'])),
-                    'size_bytes': i()}, ['id', 'project_id', 'state', 'files', 'size_bytes'], 'One backup run (D-93). A restore point when succeeded.')
-SC['RestoreRequest'] = obj({'mode': enum(['new_orb', 'replace']), 'new_orb_name': NAME, 'node_id': UUID},
-                           ['mode'], 'S10: new_orb is the safe choice; replace stops the Orb and loses its current disks.')
+                    'error': nullable(s()), 'files': arr(ref('BackupFile')),
+                    'manifest_verified': b('The run published a verified manifest. Restore still rechecks the files.'),
+                    'size_bytes': i()}, ['id', 'project_id', 'state', 'files', 'manifest_verified', 'size_bytes'], 'One backup run (D-93). A restorable point requires a verified manifest.',
+                   extra={'if': {'properties': {'manifest_verified': {'const': True}}},
+                          'then': {'properties': {'state': {'const': 'succeeded'},
+                                                  'files': {'minItems': 1, 'items': {'required': ['source_volume_id', 'kind', 'source_size_bytes']}}}}})
+SC['RestoreDiskMapping'] = obj({'source_volume_id': UUID, 'target_volume_id': UUID}, ['source_volume_id', 'target_volume_id'],
+                              extra={'additionalProperties': False})
+SC['RestoreRequest'] = obj({
+    'mode': enum(['new_orb', 'replace']), 'new_orb_name': NAME, 'node_id': UUID,
+    'target_orb_id': UUID, 'target_orb_etag': {**STRONG_ETAG, 'description': 'Current ETag from getOrb for the reviewed replacement target.'},
+    'disk_mappings': {**arr(ref('RestoreDiskMapping'), 'Map each manifest source volume to a distinct attached target volume of matching kind and sufficient size.'),
+                      'minItems': 1, 'uniqueItems': True},
+}, ['mode'], 'S10, S21. new_orb allocates a new Orb and fresh volumes from the manifest. replace stops the named Orb and overwrites the mapped disks.',
+    extra={'additionalProperties': False, 'oneOf': [
+        {'properties': {'mode': {'const': 'new_orb'}, 'target_orb_id': False, 'target_orb_etag': False, 'disk_mappings': False}},
+        {'properties': {'mode': {'const': 'replace'}, 'new_orb_name': False, 'node_id': False},
+         'required': ['target_orb_id', 'target_orb_etag', 'disk_mappings']},
+    ]})
 
 # ---------------------------------------------------------------- network
 SC['Vpc'] = obj({'id': UUID, 'project_id': UUID, 'name': s(), 'cidr': CIDR, 'vni': i(readOnly=True), 'is_default': b(),
@@ -450,9 +490,10 @@ SC['SubnetCreate'] = obj({'name': initial_name('subnet'), 'cidr': CIDR}, ['cidr'
 SC['Peering'] = obj({'id': UUID, 'vpc': ref('Ref'), 'peer_vpc': ref('Ref'), 'peer_project': ref('Ref'),
                      'state': enum(['active']), 'created_by': nullable(ref('Ref')), 'created_at': TS},
                     ['id', 'vpc', 'peer_vpc', 'state', 'created_at'], 'H-14: only non-overlapping ranges; routes both ways.')
-SC['PeeringCreate'] = obj({'peer_vpc_id': UUID}, ['peer_vpc_id'])
+SC['PeeringCreate'] = obj({'peer_vpc_id': {**UUID, 'description': 'The selected candidate vpc.id.'}}, ['peer_vpc_id'])
 SC['PeeringCandidate'] = obj({'vpc': ref('Ref'), 'project': ref('Ref'), 'cidr': CIDR, 'can_peer': b(), 'reason': nullable(s())},
-                             ['vpc', 'project', 'cidr', 'can_peer'])
+                             ['vpc', 'project', 'cidr', 'can_peer'],
+                             'Display the owner project, VPC name and CIDR together. Identify each candidate by vpc.id.')
 SC['VpcShare'] = obj({'project': ref('Ref'), 'shared_by': nullable(ref('Ref')), 'shared_at': TS, 'workload_count': i()},
                      ['project', 'shared_at'], 'H-17. The owner project keeps the range, quota and delete rights.')
 SC['VpcShareCreate'] = obj({'project_id': UUID}, ['project_id'])
@@ -705,7 +746,12 @@ SC['ApiTokenSecret'] = obj({'token': ref('ApiToken'), 'secret': s('Shown once; N
 SC['IamAccount'] = obj({'account': ref('AccountSummary'), 'description': nullable(s()), 'role': ref('Role'), 'disabled': b(),
                         'token_count': i(), 'created_by': nullable(ref('Ref')), 'created_at': TS, 'last_used_at': nullable(TS), 'etag': ETAG},
                        ['account', 'role', 'disabled', 'created_at'], 'MVP 3 (D-30, D-62). Exists only inside one project; no dashboard sign-in.')
-SC['IamAccountCreate'] = obj({'name': NAME, 'description': s(), 'role': ref('Role'), 'first_token': ref('ApiTokenCreate')}, ['name', 'role'])
+SC['IamFirstTokenCreate'] = obj({
+    'name': s(minLength=1, maxLength=64),
+    'expires_in_days': nullable(i('Token lifetime in days from issuance. Send null to explicitly choose no expiry.', minimum=1, maximum=3650)),
+}, ['name', 'expires_in_days'], 'Scoped to the IAM account\'s project.', extra={'additionalProperties': False})
+SC['IamAccountCreate'] = obj({'name': NAME, 'description': s(), 'role': ref('Role'), 'first_token': ref('IamFirstTokenCreate')}, ['name', 'role'],
+                            'Omit first_token to create the account without a token.')
 SC['IamAccountCreated'] = obj({'iam_account': ref('IamAccount'), 'first_token': nullable(ref('ApiTokenSecret'))}, ['iam_account'])
 SC['IamAccountUpdate'] = obj({'description': nullable(s()), 'role': ref('Role'), 'disabled': b()}, desc='JSON Merge Patch.')
 SC['DeviceCodeRequest'] = obj({'client_id': s(const='nephos-cli'), 'device_name': s(examples=['tae-laptop'])}, ['client_id'])
@@ -765,6 +811,8 @@ P['LabelFilter'] = {'name': 'label', 'in': 'query', 'description': 'key:value; r
 P['Since'] = {'name': 'since', 'in': 'query', 'description': 'Only items at or after this time.', 'schema': TS}
 P['Until'] = {'name': 'until', 'in': 'query', 'description': 'Only items before this time.', 'schema': TS}
 P['IfMatch'] = {'name': 'If-Match', 'in': 'header', 'description': 'ETag from a previous read; the write fails with 412 if the resource changed since (optimistic concurrency).', 'schema': s()}
+P['RequiredIfMatch'] = {'name': 'If-Match', 'in': 'header', 'required': True, 'schema': STRONG_ETAG,
+                        'description': 'Send the exact strong ETag from the previous read. Missing yields 428; stale yields 412. Wildcards and tag lists are invalid.'}
 P['IfNoneMatch'] = {'name': 'If-None-Match', 'in': 'header', 'description': 'ETag; 304 when unchanged.', 'schema': s()}
 P['IdempotencyKey'] = {'name': 'Idempotency-Key', 'in': 'header',
                        'description': 'Client-made unique key (UUID). For 24 h after commit, reauthorize and replay the same account, method, target and body without one-time secrets. Changed request returns 422 IDEMPOTENCY_KEY_REUSED. Secret-only results return 409 CONFLICT on replay. Dry runs never consume keys.',
@@ -791,6 +839,7 @@ R['Forbidden'] = prob('PERMISSION_DENIED (role too low, T11) or CSRF_MISMATCH.')
 R['NotFound'] = prob('NOT_FOUND. Also returned when the caller may not see the resource, so ids don\'t leak (T12).')
 R['Conflict'] = prob('ALREADY_EXISTS, CONFLICT, RESOURCE_IN_USE, PROJECT_NOT_EMPTY, RANGE_OVERLAP, DEVICE_PINNED.')
 R['PreconditionFailed'] = prob('PRECONDITION_FAILED: If-Match did not match the current ETag.')
+R['PreconditionRequired'] = prob('PRECONDITION_REQUIRED: the required If-Match header is missing.')
 R['Unprocessable'] = prob('QUOTA_EXCEEDED, NO_CAPACITY, POOL_FULL, RANGE_RESERVED, RESIZE_NEEDS_STOP, UNSUPPORTED_RECORD_TYPE, UNSAFE_LEASE_TIMING, IDEMPOTENCY_KEY_REUSED, FAILED_PRECONDITION: the request is well formed but breaks a rule.')
 R['TooMany'] = prob('RATE_LIMITED.', {'Retry-After': {'$ref': '#/components/headers/RetryAfter'}})
 R['Unavailable'] = prob('CLUSTER_READ_ONLY (no quorum, D-97; reads still work), NOT_LEADER (during a leader change) or UNAVAILABLE.',
@@ -817,7 +866,7 @@ def tag(name, desc, mvp=1):
 
 STD_ERR = ['400', '401', '403', '404', '429']
 ERRMAP = {'400': 'BadRequest', '401': 'Unauthorized', '403': 'Forbidden', '404': 'NotFound', '409': 'Conflict', '412': 'PreconditionFailed',
-          '422': 'Unprocessable', '429': 'TooMany', '503': 'Unavailable', '304': 'NotModified'}
+          '422': 'Unprocessable', '428': 'PreconditionRequired', '429': 'TooMany', '503': 'Unavailable', '304': 'NotModified'}
 
 def json_body(schema, desc=None, merge=False):
     ct = 'application/merge-patch+json' if merge else 'application/json'
@@ -826,7 +875,7 @@ def json_body(schema, desc=None, merge=False):
     return rb
 
 def op(method, path, op_id, summary, tags, *, mvp=1, role='viewer', params=(), body=None, ok=None, ok_code='200',
-       lro=False, create=False, idem=False, etag_read=False, etag_write=False, list_of=None, extra_errors=(), db=(), ui=(),
+       lro=False, create=False, idem=False, etag_read=False, etag_write=False, require_if_match=False, list_of=None, extra_errors=(), db=(), ui=(),
        strata=(), desc=None, security=None, validate=False, write=None, ok_desc=None, extra_responses=None):
     if write is None:
         write = method in ('post', 'put', 'patch', 'delete')
@@ -859,7 +908,8 @@ def op(method, path, op_id, summary, tags, *, mvp=1, role='viewer', params=(), b
     if idem or create or (lro and method == 'post'):
         ps.append(pref('IdempotencyKey'))
         o.setdefault('x-db', []).append('idempotency_key')
-    if etag_write: ps.append(pref('IfMatch'))
+    if require_if_match: ps.append(pref('RequiredIfMatch'))
+    elif etag_write: ps.append(pref('IfMatch'))
     if etag_read: ps.append(pref('IfNoneMatch'))
     if validate: ps.append(pref('ValidateOnly'))
     if ps: o['parameters'] = ps
@@ -880,7 +930,7 @@ def op(method, path, op_id, summary, tags, *, mvp=1, role='viewer', params=(), b
     elif ok is not None:
         r = {'description': ok_desc or ('Created.' if ok_code == '201' else 'OK.'), 'content': {'application/json': {'schema': ok}}}
         if ok_code == '201': r['headers'] = {'Location': {'$ref': '#/components/headers/Location'}, 'ETag': {'$ref': '#/components/headers/ETag'}}
-        elif etag_read or etag_write: r['headers'] = {'ETag': {'$ref': '#/components/headers/ETag'}}
+        elif etag_read or etag_write or require_if_match: r['headers'] = {'ETag': {'$ref': '#/components/headers/ETag'}}
         resp[ok_code] = r
     else:
         resp['204'] = rref('NoContent')
@@ -891,7 +941,8 @@ def op(method, path, op_id, summary, tags, *, mvp=1, role='viewer', params=(), b
     if etag_read: errs.append('304')
     if write:
         errs += ['409', '422', '503']
-    if etag_write: errs.append('412')
+    if etag_write or require_if_match: errs.append('412')
+    if require_if_match: errs.append('428')
     errs += list(extra_errors)
     if security == []:
         errs = [e for e in errs if e not in ('401', '403')]
@@ -1019,11 +1070,12 @@ op('post', '/projects/{project}/orbs', 'createOrb', 'Create an Orb', ['Orbs'], r
    db=['workload', 'workload_recipe', 'workload_ssh_key', 'volume', 'nic', 'nic_security_group', 'public_ip', 'vpc', 'subnet', 'job'],
    ui=['C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11'], strata=['OrderService.Apply'],
    desc='Checks the quota first (H-35), then places (H-29, D-49, D-109), saves the spec through Raft (D-61) and orders Strata. Refuses rather than queues: 422 QUOTA_EXCEEDED or NO_CAPACITY with every violation listed (C9). With ssh.generate return the private key only on first success (C10). Persist only the sanitized result. Replay the original operation and resource without generated_private_key. Never generate a replacement on retry.')
-op('get', '/projects/{project}/orbs/{orb}', 'getOrb', 'Get an Orb', ['Orbs'], ok=ref('Orb'), etag_read=True, db=['workload', 'workload_status'], ui=['C12', 'C30', 'C31'])
+op('get', '/projects/{project}/orbs/{orb}', 'getOrb', 'Get an Orb', ['Orbs'], ok=ref('Orb'), etag_read=True, db=['workload', 'workload_status', 'volume'], ui=['C12', 'C29', 'C30', 'C31', 'S21'],
+   desc='Returns the Orb, its attached root and data volume IDs and their current delete_with_workload values from the same committed snapshot. The strong ETag changes when that attachment set or any of those policies change.')
 op('patch', '/projects/{project}/orbs/{orb}', 'updateOrb', 'Rename, edit labels or detach device', ['Orbs'], role='member', body=json_body(ref('OrbUpdate'), merge=True), ok=ref('Orb'), etag_write=True, db=['workload', 'device', 'workload_status'], ui=['C12'], desc='Detach with device: null only for a confirmed stopped Orb with no competing operation. Otherwise 409 RESOURCE_IN_USE. Check If-Match and atomically clear the attachment, retain project assignment and advance generation.')
-op('delete', '/projects/{project}/orbs/{orb}', 'deleteOrb', 'Delete an Orb', ['Orbs'], role='member', lro=True, etag_write=True,
-   body={'required': False, 'content': {'application/json': {'schema': ref('DeleteOrbRequest')}}}, db=['workload', 'volume', 'public_ip'], ui=['C29'], strata=['OrderService.Apply'],
-   desc='Final, also for a node that is cut off: it runs when the node reconnects (H-11). Volumes go unless kept (D-28, D-74).')
+op('delete', '/projects/{project}/orbs/{orb}', 'deleteOrb', 'Delete an Orb', ['Orbs'], role='member', lro=True, require_if_match=True,
+   body=json_body(ref('DeleteOrbRequest')), db=['workload', 'volume', 'public_ip'], ui=['C29'], strata=['OrderService.Apply'],
+   desc='Send the getOrb ETag for the reviewed attachment set and each delete_with_workload policy. Check that snapshot, reject any keep ID outside the attachment set and freeze the resulting detach and delete decisions when admitting the operation. Reject missing input or stale review before dispatch. A cut-off node applies the accepted decision when it reconnects (H-11).')
 for verb, summ, ui, req, d in [
     ('start', 'Start an Orb', ['C2', 'C3'], None, 'Sets desired_power = running.'),
     ('stop', 'Stop an Orb', ['C2', 'C25'], 'StopRequest', 'Graceful ACPI shutdown, forced off after timeout_s (C25).'),
@@ -1123,20 +1175,33 @@ op('post', '/projects/{project}/snapshots/{snapshot}/rollback', 'rollbackSnapsho
    desc='Stops the Orb, rolls back, starts it again; can take a safety snapshot first (S7).')
 
 tag('Backups', 'Opt-in backups per Orb to approved destinations (H-21, D-92 to D-96).')
-op('get', '/projects/{project}/backup-policies', 'listBackupPolicies', 'List Orbs with backups on', ['Backups'], list_of='BackupPolicy', db=['backup_binding', 'backup_destination', 'backup_schedule', 'backup'], ui=['S8'])
-op('get', '/projects/{project}/orbs/{orb}/backup-policy', 'getBackupPolicy', 'Get an Orb\'s backup policy', ['Backups'], ok=ref('BackupPolicy'), etag_read=True, db=['backup_binding', 'backup_destination', 'backup_schedule'], ui=['C12', 'S8'])
+op('get', '/projects/{project}/backup-policies', 'listBackupPolicies', 'List Orbs with backups on', ['Backups'], list_of='BackupPolicy', db=['backup_binding', 'backup_destination', 'backup_schedule', 'backup_policy_version', 'backup'], ui=['S8'])
+op('get', '/projects/{project}/orbs/{orb}/backup-policy', 'getBackupPolicy', 'Get an Orb\'s backup policy', ['Backups'], ok=ref('BackupPolicyState'), etag_read=True,
+   db=['workload', 'backup_binding', 'backup_destination', 'backup_schedule', 'backup_policy_version'], ui=['C12', 'S8', 'S9'],
+   desc='Every visible Orb has a policy representation, including enabled: false before its first enablement. The ETag is scoped to the Orb and includes its persistent policy revision, which advances across enable, update and disable. 404 is reserved for a missing or inaccessible Orb.')
 op('put', '/projects/{project}/orbs/{orb}/backup-policy', 'setBackupPolicy', 'Turn on or change backups', ['Backups'], role='member', body=json_body(ref('BackupPolicySet')),
-   ok=ref('BackupPolicy'), etag_write=True, idem=True, db=['backup_binding', 'backup_destination', 'backup_schedule'], ui=['S9', 'C3'], desc='Off by default (D-94). start_now runs the first backup at once.')
-op('delete', '/projects/{project}/orbs/{orb}/backup-policy', 'disableBackups', 'Turn off backups', ['Backups'], role='member', etag_write=True, db=['backup_binding', 'backup_destination', 'backup_schedule'], ui=['S8'],
-   desc='Existing backups stay until deleted.')
-op('post', '/projects/{project}/orbs/{orb}/backups', 'runBackupNow', 'Back up an Orb now', ['Backups'], role='member', lro=True, db=['backup_binding', 'backup_destination', 'backup', 'backup_file', 'job'], ui=['S9'], strata=['OrderService.RunTask'])
+   ok=ref('BackupPolicy'), require_if_match=True, idem=True,
+   db=['workload', 'backup_binding', 'backup_destination', 'backup_schedule', 'backup_policy_version', 'backup', 'job'], ui=['S9', 'C3'],
+   desc='Send the current getBackupPolicy ETag, including on first enablement. Check the revision and commit the policy and any immediate run atomically. Matching idempotency replays return the committed result without queuing again. next_run_at is the next recurring occurrence in UTC, independent of start_now.')
+op('delete', '/projects/{project}/orbs/{orb}/backup-policy', 'disableBackups', 'Turn off backups', ['Backups'], role='member', require_if_match=True,
+   db=['workload', 'backup_binding', 'backup_destination', 'backup_schedule', 'backup_policy_version'], ui=['S8'],
+   desc='Send the current getBackupPolicy ETag. Check it and disable recurring backups atomically. Existing backups stay until deleted.')
+op('post', '/projects/{project}/orbs/{orb}/backups', 'runBackupNow', 'Back up an Orb now', ['Backups'], role='member', lro=True,
+   db=['backup_binding', 'backup_destination', 'backup', 'backup_file', 'backup_manifest', 'volume', 'job'], ui=['S9'], strata=['OrderService.RunTask'],
+   desc=backup_coverage + ' Record the verified manifest identity before reporting success.')
 op('get', '/projects/{project}/backups', 'listBackups', 'List backups (restore points)', ['Backups'], list_of='Backup',
    params=[{'name': 'workload', 'in': 'query', 'schema': UUID}, pref('Since'), pref('Until'), {'name': 'state', 'in': 'query', 'schema': enum(['queued', 'running', 'succeeded', 'failed'])}],
-   db=['backup_binding', 'backup_destination', 'backup', 'backup_file'], ui=['S10', 'C30'])
-op('get', '/projects/{project}/backups/{backup}', 'getBackup', 'Get a backup', ['Backups'], ok=ref('Backup'), db=['backup_binding', 'backup_destination', 'backup', 'backup_file'], ui=['S10'])
-op('delete', '/projects/{project}/backups/{backup}', 'deleteBackup', 'Delete a backup', ['Backups'], role='member', lro=True, db=['backup'], strata=['OrderService.RunTask'], ui=['S10'])
+   db=['backup_binding', 'backup_destination', 'backup', 'backup_file', 'backup_manifest'], ui=['S10', 'C30'])
+op('get', '/projects/{project}/backups/{backup}', 'getBackup', 'Get a backup', ['Backups'], ok=ref('Backup'),
+   db=['backup_binding', 'backup_destination', 'backup', 'backup_file', 'backup_manifest'], ui=['S10', 'S21'],
+   desc='Report verified source disk identities and sizes from the manifest even after the original Orb and volumes are deleted.')
+op('delete', '/projects/{project}/backups/{backup}', 'deleteBackup', 'Delete a backup', ['Backups'], role='member', lro=True,
+   db=['backup', 'backup_binding', 'backup_destination', 'backup_file', 'backup_manifest'], strata=['OrderService.RunTask'], ui=['S10'])
 op('post', '/projects/{project}/backups/{backup}/restore', 'restoreBackup', 'Restore a backup', ['Backups'], role='member', lro=True, body=json_body(ref('RestoreRequest')),
-   db=['backup_binding', 'backup_destination', 'backup', 'workload', 'volume', 'job'], ui=['S10'], strata=['OrderService.Apply', 'OrderService.RunTask'], desc='The backup itself never changes (S10).')
+   db=['backup_binding', 'backup_destination', 'backup', 'backup_file', 'backup_manifest', 'workload', 'volume', 'job'], ui=['S10'],
+   strata=['OrderService.Apply', 'OrderService.RunTask'],
+   extra_responses={'412': prob('PRECONDITION_FAILED: target_orb_etag did not match the replacement Orb.')},
+   desc='Require a succeeded run and verify the manifest against its pinned identity and destination revision. Reject missing or mismatched manifests and incomplete or duplicate disk mappings. For replace, check the target Orb ETag, validate the mapping and reserve the target against competing edits in the admission transaction. Persist the manifest identity and source-to-target mapping with the job. Verify every file size and digest before overwriting any target disk. The backup stays immutable.')
 
 # ================================================================ NETWORK
 tag('VPCs', 'VPCs, subnets, peering and sharing (H-13 to H-17, H-24).')
@@ -1155,10 +1220,10 @@ op('patch', '/projects/{project}/vpcs/{vpc}/subnets/{subnet}', 'updateSubnet', '
    body=json_body(ref('SubnetUpdate'), merge=True), ok=ref('Subnet'), etag_write=True, db=['subnet'], ui=['N3'])
 op('delete', '/projects/{project}/vpcs/{vpc}/subnets/{subnet}', 'deleteSubnet', 'Delete an empty subnet', ['VPCs'], role='member', etag_write=True, db=['subnet'], ui=['N3'])
 op('get', '/projects/{project}/vpcs/{vpc}/peerings', 'listPeerings', 'List peerings', ['VPCs'], list_of='Peering', db=['vpc_peering'], mvp=2)
-op('get', '/projects/{project}/vpcs/{vpc}/peering-candidates', 'listPeeringCandidates', 'VPCs this one can peer with', ['VPCs'], list_of='PeeringCandidate', db=['vpc', 'project_member'], mvp=2)
+op('get', '/projects/{project}/vpcs/{vpc}/peering-candidates', 'listPeeringCandidates', 'VPCs this one can peer with', ['VPCs'], list_of='PeeringCandidate', db=['vpc', 'project', 'project_member'], mvp=2)
 op('post', '/projects/{project}/vpcs/{vpc}/peerings', 'createPeering', 'Peer two VPCs', ['VPCs'], role='member', body=json_body(ref('PeeringCreate')), ok=ref('Peering'), ok_code='201', create=True,
    db=['vpc_peering'], mvp=2, strata=['OrderService.Apply'],
-   desc='The caller must be a member of both VPCs\' owner projects. 409 RANGE_OVERLAP when ranges overlap (H-14). Active at once; Strata leaks routes between the VRFs.')
+   desc='Select the reviewed peer by its VPC UUID. The caller must be a member of both VPCs\' owner projects. 409 RANGE_OVERLAP when ranges overlap (H-14). Peering activates bidirectional routing at once.')
 op('delete', '/projects/{project}/vpcs/{vpc}/peerings/{peering}', 'deletePeering', 'Remove a peering', ['VPCs'], role='member', db=['vpc_peering'], mvp=2, strata=['OrderService.Apply'])
 op('get', '/projects/{project}/vpcs/{vpc}/shares', 'listVpcShares', 'List projects the VPC is shared into', ['VPCs'], list_of='VpcShare', db=['vpc_share'], ui=['N5'])
 op('post', '/projects/{project}/vpcs/{vpc}/shares', 'shareVpc', 'Share a VPC into a project', ['VPCs'], role='owner', body=json_body(ref('VpcShareCreate')), ok=ref('VpcShare'), ok_code='201', create=True,
@@ -1441,7 +1506,8 @@ op('delete', '/me/api-tokens/{token}', 'revokeMyToken', 'Revoke an API token', [
 tag('IAM accounts', 'Accounts that live inside one project (D-30, D-62)', 3)
 op('get', '/projects/{project}/iam-accounts', 'listIamAccounts', 'List IAM accounts', ['IAM accounts'], mvp=3, list_of='IamAccount', db=['iam_account', 'account'], ui=['M3.5'])
 op('post', '/projects/{project}/iam-accounts', 'createIamAccount', 'Create an IAM account', ['IAM accounts'], mvp=3, role='owner', body=json_body(ref('IamAccountCreate')), ok=ref('IamAccountCreated'),
-   ok_code='201', create=True, db=['iam_account', 'account', 'project_member', 'api_token'], ui=['M3.6'])
+   ok_code='201', create=True, db=['iam_account', 'account', 'project_member', 'api_token'], ui=['M3.6', 'M3.21'],
+   desc='When requested, issue the named token with the explicit lifetime and scope it to this project in the account-creation transaction. Return the expiry timestamp or null and show the secret only on first success. A matching keyed retry identifies the original IAM account and omits the secret. Use the token list and requested name to find and revoke the original token after a lost reply.')
 op('get', '/projects/{project}/iam-accounts/{account}', 'getIamAccount', 'Get an IAM account', ['IAM accounts'], mvp=3, ok=ref('IamAccount'), etag_read=True, db=['iam_account'], ui=['M3.7'])
 op('patch', '/projects/{project}/iam-accounts/{account}', 'updateIamAccount', 'Change role, description or disable', ['IAM accounts'], mvp=3, role='owner', body=json_body(ref('IamAccountUpdate'), merge=True),
    ok=ref('IamAccount'), etag_write=True, db=['iam_account', 'project_member'], ui=['M3.7'])
