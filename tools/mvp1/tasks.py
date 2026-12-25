@@ -86,7 +86,7 @@ feedback_checks = {
     'A21': ' Follow docs/design/dashboard.md and docs/design/backup-recovery.md. Use separate buttons to open A78 and A79.',
     'A78': ' Follow docs/design/dashboard.md. Invalidate successful probes after target changes and test cancel and keyboard focus return.',
     'A79': ' Follow docs/design/dashboard.md. Test editable daily, weekly, monthly and custom schedules, next run in UTC, cancel and disabled scheduling.',
-    'S9': ' Select an approved block destination by ID and name only. Do not disclose mount details or credentials.',
+    'S9': ' Select an approved block destination by ID and name only. Do not disclose mount details or credentials. Show all included disks read-only. Check interval and UTC calendar previews with and without Start now. Use the disabled policy ETag on first save and preserve the draft on conflicts.',
     'G2': 'Use FormField for invalid input and Alert for generic authentication failure. Restore the submit action.',
     'C9': 'Map simultaneous server violations to FormField messages, focus the first invalid field and preserve the draft. Show unmapped errors in Alert.',
     'T7': 'Use Skeleton and announce loading once without shifting the layout.',

@@ -1,6 +1,6 @@
 # Architecture guide
 
-[Single and mixed disks, backup destinations and disaster recovery](backup-recovery.md)
+[Backup destinations and policies](backup-recovery.md)
 
 [Resource naming flows and acceptance checks](naming/README.md) · [Interactive preview](naming/index.html)
 

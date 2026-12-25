@@ -2,7 +2,7 @@
 
 For UI changes, follow the [visual review checklist](ui-review.md). Check the listed corrections before using the initial backup screens as references.
 
-[Mixed disks, backup destinations and offline recovery](backup-recovery.md) · A4, A21, S9, SD01, SD05 and SD08.
+[Backup destinations and policies](backup-recovery.md) · A21, N08 and D05.
 
 [Resource naming flows and acceptance checks](naming/README.md) · [Interactive preview](naming/index.html)
 
@@ -70,6 +70,10 @@ Use v_pool_commitment for disk admission. Assign each new disk to one eligible p
 | One-time values | Inject a lost response after Orb creation. Retry must identify the original operation without a second private key. Inspect store, logs, audit and events for secret leakage. Tell users the key cannot be recovered. For keyed join requests commit a 409 marker before dispatch, with only the winning request allowed to issue the RPC. Never automatically repeat it. A lost reply requires an explicit fresh request. An unused prior token may remain valid until expiry. |
 | Events G11 | During reconnect, replay authorized notifications in ascending ID order, then hello, then live events. Deduplicate at the replay boundary. Refetch on resync, reject inaccessible forward marks and preserve a monotonic per-account read cursor across tabs. |
 | Labels C1, C35 | Match SQLite key and value grammar for writes and filters. Null removes a key during merge patch. Check the 64-key limit after merging. Reject invalid updates without changing labels. |
+| Reviewed deletion C29 | Submit the exact reviewed attachment and policy tag plus explicit keep IDs. Reject missing inputs, newly attached disks and policy changes before dispatch. Retained disks must be detached. |
+| Policy S9 | Race the first enablement from two clients. Expect one accepted schedule and at most one immediate run. Disable and re-enable to confirm the old tag stays stale. Attach another disk and verify coverage at the next run. |
+| Restore S10, S21 | Remove original volumes after backing up two disks. Verify a fresh restore by original role and identity. Reject duplicate mappings, changed targets, corrupted bytes or swapped files before cutover. |
+| Node restart | Lose a mixed Apply reply, restart and replay. Check the original per-change outcomes and a single restart. Interrupt a queued task and reconnect after cancellation. Require one terminal result and no second execution. |
 | Inventory | Every MVP 1 operation has a same-stage screen, data or RPC dependency and declared access level. All long-running calls identify the job store. Check 202 tracking, stale ETags, malformed input, competing writes and any documented dry run for each applicable operation. |
 
 ## Runtime gates

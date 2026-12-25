@@ -144,8 +144,8 @@ S10 Restore · turns a file back into a disk | new Orb accepted | S33 Restore pr
 S21 Confirm replacement · review the target and lost contents | replacement accepted | S33 Restore progress
 S33 Restore progress | succeeds | Restored Orb and volumes
 S33 Restore progress | fails | S34 Restore failed · show failed step and recovery
-Backups on? | no | S9 Turn on backups · destination, schedule, retention
-S9 Turn on backups · destination, schedule, retention | — | Backup runs · verified disk copies on the chosen destination
+Backups on? | no | S9 Turn on backups · destination, schedule and retention · all attached disks
+S9 Turn on backups · destination, schedule and retention · all attached disks | — | Backup runs · verified disk copies on the chosen destination
 C23 S6 Snapshots · local copy-on-write | — | S7 Roll back · disk returns to the snapshot
 S7 Roll back · disk returns to the snapshot | — | Rolled back
 C29 Delete dev-1 · Choose disks. Type name to confirm. | cancel | Orb details or originating Orbs list

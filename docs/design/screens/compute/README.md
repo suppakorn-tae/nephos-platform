@@ -2,8 +2,6 @@
 
 Text extracted from design cells, including sample data and background layers. Check the linked image for visibility, position, state and icons.
 
-[Interactive networking preview](../../vnic.html) · [Editable screens](../../vnic.drawio) · Create a sample Orb, inspect its vNIC and edit security groups locally.
-
 ## C1
 
 [Orbs](C1-orbs.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 4](../../flows/README.md#flow-4) · [Flow 10](../../flows/README.md#flow-10)
@@ -35,8 +33,6 @@ Services · M · ml · Model training · Search resources, services and docs · 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orbs · Create Orb · Most fields have defaults. Change what you need, then create. · 1 · Name and image · 2 · Size · 3 · Network and access · 4 · Advanced · Summary · Name · orb-20260731-1950 · Image · Ubuntu 24.04 · n1.medium · 2 vCPU · 4 GiB · Root disk · 20 GiB · linked clone · Network · default / default-a · Pseudo public IP · On · home-lan · SSH keys · laptop, desktop · Console password · Not set · Node · Automatic · ml after this Orb · vCPU · 14 of 32 · RAM · 26 of 64 GiB · Pseudo public IPs · 4 of 5 · Cancel · Usually ready in under a minute. · Sets the initial hostname. Renaming later keeps it unchanged. · Ubuntu · Debian · Rocky Linux · Alpine · Fedora · Version · 24.04 LTS · Fits on · n1.small · 1 GiB · 3 nodes · n1.medium · 4 GiB · forge-1, atlas · n1.large · 8 GiB · Custom · 1–256 · 1–64 GiB · depends · 20 · GiB · Disks can grow later, never shrink. · Whole vCPUs only · 1 to 256
 
 ## C6
-
-Under the subnet selector, show “Nephos creates one virtual network interface (vNIC) for this Orb and connects it to the selected subnet.”
 
 [Create Orb · network and access](C6-create-orb-network-and-access.png) · [Flow 4](../../flows/README.md#flow-4)
 
@@ -130,17 +126,15 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Disks](C21-disks.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · (2) · Create volume · Attach volume · Name · Kind · Size · Used · Pool · Delete with Orb · Device · dev-1-root · Root · 20 GiB · 62% · nvme-thin · Yes · vda · dev-1-data · Data · 100 GiB · 18% · vdb · Disks stay on forge-1 with dev-1. Grow a disk from its menu. Disks never shrink.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orb · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · (2) · Create volume · Attach volume · Name · Kind · Size · Used · Pool · Delete with Orb · Device · dev-1-root · Root · 20 GiB · 62% · nvme-thin · Yes · vda · dev-1-data · Data · 100 GiB · 18% · vdb · Disks stay on forge-1 with dev-1. Grow a disk from its menu. Disks never shrink.
 
 **Visual guidance** Compare remaining GiB beside percentage used. Subtract Volume.used_bytes from size_gib converted to bytes before rounding. Hide the comparison for missing or stale readings.
 
 ## C22
 
-Use the heading “Virtual network interface (vNIC)” and label the interface column “vNIC”. Show “This vNIC connects your Orb to its subnet. Deleting the Orb also deletes the vNIC.” Keep the private IP, pseudo public IP, MAC address and security groups together. Show the guest interface name only when known.
-
 [Networking](C22-networking.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · Virtual network interface (vNIC) · This vNIC connects your Orb to its subnet. Deleting the Orb also deletes the vNIC. · Edit security groups · vNIC · VPC / subnet · Private IP · Pseudo public IP · MAC · Security groups · eth0 · default / default-a · 10.0.1.21 · 10.10.40.121 · 52:54:00:3a:8f:21 · default · ssh · DNS names · (2) · Add record · Name · Type · Value · Source · dev-1.default · A · Automatic · 21.1.0.10.in-addr.arpa · PTR · Orb
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orb · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · Virtual network interface (vNIC) · This vNIC connects your Orb to its subnet. Deleting the Orb also deletes the vNIC. · Edit security groups · vNIC · VPC / subnet · Private IP · Pseudo public IP · MAC · Security groups · eth0 · default / default-a · 10.0.1.21 · 10.10.40.121 · 52:54:00:3a:8f:21 · default · ssh · DNS names · (2) · Add record · Name · Type · Value · Source · dev-1.default · A · Automatic · 21.1.0.10.in-addr.arpa · PTR
 
 **Visual guidance** Trace the selected Orb through its vNIC to the subnet and VPC. Lines show attachment only.
 
@@ -223,8 +217,6 @@ Services · M · ml · Model training · Search resources, services and docs · 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Orbs · dev-1 · Running · More · Restart · Stop · Connect · Details · Observability · Console · Disks · Networking · Snapshots · Backups · Activity · Edit labels · Image · Ubuntu 24.04 · Size · n1.medium · 2 vCPU · 4 GiB · Node · forge-1 · Private IP · 10.0.1.21 · Pseudo public IP · 10.10.40.121 · VPC / subnet · default / default-a · Security groups · default · ssh · Root disk · 20 GiB · linked clone · Data volumes · dev-1-data · 100 GiB · Recipes · Docker 27.3, Python 3.13 · Created · 2 Dec 2026 by Tae · Labels · team: ml · env: dev · ssh ubuntu@10.10.40.121 · Inside the VPC, use 10.0.1.21. · Turn on · Off · Snapshots stay on forge-1. Turn on backups for a copy off the node. · CPU utilization · Last 1 day · % of 2 vCPU · 100% · 75% · 50% · 25% · 0% · 18:00 · 18 Dec · 06:00 · 12:00 · Memory used · Last 1 day · % of 4 GiB · Network traffic · Last 1 day · Mbit/s · 1000 · 750 · 500 · 250 · 0 · received · sent · Orbs / Save labels · Save labels · Cancel · Key · team · Value · research · environment · development · Labels help you filter Orbs and select targets for alert policies.
 
 ## C36
-
-Keep the title “Edit security groups”. Show “These groups control traffic for this vNIC.” Identify the target by subnet and private IP. Keep the existing connectivity warning.
 
 [Edit security groups](C36-edit-security-groups.png)
 
