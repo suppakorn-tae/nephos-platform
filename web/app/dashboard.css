@@ -157,7 +157,10 @@ body {
 .toast[data-tone="warning"] { color: var(--warning-text); background: var(--warning-tint); }
 .toast p { margin: .25rem 0; }
 @media (max-width: 47.999rem) {
-  .toasts { position: static; width: auto; margin: .5rem 1rem; }
+  /* Leave scroll room for controls beneath the fixed notification stack. */
+  .toasts { inset: auto .5rem max(.5rem, env(safe-area-inset-bottom)) auto; width: calc(100% - 1rem); max-height: 30dvh; }
+  html:has(.toasts:not(:empty)) { scroll-padding-bottom: calc(30dvh + 1rem + env(safe-area-inset-bottom)); }
+  body:has(.toasts:not(:empty)) { padding-bottom: calc(30dvh + 1rem + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .dashboard-button { transition: background-color var(--feedback), color var(--feedback); }

@@ -42,7 +42,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [C3 bulk actions](../screens/compute/C3-bulk-actions.png) | Confirm | [C1 Orb collection](../flows/../screens/compute/README.md#c1) | startOrb, setBackupPolicy | 202, 412 | 2 5 8 10 12 17 | —
 [C4 filter by status](../screens/compute/C4-filter-by-status.png) | Navigate | 10 | listNodesSummary, listOrbs | — | 2 5 10 12 17 | —
 [C5 create orb name image size](../screens/compute/C5-create-orb-name-image-size.png) | Edit | 4 | getQuotas, checkPlacement, listSizes, listImages, createOrb | 202 | 8 9 | —
-[C6 create orb network and access](../screens/compute/C6-create-orb-network-and-access.png) | Edit | 4 | listSshKeys, listRulePresets, listIpPools, createOrb, listVpcs, listSubnets, listSecurityGroups | 202 | 2 8 9 | —
+[C6 create orb network and access](../screens/compute/C6-create-orb-network-and-access.png) | Edit | 4 | listSshKeys, listRulePresets, listIpPools, createOrb, listVpcs, listSubnets, listSecurityGroups | 202 | 2 8 9 10 | —
 [C7 create orb advanced](../screens/compute/C7-create-orb-advanced.png) | Edit | 4 | checkPlacement, listRecipes, listNodesSummary, listProjectDevices, createOrb | 202 | 8 9 | —
 [C8 create orb gpu device](../screens/compute/C8-create-orb-gpu-device.png) | Edit | 4 | listRecipes, listProjectDevices, createOrb | 202 | 8 9 | —
 [C9 create orb errors](../screens/compute/C9-create-orb-errors.png) | Recover | 4 | createOrb | 202 | 7 8 9 | —

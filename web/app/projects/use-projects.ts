@@ -5,7 +5,14 @@ import { ApiError, createClient, validId } from "../../data/client";
 import type { Project, ProjectList } from "../../data/contract";
 
 const api = createClient();
-const firstPage = { number: 1, filter: "", selected: "" };
+export const sortOptions = {
+  "created_at desc": "Newest first",
+  "created_at asc": "Oldest first",
+  "name asc": "Name A–Z",
+  "name desc": "Name Z–A",
+};
+type Sort = keyof typeof sortOptions;
+const firstPage = { number: 1, filter: "", selected: "", sort: "created_at desc" as Sort };
 const filterLimit = 256;
 const maxRestoreReads = 10;
 const readDeadline = 20_000;
@@ -18,6 +25,7 @@ function readHistory(): Navigation {
   if (!saved || !validId(saved.accountId)) return firstPage;
   return {
     accountId: saved.accountId,
+    sort: typeof saved.sort === "string" && Object.hasOwn(sortOptions, saved.sort) ? saved.sort : firstPage.sort,
     number: Number.isSafeInteger(saved.number) && saved.number > 0 ? saved.number : 1,
     filter: typeof saved.filter === "string" ? saved.filter.slice(0, filterLimit) : "",
     selected: validId(saved.selected) ? saved.selected : "",
@@ -42,6 +50,7 @@ export function useProjects() {
   const [navigation, setNavigation] = useState<Navigation>(firstPage);
   const current = useRef<Navigation>(firstPage);
   const cursors = useRef<string[]>([]);
+  const editedFilter = useRef<string | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
 
   const load = useCallback(async (target: Navigation, reason: "navigate" | "refresh" | "check", restarted = false) => {
@@ -49,9 +58,13 @@ export function useProjects() {
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(readDeadline)]);
     request.current = controller;
+    editedFilter.current = undefined;
+    const sameSort = target.sort === current.current.sort;
+    if (!sameSort) cursors.current = [];
     const startingScope = target;
     if (reason === "navigate") clear();
-    setState(previous => previous.kind === "ready" && target.number === previous.number && target.accountId === previous.accountId
+    setState(previous => previous.kind === "ready" && sameSort
+      && target.number === previous.number && target.accountId === previous.accountId
       ? { ...previous, pending: true } : { kind: "loading" });
 
     try {
@@ -62,23 +75,28 @@ export function useProjects() {
       if (target.accountId !== accountId) {
         clear();
         cursors.current = [];
-        target = { ...firstPage, accountId };
+        if (target.accountId || current.current.accountId) editedFilter.current = undefined;
+        target = { ...firstPage, accountId, filter: editedFilter.current ?? "" };
         current.current = target;
         writeHistory(target);
         setNavigation(target);
         setState({ kind: "loading" });
+      } else if (reason === "navigate" && current.current !== target) {
+        current.current = { ...target, filter: editedFilter.current ?? target.filter };
+        setNavigation(current.current);
       }
 
       // Opaque cursors live only in memory. Bound reconstruction on cold navigation.
       const destination = target.number <= cursors.current.length + maxRestoreReads ? target.number : 1;
       const path = cursors.current.slice(0, destination - 1);
       let number = path.length + 1;
-      let page = await api.listProjects({ page_size: 25, page_token: path.at(-1) }, signal);
+      const readPage = () => api.listProjects({ page_size: 25, order_by: target.sort, page_token: path.at(-1) }, signal);
+      let page = await readPage();
       while (!signal.aborted && number < destination && page.next_page_token) {
         if (path.includes(page.next_page_token)) break;
         path.push(page.next_page_token);
         number++;
-        page = await api.listProjects({ page_size: 25, page_token: path.at(-1) }, signal);
+        page = await readPage();
       }
       // A cookie can change while the collection request is in flight.
       signal.throwIfAborted();
@@ -99,8 +117,8 @@ export function useProjects() {
         return;
       }
 
-      // A same-page refresh may finish after the user has changed its filter or selection.
-      const latest = reason !== "navigate" && current.current.accountId === accountId ? current.current : target;
+      // Keep edits made while the page or its final session check was in flight.
+      const latest = current.current;
       const selected = page.items.some(project => project.id === latest.selected) ? latest.selected : "";
       if (selected !== latest.selected) clear();
       const next = { ...latest, accountId, number, selected };
@@ -112,7 +130,9 @@ export function useProjects() {
       writeHistory(next);
       setNavigation(next);
       setState({ kind: "ready", accountId, page, number, pending: false });
-      if (reason === "refresh" && startingScope.accountId === accountId && startingScope.selected === selected) {
+      if (number !== target.number) {
+        show({ tone: "info", message: `Couldn’t restore page ${target.number}. Showing page ${number}.` });
+      } else if (reason === "refresh" && startingScope.accountId === accountId && startingScope.selected === selected) {
         show({ tone: "success", message: "Projects refreshed." });
       }
     } catch (error) {
@@ -124,7 +144,7 @@ export function useProjects() {
         writeHistory(firstPage);
         setNavigation(firstPage);
       }
-      setState({ kind: "error", error });
+      setState({ kind: "error", error: signal.aborted ? signal.reason : error });
     } finally {
       if (request.current === controller) request.current = null;
     }
@@ -161,11 +181,20 @@ export function useProjects() {
   return {
     state, navigation, filterLimit,
     refresh() { if (!request.current) void load(current.current, state.kind === "ready" ? "refresh" : "check"); },
-    setFilter(filter: string) { apply({ ...current.current, filter }); },
+    setFilter(filter: string) {
+      if (request.current) editedFilter.current = filter;
+      apply({ ...current.current, filter });
+    },
+    setSort(sort: string) {
+      if (request.current || !Object.hasOwn(sortOptions, sort) || sort === current.current.sort) return;
+      const next = { ...current.current, number: 1, sort: sort as Sort };
+      void load(next, "navigate");
+      apply(next, true);
+    },
     select(project: Project) {
-      if (current.current.selected === project.id) return;
-      clear();
       const filter = matchesProject(project, current.current.filter) ? current.current.filter : "";
+      if (current.current.selected === project.id && filter === current.current.filter) return;
+      clear();
       apply({ ...current.current, filter, selected: project.id }, true);
     },
     changePage(number: number, token?: string) {
