@@ -11,6 +11,15 @@
 - Place a field hint close to its control, typically 10 px below it. Put section dividers outside the group. For destructive selections, show the impact first, keep all options together and explain what happens to excluded items before confirmation.
 - Pair status colors with words. Check dense rows, disabled controls, dialogs and both dashboard themes at actual size. Check narrow layouts and keyboard focus in the running console.
 
+## Recovery and visible state
+
+- [G22](../screens/account/README.md#g22) keeps the project draft editable. Put the name conflict beside the field and preserve the description. Return focus to the name. Only an explicit submission may create the project.
+- [G28](../screens/account/README.md#g28) clears the state filter in place. Keep the project scope. [A71](../screens/admin/README.md#a71) shows destination usage and free space together. Manage destinations returns to the destination list without starting a backup.
+- In a blocked drawer, name the reason and offer the nearest permitted view or editor. Preserve the draft when returning to edit. Keep Close available for dismissal. Recheck permissions and current state before any write.
+- In a table, show inactive filters as selectors. Reserve removable chips and Clear filters for applied criteria. Match the sorting arrow to the actual order. Show the result count beside the list title.
+- In the dashboard, use a solid line for vCPU and a dashed line for RAM in both the plot and legend. Show uncapped consumption as a value without a percentage bar.
+- Operation summary shows observed steps. View operation opens the full record, including who started it and when. After an interrupted move, show Unknown until a fresh read establishes the Orb’s state.
+
 ## Showing relationships and quantities
 
 [Browse the 39 revised screens and their design rationale](visual-decisions.md)
