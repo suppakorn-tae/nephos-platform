@@ -1,8 +1,9 @@
 //! Serve the Nephos HTTP routes on a caller-owned listener.
 
 pub mod problem;
+pub mod session;
 
-use std::{future::Future, io};
+use std::{future::Future, io, time::SystemTime};
 
 use axum::{
     Router,
@@ -13,20 +14,32 @@ use axum::{
 use tokio::net::TcpListener;
 
 use problem::{ErrorCode, Problem, REQUEST_ID};
+use session::{FakeSessionExtractor, Session};
 
 /// Serve HTTP until shutdown resolves and active connections drain.
 pub async fn serve(
     listener: TcpListener,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> io::Result<()> {
-    let api = Router::new().fallback(api_not_found);
-    let router = Router::new()
-        .route("/healthz", get(|| async { StatusCode::OK }))
-        .nest_service("/api/v1", api)
-        .fallback(browser_not_found);
+    let router = router(FakeSessionExtractor::new(None, SystemTime::UNIX_EPOCH));
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown)
         .await
+}
+
+/// Build the HTTP routes with a deterministic browser session extractor.
+pub fn router(sessions: FakeSessionExtractor) -> Router {
+    let api = Router::new().fallback(api_not_found);
+    Router::new()
+        .route("/healthz", get(|| async { StatusCode::OK }))
+        .route("/projects/", get(projects))
+        .nest_service("/api/v1", api)
+        .fallback(browser_not_found)
+        .with_state(sessions)
+}
+
+async fn projects(_session: Session) -> (StatusCode, Html<&'static str>) {
+    browser_not_found().await
 }
 
 async fn api_not_found(headers: HeaderMap) -> Problem {
