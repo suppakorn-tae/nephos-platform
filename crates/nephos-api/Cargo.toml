@@ -8,6 +8,8 @@ license.workspace = true
 
 [dependencies]
 axum = { workspace = true, features = ["http1", "tokio"] }
+serde.workspace = true
+serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "signal"] }
 
 [dev-dependencies]

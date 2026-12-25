@@ -1,5 +1,7 @@
 //! Serve the Nephos HTTP routes on a caller-owned listener.
 
+pub mod problem;
+
 use std::{future::Future, io};
 
 use axum::{Router, http::StatusCode, routing::get};
