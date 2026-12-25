@@ -7,6 +7,8 @@ export const operations = {
   getAuthConfig: { method: "GET", url: "/api/v1/auth/config" },
   startOidc: { method: "GET", url: "/api/v1/auth/oidc/authorize", status: 302 },
   finishOidc: { method: "GET", url: "/api/v1/auth/oidc/callback", status: 302 },
+  getSsoConfig: { method: "GET", url: "/api/v1/admin/sign-in" },
+  setSsoConfig: { method: "PUT", url: "/api/v1/admin/sign-in" },
 } as const;
 
 export type LoginRequest = {
@@ -101,3 +103,16 @@ export type FinishOidcInput = {
   state: string;
 };
 export type FinishOidcOutput = void;
+export type SsoConfig = {
+  enabled?: boolean;
+  issuer?: string | null;
+  client_id?: string | null;
+  client_secret?: string;
+  client_secret_set?: boolean;
+  button_label?: string | null;
+  etag?: string;
+};
+export type GetSsoConfigInput = void;
+export type GetSsoConfigOutput = SsoConfig;
+export type SetSsoConfigInput = SsoConfig;
+export type SetSsoConfigOutput = SsoConfig;

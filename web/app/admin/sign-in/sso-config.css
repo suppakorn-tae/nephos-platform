@@ -1,0 +1,97 @@
+/* A13 sign-in configuration layout using the shared theme, spacing and controls. */
+.sso-config { display: grid; gap: var(--panel-gap); align-content: start; }
+.sso-config-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--panel-gap);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.sso-config-header h1 { margin: 0; }
+.sso-config-subtitle { margin: .25rem 0 0; color: var(--text-secondary); }
+.sso-config-loading { margin: 0; color: var(--muted); }
+.sso-config-columns { display: grid; gap: var(--panel-gap); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 64rem) {
+  .sso-config-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+.sso-config-column { display: grid; gap: var(--panel-gap); align-content: start; }
+.sso-panel {
+  display: grid;
+  gap: var(--panel-gap);
+  padding: var(--panel-padding);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+}
+.sso-panel h2 { margin: 0; font-size: var(--type-panel-title); line-height: var(--leading-panel-title); }
+.sso-panel-header { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.sso-panel-note { color: var(--muted); font-size: var(--type-helper); line-height: var(--leading-helper); }
+.sso-panel form { display: grid; gap: var(--panel-gap); }
+.sso-switch-end { margin-inline-start: auto; }
+.sso-toggle-row { display: flex; gap: .5rem; align-items: center; margin: 0; }
+/* The switch keeps a 44px target while its track stays compact. */
+.sso-switch {
+  appearance: none;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: var(--target-size);
+  margin: 0;
+  border: 0;
+  background: transparent;
+  position: relative;
+  cursor: pointer;
+}
+.sso-switch::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(50% - .625rem);
+  inset-inline: 0;
+  block-size: 1.25rem;
+  border-radius: 999px;
+  background: var(--control-border);
+}
+.sso-switch::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(50% - .5rem);
+  inset-inline-start: .125rem;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.sso-switch:checked::before { background: var(--accent); }
+.sso-switch:checked::after { translate: 1.25rem 0; }
+.sso-switch:disabled { cursor: default; opacity: .7; }
+.sso-switch:disabled:checked::before { background: var(--accent); }
+.sso-config .form-field-control[data-font="code"] {
+  font-family: var(--font-code);
+  font-size: var(--type-code);
+  line-height: var(--leading-code);
+}
+.sso-preview-body { display: grid; gap: var(--panel-gap); justify-items: stretch; }
+.sso-preview-brand { display: grid; justify-items: center; }
+.sso-preview-brand img { inline-size: 7.5rem; block-size: auto; }
+.sso-preview-brand .brand-dark { display: none; }
+:root[data-theme="dark"] .sso-preview-brand .brand-dark { display: block; }
+:root[data-theme="dark"] .sso-preview-brand .brand-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sso-preview-brand .brand-dark { display: block; }
+  :root:not([data-theme="light"]) .sso-preview-brand .brand-light { display: none; }
+}
+.sso-preview-action { inline-size: 100%; }
+.sso-preview-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--panel-gap);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+.sso-preview-divider::before, .sso-preview-divider::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px solid var(--line);
+}

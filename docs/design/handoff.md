@@ -33,7 +33,7 @@ Use Next.js static export with trailing slashes and unoptimized images. Each pat
 | `/project/{orbs,images,devices,volumes,snapshots,backups}/` | Compute and storage |
 | `/project/{vpcs,security-groups,public-ips,virtual-ips,dns}/` | Networking |
 | `/project/{metrics,dashboards,alerts,activity}/` | Observability and audit |
-| `/admin/{overview,nodes,pools,settings,users,projects,sizes,images,recipes,devices,network,backups,audit}/` | Cluster administration |
+| `/admin/{overview,nodes,pools,settings,sign-in,users,projects,sizes,images,recipes,devices,network,backups,audit}/` | Cluster administration |
 | `/admin/{tailscale,cloudflare}/`, `/project/{sparks,cubes,peering}/` | MVP 2 |
 | `/account/tokens/`, `/admin/iam/`, `/cli/`, `/device/` | MVP 3 |
 

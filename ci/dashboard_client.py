@@ -47,10 +47,19 @@ def generate(doc):
         ("/auth/config", "get", "200"),
         ("/auth/oidc/authorize", "get", "302"),
         ("/auth/oidc/callback", "get", "302"),
+        ("/admin/sign-in", "get", "200"),
+        ("/admin/sign-in", "put", "200"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
         if "requestBody" in op:
+            for param in op.get("parameters", []):
+                if "$ref" in param:
+                    param = components["parameters"][param["$ref"].split("/")[-1]]
+                # Conditional headers ride along the request, not the JSON body; the
+                # dashboard client maps SsoConfig.etag onto If-Match for 412 handling.
+                assert param["in"] == "header", name
+                assert param["name"] in ("If-Match", "If-None-Match"), name
             request = render(op["requestBody"]["content"]["application/json"]["schema"])
         else:
             properties = {}
