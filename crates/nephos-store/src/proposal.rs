@@ -11,3 +11,15 @@ pub trait ProposalTransport {
         request: ProposeRequest,
     ) -> impl Future<Output = Result<ProposeResponse, Status>> + Send;
 }
+
+/// Replay proposals after the restored revision in order through a transport bound
+/// to the disposable copy. Stop at the first error. Earlier successes stay applied.
+pub async fn replay(
+    transport: &impl ProposalTransport,
+    proposals: impl IntoIterator<Item = ProposeRequest>,
+) -> Result<(), Status> {
+    for proposal in proposals {
+        transport.propose(proposal).await?;
+    }
+    Ok(())
+}

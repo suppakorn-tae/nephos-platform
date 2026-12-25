@@ -5,6 +5,7 @@ mod migration;
 mod naming;
 mod networking;
 mod projects;
+mod restore;
 mod storage;
 #[cfg(test)]
 mod tests;
