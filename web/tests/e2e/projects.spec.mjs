@@ -221,6 +221,7 @@ test("read failures expose safe reasons and recovery", async ({ page }) => {
   const responses = [
     { json: { items: "malformed" }, headers: { "X-Request-Id": "malformed-01" } },
     { status: 403, json: { request_id: "denied-02", detail: "private audit information" } },
+    { status: 504 },
     { status: 503, headers: { "X-Request-Id": "unavailable-03" } },
     { json: { items: [], total_size: 0 } },
   ];
@@ -235,6 +236,9 @@ test("read failures expose safe reasons and recovery", async ({ page }) => {
   await expect(alert).toContainText("denied-02");
   await expect(alert).not.toContainText("private audit information");
   await retry.click();
+  await expect(alert).toContainText("took too long");
+  await retry.click();
+  await expect(alert).toContainText("HTTP 503");
   await expect(alert).toContainText("is unavailable");
   await expect(alert).toContainText("unavailable-03");
   await retry.click();
@@ -274,4 +278,63 @@ test("Chromium renders the bundled Inter font and the directory fits at 200% tex
   await page.addStyleTag({ content: "html { font-size: 200%; }" });
   expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(768);
   await expect(page.getByRole("searchbox")).toBeVisible();
+});
+
+test("typing during pagination survives the response and sorting resets the cursor", async ({ page }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const reads = [];
+  await page.route(endpoint, async route => {
+    const params = new URL(route.request().url()).searchParams;
+    reads.push([params.get("order_by"), params.get("page_token")]);
+    if (params.has("page_token")) await held;
+    await route.fulfill({ json: { items: [item], total_size: 2, next_page_token: "next" } });
+  });
+  await page.goto("/projects/");
+  await page.getByRole("button", { name: "Next" }).click();
+  const filter = page.getByRole("searchbox");
+  await filter.fill("owner");
+  release();
+  await expect(page.getByText("2 total · Page 2")).toBeVisible();
+  await expect(filter).toHaveValue("owner");
+  await expect(page.getByRole("status").filter({ hasText: "1 of 1" })).toHaveCount(1);
+  await page.getByLabel("Sort by").selectOption("name asc");
+  await expect(page.getByText("2 total · Page 1")).toBeVisible();
+  expect(reads).toEqual([["created_at desc", null], ["created_at desc", "next"], ["name asc", null]]);
+  await expect(filter).toHaveValue("owner");
+  await page.goBack();
+  await expect(page.getByText("2 total · Page 2")).toBeVisible();
+  await expect(page.getByLabel("Sort by")).toHaveValue("created_at desc");
+});
+
+test("selecting a hidden active project reveals it again", async ({ page }) => {
+  await page.route(endpoint, route => route.fulfill({ json: { items: [item], total_size: 1 } }));
+  await page.goto("/projects/");
+  const picker = page.getByRole("button", { name: /^Switch project/ });
+  const entry = page.getByRole("button", { name: /lab owner/i });
+  await picker.click();
+  await entry.click();
+  await page.getByRole("searchbox").fill("missing");
+  await expect(page.getByText("No matches on this page.")).toBeVisible();
+  await picker.click();
+  await entry.click();
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+  await expect(page.getByRole("listitem")).toHaveAttribute("aria-current", "true");
+  await expect(picker).toBeFocused();
+});
+
+test("deep history fallback explains the destination without shifting mobile content", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.route(endpoint, route => route.fulfill({ json: { items: [item], total_size: 1 } }));
+  await page.goto("/projects/");
+  await expect(page.getByRole("listitem")).toBeVisible();
+  const heading = page.getByRole("heading", { name: "Projects" });
+  const before = await heading.boundingBox();
+  await page.evaluate(() => {
+    const history = globalThis.history;
+    history.replaceState({ ...history.state, projects: { ...history.state.projects, number: 20 } }, "");
+  });
+  await page.reload();
+  await expect(page.getByText("Couldn’t restore page 20. Showing page 1.")).toBeVisible();
+  expect((await heading.boundingBox()).y).toBe(before.y);
 });

@@ -21,9 +21,9 @@
   align-items: end;
   padding: 1rem;
 }
-.projects .filter { flex: 1; min-width: 0; max-width: 28rem; }
+.projects .filter { flex: 1 1 16rem; min-width: 0; max-width: 28rem; }
 .projects label { display: block; font-weight: 600; margin-block-end: .25rem; }
-.projects input {
+.projects :is(input, select) {
   display: block;
   width: 100%;
   min-height: var(--target-size);
@@ -35,6 +35,9 @@
   font-family: inherit;
   font-size: 1rem;
 }
+.projects .sort { max-width: 100%; }
+.projects select { cursor: pointer; }
+.projects select:disabled { cursor: default; color: var(--muted); }
 .projects input::placeholder { color: var(--muted); opacity: 1; }
 .projects .tools button { margin-inline-start: auto; min-inline-size: 9rem; }
 .projects ul { list-style: none; padding: 0; margin: 0; }
@@ -97,6 +100,7 @@
   .projects li > div:not(:first-child) { display: grid; grid-template-columns: 6rem 1fr; justify-items: start; }
   .projects .field { color: var(--muted); }
   .projects footer > span, .projects .filter { flex-basis: 100%; }
+  .projects .sort { flex: 1 1 100%; }
   .projects .tools button, .projects footer button { flex: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {

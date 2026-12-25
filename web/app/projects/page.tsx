@@ -1,17 +1,17 @@
 // Renders the read-only G3 directory and its recovery states.
 "use client";
 
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../components/feedback/read-state";
 import { Button } from "../../components/ui/button";
 import { StatusBadge } from "../../components/ui/status-badge";
 import { ApiError } from "../../data/client";
 import type { Project } from "../../data/contract";
-import { matchesProject, useProjects } from "./use-projects";
+import { matchesProject, sortOptions, useProjects } from "./use-projects";
 import { identity, ProjectName, ProjectSwitcher } from "./project-switcher";
 import "./projects.css";
 
-function ProjectRow({ project, accountId, active }: { project: Project; accountId: string; active: boolean }) {
+const ProjectRow = memo(function ProjectRow({ project, accountId, active }: { project: Project; accountId: string; active: boolean }) {
   return (
     <li id={project.id} aria-current={active || undefined}>
       <div>
@@ -30,11 +30,18 @@ function ProjectRow({ project, accountId, active }: { project: Project; accountI
       </div>
     </li>
   );
-}
+});
 
 function readFailure(error: unknown) {
   const status = error instanceof ApiError ? error.status : undefined;
   const requestId = error instanceof ApiError ? error.requestId : undefined;
+  if ((error instanceof Error && error.name === "TimeoutError") || status === 408 || status === 504) return {
+    title: "The project directory took too long to respond.",
+    instruction: "Retry. If the request times out again, contact your administrator.", requestId,
+  };
+  if (status === 429) return {
+    title: "Too many requests.", instruction: "Wait a moment before retrying.", requestId,
+  };
   if (status === 401) return { title: "Your session ended.", instruction: "Sign in again, then retry.", requestId };
   if (status === 403) return {
     title: "You don’t have access to these projects.",
@@ -44,14 +51,18 @@ function readFailure(error: unknown) {
     title: "Nephos returned an invalid project directory response.",
     instruction: "Retry. If the problem persists, contact your administrator.", requestId,
   };
+  if (status) return {
+    title: status >= 500 ? "The project directory is unavailable." : "Nephos rejected the directory request.",
+    instruction: `Nephos returned HTTP ${status}. Retry shortly. If this continues, contact your administrator.`, requestId,
+  };
   return {
-    title: "The project directory is unavailable.",
+    title: "Couldn’t reach the project directory.",
     instruction: "Check your connection to Nephos and retry.", requestId,
   };
 }
 
 export default function Projects() {
-  const { state, navigation, filterLimit, refresh, setFilter, select, changePage } = useProjects();
+  const { state, navigation, filterLimit, refresh, setFilter, setSort, select, changePage } = useProjects();
   const { filter, selected, number } = navigation;
   const search = useRef<HTMLInputElement>(null);
   const page = state.kind === "ready" ? state.page : undefined;
@@ -84,12 +95,22 @@ export default function Projects() {
                 onChange={event => setFilter(event.target.value)} />
               <span id="projects-filter-hint" className="visually-hidden">Filter by project name, creator or role.</span>
             </div>
+            <div className="sort">
+              <label htmlFor="projects-sort">Sort by</label>
+              <select id="projects-sort" value={navigation.sort} disabled={!page || pending}
+                onChange={event => setSort(event.target.value)}>
+                {Object.entries(sortOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </div>
             <Button onClick={refresh} aria-disabled={state.kind === "loading"}
               pendingLabel={pending ? "Updating…" : undefined}>
               {state.kind === "error" ? "Retry" : "Refresh"}
             </Button>
           </div>
           <div className="visually-hidden" role="status">{pending ? "Updating projects…" : ""}</div>
+          <div className="visually-hidden" role="status" aria-atomic="true">
+            {items?.length && filter.trim() ? `${items.length} of ${page?.items.length} shown on this page.` : ""}
+          </div>
           {state.kind === "loading" && <Skeleton label="Loading projects…" />}
           {state.kind === "error" && <>
             <ErrorState {...readFailure(state.error)} />
