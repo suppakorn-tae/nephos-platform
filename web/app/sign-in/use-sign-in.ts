@@ -11,6 +11,12 @@ const emptyDraft: LoginInput = { username: "", password: "" };
 const client = createClient();
 
 type Field = keyof LoginInput;
+type Feedback = { kind: "credentials" } | { kind: "form"; messages: readonly string[] };
+type Failure = {
+  feedback: Feedback;
+  fields?: SignInFormProps["fieldErrors"];
+  invalidField?: Field;
+};
 type ConfigState = { kind: "loading" } | { kind: "ready"; config: GetAuthConfigOutput }
   | { kind: "error"; requestId?: string };
 
@@ -19,7 +25,7 @@ function missingField(field: Field, value: string) {
   return [field === "username" ? "Enter a username." : "Enter a password."];
 }
 
-function loginFailure(error: unknown, password: string) {
+function loginFailure(error: unknown, password: string): Failure {
   const status = error instanceof ApiError ? error.status : undefined;
   const retry = "Couldn’t sign in. Try again.";
   if (status === 400 || status === 422) {
@@ -30,24 +36,24 @@ function loginFailure(error: unknown, password: string) {
     const passwordErrors = fieldErrors.get("/password")?.map(safe);
     return {
       fields: { username, password: passwordErrors },
-      messages: formErrors.map(safe),
-      invalidField: username?.length ? "username" as const : passwordErrors?.length ? "password" as const : undefined,
+      feedback: { kind: "form", messages: formErrors.map(safe) },
+      invalidField: username?.length ? "username" : passwordErrors?.length ? "password" : undefined,
     };
   }
   let message = retry;
-  if (status === 401) message = "Wrong username or password. Try again, or ask an admin to reset it.";
+  if (status === 401) return { feedback: { kind: "credentials" }, invalidField: "password" };
   if (status === 429) message = "Too many sign-in attempts. Wait a moment and try again.";
   if (status === 503) message = "Sign-in is temporarily unavailable. Try again shortly.";
-  return { fields: {}, messages: [message], invalidField: undefined };
+  return { feedback: { kind: "form", messages: [message] } };
 }
 
 export function useSignIn() {
   const [configState, setConfigState] = useState<ConfigState>({ kind: "loading" });
   const [configAttempt, setConfigAttempt] = useState(0);
   const [draft, setDraft] = useState(emptyDraft);
-  const [messages, setMessages] = useState<readonly string[]>([]);
+  const [feedback, setFeedback] = useState<Feedback>();
   const [fieldErrors, setFieldErrors] = useState<SignInFormProps["fieldErrors"]>({});
-  const [invalidField, setInvalidField] = useState<Field>();
+  const [invalidFocus, setInvalidFocus] = useState<SignInFormProps["invalidFocus"]>();
   const [pending, setPending] = useState<SignInFormProps["pending"]>(null);
   const navigating = useRef(false);
   const [submit] = useState(() => createSubmitGuard(active => {
@@ -85,8 +91,8 @@ export function useSignIn() {
   function onEdit(field: Field, value: string) {
     setDraft(previous => ({ ...previous, [field]: value }));
     setFieldErrors(previous => previous[field] ? { ...previous, [field]: missingField(field, value) } : previous);
-    setMessages([]);
-    setInvalidField(undefined);
+    setFeedback(undefined);
+    setInvalidFocus(undefined);
   }
 
   function onFieldBlur(field: Field) {
@@ -103,13 +109,14 @@ export function useSignIn() {
         setFieldErrors({
           username: missingField("username", draft.username), password: missingField("password", draft.password),
         });
-        setInvalidField(draft.username ? "password" : "username");
+        setFeedback(undefined);
+        setInvalidFocus({ field: draft.username ? "password" : "username" });
         return;
       }
       setPending(action);
-      setMessages([]);
+      setFeedback(undefined);
       setFieldErrors({});
-      setInvalidField(undefined);
+      setInvalidFocus(undefined);
       try {
         if (action === "sso") {
           // The provider navigates directly to the API callback, which sets the session and redirects.
@@ -124,21 +131,25 @@ export function useSignIn() {
         setDraft(emptyDraft);
       } catch (error) {
         navigating.current = false;
-        const failure = action === "local" ? loginFailure(error, draft.password) : {
-          fields: {}, messages: ["Couldn’t open SSO. Use your local account or try again."], invalidField: undefined,
+        const failure: Failure = action === "local" ? loginFailure(error, draft.password) : {
+          feedback: { kind: "form", messages: ["Couldn’t open SSO. Use your local account or try again."] },
         };
         setDraft(previous => ({ ...previous, password: "" }));
-        setMessages(failure.messages);
-        setFieldErrors(failure.fields);
-        setInvalidField(failure.invalidField);
+        setFeedback(failure.feedback);
+        setFieldErrors(failure.fields ?? {});
+        setInvalidFocus(failure.invalidField ? { field: failure.invalidField } : undefined);
       }
     });
   }
 
+  const rejectedCredentials = feedback?.kind === "credentials";
   const form: SignInFormProps = {
     draft, clusterName: config?.cluster_name,
     ssoLabel: config?.sso.enabled ? config.sso.button_label?.trim() || "Sign in with SSO" : undefined,
-    pending, messages, fieldErrors, invalidField, onEdit, onFieldBlur, onSubmit,
+    pending,
+    messages: rejectedCredentials ? ["Wrong username or password."] : feedback?.messages ?? [],
+    fieldErrors: rejectedCredentials ? { password: ["Try again, or ask an admin to reset it."] } : fieldErrors,
+    invalidFocus, onEdit, onFieldBlur, onSubmit,
   };
   function retryConfig() {
     setConfigState({ kind: "loading" });
