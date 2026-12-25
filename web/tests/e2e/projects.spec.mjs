@@ -395,3 +395,39 @@ test("deep history fallback explains the destination without shifting mobile con
   await expect(page.getByText("Couldn’t restore page 20. Showing page 1.")).toBeVisible();
   expect((await heading.boundingBox()).y).toBe(before.y);
 });
+
+test("a collection response from the previous session is ignored", async ({ page }) => {
+  const nextAccount = { ...account, id: "00000000-0000-4000-8000-000000000009", username: "sam" };
+  let viewer = account;
+  await page.route("**/api/v1/auth/session", route => route.fulfill({ json: {
+    account: viewer, is_admin: false, auth: "session", expires_at: "2030-01-01T00:00:00Z",
+  } }));
+  const requested = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const replacementRequested = Promise.withResolvers();
+  const releaseReplacement = Promise.withResolvers();
+  const previousItem = { ...item, name: "old-session-project" };
+  let reads = 0;
+  await page.route(endpoint, async route => {
+    if (++reads === 1) {
+      requested.resolve();
+      await release.promise;
+      return route.fulfill({ json: { items: [previousItem], total_size: 1 } });
+    }
+    replacementRequested.resolve();
+    await releaseReplacement.promise;
+    return route.fulfill({ json: { items: [item], total_size: 1 } });
+  });
+
+  await page.goto("/projects/");
+  await requested.promise;
+  viewer = nextAccount;
+  release.resolve();
+  await replacementRequested.promise;
+  await expect(page.getByText("Loading projects…")).toBeVisible();
+  await expect(page.getByText(previousItem.name)).toHaveCount(0);
+  releaseReplacement.resolve();
+  await expect(page.getByRole("listitem")).toContainText(item.name);
+  await expect(page.getByText(previousItem.name)).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Notifications" })).toBeHidden();
+});

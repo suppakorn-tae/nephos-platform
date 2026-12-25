@@ -23,3 +23,19 @@ test("the trailing-slash Projects route and its image work from the export", asy
   await expect(image).toBeOK();
   expect(image.headers()["content-type"]).toContain("image/svg+xml");
 });
+
+for (const [preference, override] of [[null, null], ["dark ", null], ["light", "light"], ["dark", "dark"]]) {
+  test(`the export resolves theme preference ${JSON.stringify(preference)}`, async ({ page }) => {
+    await page.addInitScript(value => {
+      if (value !== null) globalThis.localStorage.setItem("nephos.theme", value);
+    }, preference);
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/");
+    const html = page.locator("html");
+    if (override) await expect(html).toHaveAttribute("data-theme", override);
+    else await expect(html).not.toHaveAttribute("data-theme", /.+/);
+    await expect(html).toHaveCSS("background-color", override === "dark" ? "rgb(19, 20, 22)" : "rgb(244, 245, 247)");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(html).toHaveCSS("background-color", override === "light" ? "rgb(244, 245, 247)" : "rgb(19, 20, 22)");
+  });
+}

@@ -28,7 +28,8 @@
     "components/**/*.tsx",
     "components/**/*.ts",
     "data/*.ts",
-    "tests/*.ts"
+    "tests/*.ts",
+    "tests/fixtures/*.tsx"
   ],
   "exclude": ["node_modules"]
 }
