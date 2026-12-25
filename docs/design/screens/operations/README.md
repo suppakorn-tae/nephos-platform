@@ -140,6 +140,8 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Monitoring · Alerts · Create policy · Problems in ml. They ring the bell; other channels come later. · Incidents · 2 · Policies · (6) · Filter policies · Policy · Condition · Applies to · Open · On · High CPU · CPU utilization > 80% for 15 min · All Orbs in ml · 0 · Quota near cap · Any quota > 90% used · Network conflict · Built in: a VPC range becomes reserved · VPCs owned by ml · 1 · Node down · Built in: node stops answering · Nodes running ml’s Orbs · Backup failed · Built in: a backup job fails · Orbs with backups · Low disk · Disk used > 90% for 30 min · train-data, db-1-data · Rows per page · 25 · 1–6 of 6 · Preview condition · Project ml / Review · Close · Target · train-3 · Threshold · Above 80% for 15 minutes · Latest sample · 84% · Time above limit · 9 minutes · Next step · The current breach is too short to trigger the policy. Preview does not send a notification.
 
+**Visual guidance** Compare uninterrupted time above threshold to the required duration. Only use continuous evaluated samples. Hide elapsed time across gaps or when evaluation rules are unknown. Never infer notification delivery.
+
 ## O24
 
 [Delete alert policy](O24-delete-alert-policy.png)
@@ -181,3 +183,5 @@ Services · M · ml · Model training · Search resources, services and docs · 
 [Project still in use](O30-project-still-in-use.png)
 
 Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Project · Settings · Only owners can change these. · General · Project name · Used in DNS names. Renaming doesn’t rename Orbs. · Description · optional · Save · Delete project · Delete every Orb, volume, VPC and backup in ml first. This can’t be undone. · ml still has 6 Orbs and 3 VPCs. · Project still in use · Project ml / Review · Close · Orbs · 6 · Volumes · 5 · VPCs · 4 · Action unavailable · Delete or move the project resources first. Deleting a project requires an empty project.
+
+**Visual guidance** Compare blocking resource counts on one scale. Do not turn them into a completion percentage. Hide unavailable counts instead of treating them as zero.
