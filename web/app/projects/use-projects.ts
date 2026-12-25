@@ -52,6 +52,7 @@ export function useProjects() {
   const cursors = useRef<string[]>([]);
   const editedFilter = useRef<string | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
+  const projectScopeVersion = useRef(0);
 
   const load = useCallback(async (target: Navigation, reason: "navigate" | "refresh" | "check", restarted = false) => {
     request.current?.abort();
@@ -62,6 +63,7 @@ export function useProjects() {
     const sameSort = target.sort === current.current.sort;
     if (!sameSort) cursors.current = [];
     const startingScope = target;
+    const startingProjectVersion = projectScopeVersion.current;
     if (reason === "navigate") clear();
     setState(previous => previous.kind === "ready" && sameSort
       && target.number === previous.number && target.accountId === previous.accountId
@@ -130,6 +132,7 @@ export function useProjects() {
       writeHistory(next);
       setNavigation(next);
       setState({ kind: "ready", accountId, page, number, pending: false });
+      if (startingProjectVersion !== projectScopeVersion.current) return;
       if (number !== target.number) {
         show({ tone: "info", message: `Couldn’t restore page ${target.number}. Showing page ${number}.` });
       } else if (reason === "refresh" && startingScope.accountId === accountId && startingScope.selected === selected) {
@@ -194,6 +197,7 @@ export function useProjects() {
     select(project: Project) {
       const filter = matchesProject(project, current.current.filter) ? current.current.filter : "";
       if (current.current.selected === project.id && filter === current.current.filter) return;
+      if (current.current.selected !== project.id) projectScopeVersion.current++;
       clear();
       apply({ ...current.current, filter, selected: project.id }, true);
     },

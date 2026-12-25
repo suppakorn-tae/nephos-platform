@@ -1,0 +1,62 @@
+// Expands the finite MVP 1 account, project and admin shells at build time.
+import { notFound } from "next/navigation";
+import { RouteShell } from "../../../components/route-shell";
+
+// Browser paths are defined in docs/design/handoff.md.
+const sections: Record<string, Record<string, string>> = {
+  account: {
+    profile: "Profile",
+    "ssh-keys": "SSH keys",
+  },
+  project: {
+    overview: "Project overview",
+    operations: "Operations",
+    members: "Members",
+    quotas: "Quotas",
+    settings: "Project settings",
+    orbs: "Orbs",
+    images: "Images",
+    devices: "Devices",
+    volumes: "Volumes",
+    snapshots: "Snapshots",
+    backups: "Backups",
+    vpcs: "VPCs",
+    "security-groups": "Security groups",
+    "public-ips": "Public IPs",
+    "virtual-ips": "Virtual IPs",
+    dns: "DNS",
+    metrics: "Metrics",
+    dashboards: "Dashboards",
+    alerts: "Alerts",
+    activity: "Activity",
+  },
+  admin: {
+    overview: "Cluster overview",
+    nodes: "Nodes",
+    pools: "Storage pools",
+    settings: "Cluster settings",
+    users: "Users",
+    projects: "Projects",
+    sizes: "Sizes",
+    images: "Images",
+    recipes: "Recipes",
+    devices: "Devices",
+    network: "Network",
+    backups: "Backups",
+    audit: "Audit log",
+  },
+};
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return Object.entries(sections).flatMap(([section, pages]) =>
+    Object.keys(pages).map(page => ({ section, page })));
+}
+
+export default async function Page({ params }: { params: Promise<{ section: string; page: string }> }) {
+  const { section, page } = await params;
+  const pages = sections[section];
+  if (!Object.hasOwn(sections, section) || !Object.hasOwn(pages, page)) notFound();
+  return <RouteShell title={pages[page]} />;
+}
