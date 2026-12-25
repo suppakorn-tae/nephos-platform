@@ -1,7 +1,14 @@
-//! Verify that the API and browser fallbacks stay on their respective routes.
+//! Verify the API and browser route boundaries.
 
-use std::{net::SocketAddr, time::Duration};
+use std::{
+    net::SocketAddr,
+    time::{Duration, SystemTime},
+};
 
+use nephos_api::{
+    router,
+    session::{FakeSessionExtractor, Session},
+};
 use serde_json::Value;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -60,6 +67,59 @@ async fn unknown_api_path_returns_problem() {
         "{head}"
     );
     assert!(body.contains("<h1>Not Found</h1>"), "{body}");
+}
+
+#[tokio::test]
+async fn protected_projects_redirect_safely() {
+    let second = Duration::from_secs(1);
+    let now = SystemTime::UNIX_EPOCH + 10 * second;
+    for (expires_at, expected_status, expected_location) in [
+        (None, 303, Some("/sign-in/")),
+        (Some(now - second), 303, Some("/sign-in/")),
+        (Some(now), 303, Some("/sign-in/")),
+        (Some(now + second), 404, None),
+    ] {
+        let session = expires_at.map(|expires_at| Session {
+            account: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07".into(),
+            expires_at,
+        });
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, stopped) = oneshot::channel::<()>();
+        let server = axum::serve(listener, router(FakeSessionExtractor::new(session, now)))
+            .with_graceful_shutdown(async {
+                let _ = stopped.await;
+            });
+        let requests = async move {
+            let _stop = stop;
+            (
+                get(address, "/projects/?return_to=//example.invalid/").await,
+                get(address, "/healthz").await,
+            )
+        };
+
+        let (served, (protected, anonymous)) = timeout(Duration::from_secs(5), async {
+            tokio::join!(async { server.await }, requests)
+        })
+        .await
+        .expect("requests and shutdown must finish");
+        served.unwrap();
+
+        let (head, body) = protected.split_once("\r\n\r\n").unwrap();
+        assert!(
+            head.starts_with(&format!("HTTP/1.1 {expected_status} ")),
+            "expiry {expires_at:?}: {head}"
+        );
+        assert!(
+            head.lines()
+                .filter_map(|line| line.strip_prefix("location: "))
+                .eq(expected_location)
+        );
+        if expected_location.is_some() {
+            assert!(body.is_empty(), "{body}");
+        }
+        assert!(anonymous.starts_with("HTTP/1.1 200 "), "{anonymous}");
+    }
 }
 
 async fn get(address: SocketAddr, path: &str) -> String {
