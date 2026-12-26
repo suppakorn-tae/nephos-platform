@@ -119,6 +119,14 @@ def generate(doc):
         ("/me/ssh-keys/{key}", "delete", "204"),
         # O10 members: the viewer-only project member list; mutations stay elsewhere.
         ("/projects/{project}/members", "get", "200"),
+        # G16 add SSH key, A12 edit user, G22 create project, O11 add member, O13 quotas.
+        ("/me/ssh-keys", "post", "201"),
+        ("/admin/users/{user}", "get", "200"),
+        ("/projects", "post", "201"),
+        ("/accounts", "get", "200"),
+        ("/projects/{project}/members", "post", "201"),
+        ("/projects/{project}/quotas", "get", "200"),
+        ("/projects/{project}/quotas", "patch", "200"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]

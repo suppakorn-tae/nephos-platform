@@ -7,7 +7,10 @@ import type {
   GetQuotaDefaultsOutput, GetSessionOutput, GetSettingsOutput, GetSshKeyInput, GetSshKeyOutput, GetSsoConfigOutput,
   ListAllProjectsInput, ListAllProjectsOutput, ListMembersInput, ListMembersOutput, ListSshKeysInput,
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
-  ListProjectsOutput, LogoutOutput, Me, Member, ProjectSummary, QuotaDefaults,
+  ListProjectsOutput, LogoutOutput, Me, Member, ProjectSummary, Quotas, QuotaDefaults,
+  AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
+  CreateSshKeyInput, CreateSshKeyOutput, GetQuotasInput, GetQuotasOutput, GetUserInput, GetUserOutput,
+  SearchAccountsInput, SearchAccountsOutput, SetQuotasInput, SetQuotasOutput,
   ResetUserPasswordInput, ResetUserPasswordOutput, SetQuotaDefaultsInput, SetQuotaDefaultsOutput, SetSsoConfigInput,
   Settings, StartOidcInput, StreamEventsInput, UpdateMeInput, UpdateMeOutput, UpdateSettingsInput, UpdateSettingsOutput,
   UpdateUserInput, UpdateUserOutput,
@@ -113,6 +116,40 @@ function isMemberList(value: unknown): value is ListMembersOutput {
     && value.total_size >= value.items.length
     && (value.next_page_token == null || typeof value.next_page_token === "string")
     && value.items.every(item => isMember(item));
+}
+
+// G22 creates one project; the shared project shape and its name pattern are the contract.
+function isProject(value: unknown): value is CreateProjectOutput {
+  return object(value) && validId(value.id)
+    && typeof value.name === "string" && /^[a-z][a-z0-9-]{0,62}$/.test(value.name)
+    && timestamp(value.created_at)
+    && (value.description == null || typeof value.description === "string")
+    && (value.my_role == null || value.my_role === "owner"
+      || value.my_role === "member" || value.my_role === "viewer")
+    && (value.created_by == null || (object(value.created_by) && validId(value.created_by.id)
+      && typeof value.created_by.name === "string"))
+    && (value.etag === undefined || typeof value.etag === "string");
+}
+
+// O11 searches accounts into the shared page shape of account summaries.
+function isAccountSummaryList(value: unknown): value is SearchAccountsOutput {
+  return object(value) && Array.isArray(value.items)
+    && typeof value.total_size === "number" && Number.isSafeInteger(value.total_size)
+    && value.total_size >= value.items.length
+    && (value.next_page_token == null || typeof value.next_page_token === "string")
+    && value.items.every(item => hasAccountIdentity(item));
+}
+
+// O13 keeps one line per quota resource with its source; caps are nullable.
+function isQuotas(value: unknown): value is GetQuotasOutput {
+  return object(value) && validId(value.project_id) && Array.isArray(value.lines)
+    && value.lines.every(line => object(line)
+      && ["millivcpu", "ram_mib", "disk_gib", "public_ip", "orbs", "sparks", "cubes"]
+        .some(resource => line.resource === resource)
+      && typeof line.used === "number" && Number.isFinite(line.used)
+      && (line.cap == null || (typeof line.cap === "number" && Number.isFinite(line.cap)))
+      && (line.source === "project" || line.source === "cluster_default" || line.source === "none"))
+    && (value.etag === undefined || typeof value.etag === "string");
 }
 
 // Cluster settings and default quotas carry a nullable cap per field plus their etag.
@@ -501,6 +538,82 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const { body, requestId } = await request(query.size ? path + "?" + query : path, { method, signal });
       if (!isMemberList(body)) throw new ApiError(0, requestId);
       return body;
+    },
+    // G16 creates one key; a retried create reuses its idempotency key.
+    async createSshKey(input: CreateSshKeyInput, signal?: AbortSignal): Promise<CreateSshKeyOutput> {
+      const { url, method } = operations.createSshKey;
+      const { idempotency_key, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: saved, requestId } = await request(url, {
+        method, signal, headers, body: JSON.stringify(body),
+      });
+      if (!isSshKey(saved)) throw new ApiError(0, requestId);
+      return saved;
+    },
+    // A12 reads one admin user; its concurrency tag travels as the ETag header.
+    async getUser(input: GetUserInput, signal?: AbortSignal): Promise<GetUserOutput & { etag?: string }> {
+      const { url, method } = operations.getUser;
+      const { body, requestId, etag } = await request(
+        url.replace("{user}", encodeURIComponent(input.user)), { method, signal },
+      );
+      if (!isAdminUser(body)) throw new ApiError(0, requestId);
+      return etag === undefined ? body : { ...body, etag };
+    },
+    async createProject(input: CreateProjectInput, signal?: AbortSignal): Promise<CreateProjectOutput> {
+      const { url, method } = operations.createProject;
+      const { idempotency_key, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: saved, requestId } = await request(url, {
+        method, signal, headers, body: JSON.stringify(body),
+      });
+      if (!isProject(saved)) throw new ApiError(0, requestId);
+      return saved;
+    },
+    // O11 picks a member from the account directory; the query carries paging and the term.
+    async searchAccounts(input: SearchAccountsInput = {},
+      signal?: AbortSignal): Promise<SearchAccountsOutput> {
+      const { url, method } = operations.searchAccounts;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? url + "?" + params : url, { method, signal });
+      if (!isAccountSummaryList(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    async addMember(input: AddMemberInput, signal?: AbortSignal): Promise<AddMemberOutput> {
+      const { url, method } = operations.addMember;
+      const { project, idempotency_key, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: saved, requestId } = await request(
+        url.replace("{project}", encodeURIComponent(project)),
+        { method, signal, headers, body: JSON.stringify(body) },
+      );
+      if (!isMember(saved)) throw new ApiError(0, requestId);
+      return saved;
+    },
+    async getQuotas(input: GetQuotasInput, signal?: AbortSignal): Promise<GetQuotasOutput & { etag?: string }> {
+      const { url, method } = operations.getQuotas;
+      const { body, requestId, etag } = await request(
+        url.replace("{project}", encodeURIComponent(input.project)), { method, signal },
+      );
+      if (!isQuotas(body)) throw new ApiError(0, requestId);
+      return etag === undefined ? body : { ...body, etag };
+    },
+    async setQuotas(input: SetQuotasInput, signal?: AbortSignal): Promise<SetQuotasOutput> {
+      const { url, method } = operations.setQuotas;
+      const { project, etag, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(
+        url.replace("{project}", encodeURIComponent(project)),
+        { method, signal, headers, body: JSON.stringify(body) },
+      );
+      if (!isQuotas(saved)) throw new ApiError(0, requestId);
+      return saved.etag === undefined && savedEtag !== undefined ? { ...saved, etag: savedEtag } : saved;
     },
     async getClusterStatus(signal?: AbortSignal): Promise<GetClusterStatusOutput> {
       const { url, method } = operations.getClusterStatus;
