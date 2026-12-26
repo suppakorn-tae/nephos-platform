@@ -329,6 +329,10 @@ export function UsersView({
   const [submit] = useState(() => createSubmitGuard(() => {}));
   const settle = useRef<UsersPending>(null);
   const dialogRef = useRef<OpenDialog>(null);
+  const pendingRef = useRef(pending);
+  const failureRef = useRef(mutationFailure);
+  pendingRef.current = pending;
+  failureRef.current = mutationFailure;
   const now = new Date();
 
   useEffect(() => { dialogRef.current = dialog; }, [dialog]);
@@ -347,6 +351,21 @@ export function UsersView({
     element.focus();
     if (document.activeElement === element || attempts > 20) return;
     requestAnimationFrame(() => focusElement(element, attempts + 1));
+  }
+
+  // The owner normally clears pending through a render the effect below observes. React can also
+  // coalesce pending -> null before any render shows pending, so close after a short grace period
+  // when nothing is pending and no failure for this action has arrived.
+  function watchSettled(action: string, userId?: string) {
+    window.setTimeout(() => {
+      if (pendingRef.current) return;
+      const failure = failureRef.current;
+      if (failure?.action === action && (userId === undefined || failure.userId === userId)) return;
+      if (dialogRef.current?.kind === action) {
+        setDialog(null);
+        scheduleRestore();
+      }
+    }, 1000);
   }
 
   // The owner clears pending when a mutation settles: close the dialog on success, keep it on failure.
@@ -414,6 +433,7 @@ export function UsersView({
       createRefs.current[invalid]?.focus();
       return;
     }
+    watchSettled("create");
     void submit(() => Promise.resolve(onCreate({
       ...createDraft,
       username: createDraft.username.trim(),
@@ -432,6 +452,7 @@ export function UsersView({
       createRefs.current[invalid]?.focus();
       return;
     }
+    watchSettled("edit", user.id);
     void submit(() => Promise.resolve(onEdit(user, {
       displayName: editDraft.displayName.trim(),
       email: editDraft.email.trim(),
@@ -447,6 +468,7 @@ export function UsersView({
       resetRef.current?.focus();
       return;
     }
+    watchSettled("reset", user.id);
     void submit(() => Promise.resolve(onResetPassword(user, resetPassword)));
   }
 
@@ -641,6 +663,7 @@ export function UsersView({
       messages={mutationFailure?.action === "disable" && mutationFailure.userId === dialog.user.id
         ? mutationFailure.messages ?? [] : []}
       onConfirm={() => new Promise<void>(resolve => {
+        watchSettled("disable", dialog.user.id);
         confirmSettled.current["disable:" + dialog.user.id] = resolve;
         onSetDisabled(dialog.user, !dialog.user.disabled);
       })}
@@ -655,6 +678,7 @@ export function UsersView({
       messages={mutationFailure?.action === "delete" && mutationFailure.userId === dialog.user.id
         ? mutationFailure.messages ?? [] : []}
       onConfirm={() => new Promise<void>(resolve => {
+        watchSettled("delete", dialog.user.id);
         confirmSettled.current["delete:" + dialog.user.id] = resolve;
         onDelete(dialog.user);
       })}

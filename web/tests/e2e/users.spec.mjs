@@ -270,6 +270,21 @@ test("edit prefills the row draft and Escape hands focus back", async ({ page })
   expect(await eventsOf(page)).toHaveLength(1);
 });
 
+test("a coalesced pending settle still closes the confirmation", async ({ page }) => {
+  await openUsers(page, { users: USERS, isAdmin: true });
+  await page.getByRole("button", { name: "Actions for Mai" }).click();
+  await page.getByRole("menu", { name: "Actions for Mai" }).getByRole("menuitem", { name: "Delete user…" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByRole("heading", { name: "Delete Mai?" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Delete user" }).click();
+  // Owner sets pending and clears it in one task: React batches it, so no render ever shows pending.
+  await page.evaluate(id => {
+    globalThis.usersControl.setMutation({ pending: { action: "delete", userId: id } });
+    globalThis.usersControl.setMutation({ pending: null });
+  }, USERS[1].id);
+  await expect(dialog).toBeHidden({ timeout: 10000 });
+});
+
 test("reset password validates length and submits the new password", async ({ page }) => {
   await openUsers(page, { users: USERS, isAdmin: true });
   const kebab = page.getByRole("button", { name: "Actions for Mai" });
@@ -289,9 +304,7 @@ test("reset password validates length and submits the new password", async ({ pa
   await expect.poll(() => focusedLabel(page)).toBe("Actions for Mai");
 });
 
-// TODO(dialog-settle): the disable confirm can stay open when the owner settles pending in the
-// same frame it is rendered; see the A11 dialog settle follow-up. Unskip once that is fixed.
-test.fixme("disable and delete confirm with impact and emit their callbacks", async ({ page }) => {
+test("disable and delete confirm with impact and emit their callbacks", async ({ page }) => {
   await openUsers(page, { users: USERS, isAdmin: true });
   const kebab = page.getByRole("button", { name: "Actions for Mai" });
   await kebab.click();
