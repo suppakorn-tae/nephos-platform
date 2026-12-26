@@ -11,6 +11,9 @@ import type {
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
   CreateSshKeyInput, CreateSshKeyOutput, GetQuotasInput, GetQuotasOutput, GetUserInput, GetUserOutput,
   SearchAccountsInput, SearchAccountsOutput, SetQuotasInput, SetQuotasOutput,
+  CancelOperationInput, CancelOperationOutput, GetClusterOverviewOutput, GetOperationInput,
+  GetOperationOutput, ListNotificationsInput, ListNotificationsOutput, ListOperationsInput,
+  ListOperationsOutput, MarkNotificationsReadInput, MarkNotificationsReadOutput,
   ResetUserPasswordInput, ResetUserPasswordOutput, SetQuotaDefaultsInput, SetQuotaDefaultsOutput, SetSsoConfigInput,
   Settings, StartOidcInput, StreamEventsInput, UpdateMeInput, UpdateMeOutput, UpdateSettingsInput, UpdateSettingsOutput,
   UpdateUserInput, UpdateUserOutput,
@@ -150,6 +153,55 @@ function isQuotas(value: unknown): value is GetQuotasOutput {
       && (line.cap == null || (typeof line.cap === "number" && Number.isFinite(line.cap)))
       && (line.source === "project" || line.source === "cluster_default" || line.source === "none"))
     && (value.etag === undefined || typeof value.etag === "string");
+}
+
+// G23 operations carry their state, target and ordered steps.
+function isOperation(value: unknown): value is GetOperationOutput {
+  if (!object(value) || !validId(value.id) || typeof value.kind !== "string") return false;
+  const { state, target, steps, created_at } = value as Record<string, unknown>;
+  return (state === "queued" || state === "running" || state === "succeeded"
+      || state === "failed" || state === "cancelled")
+    && object(target) && typeof target.type === "string" && typeof target.id === "string"
+    && Array.isArray(steps) && steps.every(step => object(step)
+      && typeof step.seq === "number" && typeof step.name === "string"
+      && (step.state === "pending" || step.state === "running" || step.state === "done"
+        || step.state === "failed" || step.state === "skipped"))
+    && object(value.created_by) && typeof value.created_by.name === "string"
+    && timestamp(created_at);
+}
+
+function isOperationList(value: unknown): value is ListOperationsOutput {
+  return object(value) && Array.isArray(value.items)
+    && typeof value.total_size === "number" && Number.isSafeInteger(value.total_size)
+    && value.total_size >= value.items.length
+    && (value.next_page_token == null || typeof value.next_page_token === "string")
+    && value.items.every(item => isOperation(item));
+}
+
+// G11 notifications stay one flat record; the link is optional.
+function isNotification(value: unknown): value is NotificationLike {
+  return object(value) && typeof value.id === "number" && Number.isSafeInteger(value.id)
+    && typeof value.title === "string" && typeof value.body === "string"
+    && timestamp(value.created_at) && typeof value.read === "boolean"
+    && (value.link == null || typeof value.link === "string");
+}
+
+function isNotificationList(value: unknown): value is ListNotificationsOutput {
+  return object(value) && Array.isArray(value.items)
+    && typeof value.total_size === "number" && Number.isSafeInteger(value.total_size)
+    && value.total_size >= value.items.length
+    && (value.next_page_token == null || typeof value.next_page_token === "string")
+    && value.items.every(item => isNotification(item));
+}
+
+type NotificationLike = ListNotificationsOutput["items"][number];
+
+// A1 overview nests the cluster status and its capacity readings.
+function isClusterOverview(value: unknown): value is GetClusterOverviewOutput {
+  return object(value) && isClusterStatus(value.status) && object(value.capacity)
+    && (value.pools === undefined || Array.isArray(value.pools))
+    && (value.nodes === undefined || Array.isArray(value.nodes))
+    && (value.open_incidents === undefined || Array.isArray(value.open_incidents));
 }
 
 // Cluster settings and default quotas carry a nullable cap per field plus their etag.
@@ -614,6 +666,60 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       );
       if (!isQuotas(saved)) throw new ApiError(0, requestId);
       return saved.etag === undefined && savedEtag !== undefined ? { ...saved, etag: savedEtag } : saved;
+    },
+    // G23 lists one project's operations with the state and target filters.
+    async listOperations(input: ListOperationsInput, signal?: AbortSignal): Promise<ListOperationsOutput> {
+      const { url, method } = operations.listOperations;
+      const { project, ...params } = input;
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined) query.set(key, String(value));
+      }
+      const path = url.replace("{project}", encodeURIComponent(project));
+      const { body, requestId } = await request(query.size ? path + "?" + query : path, { method, signal });
+      if (!isOperationList(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    async getOperation(input: GetOperationInput, signal?: AbortSignal): Promise<GetOperationOutput> {
+      const { url, method } = operations.getOperation;
+      const { body, requestId } = await request(
+        url.replace("{operation}", encodeURIComponent(input.operation)), { method, signal },
+      );
+      if (!isOperation(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    async cancelOperation(input: CancelOperationInput, signal?: AbortSignal): Promise<CancelOperationOutput> {
+      const { url, method } = operations.cancelOperation;
+      const { body, requestId } = await request(
+        url.replace("{operation}", encodeURIComponent(input.operation)), { method, signal },
+      );
+      if (!isOperation(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    // G11 reads the notification page; unread and after_id narrow it.
+    async listNotifications(input: ListNotificationsInput = {},
+      signal?: AbortSignal): Promise<ListNotificationsOutput> {
+      const { url, method } = operations.listNotifications;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? url + "?" + params : url, { method, signal });
+      if (!isNotificationList(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    async markNotificationsRead(input: MarkNotificationsReadInput,
+      signal?: AbortSignal): Promise<MarkNotificationsReadOutput> {
+      const { url, method } = operations.markNotificationsRead;
+      await checked(url, {
+        method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+      });
+    },
+    async getClusterOverview(signal?: AbortSignal): Promise<GetClusterOverviewOutput> {
+      const { url, method } = operations.getClusterOverview;
+      const { body, requestId } = await request(url, { method, signal });
+      if (!isClusterOverview(body)) throw new ApiError(0, requestId);
+      return body;
     },
     async getClusterStatus(signal?: AbortSignal): Promise<GetClusterStatusOutput> {
       const { url, method } = operations.getClusterStatus;

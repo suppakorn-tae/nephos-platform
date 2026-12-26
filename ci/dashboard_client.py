@@ -127,6 +127,13 @@ def generate(doc):
         ("/projects/{project}/members", "post", "201"),
         ("/projects/{project}/quotas", "get", "200"),
         ("/projects/{project}/quotas", "patch", "200"),
+        # G23 operations, G11 notifications and A1 cluster overview.
+        ("/projects/{project}/operations", "get", "200"),
+        ("/operations/{operation}", "get", "200"),
+        ("/operations/{operation}/cancel", "post", "200"),
+        ("/notifications", "get", "200"),
+        ("/notifications/read", "post", "204"),
+        ("/admin/cluster", "get", "200"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]

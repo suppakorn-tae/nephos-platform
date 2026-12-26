@@ -36,6 +36,12 @@ export const operations = {
   addMember: { method: "POST", url: "/api/v1/projects/{project}/members" },
   getQuotas: { method: "GET", url: "/api/v1/projects/{project}/quotas" },
   setQuotas: { method: "PATCH", url: "/api/v1/projects/{project}/quotas" },
+  listOperations: { method: "GET", url: "/api/v1/projects/{project}/operations" },
+  getOperation: { method: "GET", url: "/api/v1/operations/{operation}" },
+  cancelOperation: { method: "POST", url: "/api/v1/operations/{operation}/cancel" },
+  listNotifications: { method: "GET", url: "/api/v1/notifications" },
+  markNotificationsRead: { method: "POST", url: "/api/v1/notifications/read" },
+  getClusterOverview: { method: "GET", url: "/api/v1/admin/cluster" },
 } as const;
 
 export type LoginRequest = {
@@ -604,3 +610,112 @@ export type SetQuotasInput = {
   etag?: string;
 } & QuotaCaps;
 export type SetQuotasOutput = Quotas;
+export type OperationList = Page & {
+  items: Array<Operation>;
+};
+export type ListOperationsInput = {
+  project: string;
+} & {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+  state?: string;
+  target?: string;
+};
+export type ListOperationsOutput = OperationList;
+export type GetOperationInput = {
+  operation: string;
+};
+export type GetOperationOutput = Operation;
+export type CancelOperationInput = {
+  operation: string;
+};
+export type CancelOperationOutput = Operation;
+export type NotificationList = Page & {
+  items: Array<Notification>;
+};
+export type ListNotificationsInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+  unread?: boolean;
+  after_id?: number;
+};
+export type ListNotificationsOutput = NotificationList;
+export type ReadMark = {
+  through_id: number;
+};
+export type MarkNotificationsReadInput = ReadMark;
+export type MarkNotificationsReadOutput = void;
+export type StoragePool = {
+  id: string;
+  node: Ref;
+  name: string;
+  size_bytes: number;
+  used_bytes: number;
+  promised_bytes?: number;
+  usage?: number;
+  warn_pct?: number | null;
+  block_pct?: number | null;
+  disk_overcommit?: number | null;
+  effective_disk_overcommit?: number;
+  disk_limit_gib?: number;
+  free_disk_gib?: number;
+  effective_warn_pct?: number;
+  effective_block_pct?: number;
+  state: "healthy" | "warning" | "blocked" | "unknown";
+  reported_at?: string;
+  etag?: string;
+};
+export type Node = {
+  id: string;
+  name: string;
+  role: "voter" | "learner" | "compute";
+  is_leader: boolean;
+  preferred_control?: boolean;
+  leader_rank?: number;
+  health: "ready" | "unreachable" | "upgrading" | "joining";
+  down_since?: string | null;
+  stand_in_at?: string | null;
+  cpu_threads: number;
+  ram_mib: number;
+  disk_device?: string;
+  additional_disk_devices?: Array<string>;
+  cpu_overcommit?: number | null;
+  effective_cpu_overcommit?: number;
+  allocated?: {
+    millivcpu?: number;
+    millivcpu_limit?: number;
+    ram_mib?: number;
+    ram_limit_mib?: number;
+    disk_gib?: number;
+    disk_limit_gib?: number;
+    running_workloads?: number;
+  };
+  certificate?: {
+    serial?: string;
+    not_after?: string;
+    renews_at?: string;
+  };
+  strata_version?: string | null;
+  joined_at: string;
+  etag?: string;
+};
+export type ClusterOverview = {
+  status: ClusterStatus;
+  capacity: {
+    millivcpu_allocated?: number;
+    millivcpu_limit?: number;
+    ram_allocated_mib?: number;
+    ram_limit_mib?: number;
+    disk_promised_gib?: number;
+    disk_limit_gib?: number;
+    public_ips_used?: number;
+    public_ips_total?: number;
+  };
+  pools?: Array<StoragePool>;
+  nodes?: Array<Node>;
+  open_incidents?: Array<Incident>;
+};
+export type GetClusterOverviewInput = void;
+export type GetClusterOverviewOutput = ClusterOverview;
