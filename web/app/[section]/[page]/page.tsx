@@ -37,6 +37,7 @@ const sections: Record<string, Record<string, string>> = {
     settings: "Cluster settings",
     // admin/users has its own route (app/admin/users/page.tsx).
     // admin/projects has its own route (app/admin/projects/page.tsx).
+    // admin/quota-defaults has its own route (app/admin/quota-defaults/page.tsx).
     sizes: "Sizes",
     images: "Images",
     recipes: "Recipes",
