@@ -1,0 +1,203 @@
+// Renders the G23 operation drawer and its selected record from typed inputs.
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { StatusBadge } from "../../../components/ui/status-badge.tsx";
+import type { Operation, OperationStep } from "../../../data/contract";
+import type { OperationsFailure, useOperations } from "./use-operations";
+import "./operations.css";
+
+const states = {
+  queued: { label: "Queued", variant: "neutral" },
+  running: { label: "Running", variant: "info" },
+  succeeded: { label: "Succeeded", variant: "success" },
+  failed: { label: "Failed", variant: "error" },
+  cancelled: { label: "Cancelled", variant: "neutral" },
+} as const;
+
+const stepStates: Record<OperationStep["state"], string> = {
+  pending: "Pending", running: "Running", done: "Done", failed: "Failed", skipped: "Skipped",
+};
+
+const utcDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+
+function operationName(operation: Operation) {
+  const [resource, ...verb] = operation.kind.split(".");
+  const label = [verb.join(" "), resource].filter(Boolean).join(" ").replaceAll("_", " ");
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function targetName(operation: Operation) {
+  return operation.target.name || operation.target.id;
+}
+
+function stepSummary(steps: Operation["steps"]) {
+  const current = steps.find(step => step.state === "failed") ?? steps.find(step => step.state === "running");
+  if (current) return current.name;
+  if (!steps.length) return "No steps recorded";
+  const done = steps.filter(step => step.state === "done").length;
+  return `${done} of ${steps.length} ${steps.length === 1 ? "step" : "steps"} complete`;
+}
+
+function OperationState({ operation }: { operation: Operation }) {
+  const state = states[operation.state];
+  const reason = operation.error?.detail || operation.error?.title
+    || operation.steps.find(step => step.state === "failed")?.error;
+  return <div className="operation-state">
+    <div className="operation-status">
+      <StatusBadge variant={state.variant}>{state.label}</StatusBadge>
+      {operation.progress_pct != null && <span>{operation.progress_pct}%</span>}
+    </div>
+    <p>{stepSummary(operation.steps)}</p>
+    {operation.state === "failed" && <p className="operation-reason">{reason || "Failure reason unavailable."}</p>}
+  </div>;
+}
+
+function ReadError({ failure, retry }: { failure: OperationsFailure; retry?: () => void }) {
+  return <ErrorState {...failure} action={retry && <Button onClick={retry}>Retry</Button>} />;
+}
+
+function OperationRecord({ operation }: { operation: Operation }) {
+  return <>
+    <h3 className="operation-name">{operationName(operation)} · {targetName(operation)}</h3>
+    <OperationState operation={operation} />
+    <dl className="operation-metadata">
+      <div><dt>Operation ID</dt><dd><code>{operation.id}</code></dd></div>
+      <div><dt>Started by</dt><dd>{operation.created_by.name}</dd></div>
+      <div><dt>Created</dt><dd><time dateTime={operation.created_at}>{utcDate.format(new Date(operation.created_at))} UTC</time></dd></div>
+      {operation.error?.request_id && <div><dt>Request ID</dt><dd><code>{operation.error.request_id}</code></dd></div>}
+    </dl>
+    <h3>Steps</h3>
+    {operation.steps.length ? <ol className="operation-steps">
+      {[...operation.steps].sort((a, b) => a.seq - b.seq).map(step => <li key={step.seq}>
+        <strong>{step.name}</strong> <span>· {stepStates[step.state]}</span>
+        {step.error && <p className="operation-reason">{step.error}</p>}
+      </li>)}
+    </ol> : <EmptyState message="No steps recorded for this operation." />}
+  </>;
+}
+
+export function OperationsView({
+  projectName, hasProject, list, loadingMore, moreFailure, detail, canCancel, cancelPending,
+  cancelFailure, onRetryList, onMore, onOpen, onBack, onCancelOperation, onClose,
+}: ReturnType<typeof useOperations> & {
+  projectName?: string;
+  hasProject: boolean;
+  onClose: () => void;
+}) {
+  const titleId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const openerId = useRef<string | null>(null);
+  const [reviewCancel, setReviewCancel] = useState(false);
+  const selectedId = detail?.id;
+  const operation = detail?.read.kind === "ready" ? detail.read.value : undefined;
+  const canCancelOperation = canCancel && operation?.state === "queued";
+
+  useLayoutEffect(() => {
+    const drawer = dialog.current!;
+    drawer.showModal();
+    close.current?.focus();
+    return () => drawer.close();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (selectedId) back.current?.focus();
+    else if (openerId.current) document.getElementById(openerId.current)?.focus();
+  }, [selectedId]);
+
+  useLayoutEffect(() => {
+    if (reviewCancel) keep.current?.focus();
+  }, [reviewCancel]);
+
+  useLayoutEffect(() => {
+    if (operation?.state === "cancelled") back.current?.focus();
+  }, [operation?.state]);
+
+  function keepOperation() {
+    setReviewCancel(false);
+    requestAnimationFrame(() => cancel.current?.focus());
+  }
+
+  function closeDrawer() {
+    if (!cancelPending) onClose();
+  }
+
+  return <dialog ref={dialog} className="operations-drawer" aria-labelledby={titleId}
+    onCancel={event => {
+      event.preventDefault();
+      if (cancelPending) return;
+      if (reviewCancel && canCancelOperation) keepOperation();
+      else closeDrawer();
+    }}>
+    <div className="operations-layout">
+      <header className="operations-header">
+        <div>
+          <h2 id={titleId}>Project operations</h2>
+          {projectName && <p>Project {projectName}</p>}
+        </div>
+        <Button ref={close} className="operations-close" aria-label="Close project operations"
+          aria-disabled={cancelPending} onClick={closeDrawer}><span aria-hidden="true">×</span></Button>
+      </header>
+      <div className="operations-body">
+        {!hasProject ? <EmptyState message="Select a project to view its operations." />
+          : detail ? <>
+            <Button ref={back} aria-disabled={cancelPending} onClick={() => {
+              setReviewCancel(false);
+              onBack();
+            }}>Back to operations</Button>
+            {detail.read.kind === "loading" && <Skeleton label="Loading operation…" />}
+            {detail.read.kind === "failed" &&
+              <ReadError failure={detail.read.failure} retry={() => onOpen(detail.id)} />}
+            {operation && <OperationRecord operation={operation} />}
+            {cancelFailure && <ReadError failure={cancelFailure} />}
+            {operation?.state === "cancelled" && <p className="visually-hidden" role="status">Operation cancelled.</p>}
+            {canCancelOperation && (reviewCancel
+              ? <div className="operation-review">
+                <p>Cancel the queued operation for <strong>{targetName(operation)}</strong>?</p>
+                <div>
+                  <Button ref={keep} aria-disabled={cancelPending} onClick={keepOperation}>Keep operation</Button>
+                  <Button variant="destructive" pending={cancelPending} pendingLabel="Cancelling…"
+                    onClick={onCancelOperation}>Cancel operation</Button>
+                </div>
+              </div>
+              : <Button ref={cancel} onClick={() => setReviewCancel(true)}>Cancel</Button>)}
+          </> : <>
+            {list.kind === "loading" && <Skeleton label="Loading project operations…" />}
+            {list.kind === "failed" && <ReadError failure={list.failure} retry={onRetryList} />}
+            {list.kind === "ready" && <>
+              {list.value.items.length ? <>
+                <ul className="operation-list" aria-label="Operations">
+                  {list.value.items.map(row => <li key={row.id}>
+                    <Button id={titleId + "-" + row.id} className="operation-link" onClick={event => {
+                      openerId.current = event.currentTarget.id;
+                      onOpen(row.id);
+                    }}>
+                      {operationName(row)} · {targetName(row)}
+                    </Button>
+                    <OperationState operation={row} />
+                  </li>)}
+                </ul>
+                <div className="operations-next">
+                  <h3>Next step</h3>
+                  <p>Open an operation to see each step. {canCancel
+                    ? "Only queued operations can be cancelled."
+                    : "Cancellation is available to project owners when writes are enabled."}</p>
+                </div>
+              </> : <EmptyState message="No operations for this project." />}
+              {onMore && <Button onClick={onMore} pending={loadingMore} pendingLabel="Loading…">
+                {moreFailure ? "Retry loading more" : "Load more"}
+              </Button>}
+              {moreFailure && <ReadError failure={moreFailure} />}
+            </>}
+          </>}
+      </div>
+      <footer className="operations-footer">
+        <Button aria-disabled={cancelPending} onClick={closeDrawer}>Close</Button>
+      </footer>
+    </div>
+  </dialog>;
+}

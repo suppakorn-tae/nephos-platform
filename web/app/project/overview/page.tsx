@@ -1,16 +1,45 @@
-// Mounts G17 with the dashboard owner; the view renders inside the route shell.
+// Mounts the project dashboard and its in-place G23 drawer.
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useLayoutEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { OperationsView } from "../operations/operations-view";
+import { useOperations } from "../operations/use-operations";
 import { DashboardView } from "./dashboard-view";
 import { useProjectDashboard } from "./use-project-dashboard";
 
+function OperationsDrawer({ projectId, projectName, canCancel, onClose }: {
+  projectId: string;
+  projectName?: string;
+  canCancel: boolean;
+  onClose: () => void;
+}) {
+  const operations = useOperations(projectId, canCancel);
+  return <OperationsView {...operations} hasProject projectName={projectName} onClose={onClose} />;
+}
+
 function Dashboard() {
   const dashboard = useProjectDashboard();
-  return <DashboardView {...dashboard} />;
+  const [showOperations, setShowOperations] = useState(false);
+  const { selection, projectName, role, readOnly } = dashboard;
+
+  useLayoutEffect(() => {
+    // The static export hydrates after the browser has resolved the return fragment.
+    if (window.location.hash === "#project-operations") document.getElementById("project-operations")?.focus();
+  }, []);
+
+  return <>
+    <DashboardView {...dashboard} onOpenOperations={() => setShowOperations(true)} />
+    {showOperations && selection.kind === "selected" &&
+      <OperationsDrawer projectId={selection.projectId} projectName={projectName}
+        canCancel={role === "owner" && !readOnly} onClose={() => setShowOperations(false)} />}
+  </>;
+}
+
+function ScopedDashboard() {
+  return <Dashboard key={useSearchParams().get("project")} />;
 }
 
 export default function ProjectOverview() {
-  // The owner reads the project scope from the query; Suspense keeps the static export honest.
-  return <Suspense fallback={null}><Dashboard /></Suspense>;
+  return <Suspense fallback={null}><ScopedDashboard /></Suspense>;
 }

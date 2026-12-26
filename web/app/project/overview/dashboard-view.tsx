@@ -38,6 +38,7 @@ export type DashboardViewProps = {
   onRetryActivity: () => void;
   onRetryStream: () => void;
   onCreateOrb: () => void;
+  onOpenOperations?: () => void;
 };
 
 // Card sublines read states in the design's order so fixtures stay comparable.
@@ -157,11 +158,21 @@ export function DashboardView(props: DashboardViewProps) {
             <h1>Dashboard</h1>
             {subtitle && <p className="dashboard-subtitle">{subtitle}</p>}
           </div>
-          <Button className="dashboard-create" onClick={props.onCreateOrb}
-            aria-disabled={createBlocked ? true : undefined}
-            title={createBlocked ?? undefined}>
-            <span aria-hidden="true">+</span> Create Orb
-          </Button>
+          <div className="dashboard-header-actions">
+            <Button className="dashboard-create" onClick={props.onCreateOrb}
+              aria-disabled={createBlocked ? true : undefined}
+              title={createBlocked ?? undefined}>
+              <span aria-hidden="true">+</span> Create Orb
+            </Button>
+            {selection.kind === "selected" && <a id="project-operations" className="dashboard-button"
+              href={"/project/operations/" + scope} aria-haspopup="dialog" onClick={event => {
+                if (!props.onOpenOperations || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+                event.preventDefault();
+                // Pointer clicks and keyboard activation have the same native dialog return target.
+                event.currentTarget.focus();
+                props.onOpenOperations();
+              }}>Project operations</a>}
+          </div>
         </div>
       </header>
 

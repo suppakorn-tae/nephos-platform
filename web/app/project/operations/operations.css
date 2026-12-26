@@ -1,0 +1,78 @@
+/* Composes the G23 drawer with the dashboard's surfaces, spacing and controls. */
+.operations-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(32.5rem, 100%);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.operations-drawer::backdrop { background: var(--overlay); }
+body:has(.operations-drawer[open]) { overflow: hidden; }
+.operations-layout { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+.operations-header, .operations-footer {
+  display: flex;
+  gap: .5rem;
+  padding: .75rem var(--gutter);
+}
+.operations-header { align-items: flex-start; justify-content: space-between; border-block-end: 1px solid var(--line); }
+.operations-header h2 { margin: 0; font-size: var(--type-dialog-title); line-height: var(--leading-dialog-title); }
+.operations-header p { margin: .25rem 0 0; color: var(--text-secondary); }
+.operations-header .operations-close { padding: 0; border-color: transparent; color: var(--muted); font-size: 1.125rem; }
+.operations-footer { justify-content: flex-end; border-block-start: 1px solid var(--line); }
+.operations-footer button { min-inline-size: 5.5rem; }
+.operations-body {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--panel-gap);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--panel-padding) var(--gutter);
+}
+.operations-body > :is(.read-skeleton, .read-state) { width: 100%; }
+.operations-body h3 { margin: 0; font-size: var(--type-panel-title); }
+.operation-list { width: 100%; margin: 0; padding: 0; list-style: none; }
+.operation-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  gap: .75rem;
+  align-items: start;
+  padding-block: .375rem;
+}
+.operation-list > li + li { border-block-start: 1px solid var(--line); }
+.operation-list .operation-link {
+  justify-items: start;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent-text);
+  text-align: start;
+}
+.operation-link:hover { text-decoration: underline; }
+.operation-state { padding-block: .25rem; }
+.operation-state p { margin: .125rem 0 0; font-size: var(--type-helper); color: var(--text-secondary); }
+.operation-status { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; }
+.operations-body .operation-reason { color: var(--danger-text); }
+.operations-next { width: 100%; border-block-start: 1px solid var(--line); padding-block-start: var(--panel-padding); }
+.operations-next p { margin: .5rem 0 0; }
+.operation-metadata { display: grid; gap: .5rem; margin: 0; color: var(--text-secondary); }
+.operation-metadata dd { margin: 0; }
+.operation-steps { display: grid; gap: .5rem; margin: 0; padding-inline-start: 1.25rem; }
+.operation-steps p { margin: 0; }
+.operation-review { border-block-start: 1px solid var(--line); padding-block-start: var(--panel-padding); }
+.operation-review p { margin: 0 0 .5rem; }
+.operation-review > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+@media (max-width: 28rem) {
+  .operation-list > li { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 0 .25rem; }
+  .operation-list .operation-link { justify-self: start; }
+  .operation-list .operation-state { padding-block-start: 0; }
+}
