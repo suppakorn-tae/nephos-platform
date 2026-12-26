@@ -15,6 +15,11 @@ export const operations = {
   updateUser: { method: "PATCH", url: "/api/v1/admin/users/{user}" },
   deleteUser: { method: "DELETE", url: "/api/v1/admin/users/{user}" },
   resetUserPassword: { method: "POST", url: "/api/v1/admin/users/{user}/password" },
+  getSettings: { method: "GET", url: "/api/v1/admin/settings" },
+  updateSettings: { method: "PATCH", url: "/api/v1/admin/settings" },
+  listAllProjects: { method: "GET", url: "/api/v1/admin/projects" },
+  getQuotaDefaults: { method: "GET", url: "/api/v1/admin/quota-defaults" },
+  setQuotaDefaults: { method: "PATCH", url: "/api/v1/admin/quota-defaults" },
 } as const;
 
 export type LoginRequest = {
@@ -176,3 +181,75 @@ export type ResetUserPasswordInput = {
   user: string;
 } & PasswordReset;
 export type ResetUserPasswordOutput = void;
+export type Settings = {
+  placement?: {
+    cpu_overcommit?: number;
+    disk_overcommit?: number;
+    host_reserve_millivcpu?: number;
+    control_plane_cpu_weight?: number;
+    system_cpu_weight?: number;
+    workload_cpu_weight?: number;
+    host_reserve_base_mib?: number;
+    host_reserve_per_vm_mib?: number;
+    live_growth_factor?: number;
+  };
+  pools?: {
+    warn_pct?: number;
+    block_pct?: number;
+  };
+  metrics?: {
+    full_days?: number;
+    hourly_days?: number;
+  };
+  projects?: {
+    allow_project_creation?: boolean;
+    default_max_projects?: number | null;
+  };
+  recipes?: {
+    versions_offered?: number;
+  };
+  backups?: {
+    folder?: string | null;
+    bandwidth_bps?: number;
+    db_copy?: {
+      enabled?: boolean;
+      folder?: string | null;
+      cron?: string | null;
+    };
+  };
+  etag?: string;
+};
+export type GetSettingsInput = void;
+export type GetSettingsOutput = Settings;
+export type UpdateSettingsInput = Settings;
+export type UpdateSettingsOutput = Settings;
+export type AdminProject = Project & {
+  caps?: {
+    millivcpu?: number | null;
+    ram_mib?: number | null;
+    disk_gib?: number | null;
+    public_ip?: number | null;
+  };
+  uses_defaults?: boolean;
+};
+export type AdminProjectList = Page & {
+  items: Array<AdminProject>;
+};
+export type ListAllProjectsInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+  q?: string;
+};
+export type ListAllProjectsOutput = AdminProjectList;
+export type QuotaDefaults = {
+  millivcpu?: number | null;
+  ram_mib?: number | null;
+  disk_gib?: number | null;
+  public_ip?: number | null;
+  etag?: string;
+};
+export type GetQuotaDefaultsInput = void;
+export type GetQuotaDefaultsOutput = QuotaDefaults;
+export type SetQuotaDefaultsInput = QuotaDefaults;
+export type SetQuotaDefaultsOutput = QuotaDefaults;

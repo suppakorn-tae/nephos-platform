@@ -1,10 +1,12 @@
 // Owns same-origin JSON requests, cancellation and response checks for the static dashboard.
 import { operations } from "./contract.ts";
 import type {
-  AdminUser, CreateUserInput, CreateUserOutput, DeleteUserInput, DeleteUserOutput, GetAuthConfigOutput,
-  GetMeOutput, GetSessionOutput, GetSsoConfigOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput,
-  ListProjectsInput, ListProjectsOutput, LogoutOutput, ResetUserPasswordInput, ResetUserPasswordOutput,
-  SetSsoConfigInput, StartOidcInput, UpdateUserInput, UpdateUserOutput,
+  AdminProject, AdminUser, CreateUserInput, CreateUserOutput, DeleteUserInput, DeleteUserOutput, GetAuthConfigOutput,
+  GetMeOutput, GetQuotaDefaultsOutput, GetSessionOutput, GetSettingsOutput, GetSsoConfigOutput, ListAllProjectsInput,
+  ListAllProjectsOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput,
+  ListProjectsInput, ListProjectsOutput, LogoutOutput, QuotaDefaults, ResetUserPasswordInput, ResetUserPasswordOutput,
+  SetQuotaDefaultsInput, SetQuotaDefaultsOutput, SetSsoConfigInput, Settings, StartOidcInput, UpdateSettingsInput,
+  UpdateSettingsOutput, UpdateUserInput, UpdateUserOutput,
 } from "./contract.ts";
 
 // The displayable fields projected from a Problem violation.
@@ -70,6 +72,50 @@ function isUserList(value: unknown): value is ListUsersOutput {
     && value.total_size >= value.items.length
     && (value.next_page_token == null || typeof value.next_page_token === "string")
     && value.items.every(item => isAdminUser(item));
+}
+
+// Cluster settings and default quotas carry a nullable cap per field plus their etag.
+function isCap(value: unknown) {
+  return value === undefined || value === null
+    || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
+function isSettings(value: unknown): value is Settings {
+  if (!object(value)) return false;
+  const { projects, etag } = value as Record<string, unknown>;
+  if (etag !== undefined && typeof etag !== "string") return false;
+  if (projects === undefined) return true;
+  if (!object(projects)) return false;
+  const { allow_project_creation, default_max_projects } = projects as Record<string, unknown>;
+  return (allow_project_creation === undefined || typeof allow_project_creation === "boolean")
+    && isCap(default_max_projects);
+}
+
+function isQuotaDefaults(value: unknown): value is QuotaDefaults {
+  if (!object(value)) return false;
+  const { millivcpu, ram_mib, disk_gib, public_ip, etag } = value as Record<string, unknown>;
+  return isCap(millivcpu) && isCap(ram_mib) && isCap(disk_gib) && isCap(public_ip)
+    && (etag === undefined || typeof etag === "string");
+}
+
+function isAdminProject(value: unknown): value is AdminProject {
+  if (!object(value) || !validId(value.id) || typeof value.name !== "string"
+    || !/^[a-z][a-z0-9-]{0,62}$/.test(value.name) || !timestamp(value.created_at)) return false;
+  const { caps, uses_defaults, created_by } = value as Record<string, unknown>;
+  if (uses_defaults !== undefined && typeof uses_defaults !== "boolean") return false;
+  if (created_by != null && !(object(created_by) && validId(created_by.id)
+    && typeof created_by.name === "string")) return false;
+  if (caps === undefined) return true;
+  if (!object(caps)) return false;
+  return isCap(caps.millivcpu) && isCap(caps.ram_mib) && isCap(caps.disk_gib) && isCap(caps.public_ip);
+}
+
+function isAdminProjectList(value: unknown): value is ListAllProjectsOutput {
+  return object(value) && Array.isArray(value.items)
+    && typeof value.total_size === "number" && Number.isSafeInteger(value.total_size)
+    && value.total_size >= value.items.length
+    && (value.next_page_token == null || typeof value.next_page_token === "string")
+    && value.items.every(isAdminProject);
 }
 
 function hasAccountIdentity(value: unknown) {
@@ -268,6 +314,51 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       await checked(url.replace("{user}", encodeURIComponent(input.user)), {
         method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
+    },
+    async getSettings(signal?: AbortSignal): Promise<GetSettingsOutput> {
+      const { url, method } = operations.getSettings;
+      const { body, requestId, etag } = await request(url, { method, signal });
+      if (!isSettings(body)) throw new ApiError(0, requestId);
+      return body.etag === undefined && etag !== undefined ? { ...body, etag } : body;
+    },
+    async updateSettings(input: UpdateSettingsInput, signal?: AbortSignal): Promise<UpdateSettingsOutput> {
+      const { url, method } = operations.updateSettings;
+      // The readOnly etag never travels in the merge patch; it returns as If-Match.
+      const { etag, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(url, {
+        method, signal, headers, body: JSON.stringify(body),
+      });
+      if (!isSettings(saved)) throw new ApiError(0, requestId);
+      return saved.etag === undefined && savedEtag !== undefined ? { ...saved, etag: savedEtag } : saved;
+    },
+    async listAllProjects(input: ListAllProjectsInput = {}, signal?: AbortSignal): Promise<ListAllProjectsOutput> {
+      const { url, method } = operations.listAllProjects;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? url + "?" + params : url, { method, signal });
+      if (!isAdminProjectList(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    async getQuotaDefaults(signal?: AbortSignal): Promise<GetQuotaDefaultsOutput> {
+      const { url, method } = operations.getQuotaDefaults;
+      const { body, requestId, etag } = await request(url, { method, signal });
+      if (!isQuotaDefaults(body)) throw new ApiError(0, requestId);
+      return body.etag === undefined && etag !== undefined ? { ...body, etag } : body;
+    },
+    async setQuotaDefaults(input: SetQuotaDefaultsInput, signal?: AbortSignal): Promise<SetQuotaDefaultsOutput> {
+      const { url, method } = operations.setQuotaDefaults;
+      const { etag, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(url, {
+        method, signal, headers, body: JSON.stringify(body),
+      });
+      if (!isQuotaDefaults(saved)) throw new ApiError(0, requestId);
+      return saved.etag === undefined && savedEtag !== undefined ? { ...saved, etag: savedEtag } : saved;
     },
   };
 }
