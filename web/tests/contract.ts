@@ -1,9 +1,9 @@
 // Check browser client signatures and HTTP fixtures against generated OpenAPI types.
 import type { createClient } from "../data/client";
 import type {
-  AdminUser, CreateUserInput, FinishOidcInput, GetAuthConfigOutput, GetSsoConfigOutput, ListProjectsInput, ListProjectsOutput,
-  ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, PasswordReset, ResetUserPasswordInput,
-  SetSsoConfigInput, UpdateUserInput,
+  AdminUser, ChangeMyPasswordInput, CreateUserInput, FinishOidcInput, GetAuthConfigOutput, GetMeOutput,
+  GetSsoConfigOutput, ListProjectsInput, ListProjectsOutput, ListUsersInput, ListUsersOutput, LoginInput,
+  LoginOutput, PasswordReset, ResetUserPasswordInput, SetSsoConfigInput, UpdateMeInput, UpdateUserInput,
 } from "../data/contract";
 
 export const authConfigFixture = {
@@ -100,6 +100,30 @@ export const resetUserPasswordFixture = {
 export const passwordResetFixture = {
   new_password: "synthetic-password-2",
 } satisfies PasswordReset;
+
+export const meFixture = {
+  account: {
+    id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b01",
+    kind: "local",
+    username: "tae",
+    display_name: "Tae",
+    email: "tae@homelab.lan",
+    is_admin: true,
+    time_zone: "Asia/Bangkok",
+    created_at: "2026-10-02T09:00:00Z",
+    last_sign_in_at: "2026-12-26T09:00:00Z",
+  },
+  project_limit: { max_projects: 5, created_projects: 4, over_limit: false },
+  can_create_projects: true,
+} satisfies GetMeOutput;
+
+export const updateMeFixture = {
+  input: { etag: '"me-1"', email: "tae@homelab.lan", time_zone: "Asia/Bangkok" },
+} satisfies { input: UpdateMeInput };
+
+export const changeMyPasswordFixture = {
+  input: { current_password: "synthetic-current", new_password: "synthetic-password-1" },
+} satisfies { input: ChangeMyPasswordInput };
 
 export function fixtures(api: ReturnType<typeof createClient>): [Promise<LoginOutput>, Promise<ListProjectsOutput>] {
   // @ts-expect-error Login requires a password.

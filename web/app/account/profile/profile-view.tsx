@@ -1,0 +1,184 @@
+// Renders G14: the signed-in user's profile with details, password and typed owner callbacks.
+// The owner supplies reads, drafts, pending and failure state; this screen only renders and emits.
+import { useEffect } from "react";
+import { Alert } from "../../../components/feedback/alert.tsx";
+import { ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
+import { FormField } from "../../../components/forms/form-field.tsx";
+import { RouteShell } from "../../../components/route-shell.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import type { Me } from "../../../data/contract.ts";
+import "./profile.css";
+
+export type ProfileDetailsField = "email" | "timeZone";
+export type ProfilePasswordField = "current" | "next" | "confirm";
+export type ProfileDetailsDraft = { email: string; timeZone: string };
+export type ProfilePasswordDraft = { current: string; next: string; confirm: string };
+export type ProfileReadFailure = { title: string; instruction: string; requestId?: string };
+/** Set by the owner so a rejected submit returns focus to the first invalid control. */
+export type ProfileInvalidFocus = { section: "details" | "password"; field: ProfileDetailsField | ProfilePasswordField };
+
+export type ProfileViewProps = {
+  /** The owner's current getMe result; undefined while the first read runs or failed. */
+  me?: Me;
+  loading: boolean;
+  failure?: ProfileReadFailure | null;
+  draft: ProfileDetailsDraft;
+  detailsErrors?: Partial<Record<ProfileDetailsField, readonly string[]>>;
+  detailsMessages?: readonly string[];
+  savePending: boolean;
+  reviewNotice: boolean;
+  passwordDraft: ProfilePasswordDraft;
+  passwordErrors?: Partial<Record<ProfilePasswordField, readonly string[]>>;
+  passwordMessages?: readonly string[];
+  passwordPending: boolean;
+  invalidFocus?: ProfileInvalidFocus | null;
+  onEdit: (field: ProfileDetailsField, value: string) => void;
+  onSave: () => void;
+  onEditPassword: (field: ProfilePasswordField, value: string) => void;
+  onChangePassword: () => void;
+  onRefresh: () => void;
+  onDismissReview: () => void;
+};
+
+// Reference zones for the picker; the account's stored zone is always added when missing.
+const zoneCatalog: readonly string[] = [
+  "UTC", "Asia/Bangkok", "Asia/Tokyo", "Asia/Singapore", "Asia/Kolkata",
+  "Europe/London", "Europe/Berlin", "America/New_York", "America/Sao_Paulo", "Australia/Sydney",
+];
+
+// The picker label pairs the IANA name with its offset, as the design shows "Asia/Bangkok (UTC+7)".
+function offsetLabel(zone: string) {
+  try {
+    const offset = new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "shortOffset" })
+      .formatToParts(new Date(0)).find(part => part.type === "timeZoneName")?.value ?? "";
+    return offset.replace(/^GMT/, "UTC");
+  } catch {
+    return "";
+  }
+}
+
+function zoneOptions(current: string) {
+  const zones = zoneCatalog.includes(current) ? [...zoneCatalog] : [current, ...zoneCatalog];
+  return zones.map(zone => {
+    const offset = offsetLabel(zone);
+    return { value: zone, label: offset ? zone + " (" + offset + ")" : zone };
+  });
+}
+
+function initials(displayName: string) {
+  return displayName.split(/\s+/).filter(Boolean).slice(0, 2)
+    .map(part => part.charAt(0).toUpperCase()).join("");
+}
+
+const focusTargets: Record<string, string> = {
+  email: "profile-email",
+  timeZone: "profile-time-zone",
+  current: "profile-current-password",
+  next: "profile-new-password",
+  confirm: "profile-confirm-password",
+};
+
+export function ProfileView({
+  me, loading, failure = null, draft, detailsErrors = {}, detailsMessages = [], savePending,
+  reviewNotice, passwordDraft, passwordErrors = {}, passwordMessages = [], passwordPending,
+  invalidFocus = null, onEdit, onSave, onEditPassword, onChangePassword, onRefresh, onDismissReview,
+}: ProfileViewProps) {
+  // A rejected submit hands focus to the first invalid control once it has mounted.
+  useEffect(() => {
+    if (invalidFocus) document.getElementById(focusTargets[invalidFocus.field])?.focus();
+  }, [invalidFocus]);
+
+  const account = me?.account;
+  // The password card owns a local credential; other kinds change it with their provider.
+  const localAccount = account?.kind === "local";
+  const passwordActive = passwordDraft.current !== "" || passwordDraft.next !== "" || passwordDraft.confirm !== "";
+
+  return <RouteShell scope="public" className="profile-main">
+    <header className="profile-header">
+      <h1>Profile</h1>
+      <p className="profile-subtitle">How others see you in Nephos.</p>
+    </header>
+    {failure && <ErrorState {...failure} action={<Button onClick={onRefresh}>Retry</Button>} />}
+    {!failure && loading && <Skeleton label="Loading profile…" />}
+    {!failure && !loading && account && <div className="profile-grid">
+      {reviewNotice && <Alert tone="warning" className="profile-review"
+        action={<Button onClick={onDismissReview}>Dismiss</Button>}>
+        <strong>Your profile changed since you loaded this page.</strong> Review the refreshed values,
+        then save again to keep your edits.
+      </Alert>}
+      <section className="profile-panel" aria-labelledby="profile-details-heading">
+        <h2 id="profile-details-heading">Details</h2>
+        <div className="profile-identity">
+          <span className="profile-avatar" aria-hidden="true">{initials(account.display_name)}</span>
+          {/* MVP 1 has no avatar operation; the control stays visible but unavailable. */}
+          <Button aria-disabled="true">Change picture</Button>
+        </div>
+        {detailsMessages.length > 0 && <Alert tone="error" className="profile-alert">
+          {detailsMessages.length === 1 ? detailsMessages[0] : <ul>
+            {detailsMessages.map((message, index) => <li key={index}>{message}</li>)}
+          </ul>}
+        </Alert>}
+        <div className="profile-fields">
+          <FormField id="profile-display-name" label="Display name">
+            {control => <input {...control} readOnly value={account.display_name} />}
+          </FormField>
+          <FormField id="profile-username" label="Username" hint="Set by an admin.">
+            {control => <input {...control} disabled value={account.username} />}
+          </FormField>
+          <FormField id="profile-email" label={<span>Email <span className="profile-optional">optional</span></span>}
+            messages={detailsErrors.email}>
+            {control => <input {...control} type="email" value={draft.email} autoComplete="off"
+              onChange={event => onEdit("email", event.target.value)} />}
+          </FormField>
+          <FormField id="profile-time-zone" label="Time zone"
+            hint="Nephos stores times in UTC and shows them in this zone."
+            messages={detailsErrors.timeZone}>
+            {control => <select {...control} value={draft.timeZone}
+              onChange={event => onEdit("timeZone", event.target.value)}>
+              {zoneOptions(draft.timeZone).map(option => <option key={option.value} value={option.value}>
+                {option.label}
+              </option>)}
+            </select>}
+          </FormField>
+        </div>
+        <div className="profile-footer">
+          {/* One primary action leads: the password submit takes over while its form is being filled. */}
+          <Button pending={savePending} pendingLabel="Saving…"
+            variant={passwordActive ? "default" : "primary"} onClick={onSave}>Save</Button>
+        </div>
+      </section>
+      <section className="profile-panel" aria-labelledby="profile-password-heading">
+        <h2 id="profile-password-heading">Password</h2>
+        {passwordMessages.length > 0 && <Alert tone="error" className="profile-alert">
+          {passwordMessages.length === 1 ? passwordMessages[0] : <ul>
+            {passwordMessages.map((message, index) => <li key={index}>{message}</li>)}
+          </ul>}
+        </Alert>}
+        <FormField id="profile-current-password" label="Current password" messages={passwordErrors.current}>
+          {control => <input {...control} type="password" autoComplete="current-password"
+            disabled={!localAccount} value={passwordDraft.current}
+            onChange={event => onEditPassword("current", event.target.value)} />}
+        </FormField>
+        <FormField id="profile-new-password" label="New password"
+          hint={passwordDraft.next === "" ? undefined : "Use at least 12 characters."}
+          messages={passwordErrors.next}>
+          {control => <input {...control} type="password" autoComplete="new-password"
+            placeholder="At least 12 characters" disabled={!localAccount} value={passwordDraft.next}
+            onChange={event => onEditPassword("next", event.target.value)} />}
+        </FormField>
+        {/* The confirmation only matters once a new password exists; G18 opens the card this way. */}
+        {passwordDraft.next !== "" && <FormField id="profile-confirm-password" label="Confirm password"
+          messages={passwordErrors.confirm}>
+          {control => <input {...control} type="password" autoComplete="new-password" disabled={!localAccount}
+            value={passwordDraft.confirm} onChange={event => onEditPassword("confirm", event.target.value)} />}
+        </FormField>}
+        <p className="profile-note">SSO accounts change their password with the provider.</p>
+        <div className="profile-footer">
+          <Button pending={passwordPending} pendingLabel="Changing…"
+            variant={passwordActive ? "primary" : "default"} aria-disabled={!localAccount}
+            onClick={onChangePassword}>Change password</Button>
+        </div>
+      </section>
+    </div>}
+  </RouteShell>;
+}

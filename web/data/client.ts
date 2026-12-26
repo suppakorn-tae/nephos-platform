@@ -1,12 +1,13 @@
 // Owns same-origin JSON requests, cancellation and response checks for the static dashboard.
 import { operations } from "./contract.ts";
 import type {
-  AdminProject, AdminUser, CreateUserInput, CreateUserOutput, DeleteUserInput, DeleteUserOutput, GetAuthConfigOutput,
-  GetMeOutput, GetQuotaDefaultsOutput, GetSessionOutput, GetSettingsOutput, GetSsoConfigOutput, ListAllProjectsInput,
-  ListAllProjectsOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput,
-  ListProjectsInput, ListProjectsOutput, LogoutOutput, QuotaDefaults, ResetUserPasswordInput, ResetUserPasswordOutput,
-  SetQuotaDefaultsInput, SetQuotaDefaultsOutput, SetSsoConfigInput, Settings, StartOidcInput, UpdateSettingsInput,
-  UpdateSettingsOutput, UpdateUserInput, UpdateUserOutput,
+  AdminProject, AdminUser, ChangeMyPasswordInput, ChangeMyPasswordOutput, CreateUserInput, CreateUserOutput,
+  DeleteUserInput, DeleteUserOutput, GetAuthConfigOutput, GetMeOutput, GetQuotaDefaultsOutput, GetSessionOutput,
+  GetSettingsOutput, GetSsoConfigOutput, ListAllProjectsInput, ListAllProjectsOutput, ListUsersInput, ListUsersOutput,
+  LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput, LogoutOutput, Me, QuotaDefaults,
+  ResetUserPasswordInput, ResetUserPasswordOutput, SetQuotaDefaultsInput, SetQuotaDefaultsOutput, SetSsoConfigInput,
+  Settings, StartOidcInput, UpdateMeInput, UpdateMeOutput, UpdateSettingsInput, UpdateSettingsOutput, UpdateUserInput,
+  UpdateUserOutput,
 } from "./contract.ts";
 
 // The displayable fields projected from a Problem violation.
@@ -219,11 +220,31 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       if (!isSession(body)) throw new ApiError(0, requestId);
       return body;
     },
-    async getMe(signal?: AbortSignal): Promise<GetMeOutput> {
+    // The Me concurrency tag lives only in the ETag header; updateMe sends it back as If-Match.
+    async getMe(signal?: AbortSignal): Promise<GetMeOutput & { etag?: string }> {
       const { url, method } = operations.getMe;
-      const { body, requestId } = await request(url, { method, signal });
+      const { body, requestId, etag } = await request(url, { method, signal });
       if (!isMe(body)) throw new ApiError(0, requestId);
-      return body;
+      return etag === undefined ? body : { ...body, etag };
+    },
+    async updateMe(input: UpdateMeInput, signal?: AbortSignal): Promise<UpdateMeOutput & { etag?: string }> {
+      const { url, method } = operations.updateMe;
+      // The merge patch carries the changed fields; the etag rides along as If-Match for 412 handling.
+      const body = Object.fromEntries(Object.entries(input).filter(([key]) => key !== "etag"));
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (input.etag !== undefined) headers["If-Match"] = input.etag;
+      const { body: saved, requestId, etag } = await request(url, {
+        method, signal, headers, body: JSON.stringify(body),
+      });
+      if (!isMe(saved)) throw new ApiError(0, requestId);
+      return etag === undefined ? saved : { ...saved, etag };
+    },
+    async changeMyPassword(input: ChangeMyPasswordInput, signal?: AbortSignal): Promise<ChangeMyPasswordOutput> {
+      const { url, method } = operations.changeMyPassword;
+      // The 204 reply carries no body; only the settled status confirms the change.
+      await checked(url, {
+        method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+      });
     },
     async login(input: LoginInput, signal?: AbortSignal): Promise<LoginOutput> {
       const { url, method } = operations.login;

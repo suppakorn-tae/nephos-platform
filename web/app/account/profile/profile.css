@@ -1,0 +1,56 @@
+/* Composes the G14 profile cards on the shared dashboard layout and controls. */
+.profile-main { max-width: 72rem; padding: 2rem var(--gutter); }
+.profile-main * { box-sizing: border-box; }
+.profile-header h1 { margin: 0; }
+.profile-subtitle { margin: .25rem 0 0; color: var(--text-secondary); }
+.profile-main > .feedback-alert { margin-block: .75rem; }
+.profile-grid {
+  display: grid;
+  gap: var(--panel-gap);
+  grid-template-columns: minmax(0, 1fr);
+  margin-block-start: 1rem;
+}
+.profile-review { grid-column: 1 / -1; }
+@media (min-width: 64rem) {
+  .profile-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.profile-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-gap);
+  padding: var(--panel-padding);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.profile-panel h2 { margin: 0; font-size: var(--type-panel-title); line-height: var(--leading-panel-title); }
+.profile-identity { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: var(--weight-semibold);
+}
+.profile-fields { display: grid; gap: var(--panel-gap); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 40rem) {
+  .profile-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.profile-optional { color: var(--muted); font-weight: 400; font-size: var(--type-helper); }
+.profile-note { margin: 0; color: var(--muted); font-size: var(--type-helper); line-height: var(--leading-helper); }
+.profile-alert { margin: 0; }
+/* The footer pins to the card bottom so both cards keep their divider aligned. */
+.profile-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: auto;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: var(--panel-gap);
+}
+/* A disabled control stays readable but recedes, as the design's username field shows. */
+.profile-main input:disabled { background: var(--surface-muted); color: var(--muted); -webkit-text-fill-color: var(--muted); }

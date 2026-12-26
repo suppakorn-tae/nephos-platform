@@ -61,6 +61,8 @@ def generate(doc):
         ("/auth/logout", "post", "204"),
         ("/auth/session", "get", "200"),
         ("/me", "get", "200"),
+        ("/me", "patch", "200"),
+        ("/me/password", "post", "204"),
         ("/projects", "get", "200"),
         ("/auth/config", "get", "200"),
         ("/auth/oidc/authorize", "get", "302"),

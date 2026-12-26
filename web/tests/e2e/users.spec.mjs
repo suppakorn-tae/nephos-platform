@@ -258,8 +258,11 @@ test("edit prefills the row draft and Escape hands focus back", async ({ page })
   await kebab.click();
   await page.getByRole("menu", { name: "Actions for Tae" }).getByRole("menuitem", { name: "Edit user…" }).click();
   await dialog.getByLabel("Display name").fill("Scratch");
+  // Radix handles Escape only while focus is inside the dialog; make that explicit so a slow
+  // CI runner cannot press the key before the reopened dialog has taken focus.
+  await expect(dialog.getByLabel("Display name")).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+  await expect(dialog).toBeHidden({ timeout: 10000 });
   await expect.poll(() => focusedLabel(page)).toBe("Actions for Tae");
   expect(await eventsOf(page)).toHaveLength(1);
 });
