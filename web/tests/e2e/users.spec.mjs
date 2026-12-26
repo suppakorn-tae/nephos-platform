@@ -235,13 +235,10 @@ test("create validates, submits once, shows pending and closes only on success",
   expect(await eventsOf(page)).toHaveLength(2);
 });
 
-test("edit prefills the row draft and Escape hands focus back", async ({ page }) => {
+test("the row name editor prefills the row draft and Escape hands focus back", async ({ page }) => {
   await openUsers(page, { users: USERS, isAdmin: true });
-  const kebab = page.getByRole("button", { name: "Actions for Tae" });
-  await kebab.click();
-  const menu = page.getByRole("menu", { name: "Actions for Tae" });
-  await expect(menu).toBeVisible();
-  await menu.getByRole("menuitem", { name: "Edit user…" }).click();
+  const editName = rowOf(page, "Tae").getByRole("button", { name: "Edit Tae" });
+  await editName.click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByRole("heading", { name: "Edit Tae" })).toBeVisible();
   await expect(dialog.getByLabel("Display name")).toHaveValue("Tae");
@@ -258,8 +255,7 @@ test("edit prefills the row draft and Escape hands focus back", async ({ page })
   await setMutation(page, { pending: null });
   await expect(dialog).toBeHidden();
 
-  await kebab.click();
-  await page.getByRole("menu", { name: "Actions for Tae" }).getByRole("menuitem", { name: "Edit user…" }).click();
+  await editName.click();
   await dialog.getByLabel("Display name").fill("Scratch");
   // Radix handles Escape only while focus is inside the dialog; make that explicit so a slow
   // CI runner cannot press the key before the reopened dialog has taken focus.
@@ -431,6 +427,8 @@ const userFixture = (suffix, overrides = {}) => ({
   display_name: "User " + suffix,
   created_at: "2026-10-02T09:00:00Z",
   max_projects: 5,
+  is_admin: false,
+  sign_in: { has_password: true, has_sso: false, sso_only: false },
   ...overrides,
 });
 
@@ -466,16 +464,19 @@ async function openRoutedUsers(page, { rows, isAdmin = true, readStatus = 200 })
     }
     if (pathname.startsWith("/api/v1/admin/users/")) {
       const id = pathname.split("/").pop();
+      const row = state.rows.find(user => user.id === id);
+      if (request.method() === "GET" && row) {
+        return route.fulfill({ json: row, headers: { ETag: '"user-1"' } });
+      }
       if (request.method() === "PATCH") {
         const body = JSON.parse(request.postData() ?? "{}");
-        state.patches.push({ id, body });
+        state.patches.push({ id, body, etag: request.headers()["if-match"] });
         if (control.failPatch) {
           return route.fulfill({
             status: 409, headers: { "Content-Type": "application/problem+json" },
             body: JSON.stringify(control.failPatch),
           });
         }
-        const row = state.rows.find(user => user.id === id);
         Object.assign(row ?? {}, body);
         return route.fulfill({ contentType: "application/json", body: JSON.stringify(row) });
       }
@@ -505,21 +506,24 @@ test("the routed screen renders the directory from stubbed API reads", async ({ 
   // The route ships in the static export next to the rest of the MVP 1 pages.
   const html = await readFile(new URL("../../out/admin/users/index.html", import.meta.url), "utf8");
   expect(html).toContain("route-shell users-main");
-  expect(html).toContain("<h1>Users</h1>");
+  expect(html).toContain('<h1 tabindex="-1">Users</h1>');
 });
 
 test("routed edits and creates round-trip through the owner to the API and back", async ({ page }) => {
   const { state } = await openRoutedUsers(page, { rows: [userFixture("01", { username: "tae", display_name: "Tae" })] });
   await page.getByRole("button", { name: "Actions for Tae" }).click();
   await page.getByRole("menu", { name: "Actions for Tae" }).getByRole("menuitem", { name: "Edit user…" }).click();
-  const dialog = page.getByRole("alertdialog");
-  await dialog.getByLabel("Display name").fill("Tae L");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  const drawer = page.getByRole("dialog", { name: "Edit Tae" });
+  await drawer.getByLabel("Project limit").fill("3");
+  await drawer.getByRole("button", { name: "Save" }).click();
   await expect.poll(() => state.patches.length).toBe(1);
-  expect(state.patches[0].body.display_name).toBe("Tae L");
-  await expect(rowOf(page, "Tae L")).toBeVisible();
+  expect(state.patches[0].body).toEqual({ max_projects: 3 });
+  expect(state.patches[0].etag).toBe('"user-1"');
+  await expect(drawer).toBeHidden();
+  await expect(rowOf(page, "Tae")).toContainText("0 of 3");
 
   await page.getByRole("button", { name: "Create local user" }).click();
+  const dialog = page.getByRole("alertdialog");
   await dialog.getByLabel("Username", { exact: true }).fill("pim");
   await dialog.getByLabel("Display name").fill("Pim");
   await dialog.getByLabel("Password").fill("synthetic-password-1");
@@ -533,17 +537,17 @@ test("routed edits and creates round-trip through the owner to the API and back"
 
 test("a rejected routed mutation keeps the dialog open with mapped violations", async ({ page }) => {
   const { state, control } = await openRoutedUsers(page, { rows: [userFixture("01", { username: "tae", display_name: "Tae" })] });
-  control.failPatch = { title: "Conflict", status: 409, violations: [{ code: "taken", field: "display_name", message: "That display name is taken." }] };
+  control.failPatch = { title: "Conflict", status: 409, violations: [{ code: "limit_rejected", field: "max_projects", message: "That project limit was rejected." }] };
   await page.getByRole("button", { name: "Actions for Tae" }).click();
   await page.getByRole("menu", { name: "Actions for Tae" }).getByRole("menuitem", { name: "Edit user…" }).click();
-  const dialog = page.getByRole("alertdialog");
-  await dialog.getByLabel("Display name").fill("Tae L");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("That display name is taken.");
-  await expect(dialog.getByLabel("Display name")).toHaveAttribute("aria-invalid", "true");
+  const drawer = page.getByRole("dialog", { name: "Edit Tae" });
+  await drawer.getByLabel("Project limit").fill("3");
+  await drawer.getByRole("button", { name: "Save" }).click();
+  await expect(drawer.getByLabel("Project limit")).toHaveAccessibleDescription(/That project limit was rejected\./);
+  await expect(drawer.getByLabel("Project limit")).toHaveAttribute("aria-invalid", "true");
   await expect.poll(() => state.patches.length).toBe(1);
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog).toBeHidden();
+  await drawer.getByRole("button", { name: "Cancel" }).click();
+  await expect(drawer).toBeHidden();
 });
 
 test("a routed non-admin session loses the collection and every mutation control", async ({ page }) => {
