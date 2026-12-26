@@ -75,7 +75,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [S3 volume details](../screens/storage/S3-volume-details.png) | Detail | [S1 Volumes](../flows/../screens/storage/README.md#s1) · [Tabs](../flows/transitions.md#shared-tab-views) | getVolume, updateVolume, detachVolume, createSnapshot, queryMetrics | 202, 412 | 2 3 8 15 | —
 [S4 attach volume](../screens/storage/S4-attach-volume.png) | Edit | [S3 Volume details](../flows/../screens/storage/README.md#s3) | attachVolume | 202, 412 | 3 5 10 17 | —
 [S5 grow volume](../screens/storage/S5-grow-volume.png) | Edit | [S3 Volume details](../flows/../screens/storage/README.md#s3) | growVolume | 202, 412 | 3 5 10 17 | —
-[S6 snapshots row menu](../screens/storage/S6-snapshots-row-menu.png) | Navigate | 5 | createVolume, listSnapshots, getSnapshot, deleteSnapshot | 202, 412, DELETE | 10 17 | —
+[S6 snapshots row actions](../screens/storage/S6-snapshots-row-menu.png) | Navigate | 5 | createVolume, listSnapshots, getSnapshot, deleteSnapshot | 202, 412, DELETE | 10 17 | —
 [S7 roll back](../screens/storage/S7-roll-back.png) | Confirm | 5 | rollbackSnapshot | 202, 412 | 10 17 | —
 [S8 backups](../screens/storage/S8-backups.png) | Collection | 5 | listBackupPolicies, getBackupPolicy, disableBackups | 412, DELETE | 5 10 17 | —
 [S9 turn on backups](../screens/storage/S9-turn-on-backups.png) | Edit | 5 | getBackupPolicy, setBackupPolicy, runBackupNow, listWorkloadDestinations | 202, 412 | 5 10 17 | —
@@ -87,7 +87,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [N6 security groups](../screens/network/N6-security-groups.png) | Collection | 6 | listSecurityGroups, createSecurityGroup, deleteSecurityGroup | 412, DELETE | 9 10 17 | —
 [N7 security group presets](../screens/network/N7-security-group-presets.png) | Collection | 6 · [Tabs](../flows/transitions.md#shared-tab-views) | listRulePresets, getSecurityGroup, updateSecurityGroup, removeSecurityRule, applyPreset | 412, DELETE | 2 8 9 | —
 [N8 add rule](../screens/network/N8-add-rule.png) | Edit | 6 | addSecurityRule | 412 | 8 9 | —
-[N9 pseudo public ips row menu](../screens/network/N9-pseudo-public-ips-row-menu.png) | Navigate | 6 | listIpPools, listPublicIps, allocatePublicIp, getPublicIp, releasePublicIp, assignPublicIp, unassignPublicIp | 412, DELETE | 9 10 17 | —
+[N9 pseudo public ips row actions](../screens/network/N9-pseudo-public-ips-row-menu.png) | Navigate | 6 | listIpPools, listPublicIps, allocatePublicIp, getPublicIp, releasePublicIp, assignPublicIp, unassignPublicIp | 412, DELETE | 9 10 17 | —
 [N10 virtual ips](../screens/network/N10-virtual-ips.png) | Collection | 6 | listVirtualIps, createVirtualIp, getVirtualIp, updateVirtualIp, deleteVirtualIp | 412, DELETE | 8 15 | —
 [N11 dns records](../screens/network/N11-dns-records.png) | Collection | 6 | listDnsRecords, updateDnsRecord, deleteDnsRecord | 412, DELETE | 9 10 17 | —
 [N12 add dns record](../screens/network/N12-add-dns-record.png) | Edit | 1, 6 | createDnsRecord | — | 9 10 17 | —
@@ -204,7 +204,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [C49 no enabled images](../screens/compute/C49-no-enabled-images.png) | Recover | [Create an Orb](../flows/README.md#flow-4) | listImages | — | 8 9 | —
 [C50 device unavailable](../screens/compute/C50-device-unavailable.png) | Recover | [Create an Orb](../flows/README.md#flow-4) | listProjectDevices | — | 4 7 10 17 | —
 [C51 stopped orb actions](../screens/compute/C51-stopped-orb-actions.png) | Navigate | [C12 Orb details](../flows/../screens/compute/README.md#c12) | — | — | 2 5 8 10 17 | —
-[C52 failed orb actions](../screens/compute/C52-failed-orb-actions.png) | Navigate | [C31 Failed Orb](../flows/../screens/compute/README.md#c31) | — | — | 2 4 5 7 8 10 17 | —
+[C52 failed orb actions](../screens/compute/C52-failed-orb-actions.png) | Navigate | [C31 Failed Orb](../flows/../screens/compute/README.md#c31) | — | — | 2 5 8 10 17 | —
 [C53 unknown orb actions](../screens/compute/C53-unknown-orb-actions.png) | Navigate | [C30 Orb Unknown](../flows/../screens/compute/README.md#c30) | — | — | 2 5 8 10 17 | —
 [S11 edit volume](../screens/storage/S11-edit-volume.png) | Edit | [S3 Volume details](../flows/../screens/storage/README.md#s3) | updateVolume | 412 | 3 5 10 12 17 | —
 [S12 delete volume](../screens/storage/S12-delete-volume.png) | Confirm | [S3 Volume details](../flows/../screens/storage/README.md#s3) | deleteVolume | 202, 412, DELETE | 3 5 10 11 17 | —
@@ -354,7 +354,7 @@ M2.15 pick a metric | Navigate | 3 | listMetricDescriptors, createDashboard | �
 [M2.35 delete spark](../ux/examples/M2.35-delete-spark.png) | Confirm | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | deleteSpark | 202, 412, DELETE | 2 3 5 8 9 15 | —
 [M2.36 spark deletion](../ux/examples/M2.36-spark-deletion.png) | Operation | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | deleteSpark, getOperation | 202, 412, DELETE | 2 5 6 10 15 17 | —
 [M2.37 command output](../ux/examples/M2.37-command-output.png) | Detail | [MVP 2 flow 3 · Sparks](../flows/transitions.md#mvp-2-transitions) | streamSparkOutput | — | 2 3 5 8 9 15 | —
-[M2.38 cube actions](../ux/examples/M2.38-cube-actions.png) | Navigate | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | — | — | 2 5 10 15 17 | —
+[M2.38 cube actions](../ux/examples/M2.38-cube-actions.png) | Navigate | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | — | — | 2 5 10 17 | —
 [M2.39 cube deployment](../ux/examples/M2.39-cube-deployment.png) | Operation | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | createCube, getOperation | 202 | 2 5 6 7 10 11 15 17 | —
 [M2.40 image pull failed](../ux/examples/M2.40-image-pull-failed.png) | Recover | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | createCube, getOperation | 202 | 2 5 6 7 10 17 | —
 [M2.41 edit cube labels](../ux/examples/M2.41-edit-cube-labels.png) | Edit | [MVP 2 flow 4 · Cubes](../flows/transitions.md#mvp-2-transitions) | updateCube | 412 | 2 5 8 15 | —

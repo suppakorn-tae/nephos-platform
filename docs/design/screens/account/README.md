@@ -20,7 +20,7 @@ Sign in to Nephos · cluster homelab · Wrong username or password. · Username 
 
 [Projects](G3-projects.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 2](../../flows/README.md#flow-2) · [Flow 3](../../flows/README.md#flow-3)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · Members · Quotas · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1
 
 ## G4
 
@@ -32,7 +32,7 @@ Services · Select a project · Search resources, services and docs · / · 1 no
 
 [Projects · over limit](G5-projects-over-limit.png) · [Flow 3](../../flows/README.md#flow-3)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 3. · You’re over your project limit (4 of 3). You keep every project, but you can’t create one until you delete one you created or an admin raises your limit. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 3. · You’re over your project limit (4 of 3). You keep every project, but you can’t create one until you delete one you created or an admin raises your limit. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · Members · Quotas · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1
 
 ## G6
 
@@ -92,7 +92,7 @@ Services · Select a project · Search resources, services and docs · / · 1 no
 
 [SSH keys](G15-ssh-keys.png) · [Flow 8](../../flows/README.md#flow-8)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · SSH keys · Public keys you can put on new Orbs. Nephos never stores a private key. · (3) · Add SSH key · Filter keys · Name · Type · Fingerprint · Added · Last used · laptop · ed25519 · SHA256:q3Vt…8fPz · 2 Oct 2026 · Today, on web-1 · desktop · SHA256:Lk2a…0QwE · 14 Sep 2026 · 3 days ago · ci-bot · rsa 4096 · SHA256:7hYc…mR1s · 1 Sep 2026 · Never · Rows per page · 25 · 1–3 of 3 · 1
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · SSH keys · Public keys you can put on new Orbs. Nephos never stores a private key. · (3) · Add SSH key · Filter keys · Name · Type · Fingerprint · Added · Last used · laptop · ed25519 · SHA256:q3Vt…8fPz · 2 Oct 2026 · Today, on web-1 · View · Copy · Remove · desktop · SHA256:Lk2a…0QwE · 14 Sep 2026 · 3 days ago · ci-bot · rsa 4096 · SHA256:7hYc…mR1s · 1 Sep 2026 · Never · Rows per page · 25 · 1–3 of 3 · 1
 
 ## G16
 
@@ -128,7 +128,7 @@ Services · Select a project · Search resources, services and docs · / · 1 no
 
 [Remove SSH key](G21-remove-ssh-key.png)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · SSH keys · Public keys you can put on new Orbs. Nephos never stores a private key. · (3) · Add SSH key · Filter keys · Name · Type · Fingerprint · Added · Last used · laptop · ed25519 · SHA256:q3Vt…8fPz · 2 Oct 2026 · Today, on web-1 · desktop · SHA256:Lk2a…0QwE · 14 Sep 2026 · 3 days ago · ci-bot · rsa 4096 · SHA256:7hYc…mR1s · 1 Sep 2026 · Never · Rows per page · 25 · 1–3 of 3 · 1 · Remove laptop from saved keys? · Remove key · Cancel · New Orbs will no longer offer this key. Remove it from existing guests separately if you want to revoke access there.
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · SSH keys · Public keys you can put on new Orbs. Nephos never stores a private key. · (3) · Add SSH key · Filter keys · Name · Type · Fingerprint · Added · Last used · laptop · ed25519 · SHA256:q3Vt…8fPz · 2 Oct 2026 · Today, on web-1 · View · Copy · Remove · desktop · SHA256:Lk2a…0QwE · 14 Sep 2026 · 3 days ago · ci-bot · rsa 4096 · SHA256:7hYc…mR1s · 1 Sep 2026 · Never · Rows per page · 25 · 1–3 of 3 · 1 · Remove laptop from saved keys? · Remove key · Cancel · New Orbs will no longer offer this key. Remove it from existing guests separately if you want to revoke access there.
 
 ## G22
 
@@ -164,7 +164,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [SSH key actions](G27-ssh-key-actions.png)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · SSH keys · Public keys you can put on new Orbs. Nephos never stores a private key. · (3) · Add SSH key · Filter keys · Name · Type · Fingerprint · Added · Last used · laptop · ed25519 · SHA256:q3Vt…8fPz · 2 Oct 2026 · Today, on web-1 · desktop · SHA256:Lk2a…0QwE · 14 Sep 2026 · 3 days ago · ci-bot · rsa 4096 · SHA256:7hYc…mR1s · 1 Sep 2026 · Never · Rows per page · 25 · 1–3 of 3 · 1 · View key · Copy public key · Remove key
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · SSH keys · Public keys you can put on new Orbs. Nephos never stores a private key. · (3) · Add SSH key · Filter keys · Name · Type · Fingerprint · Added · Last used · laptop · ed25519 · SHA256:q3Vt…8fPz · 2 Oct 2026 · Today, on web-1 · View · Copy · desktop · SHA256:Lk2a…0QwE · 14 Sep 2026 · 3 days ago · Remove · ci-bot · rsa 4096 · SHA256:7hYc…mR1s · 1 Sep 2026 · Never · Rows per page · 25 · 1–3 of 3 · 1 · View key
 
 ## G28
 

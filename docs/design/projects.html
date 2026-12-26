@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A14 · Project actions</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#f4f5f7; color:#384357; font:13px Inter,system-ui,sans-serif }
+  main { max-width:1444px; margin:auto }
+  .settings { aspect-ratio:1444/385; overflow:hidden }
+  img { display:block; width:100% }
+  .panel { margin:0 1.85% 0 5.6%; background:white; border:1px solid #e2e5ea; border-radius:6px }
+  header { padding:16px; display:flex; gap:16px; align-items:center; flex-wrap:wrap }
+  h1 { font-size:15px; margin:0 auto 0 0; color:#141820 }
+  input { border:1px solid #7888a4; padding:8px; border-radius:4px; width:min(100%,340px); font:inherit }
+  .row { display:grid; grid-template-columns:minmax(10em,24fr) 17fr 10fr 27fr minmax(0,22fr); gap:12px; padding:3px 16px; align-items:center; min-height:40px; border-top:1px solid #e2e5ea }
+  .head { background:#f8f9fb; font-size:12px; font-weight:600; min-height:36px }
+  .row>:nth-child(3) { text-align:right; padding-right:12px }
+  button { position:relative; color:inherit; background:transparent; border:0; border-radius:4px; font:inherit; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; min-width:32px; padding:0 8px }
+  button:hover,button[aria-expanded=true] { background:#edf2ff }
+  :focus-visible { outline:2px solid #2f5ce6 }
+  a,.name { color:#234dce }
+  .name { justify-self:start; text-align:left; overflow-wrap:anywhere; padding:0 }
+  .name:hover { text-decoration:underline }
+  .actions { position:relative; display:flex; gap:4px; justify-content:end; min-width:0 }
+  .items { display:flex; gap:4px; flex:none }
+  .items button { white-space:nowrap }
+  .compact .items span,.overflow .items:not(.open),.actions:not(.overflow) .more,[hidden] { display:none }
+  .compact .items button:is(:hover,:focus-visible)::after,.more:is(:hover,:focus-visible)[aria-expanded=false]::after {
+    content:attr(data-label); position:absolute; bottom:calc(100% + 4px); right:0;
+    background:#101725; color:white; white-space:nowrap; padding:6px 9px;
+    border-radius:4px; pointer-events:none; font-size:12px; z-index:1
+  }
+  .overflow .items.open { position:absolute; right:0; top:100%; z-index:2; background:white; flex-direction:column; min-width:160px; padding:6px; border:1px solid #dce1ea; border-radius:6px; box-shadow:0 6px 22px #0b122020 }
+  .overflow .items.above { top:auto; bottom:100% }
+  .open button { justify-content:start }
+  dialog { border:1px solid #dce1ea; border-radius:8px; color:#141820; padding:24px; width:min(420px,90vw) }
+  dialog::backdrop { background:#0b122073 }
+  dialog button { border:1px solid #75839c }
+  h2 { margin:0; font-size:18px }
+  footer { text-align:center; padding:12px; color:#526079 }
+  @media(max-width:760px),(pointer:coarse) {
+    button { min-height:44px; min-width:44px }
+  }
+  @media(max-width:760px) {
+    .panel { margin:12px }
+    .head { display:none }
+    .row:not(.head) { grid-template-columns:minmax(0,1fr) max(44px,calc(100% - 15rem)); gap:0 8px; padding:8px 12px }
+    .row .actions { grid-area:1/2 }
+    .row:not(.head) .detail { grid-column:1/-1; text-align:left; padding:2px 0 }
+    .detail::before { content:attr(data-field) ' · '; color:#526079 }
+  }
+</style>
+<main>
+  <div class="settings"><img src="screens/admin/A14-projects.png" alt="Project creation and quota defaults"></div>
+  <div class="panel">
+    <header><h1>Projects <span id="count"></span></h1><input type="search" aria-label="Filter projects" placeholder="Filter projects"></header>
+    <div class="row head"><span>Project ↓</span><span>Created by</span><span>Members</span><span>Caps</span></div>
+    <div id="rows"></div>
+  </div>
+</main>
+<footer>Design preview · Resize the window to compare row actions. Settings are static.</footer>
+<dialog aria-labelledby="heading">
+  <h2 id="heading"></h2>
+  <p></p>
+  <p><a>View example screen</a></p>
+  <form method="dialog"><button>Back to projects</button></form>
+</dialog>
+<script>
+const projects = [
+  ['web','Tae',2,'Defaults'],
+  ['thesis','Mai',1,'Defaults'],
+  ['shared-dns','Pim',6,'Defaults'],
+  ['scratch','Tae',1,'No caps'],
+  ['ml','Tae',4,'32 vCPU, 64 GiB RAM'],
+  ['lab','Tae',1,'No caps'],
+  ['course-sen201','Mai',5,'12 vCPU']
+]
+const icons = [
+  "<circle cx=\"12\" cy=\"8\" r=\"3.5\"/><path d=\"M5 20c0-4.2 3.1-6.5 7-6.5s7 2.3 7 6.5\"/>",
+  "<path d=\"M4 6h16M7 12h10M10 18h4\"/>"
+]
+const dialog = document.querySelector('dialog')
+const rows = document.querySelector('#rows')
+const search = document.querySelector('input')
+let current
+
+function closeMenu(restore = false) {
+  if (!current) return
+  const {more, items} = current
+  current = null
+  items.classList.remove('open', 'above')
+  more.setAttribute('aria-expanded', 'false')
+  if (restore) more.focus()
+}
+
+function glyph(content) {
+  return `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${content}</svg>`
+}
+
+function fit() {
+  const columns = Array.from(rows.querySelectorAll('.actions')).filter(col => col.clientWidth)
+  if (!columns.length) return
+  const focused = columns.find(col => col.contains(document.activeElement))
+  if (current) closeMenu(true)
+
+  // Choose one presentation for the entire column, even when row widths differ.
+  const fits = () => columns.every(col => col.querySelector('.items').offsetWidth <= col.clientWidth)
+  for (const col of columns) col.classList.remove('compact', 'overflow')
+  if (!fits()) {
+    for (const col of columns) col.classList.add('compact')
+    if (!fits()) {
+      for (const col of columns) col.classList.replace('compact', 'overflow')
+    }
+  }
+  if (focused) {
+    const items = focused.querySelector('.items')
+    if (focused.classList.contains('overflow')) focused.querySelector('.more').focus()
+    else if (!items.contains(document.activeElement)) items.firstElementChild.focus()
+  }
+}
+
+const observer = new ResizeObserver(fit)
+
+projects.forEach(([name, creator, members, caps], index) => {
+  const row = document.createElement('section')
+  row.className = 'row'
+  row.dataset.key = [name, creator, members, caps].join(' ').toLowerCase()
+  const count = members + (members === 1 ? ' member' : ' members')
+  const views = [
+    ['Overview', 'Created by ' + creator + ' · ' + count, 'account/G6-project-dashboard'],
+    ['Members', count, 'operations/O10-members'],
+    ['Quotas', caps, 'operations/O13-quotas']
+  ]
+  row.innerHTML = `<button class="name">${name}</button>
+    <span class="detail" data-field="Created by">${creator}</span>
+    <span class="detail" data-field="Members">${members}</span>
+    <span class="detail" data-field="Caps">${caps}</span>
+    <div class="actions">
+      <button class="more" data-label="More actions" aria-label="More actions for ${name}" aria-expanded="false" aria-controls="options-${index}">
+        ${glyph('<path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/>')}
+      </button>
+      <div class="items" id="options-${index}"></div>
+    </div>`
+  const actions = row.querySelector('.actions')
+  const more = row.querySelector('.more')
+  const items = row.querySelector('.items')
+  more.onclick = () => {
+    const wasOpen = current?.items === items
+    closeMenu()
+    if (wasOpen) return
+    current = {more, items}
+    more.setAttribute('aria-expanded', 'true')
+    items.classList.add('open')
+    if (items.getBoundingClientRect().bottom > innerHeight && more.getBoundingClientRect().top > items.offsetHeight) items.classList.add('above')
+    items.firstElementChild.focus()
+  }
+  views.forEach(([title, summary, screen], i) => {
+    const button = i ? document.createElement('button') : row.querySelector('.name')
+    button.dataset.label = i ? 'View ' + title.toLowerCase() : 'Open project'
+    button.setAttribute('aria-label', button.dataset.label + ' · ' + name)
+    button.setAttribute('aria-haspopup', 'dialog')
+    if (i) {
+      button.innerHTML = glyph(icons[i-1]) + '<span>' + title + '</span>'
+      items.append(button)
+    }
+    button.onclick = () => {
+      closeMenu(true)
+      dialog.querySelector('h2').textContent = name + ' · ' + title
+      dialog.querySelector('p').textContent = summary
+      dialog.querySelector('a').href = 'screens/' + screen + '.png'
+      dialog.showModal()
+    }
+  })
+  rows.append(row)
+  observer.observe(actions)
+})
+
+for (const type of ['pointerdown','focusin']) document.addEventListener(type, event => {
+  if (current && !current.items.parentElement.contains(event.target)) closeMenu()
+})
+document.addEventListener('keydown', event => {
+  if (!current) return
+  if (event.key === 'Escape') closeMenu(true)
+  if (['ArrowDown','ArrowUp'].includes(event.key)) {
+    event.preventDefault()
+    const buttons = Array.from(current.items.children)
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    buttons[(buttons.indexOf(document.activeElement) + step + buttons.length) % buttons.length].focus()
+  }
+})
+search.oninput = () => {
+  const term = search.value.trim().toLowerCase()
+  let visible = 0
+  for (const row of Array.from(rows.children)) {
+    row.hidden = !row.dataset.key.includes(term)
+    if (!row.hidden) visible++
+  }
+  document.querySelector('#count').textContent = '(' + visible + ')'
+}
+search.oninput()
+document.fonts.ready.then(fit)
+</script>
+</html>

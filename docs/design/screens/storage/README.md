@@ -6,7 +6,7 @@ Text extracted from design cells, including sample data and background layers. C
 
 [Volumes](S1-volumes.png) · [Flow 1](../../flows/README.md#flow-1)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status · Node · Name · Size · Used · Attached to · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Rows per page · 25 · 1–5 of 5
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status · Node · Name · Size · Used · Attached to · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · Details · Edit · Grow · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Attach · Rows per page · 25 · 1–5 of 5
 
 ## S2
 
@@ -30,27 +30,27 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Grow volume](S5-grow-volume.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status · Node · Name · Size · Used · Attached to · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Rows per page · 25 · 1–5 of 5 · Grow dev-1-data · Grow to 150 GiB · Cancel · New size · 150 · GiB · Now 100 GiB. Volumes never shrink. · dev-1 sees the new size at once. Grow the file system inside it with resize2fs.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status · Node · Name · Size · Used · Attached to · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · Details · Edit · Grow · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Attach · Rows per page · 25 · 1–5 of 5 · Grow dev-1-data · Grow to 150 GiB · Cancel · New size · 150 · GiB · Now 100 GiB. Volumes never shrink. · dev-1 sees the new size at once. Grow the file system inside it with resize2fs. · 100 GiB current · +50 GiB
 
 **Visual guidance** Split the proposed disk size into current capacity and irreversible growth.
 
 ## S6
 
-[Snapshots · row menu](S6-snapshots-row-menu.png) · [Flow 5](../../flows/README.md#flow-5)
+[Snapshots · row actions](S6-snapshots-row-menu.png) · [Flow 5](../../flows/README.md#flow-5)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Snapshots · Point-in-time copies kept on the same pool. Fast, but lost if the node’s disks are lost. · (4) · Filter snapshots · Name · Orb · Taken · By · Space used · before-upgrade · dev-1-root · dev-1 · Today, 09:02 · Tae · 1.2 GiB · dev-1-data · 0.4 GiB · nightly-1217 · db-1-data · db-1 · 17 Dec, 02:00 · Mai · 6.1 GiB · clean-install · 2 Dec 2026, 10:15 · 3.8 GiB · Rows per page · 25 · 1–4 of 4 · 1 · BEFORE-UPGRADE · Roll back volume · Create volume from it · Delete
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Snapshots · Point-in-time copies kept on the same pool. Fast, but lost if the node’s disks are lost. · (4) · Filter snapshots · Name · Orb · Taken · By · Space used · before-upgrade · dev-1-root · dev-1 · Today, 09:02 · Tae · 1.2 GiB · Roll back · Create volume · dev-1-data · 0.4 GiB · Delete · nightly-1217 · db-1-data · db-1 · 17 Dec, 02:00 · Mai · 6.1 GiB · clean-install · 2 Dec 2026, 10:15 · 3.8 GiB · Rows per page · 25 · 1–4 of 4 · 1 · Roll back volume
 
 ## S7
 
 [Roll back](S7-roll-back.png) · [Flow 5](../../flows/README.md#flow-5)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Snapshots · Point-in-time copies kept on the same pool. Fast, but lost if the node’s disks are lost. · (4) · Filter snapshots · Name · Orb · Taken · By · Space used · before-upgrade · dev-1-root · dev-1 · Today, 09:02 · Tae · 1.2 GiB · dev-1-data · 0.4 GiB · nightly-1217 · db-1-data · db-1 · 17 Dec, 02:00 · Mai · 6.1 GiB · clean-install · 2 Dec 2026, 10:15 · 3.8 GiB · Rows per page · 25 · 1–4 of 4 · 1 · Roll back dev-1-root? · Stop dev-1 and roll back · Cancel · dev-1-root goes back to before-upgrade (today, 09:02). Changes made after that are lost. · Stops, then starts again · Newer snapshots · None, nothing else is lost · Take a snapshot of the current state first · Named pre-rollback-1218.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Snapshots · Point-in-time copies kept on the same pool. Fast, but lost if the node’s disks are lost. · (4) · Filter snapshots · Name · Orb · Taken · By · Space used · before-upgrade · dev-1-root · dev-1 · Today, 09:02 · Tae · 1.2 GiB · Roll back · Create volume · Delete · dev-1-data · 0.4 GiB · nightly-1217 · db-1-data · db-1 · 17 Dec, 02:00 · Mai · 6.1 GiB · clean-install · 2 Dec 2026, 10:15 · 3.8 GiB · Rows per page · 25 · 1–4 of 4 · 1 · Roll back dev-1-root? · Stop dev-1 and roll back · Cancel · dev-1-root goes back to before-upgrade (today, 09:02). Changes made after that are lost. · Stops, then starts again · Newer snapshots · None, nothing else is lost · Take a snapshot of the current state first · Named pre-rollback-1218.
 
 ## S8
 
 [Backups](S8-backups.png) · [Flow 5](../../flows/README.md#flow-5)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Backups · Copies of Orb disks on the NAS. They survive a lost node. · Orbs · (4) · Filter by Orb · Policy · Orb · Last backup · Next · Kept · Size on NAS · db-1 · Every 1 day · Today, 03:12 · Finished in 12 min · Tomorrow, 03:00 · 7 daily · 38 GiB · train-3 · Off · — · web-1 · Every 1 week · Today, 13:51 · Failed: NAS folder full · Mon 21 Dec, 03:00 · 4 weekly · 3 GiB · dev-1 · Rows per page · 25 · 1–4 of 4 · 1
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Backups · Copies of Orb disks on the NAS. They survive a lost node. · Orbs · (4) · Filter by Orb · Policy · Orb · Last backup · Next · Kept · Size on NAS · db-1 · Every 1 day · Today, 03:12 · Finished in 12 min · Tomorrow, 03:00 · 7 daily · 38 GiB · Edit schedule · Back up now · Restore points · train-3 · Off · — · Turn on backups · web-1 · Every 1 week · Today, 13:51 · Failed: NAS folder full · Mon 21 Dec, 03:00 · 4 weekly · 3 GiB · dev-1 · Rows per page · 25 · 1–4 of 4 · 1
 
 ## S9
 
@@ -74,7 +74,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Delete volume](S12-delete-volume.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status · Node · Name · Size · Used · Attached to · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Rows per page · 25 · 1–5 of 5 · Delete scratch-old? · Delete volume · Cancel · This detached volume contains 50 GiB of allocated capacity. Deletion removes its data permanently.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status · Node · Name · Size · Used · Attached to · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · Details · Edit · Grow · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Attach · Rows per page · 25 · 1–5 of 5 · Delete scratch-old? · Delete volume · Cancel · This detached volume contains 50 GiB of allocated capacity. Deletion removes its data permanently.
 
 ## S13
 
@@ -94,7 +94,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Delete snapshot](S15-delete-snapshot.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Snapshots · Point-in-time copies kept on the same pool. Fast, but lost if the node’s disks are lost. · (4) · Filter snapshots · Name · Orb · Taken · By · Space used · before-upgrade · dev-1-root · dev-1 · Today, 09:02 · Tae · 1.2 GiB · dev-1-data · 0.4 GiB · nightly-1217 · db-1-data · db-1 · 17 Dec, 02:00 · Mai · 6.1 GiB · clean-install · 2 Dec 2026, 10:15 · 3.8 GiB · Rows per page · 25 · 1–4 of 4 · 1 · Delete clean-install? · Delete · Cancel · This removes the restore point for dev-1-root. The current disk contents stay unchanged.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Snapshots · Point-in-time copies kept on the same pool. Fast, but lost if the node’s disks are lost. · (4) · Filter snapshots · Name · Orb · Taken · By · Space used · before-upgrade · dev-1-root · dev-1 · Today, 09:02 · Tae · 1.2 GiB · Roll back · Create volume · Delete · dev-1-data · 0.4 GiB · nightly-1217 · db-1-data · db-1 · 17 Dec, 02:00 · Mai · 6.1 GiB · clean-install · 2 Dec 2026, 10:15 · 3.8 GiB · Rows per page · 25 · 1–4 of 4 · 1 · Delete clean-install? · Cancel · This removes the restore point for dev-1-root. The current disk contents stay unchanged. · Snapshot · Removed · Current disk · Unchanged
 
 **Visual guidance** Distinguish the lost snapshot from the retained disk.
 
@@ -118,7 +118,7 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Turn off backups](S18-turn-off-backups.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Backups · Copies of Orb disks on the NAS. They survive a lost node. · Orbs · (4) · Filter by Orb · Policy · Orb · Last backup · Next · Kept · Size on NAS · db-1 · Every 1 day · Today, 03:12 · Finished in 12 min · Tomorrow, 03:00 · 7 daily · 38 GiB · train-3 · Off · — · web-1 · Every 1 week · Today, 13:51 · Failed: NAS folder full · Mon 21 Dec, 03:00 · 4 weekly · 3 GiB · dev-1 · Rows per page · 25 · 1–4 of 4 · 1 · Turn off backups for db-1? · Turn off · Cancel · No new scheduled runs will start. Existing restore points remain available.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Backups · Copies of Orb disks on the NAS. They survive a lost node. · Orbs · (4) · Filter by Orb · Policy · Orb · Last backup · Next · Kept · Size on NAS · db-1 · Every 1 day · Today, 03:12 · Finished in 12 min · Tomorrow, 03:00 · 7 daily · 38 GiB · Edit schedule · Back up now · Restore points · train-3 · Off · — · Turn on backups · web-1 · Every 1 week · Today, 13:51 · Failed: NAS folder full · Mon 21 Dec, 03:00 · 4 weekly · 3 GiB · dev-1 · Rows per page · 25 · 1–4 of 4 · 1 · Turn off backups for db-1? · Turn off · Cancel · No new scheduled runs will start. Existing restore points remain available.
 
 ## S19
 
@@ -130,13 +130,13 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Delete restore point](S20-delete-restore-point.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Restore points · Every finished backup. Restore to a new Orb or over the old disks. · (11) · Filter by Orb · Orb · Last 30 days · Clear filters · Taken · Disks · Size · Status · db-1 · Today, 03:12 · db-1-root, db-1-data · 5.4 GiB · Finished · 17 Dec, 03:10 · 5.1 GiB · 16 Dec, 03:11 · 5.2 GiB · 15 Dec, 03:09 · 5.0 GiB · 14 Dec, 03:12 · web-1 · 14 Dec, 03:05 · web-1-root · 0.8 GiB · 13 Dec, 03:10 · 4.9 GiB · 12 Dec, 03:08 · 7 Dec, 03:04 · 0.7 GiB · 30 Nov, 03:06 · 23 Nov, 03:05 · Rows per page · 25 · 1–11 of 11 · 1 · Delete the backup from 14 Dec at 03:12? · Delete backup · Cancel · Both disk files for this db-1 restore point will be deleted. Other runs are independent.
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Restore points · Every finished backup. Restore to a new Orb or over the old disks. · (11) · Filter by Orb · Orb · Last 30 days · Clear filters · Taken · Disks · Size · Status · db-1 · Today, 03:12 · db-1-root, db-1-data · 5.4 GiB · Finished · Restore · Delete · 17 Dec, 03:10 · 5.1 GiB · 16 Dec, 03:11 · 5.2 GiB · 15 Dec, 03:09 · 5.0 GiB · 14 Dec, 03:12 · web-1 · 14 Dec, 03:05 · web-1-root · 0.8 GiB · 13 Dec, 03:10 · 4.9 GiB · 12 Dec, 03:08 · 7 Dec, 03:04 · 0.7 GiB · 30 Nov, 03:06 · 23 Nov, 03:05 · Rows per page · 25 · 1–11 of 11 · 1 · Delete the backup from 14 Dec at 03:12? · Delete backup · Cancel · Both disk files for this db-1 restore point will be deleted. Other runs are independent.
 
 ## S21
 
 [Replace disks](S21-replace-disks.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Restore points · Every finished backup. Restore to a new Orb or over the old disks. · (11) · Filter by Orb · Orb · Last 30 days · Clear filters · Taken · Disks · Size · Status · db-1 · Today, 03:12 · db-1-root, db-1-data · 5.4 GiB · Finished · 17 Dec, 03:10 · 5.1 GiB · 16 Dec, 03:11 · 5.2 GiB · 15 Dec, 03:09 · 5.0 GiB · 14 Dec, 03:12 · web-1 · 14 Dec, 03:05 · web-1-root · 0.8 GiB · 13 Dec, 03:10 · 4.9 GiB · 12 Dec, 03:08 · 7 Dec, 03:04 · 0.7 GiB · 30 Nov, 03:06 · 23 Nov, 03:05 · Rows per page · 25 · 1–11 of 11 · 1 · Replace the disks of web-1? · Replace disks · Cancel · web-1 will stop. This will overwrite the current disk contents. · Restore point · 14 Dec at 03:05 → Root disk · web-1-root · 20 GiB
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Restore points · Every finished backup. Restore to a new Orb or over the old disks. · (11) · Filter by Orb · Orb · Last 30 days · Clear filters · Taken · Disks · Size · Status · db-1 · Today, 03:12 · db-1-root, db-1-data · 5.4 GiB · Finished · Restore · Delete · 17 Dec, 03:10 · 5.1 GiB · 16 Dec, 03:11 · 5.2 GiB · 15 Dec, 03:09 · 5.0 GiB · 14 Dec, 03:12 · web-1 · 14 Dec, 03:05 · web-1-root · 0.8 GiB · 13 Dec, 03:10 · 4.9 GiB · 12 Dec, 03:08 · 7 Dec, 03:04 · 0.7 GiB · 30 Nov, 03:06 · 23 Nov, 03:05 · Rows per page · 25 · 1–11 of 11 · 1 · Replace the disks of web-1? · Replace disks · Cancel · web-1 will stop. This will overwrite the current disk contents. · Restore point · 14 Dec at 03:05 · Root disk · web-1-root · 20 GiB · →
 
 **Visual guidance** Map each restore point to the disk it overwrites. Block unresolved or ambiguous targets.
 
@@ -222,16 +222,16 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 [Detached volume actions](S35-detached-volume-actions.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status · Node · Name · Size · Used · Attached to · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Rows per page · 25 · 1–5 of 5 · View details · Edit volume · Attach · Grow · Take snapshot · Delete volume
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status · Node · Name · Size · Used · Attached to · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · Details · Edit · Grow · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Attach · Rows per page · 25 · 1–5 of 5 · Take snapshot · Delete volume
 
 ## S36
 
 [Attached data volume actions](S36-attached-data-volume-actions.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status · Node · Name · Size · Used · Attached to · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Rows per page · 25 · 1–5 of 5 · View details · Edit volume · Grow · Take snapshot · Detach
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Volume · Volumes · Block disks for Orbs. A volume stays on its node’s pool. · (5) · Create volume · Filter by name or Orb · Status · Node · Name · Size · Used · Attached to · Pool · Snapshots · dev-1-root · In use · 20 GiB · 62% · dev-1 · forge-1 · nvme-thin · 2 · Details · Edit · Grow · dev-1-data · 100 GiB · 18% · 1 · train-data · 500 GiB · 71% · train-3 · 0 · db-1-data · Unknown · 200 GiB · 44% · db-1 · forge-2 · ssd-thin · scratch-old · Available · 50 GiB · 5% · — · hestia · hdd-thin · Attach · Rows per page · 25 · 1–5 of 5 · Take snapshot · Detach
 
 ## S37
 
 [Backup actions](S37-backup-actions.png)
 
-Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Backups · Copies of Orb disks on the NAS. They survive a lost node. · Orbs · (4) · Filter by Orb · Policy · Orb · Last backup · Next · Kept · Size on NAS · db-1 · Every 1 day · Today, 03:12 · Finished in 12 min · Tomorrow, 03:00 · 7 daily · 38 GiB · train-3 · Off · — · web-1 · Every 1 week · Today, 13:51 · Failed: NAS folder full · Mon 21 Dec, 03:00 · 4 weekly · 3 GiB · dev-1 · Rows per page · 25 · 1–4 of 4 · 1 · Edit schedule · Back up now · View restore points · Turn off backups
+Services · M · ml · Model training · Search resources, services and docs · / · 1 node down · TK · Backup · Backups · Copies of Orb disks on the NAS. They survive a lost node. · Orbs · (4) · Filter by Orb · Policy · Orb · Last backup · Next · Kept · Size on NAS · db-1 · Every 1 day · Today, 03:12 · Finished in 12 min · Tomorrow, 03:00 · 7 daily · 38 GiB · Edit schedule · Back up now · Restore points · train-3 · Off · — · Turn on backups · web-1 · Every 1 week · Today, 13:51 · Failed: NAS folder full · Mon 21 Dec, 03:00 · 4 weekly · 3 GiB · dev-1 · Rows per page · 25 · 1–4 of 4 · 1 · Turn off backups

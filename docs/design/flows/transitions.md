@@ -152,7 +152,7 @@ M3.6 starts with token issuance unchecked. When selected, require an explicit to
 
 M3.4 and M3.21 display `ApiTokenSecret.secret` only from the creating response. M3.6 may supply it through `IamAccountCreated.first_token`. If absent, go straight to M3.7. Announce copy success only after the clipboard write succeeds. On failure keep the value available for manual copy until dismissal. Clear it on exit or scope change and exclude it from URLs, logs, history, toasts and saved drafts.
 
-- From M3.2, M3.12 opens row actions, M3.13 shows safe token metadata and M3.14 confirms revocation for the selected token with its actual project scope and caller impact. Cancel leaves the row unchanged. On a successful `revokeMyToken` refresh M3.2 and disclose the result once. An expired token appears as Expired and opens M3.15 for replacement guidance. Use the server expiry and revocation status.
+- From M3.2, M3.12 illustrates the focused Details action, M3.13 shows safe token metadata and M3.14 confirms revocation for the selected token with its actual project scope and caller impact. Cancel leaves the row unchanged. On a successful `revokeMyToken` refresh M3.2 and disclose the result once. An expired token appears as Expired and opens M3.15 for replacement guidance. Use the server expiry and revocation status.
 - M3.5 or M3.16 → M3.7 for the current project and IAM account. M3.17 edits, M3.18 disables and M3.19 confirms permanent removal. After a successful change refresh the record or return to the list for deletion. An IAM token acts within the account's current project and role.
 - M3.20 → M3.21 for one-time disclosure of a newly created IAM token, then back to M3.7. An optional first token from M3.6 uses the same disclosure and return. M3.22 confirms revocation of one token and its impact. Cancel restores the token row. `revokeIamToken` success refreshes M3.7. Use the M3.15 expiry guidance scoped to the IAM project for an expired IAM token. Never expose a previous token value.
 
@@ -242,3 +242,11 @@ The inventory distinguishes literal diagram endpoints from screens that inherit 
 | MVP 3 | M3.16, M3.17, M3.18, M3.19, M3.20, M3.22 | [M3.7 IAM accounts](#personal-tokens-and-iam-accounts) |
 | MVP 3 | M3.26 | [CLI operation status](#cli-authorization-and-status) |
 | Rename | rename-orb, rename-spark, rename-cube, rename-subnet | [Rename from resource detail or row actions](README.md#resource-names) |
+
+## A14 project actions
+
+[Try all seven rows](../projects.html). The project name opens the overview (G6). Use the same icons and visible labels as the T6 project menu for Members (O10) and Quotas (O13). Label the buttons “View members” and “View quotas” on hover and keyboard focus. Include the project name in each accessible label.
+
+Follow the [shared row action rules](../dashboard.md#row-actions). A14 shows Members and Quotas with labels, then icons alone. If two buttons cannot fit, the menu lists Members and Quotas. G3 and G5 use the same read-only shortcuts where permitted. The name opens the overview.
+
+The preview assumes access to each project and shows example summaries. Use the selected project ID and check access before showing details. Escape or Back to projects closes the overlay and returns focus to its trigger. Preserve the filter, sort order, page and unsaved defaults.

@@ -24,7 +24,7 @@ Validate `lease_ms + drift_margin_ms < election_timeout_ms` using integer millis
 
 ### Destinations
 
-The primary **+ Add destination** button opens a drawer. Each row has **Test connection** and a **More actions** menu for Edit and Remove. Give the menu button an accessible name that includes the destination name and a tooltip. Keep actions separate from the heading.
+The primary **+ Add destination** button opens a drawer. Show **Test connection**, **Edit** and **Remove** directly when space allows. Follow the [row action rules](#row-actions) as the panel narrows. Include the destination in each accessible name. Keep actions separate from the heading.
 
 Show fields for the chosen target only. For SMB3 use a share and write-only credentials. For USB use the host and filesystem UUID. For an existing mount use its absolute path and expected identity. Only verified external storage qualifies for system backups. A successful test applies to the current inputs. Changing the target invalidates it. Keep errors in the drawer, preserve the draft and disable submission until verification succeeds.
 
@@ -65,6 +65,25 @@ Group switcher entries under **Your projects** and **Shared with you**. Show the
 | Desktop, 64rem and up | Show persistent navigation. Cap content width and group related fields. | Align columns and keep actions near their targets. |
 
 Use one DOM order across widths. Keep touch targets at least 44px tall and preserve visible keyboard focus. For a comparison matrix that needs two axes, give the matrix a named, keyboard-scrollable region. Keep the document itself within the viewport. Never hide a permission, risk warning or required field to make a layout fit.
+
+## Row actions
+
+[Try the A14 project list](projects.html) · [Table anatomy](screens/foundations/F4-tables.png) · [Running Orb](screens/compute/C2-orb-row-menu.png)
+
+Choose one layout per table. Size the action column for the widest permitted combination across row states, including overflow. Keep each shared action in a fixed slot. Use the same label visibility across all rows, including after sorting, filtering or changing pages. If an action is unavailable, leave its slot empty without a focus target.
+
+In [A11 Users](screens/admin/A11-users.png), Edit is first. Enable and Disable share the second slot. Only local accounts have Reset password in the third slot and Delete user in [overflow](screens/admin/A49-local-user-actions.png). SSO rows keep the first two controls aligned with local rows.
+
+Filter actions by authorization and current resource state before laying out a row. Prioritize frequent actions, keep destructive actions last and preserve their confirmation steps. The resource name remains the details link.
+
+1. Show up to three priority buttons with 16 px icons and visible labels. If more actions exist, reserve space for the vertical three-dot button.
+2. When labels no longer fit, keep the same buttons in the same order with icons alone. Provide a text tooltip on hover and keyboard focus. Give each button an accessible name that identifies both action and target.
+3. If the buttons still do not fit, move the lowest priority action into the menu first. Recalculate with room for the trigger. Keep as many direct actions as fit. When only one target fits and there are multiple actions, use just the menu. A single action stays direct.
+4. Put only the remaining actions in the menu, in priority order. Never repeat a visible button there. Omit the trigger when the menu would be empty.
+
+Measure the available action column after the data columns, panel padding and gaps. Recalculate on resize, font or language changes, and changes in access or state. Preserve the data and 32 px desktop or 44 px touch targets. Keep the menu inside the viewport. Escape closes it and restores focus to its trigger. Clicking outside dismisses it. Keep the selected resource and current filter, sort order and page when returning.
+
+For example, [A21](screens/admin/A21-backups.png) fits three labeled actions. [C1](screens/compute/C1-orbs.png) keeps Connect, Stop and Restart visible for running Orbs. [A3](screens/admin/A3-nodes.png) fits one direct icon plus the remaining node actions in overflow. The threshold applies to row actions. Chart and page menus have their own controls.
 
 ## Motion
 
