@@ -1,0 +1,78 @@
+/* Lays out the O13 quota table on shared dashboard tokens at desktop and phone widths. */
+.quotas-main { overflow-wrap: anywhere; }
+.quotas-main a { color: var(--accent-text); }
+.quotas-crumbs, .quotas-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.quotas-crumbs { color: var(--muted); font-size: var(--type-helper); margin-block-end: .5rem; }
+.quotas-title { justify-content: space-between; }
+.quotas-title h1 { margin: 0; }
+.quotas-main .quotas-edit {
+  box-sizing: border-box;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+  text-decoration: none;
+}
+.quotas-main .quotas-edit:hover { background: var(--accent-text); border-color: var(--accent-text); }
+.quotas-main header p, .quotas-readonly { margin: .5rem 0 .75rem; color: var(--muted); }
+.quotas-main > .feedback-alert { margin-block-end: .75rem; }
+.quotas-panel { border: 1px solid var(--line); border-radius: var(--panel-radius); background: var(--surface); }
+.quotas-panel h2 {
+  margin: 0;
+  padding: var(--panel-padding);
+  font-size: var(--type-panel-title);
+  line-height: var(--leading-panel-title);
+}
+.quotas-panel table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.quotas-panel col:nth-child(1) { width: 15%; }
+.quotas-panel col:nth-child(2) { width: 25.5%; }
+.quotas-panel col:nth-child(3) { width: 12%; }
+.quotas-panel thead { background: var(--surface-muted); font-size: var(--type-helper); }
+.quotas-panel :is(th, td) {
+  border-block-start: 1px solid var(--line);
+  padding: .5rem var(--panel-padding);
+  text-align: start;
+}
+.quotas-panel tbody tr { height: var(--row-height-detail); }
+.quotas-panel tbody th { font-weight: normal; }
+.quotas-cap { font-weight: var(--weight-semibold); }
+.quota-usage { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.quota-meter {
+  width: 5.625rem;
+  max-width: 100%;
+  height: .375rem;
+  background: var(--line);
+  border-radius: var(--badge-radius);
+}
+.quota-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.quota-meter[data-level="near"] > span { background: var(--warning-text); }
+.quota-meter[data-level="limit"] > span { background: var(--danger-text); }
+.quota-cell-label { display: none; }
+
+@media (max-width: 47.999rem) {
+  /* Keep the column headings available to assistive technology on stacked rows. */
+  .quotas-panel thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .quotas-panel :is(table, tbody) { display: block; }
+  .quotas-panel colgroup { display: none; }
+  .quotas-panel tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    height: auto;
+    gap: .5rem var(--panel-gap);
+    padding: .75rem var(--panel-padding);
+    border-block-start: 1px solid var(--line);
+  }
+  .quotas-panel tbody :is(th, td) { padding: 0; border: 0; }
+  .quotas-panel tbody th { grid-column: 1 / -1; font-weight: var(--weight-semibold); }
+  .quotas-panel tbody td:last-child { grid-column: 1 / -1; }
+  .quota-cell-label { display: block; color: var(--muted); font-size: var(--type-helper); font-weight: normal; }
+}
