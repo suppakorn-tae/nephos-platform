@@ -1,8 +1,9 @@
 // Check browser client signatures and HTTP fixtures against generated OpenAPI types.
 import type { createClient } from "../data/client";
 import type {
-  FinishOidcInput, GetAuthConfigOutput, GetSsoConfigOutput, ListProjectsInput, ListProjectsOutput, LoginInput,
-  LoginOutput, SetSsoConfigInput,
+  AdminUser, CreateUserInput, FinishOidcInput, GetAuthConfigOutput, GetSsoConfigOutput, ListProjectsInput, ListProjectsOutput,
+  ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, PasswordReset, ResetUserPasswordInput,
+  SetSsoConfigInput, UpdateUserInput,
 } from "../data/contract";
 
 export const authConfigFixture = {
@@ -58,6 +59,47 @@ export const ssoConfigUpdateFixture = {
   button_label: "Sign in with Homelab SSO",
   etag: '"sso-config-1"',
 } satisfies SetSsoConfigInput;
+
+export const adminUserFixture = {
+  id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b01",
+  kind: "local",
+  username: "tae",
+  display_name: "Tae",
+  is_admin: true,
+  created_at: "2026-10-02T09:00:00Z",
+  projects_created: 4,
+  max_projects: 5,
+  over_limit: false,
+  last_sign_in_at: "2026-12-26T07:02:00Z",
+} satisfies AdminUser;
+
+export const listUsersFixture = {
+  input: { page_size: 25, q: "mai", kind: "sso" },
+  output: { items: [adminUserFixture], total_size: 1 },
+} satisfies { input: ListUsersInput; output: ListUsersOutput };
+
+export const createUserFixture = {
+  input: {
+    idempotency_key: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b10",
+    username: "pim",
+    display_name: "Pim",
+    password: "synthetic-password-1",
+    is_admin: false,
+    max_projects: null,
+  },
+} satisfies { input: CreateUserInput };
+
+export const updateUserFixture = {
+  input: { user: adminUserFixture.id, etag: "\"user-1\"", disabled: true },
+} satisfies { input: UpdateUserInput };
+
+export const resetUserPasswordFixture = {
+  input: { user: adminUserFixture.id, new_password: "synthetic-password-2" },
+} satisfies { input: ResetUserPasswordInput };
+
+export const passwordResetFixture = {
+  new_password: "synthetic-password-2",
+} satisfies PasswordReset;
 
 export function fixtures(api: ReturnType<typeof createClient>): [Promise<LoginOutput>, Promise<ListProjectsOutput>] {
   // @ts-expect-error Login requires a password.

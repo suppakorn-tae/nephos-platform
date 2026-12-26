@@ -1,0 +1,113 @@
+/* Composes the A11 user directory on the shared dashboard layout and controls. */
+.users-main { max-width: 100rem; padding: 2rem var(--gutter); }
+.users-main * { box-sizing: border-box; }
+.users-main h1 { margin: 0; }
+.users-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+}
+.users-main > p { margin: .5rem 0 .75rem; color: var(--muted); }
+.users-main > .feedback-alert { margin-block-end: .75rem; }
+.users-main section {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--panel-radius);
+  overflow-wrap: anywhere;
+}
+.users-main :is(.panel-heading, .tools, footer) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+.users-main .panel-heading, .users-main .tools, .users-main footer { padding: .5rem var(--panel-padding); }
+.users-main .panel-heading h2 { margin: 0; font-size: var(--type-panel-title); }
+.users-main .panel-heading h2 span { color: var(--muted); font-weight: 400; }
+.users-main .tools .filter { flex: 1 1 16rem; min-width: 0; max-width: 26.25rem; }
+.users-main .tools .filter :is(.form-field-label, .form-field-hint) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.users-main input::placeholder { color: var(--muted); opacity: 1; }
+.users-main :where(.columns, li) {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 6rem) minmax(0, 4rem) minmax(0, 11rem) minmax(0, 8rem) minmax(0, 7rem) 3rem;
+  gap: .5rem;
+  align-items: center;
+  min-height: var(--row-height-detail);
+  padding: .25rem var(--panel-padding);
+  border-block-start: 1px solid var(--line);
+}
+.users-main .columns { background: var(--surface-muted); font-weight: 600; min-height: var(--control-height); }
+.users-main ul { list-style: none; padding: 0; margin: 0; }
+.users-row-name {
+  color: var(--accent-text);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: start;
+  min-height: 0;
+}
+.users-row-name small { display: block; color: var(--muted); font-weight: 400; font-size: var(--type-helper); }
+.users-sort {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  min-height: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+}
+.users-bar {
+  display: block;
+  block-size: .375rem;
+  inline-size: min(7.5rem, 100%);
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.users-bar > span { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
+.users-bar[data-tone="danger"] > span { background: var(--danger-text); }
+.users-projects-text { font-size: var(--type-body); }
+.users-row-actions { position: relative; display: flex; justify-content: flex-end; }
+.users-row-menu-trigger { padding: .25rem; color: var(--muted); }
+.users-row-menu {
+  margin: 0;
+  position: fixed;
+  top: var(--menu-top, 4rem);
+  left: var(--menu-left, auto);
+  z-index: 30;
+  min-inline-size: 12rem;
+  padding: .25rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  box-shadow: 0 12px 32px var(--shadow);
+}
+.users-row-menu button { width: 100%; justify-items: stretch; text-align: start; border-color: transparent; }
+.users-menu-danger { color: var(--danger-text); }
+.users-main footer { border-top: 1px solid var(--line); color: var(--muted); }
+.users-main footer > span { margin-inline-start: auto; }
+.users-main footer :is(.form-field) { display: flex; align-items: center; }
+.users-check { display: flex; align-items: center; gap: .5rem; margin-block: .25rem .5rem; }
+.users-dialog-form { display: grid; gap: .25rem; }
+.users-dialog-alert { margin-block-end: .5rem; }
+.users-dialog .form-field { margin-block-end: .5rem; }
+
+@media (max-width: 47.999rem) {
+  .users-main .columns { display: none; }
+  .users-main li { grid-template-columns: 1fr; gap: .375rem; padding-block: .625rem; }
+  .users-main li > div:not(:first-child) { display: grid; grid-template-columns: 7rem 1fr; justify-items: start; align-items: center; }
+  .users-main li > div:nth-child(7) { justify-items: end; }
+  .users-main footer > span, .users-main .tools .filter { flex-basis: 100%; }
+  .users-main footer button { flex: 1; }
+}
+

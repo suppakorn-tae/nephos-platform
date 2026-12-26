@@ -1,0 +1,658 @@
+// Renders A11: the admin user directory with search, paging and typed action callbacks.
+// The owner supplies reads, pending and failure state; this screen only renders and emits.
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import { Alert } from "../../../components/feedback/alert.tsx";
+import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
+import { FormField } from "../../../components/forms/form-field.tsx";
+import { createSubmitGuard } from "../../../components/forms/submit-guard.ts";
+import { RouteShell } from "../../../components/route-shell.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { ConfirmDialog } from "../../../components/ui/confirm-dialog.tsx";
+import { StatusBadge } from "../../../components/ui/status-badge.tsx";
+import type { AdminUser, AdminUserList } from "../../../data/contract.ts";
+import "./users.css";
+
+export type UsersKindFilter = "all" | "local" | "sso" | "iam";
+export type UsersSort = "name-asc" | "name-desc";
+export type UsersNavigation = {
+  filter: string;
+  kind: UsersKindFilter;
+  number: number;
+  pageSize: number;
+  sort: UsersSort;
+};
+export type UsersReadFailure = { title: string; instruction: string; requestId?: string };
+export type UsersMutationAction = "create" | "edit" | "reset" | "disable" | "delete";
+/** Set by the owner while a mutation is in flight so controls show their pending state. */
+export type UsersPending = { action: UsersMutationAction; userId?: string } | null;
+export type UserDraftField = "username" | "displayName" | "email" | "password" | "maxProjects";
+/** Owner-mapped violations for the dialog whose action matches; keeps drafts and focus on failure. */
+export type UsersMutationFailure = {
+  action: UsersMutationAction;
+  userId?: string;
+  messages?: readonly string[];
+  fields?: Partial<Record<UserDraftField, readonly string[]>>;
+} | null;
+export type UserCreateDraft = {
+  username: string;
+  displayName: string;
+  email: string;
+  password: string;
+  isAdmin: boolean;
+  maxProjects: string;
+};
+export type UserEditDraft = { displayName: string; email: string; maxProjects: string };
+
+export type UsersViewProps = {
+  /** The owner's current listUsers page; undefined while the first read runs or failed. */
+  page?: AdminUserList;
+  navigation: UsersNavigation;
+  /** Admin-role gate: hides the collection and every mutation control when false. */
+  isAdmin: boolean;
+  loading: boolean;
+  failure?: UsersReadFailure | null;
+  pending?: UsersPending;
+  mutationFailure?: UsersMutationFailure;
+  onCreate: (draft: UserCreateDraft) => void;
+  onEdit: (user: AdminUser, draft: UserEditDraft) => void;
+  onResetPassword: (user: AdminUser, newPassword: string) => void;
+  onSetDisabled: (user: AdminUser, disabled: boolean) => void;
+  onDelete: (user: AdminUser) => void;
+  onFilter: (value: string) => void;
+  onKindChange: (kind: UsersKindFilter) => void;
+  onSortChange: (sort: UsersSort) => void;
+  onPageSize: (size: number) => void;
+  onRefresh: () => void;
+  onPreviousPage: () => void;
+  onNextPage: () => void;
+};
+
+const kindFilters: readonly { value: UsersKindFilter; label: string }[] = [
+  { value: "all", label: "All accounts" },
+  { value: "local", label: "Local" },
+  { value: "sso", label: "SSO" },
+  { value: "iam", label: "IAM" },
+];
+const kindLabels: Record<AdminUser["kind"], string> = { local: "Local", sso: "SSO", iam: "IAM" };
+const kindVariants: Record<AdminUser["kind"], "neutral" | "info" | "shared"> = {
+  local: "neutral", sso: "info", iam: "shared",
+};
+const pageSizes: readonly number[] = [10, 25, 50, 100];
+const passwordMinimum = 12;
+
+function sameLocalDay(a: Date, b: Date) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+// Mirrors the design copy: "Today, 14:02", "Yesterday", "3 Dec", "Never".
+function lastSignInLabel(value: string | null | undefined, now: Date) {
+  if (!value) return "Never";
+  const date = new Date(value);
+  if (sameLocalDay(date, now)) {
+    return "Today, " + new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  }
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameLocalDay(date, yesterday)) return "Yesterday";
+  const day = new Intl.DateTimeFormat(undefined, { day: "numeric" }).format(date);
+  const month = new Intl.DateTimeFormat(undefined, { month: "short" }).format(date);
+  return date.getFullYear() === now.getFullYear()
+    ? day + " " + month
+    : day + " " + month + " " + date.getFullYear();
+}
+
+function projectsCreated(user: AdminUser) {
+  const created = user.projects_created ?? 0;
+  if (user.max_projects == null) return { created, ratio: 0, text: created + " · no limit" };
+  return { created, ratio: Math.min(1, created / Math.max(1, user.max_projects)), text: created + " of " + user.max_projects };
+}
+
+type DraftErrors = Partial<Record<UserDraftField, readonly string[]>>;
+
+function validateField(field: UserDraftField, draft: UserCreateDraft): readonly string[] {
+  switch (field) {
+    case "username": {
+      if (!draft.username.trim()) return ["Enter a username."];
+      if (draft.username.length > 64) return ["Use at most 64 characters."];
+      return [];
+    }
+    case "displayName":
+      return draft.displayName.trim() ? [] : ["Enter a display name."];
+    case "password": {
+      if (!draft.password) return ["Enter a password."];
+      if (draft.password.length < passwordMinimum) return ["Use at least " + passwordMinimum + " characters."];
+      return [];
+    }
+    case "email":
+      return draft.email && !/^\S+@\S+\.\S+$/.test(draft.email.trim())
+        ? ["Enter a valid email address."] : [];
+    case "maxProjects":
+      return draft.maxProjects && !/^\d+$/.test(draft.maxProjects.trim())
+        ? ["Enter a whole number or leave empty."] : [];
+  }
+}
+
+const createFields: readonly UserDraftField[] = ["username", "displayName", "email", "password", "maxProjects"];
+const editFields: readonly UserDraftField[] = ["displayName", "email", "maxProjects"];
+
+function validateDraft(fields: readonly UserDraftField[], draft: UserCreateDraft): DraftErrors {
+  const errors: DraftErrors = {};
+  for (const field of fields) {
+    const messages = validateField(field, draft);
+    if (messages.length) errors[field] = messages;
+  }
+  return errors;
+}
+
+const emptyCreate: UserCreateDraft = { username: "", displayName: "", email: "", password: "", isAdmin: false, maxProjects: "" };
+
+function editDraftOf(user: AdminUser): UserEditDraft {
+  return {
+    displayName: user.display_name,
+    email: user.email ?? "",
+    maxProjects: user.max_projects == null ? "" : String(user.max_projects),
+  };
+}
+
+function createDraftOfEdit(draft: UserEditDraft): UserCreateDraft {
+  return { ...emptyCreate, ...draft, password: "" };
+}
+
+function kebabIcon() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
+  </svg>;
+}
+
+type MenuTarget = { user: AdminUser; trigger: HTMLButtonElement; panel: HTMLDivElement } | null;
+type OpenDialog =
+  | { kind: "create" }
+  | { kind: "edit"; user: AdminUser }
+  | { kind: "reset"; user: AdminUser }
+  | { kind: "disable"; user: AdminUser }
+  | { kind: "delete"; user: AdminUser }
+  | null;
+
+// One row of the directory: identity, counters, status and its action menu.
+function UserRow({ user, now, pending, rowTriggers, onOpenDialog, onMenuOpen }: {
+  user: AdminUser;
+  now: Date;
+  pending: UsersPending;
+  rowTriggers: RefObject<Record<string, HTMLButtonElement | null>>;
+  onOpenDialog: (dialog: OpenDialog) => void;
+  onMenuOpen: (menu: MenuTarget) => void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const projects = projectsCreated(user);
+  const menuId = "users-row-menu-" + user.id;
+
+  // Opening a dialog hands focus over to it; the row trigger stays the restore target.
+  function act(open: () => void) {
+    trigger.current?.focus();
+    panel.current?.hidePopover();
+    setMenuOpen(false);
+    open();
+  }
+
+  return <li>
+    <div>
+      <Button className="users-row-name" onClick={() => onOpenDialog({ kind: "edit", user })}
+        aria-label={"Edit " + user.display_name}>
+        <span>{user.display_name}</span>
+        <small>{user.username}</small>
+      </Button>
+    </div>
+    <div><StatusBadge variant={kindVariants[user.kind]}>{kindLabels[user.kind]}</StatusBadge></div>
+    <div>{user.is_admin ? "Yes" : "No"}</div>
+    <div>
+      <span className="users-bar" data-tone={user.over_limit ? "danger" : undefined} aria-hidden="true">
+        <span style={{ width: Math.round(projects.ratio * 100) + "%" }} />
+      </span>
+      <span className="users-projects-text">{projects.text}</span>
+    </div>
+    <div><time dateTime={user.last_sign_in_at ?? undefined}>{lastSignInLabel(user.last_sign_in_at, now)}</time></div>
+    <div>
+      {user.disabled
+        ? <StatusBadge variant="neutral">Disabled</StatusBadge>
+        : <StatusBadge variant="success">Active</StatusBadge>}
+    </div>
+    <div className="users-row-actions">
+      <Button ref={node => { trigger.current = node; rowTriggers.current[user.id] = node; }}
+        className="users-row-menu-trigger" aria-label={"Actions for " + user.display_name}
+        aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} popoverTarget={menuId}
+        disabled={pending?.userId === user.id && !!pending}
+        onClick={() => onMenuOpen({ user, trigger: trigger.current!, panel: panel.current! })}>
+        {kebabIcon()}
+      </Button>
+      <div id={menuId} ref={panel} className="users-row-menu" popover="auto" role="menu"
+        aria-label={"Actions for " + user.display_name}
+        onToggle={event => {
+          const opened = event.newState === "open";
+          setMenuOpen(opened);
+          if (opened) {
+            const rect = trigger.current?.getBoundingClientRect();
+            if (rect) {
+              panel.current?.style.setProperty("--menu-top", (rect.bottom + 4) + "px");
+              panel.current?.style.setProperty("--menu-left", Math.max(8, rect.right - 200) + "px");
+            }
+            panel.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
+          } else {
+            trigger.current?.focus();
+          }
+        }}>
+        <Button role="menuitem" onClick={() => act(() => onOpenDialog({ kind: "edit", user }))}>Edit user…</Button>
+        {!user.disabled && <Button role="menuitem"
+          onClick={() => act(() => onOpenDialog({ kind: "reset", user }))}>Reset password…</Button>}
+        <Button role="menuitem" onClick={() => act(() => onOpenDialog({ kind: "disable", user }))}>
+          {user.disabled ? "Enable account" : "Disable account"}
+        </Button>
+        <Button role="menuitem" className="users-menu-danger"
+          onClick={() => act(() => onOpenDialog({ kind: "delete", user }))}>Delete user…</Button>
+      </div>
+    </div>
+  </li>;
+}
+
+// Modal shell for the create, edit and reset-password forms: focus trap, restore and one submit.
+function FormDialog({ open, onOpenChange, title, subtitle, messages, pending, pendingLabel, submitLabel, onSubmit, children }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  subtitle?: string;
+  messages?: readonly string[];
+  pending: boolean;
+  pendingLabel: string;
+  submitLabel: string;
+  onSubmit: () => void;
+  children: ReactNode;
+}) {
+  return <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay className="confirm-overlay" />
+      <AlertDialog.Content className="confirm-dialog users-dialog" onEscapeKeyDown={event => {
+        if (pending) event.preventDefault();
+      }}>
+        <AlertDialog.Title className="confirm-dialog-title">{title}</AlertDialog.Title>
+        {subtitle && <AlertDialog.Description className="confirm-dialog-description">{subtitle}</AlertDialog.Description>}
+        <form className="users-dialog-form" onSubmit={event => {
+          event.preventDefault();
+          onSubmit();
+        }}>
+          {messages && messages.length
+            ? <Alert tone="error" className="users-dialog-alert">{messages.map(message => <p key={message}>{message}</p>)}</Alert>
+            : null}
+          {children}
+          <div className="confirm-dialog-actions">
+            <AlertDialog.Cancel asChild>
+              <Button aria-disabled={pending}>Cancel</Button>
+            </AlertDialog.Cancel>
+            <Button type="submit" variant="primary" pending={pending} pendingLabel={pendingLabel}>{submitLabel}</Button>
+          </div>
+        </form>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>;
+}
+
+// Off-flow anchor that keeps ConfirmDialog's focus-restore target inside its row.
+function ConfirmAnchor({ label }: { label: string }) {
+  return <button type="button" tabIndex={-1} className="visually-hidden" aria-label={label} />;
+}
+
+export function UsersView({
+  page, navigation, isAdmin, loading, failure, pending = null, mutationFailure = null,
+  onCreate, onEdit, onResetPassword, onSetDisabled, onDelete,
+  onFilter, onKindChange, onSortChange, onPageSize, onRefresh, onPreviousPage, onNextPage,
+}: UsersViewProps) {
+  const [dialog, setDialog] = useState<OpenDialog>(null);
+  const [createDraft, setCreateDraft] = useState<UserCreateDraft>(emptyCreate);
+  const [editDraft, setEditDraft] = useState<UserEditDraft>(emptyCreate);
+  const [resetPassword, setResetPassword] = useState("");
+  const [touched, setTouched] = useState<ReadonlySet<UserDraftField>>(new Set());
+  const [localErrors, setLocalErrors] = useState<DraftErrors>({});
+  const [menu, setMenu] = useState<MenuTarget>(null);
+  const createRefs = useRef<Partial<Record<UserDraftField, HTMLInputElement | null>>>({});
+  const resetRef = useRef<HTMLInputElement>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const rowTriggers = useRef<Record<string, HTMLButtonElement | null>>({});
+  const restoreFocus = useRef<(() => void) | null>(null);
+  const confirmSettled = useRef<Record<string, () => void>>({});
+  const [submit] = useState(() => createSubmitGuard(() => {}));
+  const settle = useRef<UsersPending>(null);
+  const dialogRef = useRef<OpenDialog>(null);
+  const now = new Date();
+
+  useEffect(() => { dialogRef.current = dialog; }, [dialog]);
+
+  // Radix hands focus back when the modal unmounts; restore after that commit lands.
+  // A focus() issued mid-unmount can be dropped by the browser, so retry once per frame.
+  function scheduleRestore() {
+    const restore = restoreFocus.current;
+    restoreFocus.current = null;
+    if (restore) setTimeout(restore, 0);
+  }
+
+  // The modal unmount can blur our target for a frame or two after close; retry until it sticks.
+  function focusElement(element: HTMLElement | null, attempts = 0) {
+    if (!element) return;
+    element.focus();
+    if (document.activeElement === element || attempts > 20) return;
+    requestAnimationFrame(() => focusElement(element, attempts + 1));
+  }
+
+  // The owner clears pending when a mutation settles: close the dialog on success, keep it on failure.
+  useEffect(() => {
+    const previous = settle.current;
+    settle.current = pending;
+    if (!previous || pending) return;
+    const failed = mutationFailure?.action === previous.action && mutationFailure.userId === previous.userId;
+    const key = previous.action + ":" + (previous.userId ?? "");
+    confirmSettled.current[key]?.();
+    delete confirmSettled.current[key];
+    if (failed) return;
+    if (dialogRef.current?.kind === previous.action) {
+      setDialog(null);
+      scheduleRestore();
+    }
+  }, [pending, mutationFailure]);
+
+  // Outside pointerdown dismisses the row menu without stealing item clicks.
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (menu.panel.contains(target) || menu.trigger.contains(target)) return;
+      menu.panel.hidePopover();
+      setMenu(null);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [menu]);
+
+  function openDialog(next: OpenDialog) {
+    if (next === null) {
+      scheduleRestore();
+    } else {
+      restoreFocus.current = next.kind === "create"
+        ? () => focusElement(createButton.current)
+        : () => focusElement(rowTriggers.current[next.user.id] ?? null);
+    }
+    setDialog(next);
+    setTouched(new Set());
+    setLocalErrors({});
+    if (next?.kind === "create") setCreateDraft(emptyCreate);
+    if (next?.kind === "edit") setEditDraft(editDraftOf(next.user));
+    if (next?.kind === "reset") setResetPassword("");
+  }
+
+  function fieldMessages(field: UserDraftField): readonly string[] {
+    const server = mutationFailure?.fields?.[field] ?? [];
+    const local = touched.has(field) ? (localErrors[field] ?? []) : [];
+    return [...server, ...local];
+  }
+
+  function blurField(field: UserDraftField, draft: UserCreateDraft) {
+    setTouched(previous => new Set([...previous, field]));
+    setLocalErrors(previous => ({ ...previous, [field]: validateField(field, draft) }));
+  }
+
+  function submitCreate() {
+    const errors = validateDraft(createFields, createDraft);
+    setTouched(new Set(createFields));
+    setLocalErrors(errors);
+    const invalid = createFields.find(field => errors[field]?.length);
+    if (invalid) {
+      createRefs.current[invalid]?.focus();
+      return;
+    }
+    void submit(() => Promise.resolve(onCreate({
+      ...createDraft,
+      username: createDraft.username.trim(),
+      displayName: createDraft.displayName.trim(),
+      email: createDraft.email.trim(),
+      maxProjects: createDraft.maxProjects.trim(),
+    })));
+  }
+
+  function submitEdit(user: AdminUser) {
+    const errors = validateDraft(editFields, createDraftOfEdit(editDraft));
+    setTouched(new Set(editFields));
+    setLocalErrors(errors);
+    const invalid = editFields.find(field => errors[field]?.length);
+    if (invalid) {
+      createRefs.current[invalid]?.focus();
+      return;
+    }
+    void submit(() => Promise.resolve(onEdit(user, {
+      displayName: editDraft.displayName.trim(),
+      email: editDraft.email.trim(),
+      maxProjects: editDraft.maxProjects.trim(),
+    })));
+  }
+
+  function submitReset(user: AdminUser) {
+    setTouched(previous => new Set([...previous, "password"]));
+    const messages = validateField("password", { ...emptyCreate, password: resetPassword });
+    setLocalErrors(previous => ({ ...previous, password: messages }));
+    if (messages.length) {
+      resetRef.current?.focus();
+      return;
+    }
+    void submit(() => Promise.resolve(onResetPassword(user, resetPassword)));
+  }
+
+  const items = page?.items ?? [];
+  const first = (navigation.number - 1) * navigation.pageSize + 1;
+  const last = page ? Math.min(navigation.number * navigation.pageSize, page.total_size) : first - 1;
+  const createPending = pending?.action === "create";
+  const editPending = pending?.action === "edit";
+  const resetPending = pending?.action === "reset";
+
+  return <RouteShell scope="public" className="users-main">
+    <header className="users-header">
+      <h1>Users</h1>
+      {isAdmin && <Button ref={createButton} variant="primary" pending={createPending} pendingLabel="Creating…"
+        aria-disabled={createPending} onClick={() => openDialog({ kind: "create" })}>
+        <span aria-hidden="true">+ </span>Create local user
+      </Button>}
+    </header>
+    <p>People who can sign in. The default limit is 5 projects each.</p>
+    {!isAdmin && <Alert tone="error">
+      <p><strong>Only administrators can manage users.</strong></p>
+      <p>Ask an administrator to grant you access, then retry.</p>
+    </Alert>}
+    {/* A failed read is feedback, not a privileged collection: it stays visible behind the gate. */}
+    {failure && <ErrorState {...failure} action={<Button onClick={onRefresh}>Retry</Button>} />}
+    {isAdmin && <section aria-label="Users">
+      <div className="panel-heading">
+        <h2>Users{page && <span> ({page.total_size})</span>}</h2>
+      </div>
+      <div className="tools">
+        <div className="filter">
+          <FormField id="users-filter" label="Filter users">
+            {control => <input {...control} type="search" placeholder="Filter by name or account"
+              maxLength={128} value={navigation.filter} onChange={event => onFilter(event.target.value)} />}
+          </FormField>
+        </div>
+        <div className="kind">
+          <FormField id="users-kind" label="Account type">
+            {control => <select {...control} value={navigation.kind} disabled={!page || loading}
+              onChange={event => onKindChange(event.target.value as UsersKindFilter)}>
+              {kindFilters.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>}
+          </FormField>
+        </div>
+      </div>
+      <div className="visually-hidden" role="status">
+        {loading ? "Loading users…" : failure ? "The user directory failed to load."
+          : items.length + " of " + (page?.total_size ?? 0) + " users shown."}
+      </div>
+      {!failure && loading && <Skeleton label="Loading users…" />}
+      {!failure && !loading && page && (items.length ? <>
+        <div className="columns">
+          <span>
+            <Button className="users-sort" onClick={() => onSortChange(navigation.sort === "name-asc" ? "name-desc" : "name-asc")}
+              aria-label={navigation.sort === "name-asc" ? "Sort by name, ascending" : "Sort by name, descending"}>
+              Name<span aria-hidden="true">{navigation.sort === "name-asc" ? "↑" : "↓"}</span>
+            </Button>
+          </span>
+          <span>Account</span><span>Admin</span><span>Projects created</span>
+          <span>Last sign-in</span><span>Status</span><span />
+        </div>
+        <ul role="list" aria-label="Users">
+          {items.map(user => <UserRow key={user.id} user={user} now={now} pending={pending}
+            rowTriggers={rowTriggers} onOpenDialog={openDialog} onMenuOpen={setMenu} />)}
+        </ul>
+      </> : <EmptyState
+        message={navigation.filter || navigation.kind !== "all" ? "No users match this filter." : "No users yet."}
+        action={navigation.filter || navigation.kind !== "all" ? <Button onClick={() => {
+          onFilter("");
+          onKindChange("all");
+        }}>Clear filters</Button> : undefined} />)}
+      <footer>
+        <FormField id="users-page-size" label="Rows per page">
+          {control => <select {...control} value={navigation.pageSize} disabled={!page || loading}
+            onChange={event => onPageSize(Number(event.target.value))}>
+            {pageSizes.map(size => <option key={size}>{size}</option>)}
+          </select>}
+        </FormField>
+        <span role="status">
+          {page ? first + "–" + last + " of " + page.total_size + " · Page " + navigation.number : ""}
+        </span>
+        <Button aria-disabled={!page || loading || navigation.number === 1} onClick={onPreviousPage}>Previous</Button>
+        <Button aria-disabled={loading || !page?.next_page_token} onClick={onNextPage}>Next</Button>
+      </footer>
+    </section>}
+
+    <FormDialog open={dialog?.kind === "create"} onOpenChange={open => { if (!open) openDialog(null); }}
+      title="Create local user" subtitle="Local accounts always work, even while SSO is down."
+      messages={mutationFailure?.action === "create" ? mutationFailure.messages : undefined}
+      pending={createPending} pendingLabel="Creating…" submitLabel="Create user" onSubmit={submitCreate}>
+      <FormField id="users-create-username" label="Username" hint="Lowercase letters, digits and dashes."
+        messages={fieldMessages("username")}>
+        {control => <input {...control} ref={node => { createRefs.current.username = node; }}
+          value={createDraft.username} autoComplete="off"
+          onChange={event => setCreateDraft({ ...createDraft, username: event.target.value })}
+          onBlur={() => blurField("username", createDraft)} />}
+      </FormField>
+      <FormField id="users-create-display-name" label="Display name" messages={fieldMessages("displayName")}>
+        {control => <input {...control} ref={node => { createRefs.current.displayName = node; }}
+          value={createDraft.displayName} autoComplete="off"
+          onChange={event => setCreateDraft({ ...createDraft, displayName: event.target.value })}
+          onBlur={() => blurField("displayName", createDraft)} />}
+      </FormField>
+      <FormField id="users-create-email" label="Email" hint="Optional. Used for account notices."
+        messages={fieldMessages("email")}>
+        {control => <input {...control} ref={node => { createRefs.current.email = node; }} type="email"
+          value={createDraft.email} autoComplete="off"
+          onChange={event => setCreateDraft({ ...createDraft, email: event.target.value })}
+          onBlur={() => blurField("email", createDraft)} />}
+      </FormField>
+      <FormField id="users-create-password" label="Password" hint={"At least " + passwordMinimum + " characters."}
+        messages={fieldMessages("password")}>
+        {control => <input {...control} ref={node => { createRefs.current.password = node; }} type="password"
+          value={createDraft.password} autoComplete="new-password"
+          onChange={event => setCreateDraft({ ...createDraft, password: event.target.value })}
+          onBlur={() => blurField("password", createDraft)} />}
+      </FormField>
+      <FormField id="users-create-max-projects" label="Project limit" hint="Empty: use the default, 5."
+        messages={fieldMessages("maxProjects")}>
+        {control => <input {...control} ref={node => { createRefs.current.maxProjects = node; }} inputMode="numeric"
+          value={createDraft.maxProjects} autoComplete="off"
+          onChange={event => setCreateDraft({ ...createDraft, maxProjects: event.target.value })}
+          onBlur={() => blurField("maxProjects", createDraft)} />}
+      </FormField>
+      <label className="users-check" htmlFor="users-create-admin">
+        <input id="users-create-admin" type="checkbox" checked={createDraft.isAdmin}
+          onChange={event => setCreateDraft({ ...createDraft, isAdmin: event.target.checked })} />
+        Administrator
+      </label>
+    </FormDialog>
+
+    {dialog?.kind === "edit" && <FormDialog open onOpenChange={open => { if (!open) openDialog(null); }}
+      title={"Edit " + dialog.user.display_name}
+      subtitle={kindLabels[dialog.user.kind] + " account · " + dialog.user.username}
+      messages={mutationFailure?.action === "edit" && mutationFailure.userId === dialog.user.id
+        ? mutationFailure.messages : undefined}
+      pending={editPending} pendingLabel="Saving…" submitLabel="Save"
+      onSubmit={() => submitEdit(dialog.user)}>
+      <FormField id="users-edit-display-name" label="Display name"
+        messages={fieldMessages("displayName")}>
+        {control => <input {...control} ref={node => { createRefs.current.displayName = node; }}
+          value={editDraft.displayName} autoComplete="off"
+          onChange={event => setEditDraft({ ...editDraft, displayName: event.target.value })}
+          onBlur={() => blurField("displayName", createDraftOfEdit(editDraft))} />}
+      </FormField>
+      <FormField id="users-edit-email" label="Email" hint="Empty: remove the stored address."
+        messages={fieldMessages("email")}>
+        {control => <input {...control} ref={node => { createRefs.current.email = node; }} type="email"
+          value={editDraft.email} autoComplete="off"
+          onChange={event => setEditDraft({ ...editDraft, email: event.target.value })}
+          onBlur={() => blurField("email", createDraftOfEdit(editDraft))} />}
+      </FormField>
+      <FormField id="users-edit-max-projects" label="Project limit"
+        hint={"Empty: use the default, 5. " + dialog.user.display_name + " has created " + (dialog.user.projects_created ?? 0) + (dialog.user.max_projects == null ? "." : " of " + dialog.user.max_projects + ".")}
+        messages={fieldMessages("maxProjects")}>
+        {control => <input {...control} ref={node => { createRefs.current.maxProjects = node; }} inputMode="numeric"
+          value={editDraft.maxProjects} autoComplete="off"
+          onChange={event => setEditDraft({ ...editDraft, maxProjects: event.target.value })}
+          onBlur={() => blurField("maxProjects", createDraftOfEdit(editDraft))} />}
+      </FormField>
+    </FormDialog>}
+
+    {dialog?.kind === "reset" && <FormDialog open onOpenChange={open => { if (!open) openDialog(null); }}
+      title={"Reset password · " + dialog.user.display_name}
+      subtitle="The new password works at the next sign-in; existing sessions end."
+      messages={mutationFailure?.action === "reset" && mutationFailure.userId === dialog.user.id
+        ? mutationFailure.messages : undefined}
+      pending={resetPending} pendingLabel="Setting…" submitLabel="Set password"
+      onSubmit={() => submitReset(dialog.user)}>
+      <FormField id="users-reset-password" label="New password" hint={"At least " + passwordMinimum + " characters."}
+        messages={[
+          ...(mutationFailure?.action === "reset" && mutationFailure.userId === dialog.user.id
+            ? mutationFailure.fields?.password ?? [] : []),
+          ...(touched.has("password") ? localErrors.password ?? [] : []),
+        ]}>
+        {control => <input {...control} ref={resetRef} type="password" value={resetPassword}
+          autoComplete="new-password" onChange={event => setResetPassword(event.target.value)}
+          onBlur={() => setTouched(previous => new Set([...previous, "password"]))} />}
+      </FormField>
+    </FormDialog>}
+
+    {dialog?.kind === "disable" && <ConfirmDialog trigger={<ConfirmAnchor
+      label={"Disable confirmation for " + dialog.user.display_name} />} open
+      onOpenChange={open => { if (!open) openDialog(null); }}
+      title={dialog.user.disabled ? "Enable " + dialog.user.display_name + "?" : "Disable " + dialog.user.display_name + "?"}
+      description={dialog.user.disabled
+        ? dialog.user.display_name + " can sign in again with their existing account."
+        : dialog.user.display_name + " loses access immediately. Their sessions end and their API tokens are revoked."}
+      confirmLabel={dialog.user.disabled ? "Enable" : "Disable"}
+      pendingLabel={dialog.user.disabled ? "Enabling…" : "Disabling…"}
+      destructive={!dialog.user.disabled}
+      messages={mutationFailure?.action === "disable" && mutationFailure.userId === dialog.user.id
+        ? mutationFailure.messages ?? [] : []}
+      onConfirm={() => new Promise<void>(resolve => {
+        confirmSettled.current["disable:" + dialog.user.id] = resolve;
+        onSetDisabled(dialog.user, !dialog.user.disabled);
+      })}
+      onConfirmError={() => openDialog(null)} />}
+
+    {dialog?.kind === "delete" && <ConfirmDialog trigger={<ConfirmAnchor
+      label={"Delete confirmation for " + dialog.user.display_name} />} open
+      onOpenChange={open => { if (!open) openDialog(null); }}
+      title={"Delete " + dialog.user.display_name + "?"}
+      description={"Their local credential and sessions are removed and " + dialog.user.username + " cannot sign in again. This cannot be undone."}
+      confirmLabel="Delete user" pendingLabel="Deleting…" destructive
+      messages={mutationFailure?.action === "delete" && mutationFailure.userId === dialog.user.id
+        ? mutationFailure.messages ?? [] : []}
+      onConfirm={() => new Promise<void>(resolve => {
+        confirmSettled.current["delete:" + dialog.user.id] = resolve;
+        onDelete(dialog.user);
+      })}
+      onConfirmError={() => openDialog(null)} />}
+  </RouteShell>;
+}
+

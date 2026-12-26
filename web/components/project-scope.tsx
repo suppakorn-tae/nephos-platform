@@ -4,7 +4,7 @@
 import { useSearchParams } from "next/navigation";
 import { Fragment, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
-import { useToasts } from "./feedback/toast";
+import { useToasts } from "./feedback/toast.tsx";
 
 export function ProjectScope({ children }: { children?: ReactNode }) {
   const project = useSearchParams().get("project") ?? "";
