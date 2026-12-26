@@ -95,3 +95,88 @@
   flex: 1;
   border-block-start: 1px solid var(--line);
 }
+
+/* A54 recovery drawer: scrim, right-hand sheet, observed rows, alert and footer. */
+.sso-error-overlay { position: fixed; inset: 0; z-index: 20; background: var(--overlay); }
+.sso-error-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(32.5rem, 100%);
+  box-sizing: border-box;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+/* The container is focused programmatically on open; its controls show the focus ring. */
+.sso-error-drawer:focus { outline: none; }
+.sso-error-header {
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--panel-padding);
+  border-block-end: 1px solid var(--line);
+}
+.sso-error-header h2 {
+  margin: 0;
+  font-size: var(--type-dialog-title);
+  line-height: var(--leading-dialog-title);
+  font-weight: var(--weight-semibold);
+}
+.sso-error-subtitle { margin: .25rem 0 0; color: var(--text-secondary); }
+.sso-error-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--target-size);
+  block-size: var(--target-size);
+  margin: -.5rem -.5rem 0 0;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.sso-error-close:hover { background: var(--surface-hover); }
+.sso-error-body {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  gap: var(--panel-gap);
+  align-content: start;
+  padding: var(--panel-padding);
+}
+.sso-error-rows {
+  display: grid;
+  /* The design fixes the label column so values align across rows. */
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 1.25rem var(--panel-gap);
+  margin: 0;
+}
+.sso-error-rows dt { color: var(--text-secondary); }
+.sso-error-rows dd { margin: 0; }
+.sso-error-rows dd[data-strong="true"] { font-weight: var(--weight-semibold); }
+.sso-error-alert { border-inline-start: 3px solid var(--danger-text); }
+.sso-error-alert [role="alert"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: .5rem;
+  row-gap: .3rem;
+  align-items: start;
+}
+.sso-error-alert [role="alert"] p { grid-column: 1 / -1; margin: 0; }
+.sso-error-alert-icon { margin-block-start: .2rem; }
+.sso-error-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  justify-content: flex-end;
+  padding: var(--panel-padding);
+  border-block-start: 1px solid var(--line);
+}

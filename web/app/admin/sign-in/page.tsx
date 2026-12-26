@@ -4,12 +4,13 @@
 import { ErrorState } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
+import { SsoConfigError } from "./sso-config-error";
 import { SsoConfigForm } from "./sso-config-form";
 import { useSsoConfig } from "./use-sso-config";
 import "./sso-config.css";
 
 export default function AdminSignIn() {
-  const { form, configState, retryConfig } = useSsoConfig();
+  const { form, configState, retryConfig, errorConfig, closeError, editFromError } = useSsoConfig();
   // The header and its heading stay mounted so every state keeps the page landmark.
   const feedback = configState.kind === "error" ? <ErrorState
     title="Couldn’t load sign-in settings."
@@ -22,5 +23,7 @@ export default function AdminSignIn() {
 
   return <RouteShell className="sso-config-shell">
     <SsoConfigForm {...form} ready={configState.kind === "ready"} feedback={feedback} />
+    {/* A54 mounts from the save entry action; the form stays mounted behind the drawer. */}
+    {errorConfig && <SsoConfigError config={errorConfig} onClose={closeError} onEdit={editFromError} />}
   </RouteShell>;
 }
