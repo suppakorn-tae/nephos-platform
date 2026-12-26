@@ -41,6 +41,7 @@ def generate(doc):
     base = doc["servers"][0]["url"].split("{cluster}")[1]
     for path, method, status in [
         ("/auth/login", "post", "200"),
+        ("/auth/logout", "post", "204"),
         ("/auth/session", "get", "200"),
         ("/me", "get", "200"),
         ("/projects", "get", "200"),
@@ -79,7 +80,9 @@ def generate(doc):
             }) if properties else "void"
         success = op["responses"][status]
         redirect = f", status: {status}" if status == "302" else ""
-        response = "void" if redirect else render(success["content"]["application/json"]["schema"])
+        # 204 and redirect replies carry no JSON body to bind.
+        content = success.get("content", {}).get("application/json", {}).get("schema")
+        response = "void" if redirect or content is None else render(content)
         operations.append(f'  {name}: {{ method: "{method.upper()}", url: "{base}{path}"{redirect} }},')
         types[name[0].upper() + name[1:] + "Input"] = request
         types[name[0].upper() + name[1:] + "Output"] = response

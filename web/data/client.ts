@@ -2,7 +2,7 @@
 import { operations } from "./contract.ts";
 import type {
   GetAuthConfigOutput, GetMeOutput, GetSessionOutput, GetSsoConfigOutput, LoginInput, LoginOutput,
-  ListProjectsInput, ListProjectsOutput, SetSsoConfigInput, StartOidcInput,
+  ListProjectsInput, ListProjectsOutput, LogoutOutput, SetSsoConfigInput, StartOidcInput,
 } from "./contract.ts";
 
 // The displayable fields projected from a Problem violation.
@@ -113,7 +113,7 @@ function readViolations(problem: Record<string, unknown>) {
 }
 
 export function createClient(send: typeof fetch = globalThis.fetch.bind(globalThis)) {
-  async function request(url: string, options: RequestInit) {
+  async function checked(url: string, options: RequestInit) {
     const response = await send(url, {
       ...options, credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error",
     });
@@ -126,6 +126,11 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const violations = isProblem && object(problem) ? readViolations(problem) : [];
       throw new ApiError(response.status, headerId ?? problemId, violations);
     }
+    return { response, headerId };
+  }
+
+  async function request(url: string, options: RequestInit) {
+    const { response, headerId } = await checked(url, options);
     try {
       // Conditional reads and optimistic concurrency carry their tag on the header.
       return { body: await response.json(), requestId: headerId, etag: response.headers.get("ETag") ?? undefined };
@@ -161,6 +166,11 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       });
       if (!isSession(body)) throw new ApiError(0, requestId);
       return body;
+    },
+    async logout(signal?: AbortSignal): Promise<LogoutOutput> {
+      const { url, method } = operations.logout;
+      // The 204 reply carries no body; only the settled status confirms the sign-out.
+      await checked(url, { method, signal });
     },
     async getSsoConfig(signal?: AbortSignal): Promise<GetSsoConfigOutput> {
       const { url, method } = operations.getSsoConfig;

@@ -39,6 +39,22 @@ test("project reads encode tokens and cancel with their caller", async () => {
   assert.deepEqual(await api.listProjects({page_token: "a+b&c"}, signal), {items: [], total_size: 0});
 });
 
+test("logout posts once and settles on the empty 204 reply", async () => {
+  let calls = 0;
+  const signal = new globalThis.AbortController().signal;
+  const api = createClient(async (url, options) => {
+    calls++;
+    assert.equal(url, "/api/v1/auth/logout");
+    assert.equal(options.method, "POST");
+    assert.equal(options.signal, signal);
+    return new globalThis.Response(null, { status: 204 });
+  });
+  assert.equal(await api.logout(signal), undefined);
+  assert.equal(calls, 1);
+  const denied = createClient(async () => new globalThis.Response("denied", { status: 401 }));
+  await assert.rejects(denied.logout(), { status: 401 });
+});
+
 test("login posts once and never echoes a failed response", async () => {
   let calls = 0;
   const credentials = { username: "demo", password: "synthetic" };
