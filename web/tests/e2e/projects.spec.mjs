@@ -87,7 +87,11 @@ test("sign-in opens unselected G3 and reload reads changed project policy withou
   await expect(create).toBeFocused();
   await expect(create).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("The project creation form is unavailable.")).toBeVisible();
+  // G22 replaces the old placeholder: the entry action opens the create-project drawer and
+  // cancelling returns focus without writing.
+  await expect(page.getByRole("dialog", { name: "Create project" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog", { name: "Create project" })).toBeHidden();
   await expect(create).toBeFocused();
   await row.press("Enter");
   await expect(page.getByRole("listitem")).toHaveAttribute("id", first.id);

@@ -1,10 +1,10 @@
-// Connects the static Projects route to directory reads and navigation.
+// Connects the static Projects route to directory reads, navigation and the G22 create flow.
 "use client";
 
-import { useToasts } from "../../components/feedback/toast";
 import { ApiError } from "../../data/client";
 import type { Project } from "../../data/contract";
 import { ProjectsView } from "./projects-view";
+import { useCreateProject } from "./use-create-project";
 import { matchesProject, pageSizes, sortOptions, useProjects } from "./use-projects";
 import "./projects.css";
 
@@ -39,10 +39,11 @@ function readFailure(error: unknown) {
 
 export default function Projects() {
   const { state, navigation, filterLimit, refresh, setFilter, setSort, setPageSize, select, changePage } = useProjects();
-  const { show } = useToasts();
   const ready = state.kind === "ready" ? state : undefined;
   const page = ready?.page;
   const token = page?.next_page_token;
+  // The route owns the createProject mutation; the drawer only reports what it collected.
+  const create = useCreateProject(() => refresh());
 
   function selectProject(project: Project) {
     select(project);
@@ -50,9 +51,8 @@ export default function Projects() {
   }
 
   function openCreate() {
-    if (!ready?.pending && ready?.policy?.can_create_projects) {
-      show({ tone: "info", message: "The project creation form is unavailable." });
-    }
+    if (ready?.pending) return;
+    if (ready?.policy?.can_create_projects) create.openCreate();
   }
 
   return <ProjectsView
@@ -68,12 +68,22 @@ export default function Projects() {
     loading={state.kind === "loading"}
     pending={ready?.pending}
     failure={state.kind === "error" ? readFailure(state.error) : undefined}
+    create={ready ? {
+      open: create.open,
+      pending: create.pending,
+      failure: create.failure,
+      createdProjects: ready.policy?.project_limit.created_projects ?? 0,
+      maxProjects: ready.policy?.project_limit.max_projects,
+      existingNames: page?.items.map(project => project.name) ?? [],
+    } : undefined}
     onRefresh={refresh}
     onFilter={setFilter}
     onSort={setSort}
     onPageSize={setPageSize}
     onSelect={selectProject}
     onCreate={openCreate}
+    onCreateCancel={create.cancel}
+    onCreateSubmit={create.create}
     administrationHref="/admin/overview/"
     onPrevious={() => changePage(navigation.number - 1)}
     onNext={() => token && changePage(navigation.number + 1, token)}
