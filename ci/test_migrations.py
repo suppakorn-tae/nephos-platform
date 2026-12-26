@@ -63,7 +63,7 @@ class HostnameMigration(unittest.TestCase):
         self.assertEqual(migration.upgrade(self.path), 0)
         with closing(sqlite3.connect(self.path)) as db:
             db.execute('PRAGMA foreign_keys=ON')
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (6,))
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (7,))
             self.assertEqual(db.execute('SELECT raft_index,raft_term FROM store_applied').fetchone(), (42, 3))
             rows = db.execute('SELECT id,name,hostname,generation,user_data FROM workload ORDER BY id')
             self.assertEqual(rows.fetchall(), [(uid(i), 'api', 'api', 5, 'preserve me') for i in (1,2)])
@@ -77,8 +77,32 @@ class HostnameMigration(unittest.TestCase):
             db.execute('UPDATE nic SET subnet_id=? WHERE id=?', (uid(1), uid(2)))
             db.commit()
         before = self.snapshot()
-        self.assertEqual(migration.upgrade(self.path), 6)
+        self.assertEqual(migration.upgrade(self.path), 7)
         self.assertEqual(before, self.snapshot())
+
+    def test_version_six_keeps_credentials_and_allows_both_orders(self):
+        self.populate(hostname=True)
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+            for step in migration.STEPS[1:6]:
+                db.executescript((migration.MIGRATIONS / step).read_text())
+            db.execute('PRAGMA user_version=6')
+            for n, kind in enumerate(('local', 'sso'), 1):
+                db.execute("INSERT INTO account(id,kind,username,display_name,created_at) VALUES (?,?,?,?,1)",
+                           (uid(n), kind, kind, kind))
+            db.execute("INSERT INTO local_credential VALUES (?, 'local', '$argon2id$test', 1)", (uid(1),))
+            db.execute("INSERT INTO sso_identity VALUES (?, 'sso', 'https://id.example', 'two', 2)", (uid(2),))
+        self.assertEqual(migration.upgrade(self.path), 6)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute('PRAGMA foreign_keys=ON')
+            db.execute("INSERT INTO local_credential VALUES (?, 'sso', '$argon2id$added', 3)", (uid(2),))
+            db.execute("INSERT INTO sso_identity VALUES (?, 'local', 'https://id.example', 'one', 0, 4)", (uid(1),))
+            self.assertEqual(dict(db.execute("SELECT account_id,password_hash FROM v_password_login")),
+                             {uid(1): '$argon2id$test', uid(2): '$argon2id$added'})
+            self.assertEqual(dict(db.execute("SELECT account_id,subject FROM sso_identity")),
+                             {uid(1): 'one', uid(2): 'two'})
+            db.execute("DELETE FROM account")
+            for table in ('local_credential', 'sso_identity'):
+                self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone(), (0,))
 
     def test_version_five_retains_manifest_after_source_deletion(self):
         self.populate(hostname=True)
@@ -284,7 +308,7 @@ class HostnameMigration(unittest.TestCase):
             db.execute('UPDATE nic SET workload_id=? WHERE id=?', (uid(1), uid(2)))
             with self.assertRaisesRegex(sqlite3.IntegrityError, 'in use'):
                 db.execute('DELETE FROM vpc_share WHERE vpc_id=?', (uid(2),))
-        self.assertEqual(migration.upgrade(self.path), 6)
+        self.assertEqual(migration.upgrade(self.path), 7)
 
     def test_version_two_bad_attachments_rollback(self):
         for reason, sql in [

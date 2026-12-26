@@ -189,7 +189,6 @@ The inventory distinguishes literal diagram endpoints from screens that inherit 
 | MVP 1 | D9 | [A1 Cluster overview](../screens/admin/README.md#a1) |
 | MVP 1 | D10 | [T2 Side menu](../screens/shared/README.md#t2) |
 | MVP 1 | G17 | [G6 Project dashboard](../screens/account/README.md#g6) |
-| MVP 1 | G18, G19 | [G14 Profile](../screens/account/README.md#g14) |
 | MVP 1 | G20, G21, G27 | [G15 SSH keys](../screens/account/README.md#g15) |
 | MVP 1 | G22 | [G4 Create project](../screens/account/README.md#g4) |
 | MVP 1 | G23, G24, G25, G26, G28 | [Projects, notifications and operations](#projects-notifications-and-operations) |
@@ -225,7 +224,7 @@ The inventory distinguishes literal diagram endpoints from screens that inherit 
 | MVP 1 | A42 | [A4 Add node](../screens/admin/README.md#a4) |
 | MVP 1 | A45, A46, A47 | [A8 Storage pools](../screens/admin/README.md#a8) |
 | MVP 1 | A48, T18 | [Cluster settings and recovery](README.md#flow-7) |
-| MVP 1 | A49, A50, A51, A52, A53 | [A11 Local users](../screens/admin/README.md#a11) |
+| MVP 1 | A49, A50, A51, A52, A53 | [A11 Users](../screens/admin/README.md#a11) |
 | MVP 1 | A54 | [A13 Sign-in settings](../screens/admin/README.md#a13) |
 | MVP 1 | A55 | [A14 Project defaults](../screens/admin/README.md#a14) |
 | MVP 1 | A56, A57, A58, A59 | [A15 Sizes](../screens/admin/README.md#a15) |
@@ -250,3 +249,26 @@ The inventory distinguishes literal diagram endpoints from screens that inherit 
 Follow the [shared row action rules](../dashboard.md#row-actions). A14 shows Members and Quotas with labels, then icons alone. If two buttons cannot fit, the menu lists Members and Quotas. G3 and G5 use the same read-only shortcuts where permitted. The name opens the overview.
 
 The preview assumes access to each project and shows example summaries. Use the selected project ID and check access before showing details. Escape or Back to projects closes the overlay and returns focus to its trigger. Preserve the filter, sort order, page and unsaved defaults.
+
+## Sign-in methods
+
+[Interactive preview](../sign-in.html) · [Flow 2](README.md#flow-2) · [Implementation rules](../handoff.md#personal-sign-in-methods-d-30)
+
+G1 offers password and configured SSO. Use a generic G2 error for failed password sign-in. An outage message can suggest a password only if permitted. Never infer an account’s methods from an email address.
+
+In G14, read the signed-in person’s methods and provider availability. The origin filter in A11 only describes how an account was created.
+
+| State | Password | SSO |
+| --- | --- | --- |
+| Password only | Change password | Link SSO when configured |
+| Linked without a password | Set password after fresh SSO verification | Connected, keep this last method |
+| Both | Change password | Unlink SSO after password verification and confirmation |
+| SSO required | Explain the policy and hide password actions | Required, hide unlink |
+
+Use inline panels inside G14. Explain that linking keeps projects and roles. On conflict say “This SSO identity is already linked to another account.” Keep the other account private. On cancellation, expired proof, identity mismatch or an unavailable provider, discard secrets and keep the original methods. Offer a fresh attempt. Return keyboard focus to the initiating control. A callback for linking or setup returns to Profile. Only ordinary sign-in goes to Projects.
+
+G18 asks for the current local password only on change. After SSO verification, first setup asks for a new password and confirmation. Require 12 characters. In G19, identify the mismatch inline and focus confirmation without sending a request. On success, refresh the account and announce the result. Recheck policy on any conflict.
+
+In A11 and A12, show both method badges when available. Show SSO required when enforced, including when a local password still exists. A50 creates a password login. A51 resets an existing permitted password and keeps SSO linked. A52 affects all sessions and methods. A49 opens deletion for eligible disabled accounts. A53 removes the Nephos account and its bindings without deleting the provider account.
+
+A12 requires a usable provider and linked identity to enforce SSO. Keep a password-capable admin. In A13 and A54, block disabling or replacing an issuer if it strands people. Keep saved settings active, explain how to review affected users and preserve the draft. Changing the provider never transfers identities.

@@ -1166,7 +1166,7 @@ A recipe installs software on a new Orb, at a version the user picks when creati
 \subsection{Signing in}
 \begin{figbox}[a]
 \begin{tikzpicture}[x=1mm,y=1mm]
-\node[dec,minimum width=52mm,minimum height=13mm] (trad) at (0,18)  {\textbf{Local account} (main way in)\\[-1pt]{\footnotesize username + password, in Nephos}};
+\node[dec,minimum width=52mm,minimum height=13mm] (trad) at (0,18)  {\textbf{Local password} (main way in)\\[-1pt]{\footnotesize username + password, in Nephos}};
 \node[dec,minimum width=52mm,minimum height=13mm] (sso)  at (0,0)   {\textbf{SSO} (optional add-on)\\[-1pt]{\footnotesize any OIDC provider, e.g.\ Kanidm}};
 \node[dec,minimum width=52mm,minimum height=13mm] (iam)  at (0,-24) {\textbf{IAM account}, MVP 3 (D-62)\\[-1pt]{\footnotesize made inside one project}};
 \node[nep,minimum width=28mm] (user) at (56,9)  {\textbf{Nephos user}};
@@ -1182,7 +1182,7 @@ A recipe installs software on a new Orb, at a version the user picks when creati
 \node[lbl,fill=none] at (120,8) {role per project:\\owner / member / viewer (D-77)};
 \draw[arw]  (iam.east) -| node[lbl,pos=.4,above=1mm,fill=none]{only this project} (pb.south);
 \end{tikzpicture}
-\figcap{Local accounts must work without any SSO (H-30); SSO over OpenID Connect is optional, e.g.\ with Kanidm as the provider \cite{kanidm}. There are three account kinds (D-30). IAM accounts come in MVP 3, so MVP 1 has local and SSO accounts (D-62). Tokens are per user (H-42) and come in MVP 3 (D-106). OIDC is only another way to sign in: Nephos keeps users' project roles itself and never takes them from the provider's groups (D-75). In a project, a member creates, uses and deletes VMs, disks and networks; only an owner adds people or changes quotas; a viewer can only look (D-77).}
+\figcap{Local accounts must work without any SSO (H-30); SSO over OpenID Connect is optional, e.g.\ with Kanidm as the provider \cite{kanidm}. One person can add SSO to a local login or set a local password after SSO sign-in (D-30). Project IAM accounts remain separate in MVP 3 (D-62). Tokens are per user (H-42) and come in MVP 3 (D-106). OIDC is only another way to sign in: Nephos keeps users' project roles itself and never takes them from the provider's groups (D-75). In a project, a member creates, uses and deletes VMs, disks and networks; only an owner adds people or changes quotas; a viewer can only look (D-77).}
 \end{figbox}
 
 \keepblk{32pt}
@@ -1529,7 +1529,7 @@ H-27 & Node certificates last 2 months and renew automatically; the CA lasts 10 
 H-30 & Built-in local accounts are the main way in and work with no SSO; SSO (e.g.\ Kanidm over OIDC) is optional & log \\
 D-75 & Nephos doesn't rely on the OIDC provider for project roles: OIDC is only another way to sign in, roles and memberships are kept in Nephos, and no groups claim is mapped onto roles & Tae \\
 D-77 & Project roles: a member creates, uses and deletes VMs, disks and networks in the project but can't add people or change quotas; an owner does both; a viewer can only look & Tae, call \\
-D-30 & Three account kinds: local, SSO, and IAM accounts inside one project; IAM accounts come in MVP 3 (D-62) & Tae \\
+D-30 & One personal account supports a password and OIDC in either order. Project IAM accounts come in MVP 3 (D-62) & Tae \\
 D-31 & SSH into an Orb: generated key, saved keys, pasted key or password & Tae \\
 D-32 & Public keys are stored; the VM password goes in as a hash and is never stored & Tae, call \\
 D-76 & When Nephos generates an SSH key pair, the private key is shown once and never stored & Tae \\

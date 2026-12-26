@@ -54,7 +54,13 @@ export type LogoutInput = void;
 export type LogoutOutput = void;
 export type GetSessionInput = void;
 export type GetSessionOutput = Session;
+export type SignInMethods = {
+  has_password: boolean;
+  has_sso: boolean;
+  sso_only: boolean;
+};
 export type Account = {
+  sign_in: SignInMethods;
   id: string;
   kind: "local" | "sso" | "iam";
   username: string;
@@ -87,6 +93,11 @@ export type UpdateMeInput = {
 export type UpdateMeOutput = Me;
 export type PasswordChange = {
   current_password: string;
+  first_password?: never;
+  new_password: string;
+} | {
+  current_password?: never;
+  first_password: true;
   new_password: string;
 };
 export type ChangeMyPasswordInput = PasswordChange;
@@ -181,6 +192,7 @@ export type CreateUserInput = {
 } & AdminUserCreate;
 export type CreateUserOutput = AdminUser;
 export type AdminUserUpdate = {
+  sso_only?: boolean;
   display_name?: string;
   email?: string | null;
   is_admin?: boolean;

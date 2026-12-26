@@ -10,7 +10,7 @@ API | [B01 · Local sign-in and project list](B01.md) | 15
 Runtime | [N04 · Integrate the released Strata store](N04.md) | 5
 Runtime | [N05 · Guard mutations and sessions](N05.md) | 8
 UI | [U01 · Local sign-in and project list](U01.md) | 3
-API | [B02 · OIDC and SSO configuration](B02.md) | 12
+API | [B02 · OIDC and SSO configuration](B02.md) | 21
 API | [B03 · Profile and SSH keys](B03.md) | 21
 API | [B04 · Local user administration](B04.md) | 21
 API | [B05 · Project lifecycle](B05.md) | 18

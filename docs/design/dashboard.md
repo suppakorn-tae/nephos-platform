@@ -72,7 +72,7 @@ Use one DOM order across widths. Keep touch targets at least 44px tall and prese
 
 Choose one layout per table. Size the action column for the widest permitted combination across row states, including overflow. Keep each shared action in a fixed slot. Use the same label visibility across all rows, including after sorting, filtering or changing pages. If an action is unavailable, leave its slot empty without a focus target.
 
-In [A11 Users](screens/admin/A11-users.png), Edit is first. Enable and Disable share the second slot. Only local accounts have Reset password in the third slot and Delete user in [overflow](screens/admin/A49-local-user-actions.png). SSO rows keep the first two controls aligned with local rows.
+In [A11 Users](screens/admin/A11-users.png), Edit is first. Enable and Disable share the second slot. Show Reset password in the third slot for an existing password when policy allows. Show [Delete user](screens/admin/A49-local-user-actions.png) for an eligible disabled account. Leave other slots empty. [Try the sign-in methods preview](sign-in.html).
 
 Filter actions by authorization and current resource state before laying out a row. Prioritize frequent actions, keep destructive actions last and preserve their confirmation steps. The resource name remains the details link.
 

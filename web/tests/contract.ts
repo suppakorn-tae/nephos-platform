@@ -63,6 +63,7 @@ export const ssoConfigUpdateFixture = {
 
 export const adminUserFixture = {
   id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b01",
+  sign_in: { has_password: true, has_sso: false, sso_only: false },
   kind: "local",
   username: "tae",
   display_name: "Tae",
@@ -118,6 +119,7 @@ export const passwordResetFixture = {
 export const meFixture = {
   account: {
     id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b01",
+    sign_in: { has_password: true, has_sso: false, sso_only: false },
     kind: "local",
     username: "tae",
     display_name: "Tae",
@@ -139,7 +141,15 @@ export const changeMyPasswordFixture = {
   input: { current_password: "synthetic-current", new_password: "synthetic-password-1" },
 } satisfies { input: ChangeMyPasswordInput };
 
+export const firstPasswordFixture = {
+  first_password: true, new_password: "synthetic-password-1",
+} satisfies ChangeMyPasswordInput;
+
 export function fixtures(api: ReturnType<typeof createClient>): [Promise<LoginOutput>, Promise<ListProjectsOutput>] {
+  // @ts-expect-error Initial setup and password change require different proofs.
+  void api.changeMyPassword({ ...firstPasswordFixture, current_password: "synthetic-current" });
+  // @ts-expect-error A new password alone is insufficient.
+  void api.changeMyPassword({ new_password: "synthetic-password-1" });
   // @ts-expect-error Login requires a password.
   void api.login({ username: "demo" });
   // @ts-expect-error Page sizes are numbers.

@@ -33,7 +33,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [G11 notifications](../screens/account/G11-notifications.png) | Collection | 8, 9 · [Tabs](../flows/transitions.md#shared-tab-views) | listNotifications, markNotificationsRead, streamEvents, listOperations | — | 3 5 15 | —
 [G12 help menu](../screens/account/G12-help-menu.png) | Navigate | 8 | — | — | 3 5 15 | —
 [G13 account menu](../screens/account/G13-account-menu.png) | Navigate | 1, 8 | logout, getMe | — | 3 5 15 | —
-[G14 profile](../screens/account/G14-profile.png) | Edit | 8 | getMe, updateMe, changeMyPassword | 412 | 8 | —
+[G14 profile](../screens/account/G14-profile.png) | Edit | 2, 8 | getAuthConfig, finishOidc, getMe, updateMe, linkMySso, unlinkMySso, authorizeMyPassword, changeMyPassword | 412 | 8 | —
 [G15 ssh keys](../screens/account/G15-ssh-keys.png) | Collection | 8 | listSshKeys, getSshKey, deleteSshKey | 412, DELETE | 10 17 | —
 [G16 add ssh key](../screens/account/G16-add-ssh-key.png) | Edit | 8 | createSshKey | — | 10 17 | —
 [G17 dashboard read only](../screens/account/G17-dashboard-read-only.png) | Monitor | [G6 Project dashboard](../flows/../screens/account/README.md#g6) | getProjectSummary, streamEvents, getClusterStatus | — | 3 5 15 | —
@@ -175,8 +175,8 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [D8 create orb name image size](../screens/dark/D8-create-orb-name-image-size.png) | Edit | [C5 Create Orb](../flows/../screens/compute/README.md#c5) | — | — | 8 9 | —
 [D9 overview](../screens/dark/D9-overview.png) | Monitor | [A1 Cluster overview](../flows/../screens/admin/README.md#a1) | — | — | 3 | —
 [D10 side menu hover](../screens/dark/D10-side-menu-hover.png) | Navigate | [T2 Side menu](../flows/../screens/shared/README.md#t2) | — | — | 2 5 8 10 17 | —
-[G18 change password](../screens/account/G18-change-password.png) | Edit | [G14 Profile](../flows/../screens/account/README.md#g14) | changeMyPassword | — | 8 11 | —
-[G19 password mismatch](../screens/account/G19-password-mismatch.png) | Recover | [G14 Profile](../flows/../screens/account/README.md#g14) | changeMyPassword | — | 8 11 | —
+[G18 set or change password](../screens/account/G18-change-password.png) | Edit | 2 | changeMyPassword | — | 8 11 | —
+[G19 password mismatch](../screens/account/G19-password-mismatch.png) | Recover | 2 | changeMyPassword | — | 8 11 | —
 [G20 ssh key details](../screens/account/G20-ssh-key-details.png) | Detail | [G15 SSH keys](../flows/../screens/account/README.md#g15) | getSshKey | — | 10 17 | —
 [G21 remove ssh key](../screens/account/G21-remove-ssh-key.png) | Confirm | [G15 SSH keys](../flows/../screens/account/README.md#g15) | deleteSshKey | 412, DELETE | 10 17 | —
 [G22 project name unavailable](../screens/account/G22-project-name-unavailable.png) | Recover | [G4 Create project](../flows/../screens/account/README.md#g4) | createProject | — | 2 8 10 17 | —
@@ -280,11 +280,11 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [A46 pool thresholds](../screens/admin/A46-pool-thresholds.png) | Edit | [A8 Storage pools](../flows/../screens/admin/README.md#a8) | updateStoragePool | 412 | 3 5 9 10 17 | —
 [A47 invalid pool limits](../screens/admin/A47-invalid-pool-limits.png) | Recover | [A8 Storage pools](../flows/../screens/admin/README.md#a8) | updateStoragePool | 412 | 3 5 9 10 17 | —
 [A48 unsafe lease timing](../screens/admin/A48-unsafe-lease-timing.png) | Recover | [Cluster settings and recovery](../flows/README.md#flow-7) | updateClusterConfig | 412 | 12 15 | —
-[A49 local user actions](../screens/admin/A49-local-user-actions.png) | Navigate | [A11 Local users](../flows/../screens/admin/README.md#a11) | — | — | 2 9 10 17 | —
-[A50 create local user](../screens/admin/A50-create-local-user.png) | Edit | [A11 Local users](../flows/../screens/admin/README.md#a11) | createUser | — | 2 9 10 17 | —
-[A51 reset local password](../screens/admin/A51-reset-local-password.png) | Confirm | [A11 Local users](../flows/../screens/admin/README.md#a11) | resetUserPassword | — | 2 9 10 11 17 | —
-[A52 disable account](../screens/admin/A52-disable-account.png) | Confirm | [A11 Local users](../flows/../screens/admin/README.md#a11) | updateUser | 412 | 2 9 10 17 | —
-[A53 delete local account](../screens/admin/A53-delete-local-account.png) | Confirm | [A11 Local users](../flows/../screens/admin/README.md#a11) | deleteUser | 412, DELETE | 2 5 9 10 11 17 | —
+[A49 user actions](../screens/admin/A49-local-user-actions.png) | Navigate | [A11 Users](../flows/../screens/admin/README.md#a11) | — | — | 2 9 10 17 | —
+[A50 create local user](../screens/admin/A50-create-local-user.png) | Edit | [A11 Users](../flows/../screens/admin/README.md#a11) | createUser | — | 2 9 10 17 | —
+[A51 reset local password](../screens/admin/A51-reset-local-password.png) | Confirm | [A11 Users](../flows/../screens/admin/README.md#a11) | resetUserPassword | — | 2 9 10 11 17 | —
+[A52 disable account](../screens/admin/A52-disable-account.png) | Confirm | [A11 Users](../flows/../screens/admin/README.md#a11) | updateUser | 412 | 2 9 10 17 | —
+[A53 delete account](../screens/admin/A53-delete-local-account.png) | Confirm | [A11 Users](../flows/../screens/admin/README.md#a11) | deleteUser | 412, DELETE | 2 5 9 10 17 | —
 [A54 sso configuration error](../screens/admin/A54-sso-configuration-error.png) | Recover | [A13 Sign-in settings](../flows/../screens/admin/README.md#a13) | setSsoConfig | 412 | — | —
 [A55 default quotas](../screens/admin/A55-default-quotas.png) | Edit | [A14 Project defaults](../flows/../screens/admin/README.md#a14) | setQuotaDefaults | 412 | 2 5 9 10 17 | —
 [A56 size actions](../screens/admin/A56-size-actions.png) | Navigate | [A15 Sizes](../flows/../screens/admin/README.md#a15) | — | — | 8 10 12 17 | —

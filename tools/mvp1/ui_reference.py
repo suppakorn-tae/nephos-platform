@@ -70,6 +70,21 @@ def boards(source):
             values=[value for cx,cy,value in cells if x-2<=cx<=x+1442 and y-2<=cy<=y+902]
             yield code,title,list(dict.fromkeys(values))
 
+def screen_notes(path):
+    """Keep hand-written guidance alongside regenerated screen text."""
+    if not path.exists():
+        return {}
+    notes = {}
+    for section in path.read_text().split('\n## ')[1:]:
+        code, _, body = section.partition('\n')
+        # The image link comes first, then optional editorial sections,
+        # the single transcript paragraph and any visual guidance.
+        blocks = body.strip().split('\n\n')[1:]
+        after = [block for block in blocks if block.startswith('**Visual guidance**')]
+        before = [block for block in blocks if block not in after][:-1]
+        notes['## '+code] = ('\n\n'.join(before), after)
+    return notes
+
 def generate(source, flow_draft=None):
     links=flows(source/'nephos-user-flow-mvp1.drawio', flow_draft)
     images={p.name.split('-')[0]:p for p in (DESIGN/'screens').glob('*/*.png')}
@@ -87,9 +102,17 @@ def generate(source, flow_draft=None):
         if directory.name == 'account':
             lines.extend(['', '[Project sharing guide and contact sheet](project-sharing.pdf) · '
                           '[Editable screens](project-sharing.drawio) · [Guide source](project-sharing.tex)'])
+        path = directory/'README.md'
+        notes = screen_notes(path)
         for _,heading,image,nav,content in sorted(entries):
-            lines.extend(['',heading,'',image+(' · '+nav if nav else ''),'',content])
-        (directory/'README.md').write_text('\n'.join(lines)+'\n')
+            before, after = notes.get(heading, ('', []))
+            lines.extend(['',heading,'',image+(' · '+nav if nav else '')])
+            if before:
+                lines.extend(['', before])
+            lines.extend(['', content])
+            for note in after:
+                lines.extend(['', note])
+        path.write_text('\n'.join(lines)+'\n')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
