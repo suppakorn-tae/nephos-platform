@@ -11,6 +11,7 @@ import { Button } from "../../../components/ui/button.tsx";
 import { ConfirmDialog } from "../../../components/ui/confirm-dialog.tsx";
 import { StatusBadge } from "../../../components/ui/status-badge.tsx";
 import type { AdminUser, AdminUserList } from "../../../data/contract.ts";
+import { EditUserPage } from "./_edit-user/page.tsx";
 import "./users.css";
 
 export type UsersKindFilter = "all" | "local" | "sso" | "iam";
@@ -169,6 +170,7 @@ type MenuTarget = { user: AdminUser; trigger: HTMLButtonElement; panel: HTMLDivE
 type OpenDialog =
   | { kind: "create" }
   | { kind: "edit"; user: AdminUser }
+  | { kind: "edit-account"; user: AdminUser }
   | { kind: "reset"; user: AdminUser }
   | { kind: "disable"; user: AdminUser }
   | { kind: "delete"; user: AdminUser }
@@ -243,7 +245,7 @@ function UserRow({ user, now, pending, rowTriggers, onOpenDialog, onMenuOpen }: 
             trigger.current?.focus();
           }
         }}>
-        <Button role="menuitem" onClick={() => act(() => onOpenDialog({ kind: "edit", user }))}>Edit user…</Button>
+        <Button role="menuitem" onClick={() => act(() => onOpenDialog({ kind: "edit-account", user }))}>Edit user…</Button>
         {!user.disabled && <Button role="menuitem"
           onClick={() => act(() => onOpenDialog({ kind: "reset", user }))}>Reset password…</Button>}
         <Button role="menuitem" onClick={() => act(() => onOpenDialog({ kind: "disable", user }))}>
@@ -323,6 +325,7 @@ export function UsersView({
   const createRefs = useRef<Partial<Record<UserDraftField, HTMLInputElement | null>>>({});
   const resetRef = useRef<HTMLInputElement>(null);
   const createButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const rowTriggers = useRef<Record<string, HTMLButtonElement | null>>({});
   const restoreFocus = useRef<(() => void) | null>(null);
   const confirmSettled = useRef<Record<string, () => void>>({});
@@ -481,7 +484,7 @@ export function UsersView({
 
   return <RouteShell scope="public" className="users-main">
     <header className="users-header">
-      <h1>Users</h1>
+      <h1 ref={heading} tabIndex={-1}>Users</h1>
       {isAdmin && <Button ref={createButton} variant="primary" pending={createPending} pendingLabel="Creating…"
         aria-disabled={createPending} onClick={() => openDialog({ kind: "create" })}>
         <span aria-hidden="true">+ </span>Create local user
@@ -599,6 +602,15 @@ export function UsersView({
         Administrator
       </label>
     </FormDialog>
+
+    {isAdmin && dialog?.kind === "edit-account" && <EditUserPage
+      key={dialog.user.id} userId={dialog.user.id} name={dialog.user.display_name}
+      onClose={() => openDialog(null)} onSaved={() => {
+        restoreFocus.current = () => focusElement(heading.current);
+        openDialog(null);
+        onRefresh();
+      }}
+    />}
 
     {dialog?.kind === "edit" && <FormDialog open onOpenChange={open => { if (!open) openDialog(null); }}
       title={"Edit " + dialog.user.display_name}

@@ -1,0 +1,81 @@
+/* Composes the A12 drawer, account controls and pinned actions on dashboard tokens. */
+.edit-user-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(32.5rem, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.edit-user-drawer[open] { display: flex; flex-direction: column; }
+.edit-user-drawer::backdrop { background: var(--overlay); }
+.edit-user-header, .edit-user-body, .edit-user-footer { padding: 1rem clamp(1rem, 4vw, 1.5rem); }
+.edit-user-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  border-block-end: 1px solid var(--line);
+}
+.edit-user-header h2 {
+  margin: 0;
+  font-size: var(--type-dialog-title);
+  line-height: var(--leading-dialog-title);
+}
+.edit-user-drawer p { margin: 0; }
+.edit-user-header p { margin-block-start: .25rem; color: var(--muted); }
+.edit-user-header button { border-color: transparent; min-inline-size: var(--control-height); padding: 0; }
+.edit-user-form { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.edit-user-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.edit-user-body > * + * { margin-block-start: 1.25rem; }
+.edit-user-body h3 { margin: 0 0 .5rem; font-size: var(--type-body); }
+.edit-user-body > .form-field input { inline-size: min(15rem, 100%); box-sizing: border-box; }
+.edit-user-body .feedback-alert p + p { margin-block-start: .375rem; }
+.edit-user-methods { display: flex; flex-wrap: wrap; gap: .375rem; margin-block-end: .875rem; }
+.edit-user-switch { display: flex; align-items: center; gap: .625rem; width: fit-content; min-height: var(--control-height); }
+.edit-user-switch input {
+  appearance: none;
+  position: relative;
+  inline-size: 2rem;
+  block-size: 1.125rem;
+  flex: none;
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 1rem;
+  background: var(--control-border);
+}
+.edit-user-switch input::before {
+  content: "";
+  position: absolute;
+  inset-block-start: .125rem;
+  inset-inline-start: .125rem;
+  inline-size: .75rem;
+  block-size: .75rem;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.edit-user-switch input:checked { background: var(--accent); border-color: var(--accent); }
+.edit-user-switch input:checked::before { inset-inline-start: auto; inset-inline-end: .125rem; }
+.edit-user-switch input:disabled { opacity: .65; }
+.edit-user-drawer .edit-user-hint {
+  margin-block: .25rem .875rem;
+  color: var(--muted);
+  font-size: var(--type-helper);
+}
+.edit-user-drawer .edit-user-disable { color: var(--danger-text); }
+.edit-user-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+  border-block-start: 1px solid var(--line);
+}
