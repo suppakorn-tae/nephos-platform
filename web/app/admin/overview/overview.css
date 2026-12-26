@@ -1,0 +1,152 @@
+/* Composes the A1 health cards, capacity meters and responsive inventory tables. */
+.overview-main {
+  display: grid;
+  gap: var(--panel-gap);
+  padding-block-start: .75rem;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-main h1, .overview-main h2, .overview-main p,
+.overview-main dl, .overview-main dd { margin: 0; }
+
+.overview-crumb, .overview-summary { color: var(--muted); }
+.overview-crumb { font-size: var(--type-helper); line-height: var(--leading-helper); }
+.overview-crumb [aria-current] { color: var(--text-secondary); }
+.overview-main .overview-crumb { margin-block-end: -.5rem; }
+.overview-main .overview-summary { margin-block-start: -.5rem; }
+
+.overview-heading, .overview-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.overview-heading { justify-content: space-between; }
+.overview-panel-header { padding: .5rem var(--panel-padding); min-height: 3rem; box-sizing: border-box; }
+.overview-panel-header h2 { font: var(--weight-semibold) var(--type-panel-title)/var(--leading-panel-title) var(--font-ui); }
+.overview-panel-header span { font-size: var(--type-helper); color: var(--muted); }
+.overview-panel-header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  margin-inline-start: auto;
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+.overview-panel-header a:hover { text-decoration: underline; }
+
+.overview-stats, .overview-resources { display: grid; gap: var(--panel-gap); }
+.overview-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.overview-resources { grid-template-columns: minmax(0, .97fr) minmax(0, 1.03fr); }
+.overview-stat, .overview-panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+}
+.overview-stat { padding: .75rem var(--panel-padding); }
+.overview-stat[data-tone="warning"] .overview-stat-value { color: var(--warning-text); }
+.overview-stat[data-tone="error"] .overview-stat-value { color: var(--danger-text); }
+.overview-stat[data-tone="warning"]:last-child {
+  background: var(--warning-tint);
+  border-color: color-mix(in srgb, var(--warning-text) 36%, var(--warning-tint));
+}
+.overview-stat dt, .overview-stat-detail {
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+.overview-main .overview-stat-value {
+  margin-block: .375rem;
+  font-size: var(--type-stat);
+  line-height: var(--leading-stat);
+  font-weight: var(--weight-semibold);
+}
+.overview-read-only { margin-block-end: var(--panel-gap); }
+
+.overview-capacity dl { display: grid; gap: 1.5rem; padding: .25rem var(--panel-padding) 1.75rem; }
+.overview-capacity-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  justify-content: space-between;
+  font-size: var(--type-helper);
+}
+.overview-capacity-row dd { color: var(--muted); }
+.overview-meter {
+  display: block;
+  height: .375rem;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--surface-hover);
+}
+.overview-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.overview-meter[data-state="warning"] > span { background: var(--series-5); }
+.overview-meter[data-state="blocked"] > span { background: var(--danger-text); }
+.overview-capacity-row:has(.overview-meter) { padding-block-end: .625rem; }
+.overview-capacity-row .overview-meter { position: absolute; inset-inline: 0; inset-block-end: 0; }
+
+.overview-main table { width: 100%; border-collapse: collapse; text-align: start; }
+.overview-main thead { background: var(--surface-muted); font-size: var(--type-helper); }
+.overview-main th, .overview-main td {
+  border-block-start: 1px solid var(--line);
+  height: var(--row-height);
+  box-sizing: border-box;
+  padding: .375rem var(--panel-padding);
+  text-align: start;
+}
+.overview-main thead th { height: 2.25rem; color: var(--text-secondary); }
+.overview-main th { font-weight: var(--weight-semibold); }
+.overview-main td { color: var(--text-secondary); }
+.overview-pools-table tbody tr > * { height: 3rem; }
+.overview-pools-table thead th:first-child { width: 29%; }
+.overview-pools-table thead th:nth-child(2) { width: 21%; }
+.overview-pools-table thead th:nth-child(3) { width: 30%; }
+.overview-pool-usage { display: flex; align-items: center; gap: .375rem; }
+.overview-pool-usage .overview-meter { width: clamp(2rem, 6.3vw, 5.625rem); }
+.overview-node-scroll { overflow-x: auto; border-radius: 0 0 var(--panel-radius) var(--panel-radius); }
+.overview-node-scroll:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+.overview-nodes-table { min-width: 48rem; }
+.overview-nodes-table thead th:first-child { width: 16.5%; }
+.overview-nodes-table thead th:nth-child(2) { width: 19.5%; }
+.overview-nodes-table thead th:nth-child(3) { width: 8%; }
+.overview-nodes-table thead th:nth-child(4) { width: 11.5%; }
+.overview-nodes-table thead th:nth-child(5) { width: 12.5%; }
+.overview-nodes-table thead th:nth-child(6) { width: 15%; }
+.overview-node-scroll-hint { display: none; }
+.overview-main td.overview-unavailable { color: var(--muted); }
+
+@media (max-width: 63.999rem) {
+  .overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-resources { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 51.999rem) {
+  .overview-main .overview-node-scroll-hint {
+    display: block;
+    padding: 0 var(--panel-padding) .5rem;
+    color: var(--muted);
+    font-size: var(--type-helper);
+  }
+}
+
+@media (max-width: 47.999rem), (pointer: coarse) {
+  .overview-panel-header a { min-height: var(--target-size); }
+  .overview-main tbody tr > * { height: var(--target-size); }
+}
+
+@media (max-width: 29.999rem) {
+  .overview-stats { grid-template-columns: minmax(0, 1fr); }
+  .overview-capacity-row { display: grid; }
+  .overview-pools-table { table-layout: fixed; }
+  .overview-pools-table thead th:first-child { width: 27%; }
+  .overview-pools-table thead th:nth-child(2) { width: 23%; }
+  .overview-pools-table thead th:nth-child(3) { width: auto; }
+  .overview-pools-table thead th:last-child { width: 5.5rem; }
+  .overview-pools-table .status-badge { white-space: nowrap; }
+  .overview-pools-table th, .overview-pools-table td { padding-inline: .375rem; }
+  .overview-pool-usage { flex-direction: column; align-items: flex-start; }
+}
