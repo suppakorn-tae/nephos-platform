@@ -18,6 +18,9 @@
   align-items: flex-start;
   justify-content: space-between;
 }
+.dashboard-header-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.dashboard-header-actions a { text-decoration: none; }
+.dashboard-header-actions a:hover { background: var(--surface-hover); }
 .dashboard-subtitle { margin: .25rem 0 0; color: var(--text-secondary); font-size: var(--type-body); }
 .dashboard-main > .feedback-alert { margin-block: .75rem; }
 .dashboard-link {
