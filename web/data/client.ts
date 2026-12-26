@@ -341,10 +341,24 @@ function readViolations(problem: Record<string, unknown>) {
   });
 }
 
+// The session's CSRF token seeds the double-submit header on unsafe requests. Login and the
+// session read refresh it; the dashboard never stores it anywhere else.
+let csrfToken: string | undefined;
+
+export function setCsrfToken(token?: string) {
+  csrfToken = token;
+}
+
 export function createClient(send: typeof fetch = globalThis.fetch.bind(globalThis)) {
   async function checked(url: string, options: RequestInit) {
+    const method = (options.method ?? "GET").toUpperCase();
+    const headers: Record<string, string> = { ...(options.headers as Record<string, string> | undefined) };
+    // Double submit: the API requires the token on cookie-authenticated unsafe methods.
+    if (csrfToken !== undefined && method !== "GET" && method !== "HEAD") {
+      headers["X-CSRF-Token"] = csrfToken;
+    }
     const response = await send(url, {
-      ...options, credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error",
+      ...options, headers, credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error",
     });
     const headerId = safeRequestId(response.headers.get("X-Request-Id"));
     if (!response.ok) {
@@ -380,6 +394,7 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const { url, method } = operations.getSession;
       const { body, requestId } = await request(url, { method, signal });
       if (!isSession(body)) throw new ApiError(0, requestId);
+      if (body.csrf_token !== undefined) csrfToken = body.csrf_token;
       return body;
     },
     // The Me concurrency tag lives only in the ETag header; updateMe sends it back as If-Match.
@@ -414,6 +429,7 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
       });
       if (!isSession(body)) throw new ApiError(0, requestId);
+      if (body.csrf_token !== undefined) csrfToken = body.csrf_token;
       return body;
     },
     async logout(signal?: AbortSignal): Promise<LogoutOutput> {
