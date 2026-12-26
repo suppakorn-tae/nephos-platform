@@ -1,5 +1,6 @@
 // Renders G15: the self SSH key directory with filter, sort, paging, the G27 row actions,
-// the G20 detail drawer and the G21 remove confirmation. Typed props and callbacks only.
+// the G16 add-key drawer, the G20 detail drawer and the G21 remove confirmation.
+// Typed props and callbacks only; the owner supplies every read and mutation.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
@@ -8,6 +9,7 @@ import { RouteShell } from "../../../components/route-shell.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { ConfirmDialog } from "../../../components/ui/confirm-dialog.tsx";
 import type { SshKey, SshKeyList } from "../../../data/contract.ts";
+import { AddSshKeyView, type SshKeyAddDraft, type SshKeyAddFailure } from "./add-ssh-key-view.tsx";
 import "./ssh-keys.css";
 
 export type SshKeysSort = "name-asc" | "name-desc";
@@ -36,6 +38,14 @@ export type SshKeysViewProps = {
   pending?: SshKeysPending;
   mutationFailure?: SshKeysMutationFailure;
   detail: SshKeyDetailState;
+  /** G16 drawer state owned by the owner; the drawer mounts only while open. */
+  addOpen: boolean;
+  addPending?: boolean;
+  addFailure?: SshKeyAddFailure;
+  onOpenAdd: () => void;
+  onCloseAdd: () => void;
+  /** Emitted with the validated G16 draft; the owner sends createSshKey. */
+  onCreateKey: (draft: SshKeyAddDraft) => void;
   onViewKey: (key: SshKey) => void;
   onCloseDetail: () => void;
   onCopyKey: (key: SshKey) => void;
@@ -251,7 +261,8 @@ function SshKeyDetailDrawer({ detail, onClose, onRetry }: {
 
 export function SshKeysView({
   page, navigation, loading, failure = null, reviewNotice, pending = null, mutationFailure = null,
-  detail, onViewKey, onCloseDetail, onCopyKey, onRemove, onFilter, onSortChange, onPageSize,
+  detail, addOpen, addPending = false, addFailure = null, onOpenAdd, onCloseAdd, onCreateKey,
+  onViewKey, onCloseDetail, onCopyKey, onRemove, onFilter, onSortChange, onPageSize,
   onRefresh, onPreviousPage, onNextPage, onDismissReview,
 }: SshKeysViewProps) {
   const [removeTarget, setRemoveTarget] = useState<SshKey | null>(null);
@@ -330,8 +341,8 @@ export function SshKeysView({
   return <RouteShell scope="public" className="ssh-keys-main">
     <header className="ssh-keys-header">
       <h1>SSH keys</h1>
-      {/* G16 owns the add-key dialog and createSshKey; MVP 1 keeps the entry visible but unavailable. */}
-      <Button variant="primary" aria-disabled="true">+ Add SSH key</Button>
+      {/* G16 opens from this entry; the owner owns the createSshKey mutation. */}
+      <Button variant="primary" onClick={onOpenAdd}>+ Add SSH key</Button>
     </header>
     <p>Public keys you can put on new Orbs. Nephos never stores a private key.</p>
     {reviewNotice && <Alert tone="warning" className="ssh-keys-review"
@@ -392,6 +403,9 @@ export function SshKeysView({
     </section>
 
     {detail.kind !== "closed" && <SshKeyDetailDrawer detail={detail} onClose={onCloseDetail} onRetry={onViewKey} />}
+
+    {addOpen && <AddSshKeyView pending={addPending} failure={addFailure}
+      onClose={onCloseAdd} onSubmit={onCreateKey} />}
 
     {removeTarget && <ConfirmDialog trigger={<ConfirmAnchor
       label={"Remove confirmation for " + removeTarget.name} />} open

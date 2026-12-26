@@ -131,8 +131,8 @@ test("the routed screen renders the directory from stubbed reads and never mutat
   await expect(rowOf(page, "ci-bot").getByText("Never")).toBeVisible();
   await expect(rowOf(page, "ci-bot").getByText("rsa 4096")).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "1–3 of 3 · Page 1" })).toBeVisible();
-  // G16 owns the add-key flow and createSshKey; the entry stays visible but unavailable here.
-  await expect(page.getByRole("button", { name: "+ Add SSH key" })).toHaveAttribute("aria-disabled", "true");
+  // G16 owns the add-key flow and createSshKey; the entry is enabled and opens the drawer.
+  await expect(page.getByRole("button", { name: "+ Add SSH key" })).toBeEnabled();
   expect(state.deletes).toEqual([]);
   await page.reload();
   await expect(page.getByRole("heading", { name: /SSH keys \(3\)/ })).toBeVisible();

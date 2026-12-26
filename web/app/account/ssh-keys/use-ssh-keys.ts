@@ -1,9 +1,12 @@
-// Owns the G15 SSH key list, the G20 detail read, cursor lifetime and the conditional delete.
+// Owns the G15 SSH key list, the G16 add-key create, the G20 detail read, cursor lifetime and the
+// conditional delete.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useToasts } from "../../../components/feedback/toast";
 import { createSubmitGuard } from "../../../components/forms/submit-guard";
+import { mapProblem } from "../../../components/forms/validation";
 import { ApiError, createClient } from "../../../data/client";
 import type { SshKey, SshKeyList } from "../../../data/contract";
+import type { SshKeyAddDraft, SshKeyAddField, SshKeyAddFailure } from "./add-ssh-key-view";
 import type {
   SshKeyDetailState, SshKeysMutationFailure, SshKeysNavigation, SshKeysPending, SshKeysReadFailure,
 } from "./ssh-keys-view";
@@ -15,6 +18,9 @@ const firstNavigation: SshKeysNavigation = { filter: "", number: 1, pageSize: 25
 type State = { kind: "loading" } | { kind: "error"; error: unknown }
   | { kind: "ready"; page: SshKeyList; navigation: SshKeysNavigation;
       pending: SshKeysPending; mutationFailure: SshKeysMutationFailure };
+
+/** G16 drawer state owned by the owner: open flag, create pending flag and mapped failures. */
+type SshKeyAddState = { open: boolean; pending: boolean; failure: SshKeyAddFailure };
 
 // Mirrors the directory copy: timeouts, refusals and connection failures each get retry guidance.
 export function readFailure(error: unknown): SshKeysReadFailure {
@@ -64,6 +70,40 @@ function deleteFailure(error: unknown, keyId: string): SshKeysMutationFailure {
     keyId,
     messages: violations.length ? violations.map(violation => violation.message) : [readFailure(error).title],
   };
+}
+
+// Mirrors the directory copy for the G16 create: refusals keep their violations, while timeouts,
+// server errors and connection failures each get create-specific guidance.
+export function createFailureTitle(error: unknown): string {
+  const status = error instanceof ApiError ? error.status : undefined;
+  if ((error instanceof Error && error.name === "TimeoutError") || status === 408 || status === 504) {
+    return "Adding the SSH key took too long to respond.";
+  }
+  if (status === 429) return "Too many requests.";
+  if (status === 401) return "Your session ended.";
+  if (status === 0) return "Nephos returned an invalid SSH key response.";
+  if (status) {
+    return status >= 500
+      ? "The SSH key could not be saved."
+      : "Nephos rejected the SSH key request.";
+  }
+  return "Couldn't reach Nephos.";
+}
+
+// Problem violations name fields as JSON pointers into the request body.
+const createPointers: readonly string[] = ["/name", "/public_key"];
+const violationFields: Record<string, SshKeyAddField> = { "/name": "name", "/public_key": "public_key" };
+
+// A create refusal keeps its draft: violations route to the field they name and the rest to the
+// form, so a duplicate key lands beside the public key instead of replacing the dialog.
+function createFailure(error: unknown): SshKeyAddFailure {
+  const { fieldErrors, formErrors } = mapProblem(error, createPointers, createFailureTitle(error));
+  const fields: Partial<Record<SshKeyAddField, readonly string[]>> = {};
+  for (const pointer of createPointers) {
+    const violation = fieldErrors.get(pointer);
+    if (violation) fields[violationFields[pointer]] = violation;
+  }
+  return { messages: formErrors, fields: Object.keys(fields).length ? fields : undefined };
 }
 
 export function useSshKeys() {
@@ -186,6 +226,37 @@ export function useSshKeys() {
     });
   }, [load, show, submitRemove]);
 
+  // G16: the add-key drawer state. The create keeps the drawer open on refusal so the mapped
+  // violations stay beside the fields; success closes it and refreshes the directory.
+  const [add, setAdd] = useState<SshKeyAddState>({ open: false, pending: false, failure: null });
+  const [submitAdd] = useState(() => createSubmitGuard(() => {}));
+
+  const openAdd = useCallback(() => {
+    setAdd({ open: true, pending: false, failure: null });
+  }, []);
+
+  const closeAdd = useCallback(() => {
+    setAdd(previous => previous.pending ? previous : { open: false, pending: false, failure: null });
+  }, []);
+
+  const createKey = useCallback((draft: SshKeyAddDraft) => {
+    void submitAdd(async () => {
+      setAdd(previous => ({ ...previous, pending: true, failure: null }));
+      try {
+        await api.createSshKey({
+          idempotency_key: crypto.randomUUID(),
+          name: draft.name,
+          public_key: draft.public_key,
+        });
+        show({ tone: "success", message: "SSH key added." });
+        setAdd({ open: false, pending: false, failure: null });
+        void load(current.current);
+      } catch (error) {
+        setAdd(previous => ({ ...previous, pending: false, failure: createFailure(error) }));
+      }
+    });
+  }, [load, show, submitAdd]);
+
   const ready = state.kind === "ready" ? state : undefined;
   return {
     page: ready?.page,
@@ -196,6 +267,12 @@ export function useSshKeys() {
     pending: ready?.pending ?? null,
     mutationFailure: ready?.mutationFailure ?? null,
     detail,
+    addOpen: add.open,
+    addPending: add.pending,
+    addFailure: add.failure,
+    onOpenAdd: openAdd,
+    onCloseAdd: closeAdd,
+    onCreateKey: createKey,
     onViewKey: openDetail,
     onCloseDetail: closeDetail,
     onCopyKey: copyKey,

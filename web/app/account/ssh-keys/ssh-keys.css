@@ -170,6 +170,16 @@
   border-block-start: 1px solid var(--line);
 }
 
+/* G16 add-key drawer: the form grid, the monospace public key and its footer actions. */
+.ssh-keys-add-form { align-content: start; }
+.ssh-keys-add-key {
+  font-family: var(--font-code);
+  font-size: var(--type-code);
+  line-height: var(--leading-code);
+  min-height: 9rem;
+  resize: vertical;
+}
+
 @media (max-width: 47.999rem) {
   .ssh-keys-main .columns { display: none; }
   .ssh-keys-main li { grid-template-columns: 1fr; gap: .375rem; padding-block: .625rem; }
