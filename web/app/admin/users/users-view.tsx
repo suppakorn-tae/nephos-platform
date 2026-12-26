@@ -274,6 +274,12 @@ function FormDialog({ open, onOpenChange, title, subtitle, messages, pending, pe
       <AlertDialog.Overlay className="confirm-overlay" />
       <AlertDialog.Content className="confirm-dialog users-dialog" onEscapeKeyDown={event => {
         if (pending) event.preventDefault();
+      }} onKeyDown={event => {
+        // A form dialog must always close on Escape unless a submission is pending.
+        if (event.key === "Escape" && !pending) {
+          event.preventDefault();
+          onOpenChange(false);
+        }
       }}>
         <AlertDialog.Title className="confirm-dialog-title">{title}</AlertDialog.Title>
         {subtitle && <AlertDialog.Description className="confirm-dialog-description">{subtitle}</AlertDialog.Description>}
