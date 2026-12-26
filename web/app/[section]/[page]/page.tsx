@@ -31,7 +31,7 @@ const sections: Record<string, Record<string, string>> = {
     activity: "Activity",
   },
   admin: {
-    overview: "Cluster overview",
+    // admin/overview has its own route (app/admin/overview/page.tsx).
     nodes: "Nodes",
     pools: "Storage pools",
     settings: "Cluster settings",
