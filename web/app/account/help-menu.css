@@ -1,0 +1,50 @@
+/* Places the G12 help menu under its top-bar trigger in both themes. */
+.help-menu { position: relative; display: inline-flex; }
+.help-menu-trigger {
+  --focus: var(--header-focus);
+  padding: .5rem;
+  color: var(--header-text);
+  background: transparent;
+  border-color: transparent;
+}
+.help-menu-trigger:enabled:not([aria-disabled="true"]):hover { background: var(--header-hover); }
+/* The top layer ignores positioned ancestors, so open placement is fixed in viewport space. */
+.help-menu-panel {
+  position: fixed;
+  inset: auto;
+  z-index: 20;
+  width: min(16rem, calc(100vw - 2 * var(--gutter)));
+  box-sizing: border-box;
+  padding: .375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+/* A closed popover must stay display:none, so the grid layout opens with it. */
+.help-menu-panel:popover-open { display: grid; gap: .125rem; }
+.help-menu-heading {
+  margin: 0;
+  padding: .375rem .5rem .25rem;
+  color: var(--muted);
+  font-size: var(--type-helper);
+  font-weight: var(--weight-semibold);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.help-menu-entry-wrap { display: contents; }
+.help-menu-item {
+  display: flex;
+  justify-content: flex-start;
+  gap: .625rem;
+  width: 100%;
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+.help-menu-item:enabled:not([aria-disabled="true"]):hover { background: var(--surface-hover); }
+.help-menu-item[aria-disabled="true"] { color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .help-menu-panel { animation: reveal var(--enter) var(--ease-out); }
+}
