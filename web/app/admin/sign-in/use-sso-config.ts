@@ -26,6 +26,20 @@ function draftOf(config: SsoConfig, secret: string): SsoDraft {
   };
 }
 
+// The saved configuration is only invalid when SSO is enabled without every required setting.
+export function missingRequiredSettings(config: SsoConfig): SsoTextField[] {
+  const gaps: SsoTextField[] = [];
+  const issuer = config.issuer?.trim() ?? "";
+  if (!issuer || !issuer.toLowerCase().startsWith("https://")) gaps.push("issuer");
+  if (!config.client_id?.trim()) gaps.push("clientId");
+  if (!(config.client_secret_set ?? false)) gaps.push("secret");
+  return gaps;
+}
+
+export function isInvalidSavedConfig(config: SsoConfig) {
+  return (config.enabled ?? false) && missingRequiredSettings(config).length > 0;
+}
+
 // Enabling SSO without a reachable provider would lock users out, so credentials gate the switch.
 function validate(draft: SsoDraft, secretSet: boolean): Partial<Record<SsoTextField, readonly string[]>> {
   if (!draft.enabled) return {};
@@ -67,6 +81,8 @@ export function useSsoConfig() {
   const [fieldErrors, setFieldErrors] = useState<SsoConfigFormProps["fieldErrors"]>({});
   const [invalidFocus, setInvalidFocus] = useState<SsoConfigFormProps["invalidFocus"]>();
   const [reviewNotice, setReviewNotice] = useState(false);
+  // A54 holds the saved configuration observed when a save left it incomplete; null keeps it closed.
+  const [errorConfig, setErrorConfig] = useState<SsoConfig | null>(null);
   const [submit] = useState(() => createSubmitGuard(active => {
     if (!active) setPending(false);
   }));
@@ -88,21 +104,34 @@ export function useSsoConfig() {
 
   // A 412 means another admin wrote since this draft loaded: refresh, keep the typed secret
   // (the server never returns it) and let the admin review before the next write.
-  async function refreshAfterConflict(keepSecret: string) {
+  // Returns the refreshed configuration so the caller can choose review notice or the A54 drawer.
+  async function refreshAfterConflict(keepSecret: string): Promise<SsoConfig | undefined> {
     try {
       const config = await client.getSsoConfig();
       etag.current = config.etag;
       setSecretSet(config.client_secret_set ?? false);
       setDraft(draftOf(config, keepSecret));
       setConfigState({ kind: "ready", config });
-      setReviewNotice(true);
       setFieldErrors({});
       setMessages([]);
       setInvalidFocus(undefined);
+      return config;
     } catch (error) {
       setReviewNotice(false);
       setConfigState({ kind: "error", requestId: error instanceof ApiError ? error.requestId : undefined });
+      return undefined;
     }
+  }
+
+  function closeError() {
+    setErrorConfig(null);
+  }
+
+  // Returning to edit preserves the refreshed draft and focuses the first saved gap.
+  function editFromError() {
+    const gap = errorConfig ? missingRequiredSettings(errorConfig)[0] : undefined;
+    setErrorConfig(null);
+    if (gap) setInvalidFocus({ field: gap });
   }
 
   function onEdit(field: SsoTextField, value: string) {
@@ -151,7 +180,16 @@ export function useSsoConfig() {
         show({ tone: "success", message: "Sign-in settings saved." });
       } catch (error) {
         if (error instanceof ApiError && error.status === 412) {
-          await refreshAfterConflict(draft.secret);
+          const refreshed = await refreshAfterConflict(draft.secret);
+          if (!refreshed) return;
+          // A54: the saved configuration itself is incomplete, so recovery starts in the drawer
+          // and never resubmits; a merely changed configuration keeps the inline review notice.
+          if (isInvalidSavedConfig(refreshed)) {
+            setReviewNotice(false);
+            setErrorConfig(refreshed);
+            return;
+          }
+          setReviewNotice(true);
           return;
         }
         const failure = saveFailure(error);
@@ -168,5 +206,8 @@ export function useSsoConfig() {
     onEdit, onToggleEnabled, onSave,
     onDismissReview: () => setReviewNotice(false),
   };
-  return { form, configState, retryConfig: () => { void load(""); } };
+  return {
+    form, configState, retryConfig: () => { void load(""); },
+    errorConfig, closeError, editFromError,
+  };
 }
