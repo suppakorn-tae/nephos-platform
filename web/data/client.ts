@@ -2,9 +2,10 @@
 import { operations } from "./contract.ts";
 import type {
   AdminProject, AdminUser, ChangeMyPasswordInput, ChangeMyPasswordOutput, CreateUserInput, CreateUserOutput,
-  DeleteUserInput, DeleteUserOutput, EventEnvelope, GetAuthConfigOutput, GetClusterStatusOutput,
-  GetMeOutput, GetProjectSummaryInput, GetProjectSummaryOutput, GetQuotaDefaultsOutput, GetSessionOutput,
-  GetSettingsOutput, GetSsoConfigOutput, ListAllProjectsInput, ListAllProjectsOutput, ListUsersInput, ListUsersOutput,
+  DeleteSshKeyInput, DeleteSshKeyOutput, DeleteUserInput, DeleteUserOutput, EventEnvelope,
+  GetAuthConfigOutput, GetClusterStatusOutput, GetMeOutput, GetProjectSummaryInput, GetProjectSummaryOutput,
+  GetQuotaDefaultsOutput, GetSessionOutput, GetSettingsOutput, GetSshKeyInput, GetSshKeyOutput, GetSsoConfigOutput,
+  ListAllProjectsInput, ListAllProjectsOutput, ListSshKeysInput, ListSshKeysOutput, ListUsersInput, ListUsersOutput,
   LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput, LogoutOutput, Me, ProjectSummary, QuotaDefaults,
   ResetUserPasswordInput, ResetUserPasswordOutput, SetQuotaDefaultsInput, SetQuotaDefaultsOutput, SetSsoConfigInput,
   Settings, StartOidcInput, StreamEventsInput, UpdateMeInput, UpdateMeOutput, UpdateSettingsInput, UpdateSettingsOutput,
@@ -74,6 +75,24 @@ function isUserList(value: unknown): value is ListUsersOutput {
     && value.total_size >= value.items.length
     && (value.next_page_token == null || typeof value.next_page_token === "string")
     && value.items.every(item => isAdminUser(item));
+}
+
+// G15 keys carry the public material only; the type and last use stay optional readings.
+function isSshKey(value: unknown): value is GetSshKeyOutput {
+  return object(value) && validId(value.id)
+    && typeof value.name === "string" && typeof value.public_key === "string"
+    && typeof value.fingerprint === "string" && timestamp(value.created_at)
+    && (value.type === undefined || typeof value.type === "string")
+    && (value.last_used_at == null || timestamp(value.last_used_at))
+    && (value.etag === undefined || typeof value.etag === "string");
+}
+
+function isSshKeyList(value: unknown): value is ListSshKeysOutput {
+  return object(value) && Array.isArray(value.items)
+    && typeof value.total_size === "number" && Number.isSafeInteger(value.total_size)
+    && value.total_size >= value.items.length
+    && (value.next_page_token == null || typeof value.next_page_token === "string")
+    && value.items.every(item => isSshKey(item));
 }
 
 // Cluster settings and default quotas carry a nullable cap per field plus their etag.
@@ -369,6 +388,32 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       await checked(url.replace("{user}", encodeURIComponent(input.user)), {
         method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
+    },
+    async listSshKeys(input: ListSshKeysInput = {}, signal?: AbortSignal): Promise<ListSshKeysOutput> {
+      const { url, method } = operations.listSshKeys;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? url + "?" + params : url, { method, signal });
+      if (!isSshKeyList(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    // The G20 drawer reads one key; its ETag header supports the conditional delete review.
+    async getSshKey(input: GetSshKeyInput, signal?: AbortSignal): Promise<GetSshKeyOutput & { etag?: string }> {
+      const { url, method } = operations.getSshKey;
+      const { body, requestId, etag } = await request(
+        url.replace("{key}", encodeURIComponent(input.key)), { method, signal },
+      );
+      if (!isSshKey(body)) throw new ApiError(0, requestId);
+      return etag === undefined ? body : { ...body, etag };
+    },
+    async deleteSshKey(input: DeleteSshKeyInput, signal?: AbortSignal): Promise<DeleteSshKeyOutput> {
+      const { url, method } = operations.deleteSshKey;
+      // The bodyless delete carries its concurrency tag as If-Match; 412 means review first.
+      const headers: Record<string, string> = {};
+      if (input.etag !== undefined) headers["If-Match"] = input.etag;
+      await checked(url.replace("{key}", encodeURIComponent(input.key)), { method, signal, headers });
     },
     async getSettings(signal?: AbortSignal): Promise<GetSettingsOutput> {
       const { url, method } = operations.getSettings;

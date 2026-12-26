@@ -1,0 +1,211 @@
+// Owns the G15 SSH key list, the G20 detail read, cursor lifetime and the conditional delete.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useToasts } from "../../../components/feedback/toast";
+import { createSubmitGuard } from "../../../components/forms/submit-guard";
+import { ApiError, createClient } from "../../../data/client";
+import type { SshKey, SshKeyList } from "../../../data/contract";
+import type {
+  SshKeyDetailState, SshKeysMutationFailure, SshKeysNavigation, SshKeysPending, SshKeysReadFailure,
+} from "./ssh-keys-view";
+
+const api = createClient();
+const readDeadline = 20_000;
+const firstNavigation: SshKeysNavigation = { filter: "", number: 1, pageSize: 25, sort: "name-asc" };
+
+type State = { kind: "loading" } | { kind: "error"; error: unknown }
+  | { kind: "ready"; page: SshKeyList; navigation: SshKeysNavigation;
+      pending: SshKeysPending; mutationFailure: SshKeysMutationFailure };
+
+// Mirrors the directory copy: timeouts, refusals and connection failures each get retry guidance.
+export function readFailure(error: unknown): SshKeysReadFailure {
+  const status = error instanceof ApiError ? error.status : undefined;
+  const requestId = error instanceof ApiError ? error.requestId : undefined;
+  if ((error instanceof Error && error.name === "TimeoutError") || status === 408 || status === 504) return {
+    title: "The SSH key list took too long to respond.",
+    instruction: "Retry. If the request times out again, contact your administrator.", requestId,
+  };
+  if (status === 429) return { title: "Too many requests.", instruction: "Wait a moment before retrying.", requestId };
+  if (status === 401) return { title: "Your session ended.", instruction: "Sign in again, then retry.", requestId };
+  if (status === 0) return {
+    title: "Nephos returned an invalid SSH key response.",
+    instruction: "Retry. If the problem persists, contact your administrator.", requestId,
+  };
+  if (status) return {
+    title: status >= 500 ? "The SSH key list is unavailable." : "Nephos rejected the SSH key request.",
+    instruction: `Nephos returned HTTP ${status}. Retry shortly. If this continues, contact your administrator.`,
+    requestId,
+  };
+  return {
+    title: "Couldn't reach Nephos.",
+    instruction: "Check your connection to Nephos and retry.", requestId,
+  };
+}
+
+// listSshKeys has no q parameter, so the filter narrows each loaded page in the owner.
+function matchesFilter(key: SshKey, filter: string) {
+  const needle = filter.trim().toLowerCase();
+  if (!needle) return true;
+  return [key.name, key.type ?? "", key.fingerprint].some(value => value.toLowerCase().includes(needle));
+}
+
+// Without a filter the server page stays untouched so the range keeps the server total;
+// a filter narrows the loaded page and reports the rows it keeps.
+function applyFilter(page: SshKeyList, filter: string): SshKeyList {
+  if (!filter.trim()) return page;
+  const items = page.items.filter(key => matchesFilter(key, filter));
+  return { ...page, items, total_size: items.length };
+}
+
+// Delete problems become confirmation messages; a fieldless refusal keeps its safe title.
+function deleteFailure(error: unknown, keyId: string): SshKeysMutationFailure {
+  const violations = error instanceof ApiError ? error.violations : [];
+  return {
+    action: "delete",
+    keyId,
+    messages: violations.length ? violations.map(violation => violation.message) : [readFailure(error).title],
+  };
+}
+
+export function useSshKeys() {
+  const { show } = useToasts();
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [navigation, setNavigation] = useState<SshKeysNavigation>(firstNavigation);
+  const [detail, setDetail] = useState<SshKeyDetailState>({ kind: "closed" });
+  const [reviewNotice, setReviewNotice] = useState(false);
+  const current = useRef<SshKeysNavigation>(firstNavigation);
+  // Opaque cursors live in memory: tokens[i] opens page i + 2.
+  const tokens = useRef<string[]>([]);
+  const request = useRef<AbortController | null>(null);
+  const detailRequest = useRef<AbortController | null>(null);
+  const [submitRemove] = useState(() => createSubmitGuard(() => {}));
+
+  const load = useCallback(async (target: SshKeysNavigation) => {
+    request.current?.abort();
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(readDeadline)]);
+    request.current = controller;
+    setState({ kind: "loading" });
+    try {
+      const page = await api.listSshKeys({
+        page_size: target.pageSize,
+        page_token: tokens.current[target.number - 2],
+        order_by: target.sort === "name-asc" ? "name asc" : "name desc",
+      }, signal);
+      signal.throwIfAborted();
+      current.current = target;
+      setNavigation(target);
+      setState({ kind: "ready", page: applyFilter(page, target.filter), navigation: target,
+        pending: null, mutationFailure: null });
+    } catch (error) {
+      if (signal.aborted) return;
+      setState({ kind: "error", error });
+    }
+  }, []);
+
+  useEffect(() => { void load(firstNavigation); return () => request.current?.abort(); }, [load]);
+
+  const changeQuery = useCallback((patch: Partial<SshKeysNavigation>) => {
+    tokens.current = [];
+    void load({ ...current.current, ...patch, number: 1 });
+  }, [load]);
+
+  const previousPage = useCallback(() => {
+    if (state.kind !== "ready" || state.navigation.number <= 1) return;
+    tokens.current.pop();
+    void load({ ...state.navigation, number: state.navigation.number - 1 });
+  }, [state, load]);
+
+  const nextPage = useCallback(() => {
+    if (state.kind !== "ready" || !state.page.next_page_token) return;
+    tokens.current.push(state.page.next_page_token);
+    void load({ ...state.navigation, number: state.navigation.number + 1 });
+  }, [state, load]);
+
+  // G20: one read per opened drawer; a late result from a closed drawer is discarded.
+  const openDetail = useCallback((key: SshKey) => {
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(readDeadline)]);
+    detailRequest.current = controller;
+    setDetail({ kind: "loading", key });
+    void (async () => {
+      try {
+        const fresh = await api.getSshKey({ key: key.id }, signal);
+        signal.throwIfAborted();
+        setDetail({ kind: "ready", key: fresh });
+      } catch (error) {
+        if (signal.aborted) return;
+        setDetail({ kind: "error", key, failure: readFailure(error) });
+      }
+    })();
+  }, []);
+
+  const closeDetail = useCallback(() => {
+    detailRequest.current?.abort();
+    setDetail({ kind: "closed" });
+  }, []);
+
+  // The public key is safe to disclose, but the clipboard can still refuse; announce only a
+  // settled write and keep the drawer available for a manual retry.
+  const copyKey = useCallback((key: SshKey) => {
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(key.public_key);
+        show({ tone: "success", message: "Public key copied." });
+      } catch {
+        show({
+          tone: "error",
+          message: "Couldn't copy the public key.",
+          reason: "Your browser refused clipboard access. Try the row menu again.",
+        });
+      }
+    })();
+  }, [show]);
+
+  // The conditional delete carries the row's etag; a 412 refreshes the list and asks for a
+  // review before the next attempt instead of resubmitting automatically.
+  const remove = useCallback((key: SshKey) => {
+    void submitRemove(async () => {
+      setState(previous => previous.kind === "ready"
+        ? { ...previous, pending: { action: "delete", keyId: key.id }, mutationFailure: null } : previous);
+      try {
+        await api.deleteSshKey({ key: key.id, etag: key.etag });
+        show({ tone: "success", message: "SSH key removed." });
+        setDetail(previous => previous.kind !== "closed" && previous.key.id === key.id
+          ? { kind: "closed" } : previous);
+        void load(current.current);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 412) {
+          setReviewNotice(true);
+          void load(current.current);
+          return;
+        }
+        setState(previous => previous.kind === "ready"
+          ? { ...previous, pending: null, mutationFailure: deleteFailure(error, key.id) } : previous);
+      }
+    });
+  }, [load, show, submitRemove]);
+
+  const ready = state.kind === "ready" ? state : undefined;
+  return {
+    page: ready?.page,
+    navigation: ready?.navigation ?? navigation,
+    loading: state.kind === "loading",
+    failure: state.kind === "error" ? readFailure(state.error) : null,
+    reviewNotice,
+    pending: ready?.pending ?? null,
+    mutationFailure: ready?.mutationFailure ?? null,
+    detail,
+    onViewKey: openDetail,
+    onCloseDetail: closeDetail,
+    onCopyKey: copyKey,
+    onRemove: remove,
+    onRefresh: () => void load(current.current),
+    onFilter: (value: string) => changeQuery({ filter: value }),
+    onSortChange: (sort: SshKeysNavigation["sort"]) => changeQuery({ sort }),
+    onPageSize: (pageSize: number) => changeQuery({ pageSize }),
+    onPreviousPage: previousPage,
+    onNextPage: nextPage,
+    onDismissReview: () => setReviewNotice(false),
+  };
+}

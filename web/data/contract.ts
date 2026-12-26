@@ -25,6 +25,9 @@ export const operations = {
   getProjectSummary: { method: "GET", url: "/api/v1/projects/{project}/summary" },
   streamEvents: { method: "GET", url: "/api/v1/events" },
   getClusterStatus: { method: "GET", url: "/api/v1/cluster/status" },
+  listSshKeys: { method: "GET", url: "/api/v1/me/ssh-keys" },
+  getSshKey: { method: "GET", url: "/api/v1/me/ssh-keys/{key}" },
+  deleteSshKey: { method: "DELETE", url: "/api/v1/me/ssh-keys/{key}" },
 } as const;
 
 export type LoginRequest = {
@@ -479,3 +482,31 @@ export type StreamEventsInput = {
 export type StreamEventsOutput = EventEnvelope;
 export type GetClusterStatusInput = void;
 export type GetClusterStatusOutput = ClusterStatus;
+export type SshKey = {
+  id: string;
+  name: string;
+  public_key: string;
+  fingerprint: string;
+  type?: string;
+  created_at: string;
+  last_used_at?: string | null;
+  etag?: string;
+};
+export type SshKeyList = Page & {
+  items: Array<SshKey>;
+};
+export type ListSshKeysInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListSshKeysOutput = SshKeyList;
+export type GetSshKeyInput = {
+  key: string;
+};
+export type GetSshKeyOutput = SshKey;
+export type DeleteSshKeyInput = {
+  key: string;
+  etag?: string;
+};
+export type DeleteSshKeyOutput = void;
