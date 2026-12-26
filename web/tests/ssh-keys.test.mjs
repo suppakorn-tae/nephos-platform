@@ -70,6 +70,8 @@ const footerOf = markup => markup.slice(markup.lastIndexOf("<footer>"));
 function render(props = {}) {
   return renderToStaticMarkup(createElement(SshKeysView, {
     page, navigation, loading: false, detail: { kind: "closed" }, reviewNotice: false,
+    addOpen: false, addPending: false, addFailure: null,
+    onOpenAdd: inert, onCloseAdd: inert, onCreateKey: inert,
     onViewKey: inert, onCloseDetail: inert, onCopyKey: inert, onRemove: inert,
     onFilter: inert, onSortChange: inert, onPageSize: inert,
     onRefresh: inert, onPreviousPage: inert, onNextPage: inert, onDismissReview: inert,
@@ -77,7 +79,7 @@ function render(props = {}) {
   }));
 }
 
-test("the directory shows every column, the count, the labels and the unavailable add entry", () => {
+test("the directory shows every column, the count, the labels and the enabled add entry", () => {
   const markup = render();
   assert.match(markup, /<h1>SSH keys<\/h1>/);
   assert.match(markup, /Public keys you can put on new Orbs\. Nephos never stores a private key\./);
@@ -92,9 +94,10 @@ test("the directory shows every column, the count, the labels and the unavailabl
   assert.match(markup, /Today/);
   assert.match(markup, /placeholder="Filter keys"/);
   assert.match(markup, /1–3 of 3/);
-  // The G16 add-key flow has no createSshKey binding here: the entry stays visible but unavailable.
+  // G16 owns the add-key flow: the entry is enabled here and the drawer mounts only when open.
   assert.match(markup, /Add SSH key/);
-  assert.match(markup, /<button[^>]*aria-disabled="true"[^>]*>[\s\S]*Add SSH key/);
+  assert.match(markup, /<button[^>]*data-variant="primary"[^>]*><span class="button-label">\+ Add SSH key<\/span><\/button>/);
+  assert.doesNotMatch(markup, /role="dialog"/);
   // One row action menu per row, opened by its kebab trigger.
   assert.equal(markup.match(/aria-haspopup="menu"/g)?.length, 3);
   // First page without a cursor: both paging buttons stay unavailable.
