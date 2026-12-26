@@ -1,0 +1,73 @@
+/* Lays out the O11 drawer and its account and role choices with dashboard tokens. */
+.add-member-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(32.5rem, 100%);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.add-member-drawer, .add-member-drawer * { box-sizing: border-box; }
+.add-member-drawer::backdrop { background: var(--overlay); }
+.add-member-drawer > form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+.add-member-header, .add-member-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: .75rem var(--gutter);
+}
+.add-member-header { justify-content: space-between; border-block-end: 1px solid var(--line); }
+.add-member-header h2 {
+  margin: 0;
+  font-size: var(--type-dialog-title);
+  line-height: var(--leading-dialog-title);
+  font-weight: var(--weight-semibold);
+}
+.add-member-header p { margin: .25rem 0 0; color: var(--text-secondary); }
+.add-member-header .add-member-close { border-color: transparent; color: var(--muted); font-size: 1.125rem; padding: 0; }
+.add-member-body { display: grid; align-content: start; gap: var(--panel-gap); padding: var(--panel-padding) var(--gutter); overflow: auto; }
+.add-member-search { position: relative; }
+.add-member-search svg { position: absolute; inset-inline-start: .625rem; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
+.add-member-search input { width: 100%; padding-inline-start: 2rem; }
+.add-member-results {
+  margin: .25rem 0 0;
+  padding: .25rem;
+  max-height: 14rem;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+.add-member-results .add-member-result {
+  display: block;
+  width: 100%;
+  border-color: transparent;
+  text-align: start;
+  font-weight: 400;
+  padding: .25rem .5rem;
+}
+.add-member-results .add-member-result:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+.add-member-results .add-member-result[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); }
+.add-member-result small, .add-member-role small { display: block; color: var(--muted); font-size: var(--type-helper); }
+.add-member-person > :is(.read-state, .dashboard-button) { margin-block-start: .5rem; }
+.add-member-role { min-width: 0; margin: 0; padding: 0; border: 0; }
+.add-member-role legend { padding: 0; margin-block-end: .25rem; font-weight: var(--weight-semibold); }
+.add-member-role label { display: flex; align-items: flex-start; gap: .5rem; min-height: var(--target-size); cursor: pointer; }
+.add-member-role input { margin: .125rem 0 0; accent-color: var(--accent); width: 1rem; height: 1rem; flex: none; }
+.add-member-guidance { border: 1px solid var(--info-text); padding: .75rem; }
+.add-member-guidance > div { display: flex; gap: .625rem; color: var(--text); }
+.add-member-guidance svg { flex: none; margin-block-start: .125rem; color: var(--info-text); }
+.add-member-failure:empty { display: none; }
+.add-member-failure p { margin: .25rem 0 0; color: var(--muted); }
+.add-member-actions { justify-content: flex-end; border-block-start: 1px solid var(--line); }
+@media (max-width: 28rem) {
+  .add-member-actions > button { flex: 1; }
+}

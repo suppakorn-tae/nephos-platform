@@ -1,12 +1,12 @@
 // Renders O10: the read-only project member directory with text filter, role filter, name
-// sort, cursor paging and the role legend. Typed props and callbacks only; O11, O12 and O27
-// own the member mutations, so this screen never emits one.
+// sort, cursor paging and the role legend, with the O11 add-member entry.
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
 import { RouteShell } from "../../../components/route-shell.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { StatusBadge } from "../../../components/ui/status-badge.tsx";
 import type { MemberList, Role } from "../../../data/contract.ts";
+import { AddMemberEntry } from "./add-member/add-member.tsx";
 import "./members.css";
 
 export type MembersRoleFilter = "all" | Role;
@@ -126,8 +126,8 @@ export function MembersView({
       <section aria-label="Members">
         <div className="panel-heading">
           <h2>Members{page && <span> ({page.total_size})</span>}</h2>
-          {/* O11 owns the add-member flow and addMember; MVP 1 keeps the entry visible but unavailable. */}
-          <Button variant="primary" aria-disabled="true"><span aria-hidden="true">+ </span>Add member</Button>
+          <AddMemberEntry key={selection.projectId} project={selection.projectId}
+            projectName={name} onRefresh={onRefresh} />
         </div>
         <div className="tools">
           <div className="filter">
