@@ -1,0 +1,32 @@
+/* Composes the A55 default quotas form on the shared dashboard layout and controls. */
+.quota-defaults-main { max-width: 100rem; padding: 2rem var(--gutter); }
+.quota-defaults-main * { box-sizing: border-box; }
+.quota-defaults-main h1 { margin: 0; }
+.quota-defaults-subtitle { margin: .5rem 0 .75rem; color: var(--muted); }
+.quota-defaults-main > .feedback-alert { margin-block-end: .75rem; }
+.quota-defaults-panel {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--panel-radius);
+  padding: 1rem;
+  display: grid;
+  gap: .75rem;
+  max-width: 40rem;
+  overflow-wrap: anywhere;
+}
+.quota-defaults-semantics, .quota-defaults-note { margin: 0; color: var(--muted); font-size: var(--type-helper); }
+.quota-defaults-fields { display: grid; gap: .75rem; }
+.quota-defaults-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: .5rem;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: .75rem;
+}
+.quota-defaults-main input::placeholder { color: var(--muted); opacity: 1; }
+
+@media (max-width: 47.999rem) {
+  .quota-defaults-main { padding-block: 1rem; }
+  .quota-defaults-footer { flex-direction: column-reverse; }
+  .quota-defaults-footer button { flex: 1; }
+}
