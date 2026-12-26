@@ -5,8 +5,9 @@ import type {
   DeleteSshKeyInput, DeleteSshKeyOutput, DeleteUserInput, DeleteUserOutput, EventEnvelope,
   GetAuthConfigOutput, GetClusterStatusOutput, GetMeOutput, GetProjectSummaryInput, GetProjectSummaryOutput,
   GetQuotaDefaultsOutput, GetSessionOutput, GetSettingsOutput, GetSshKeyInput, GetSshKeyOutput, GetSsoConfigOutput,
-  ListAllProjectsInput, ListAllProjectsOutput, ListSshKeysInput, ListSshKeysOutput, ListUsersInput, ListUsersOutput,
-  LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput, LogoutOutput, Me, ProjectSummary, QuotaDefaults,
+  ListAllProjectsInput, ListAllProjectsOutput, ListMembersInput, ListMembersOutput, ListSshKeysInput,
+  ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
+  ListProjectsOutput, LogoutOutput, Me, Member, ProjectSummary, QuotaDefaults,
   ResetUserPasswordInput, ResetUserPasswordOutput, SetQuotaDefaultsInput, SetQuotaDefaultsOutput, SetSsoConfigInput,
   Settings, StartOidcInput, StreamEventsInput, UpdateMeInput, UpdateMeOutput, UpdateSettingsInput, UpdateSettingsOutput,
   UpdateUserInput, UpdateUserOutput,
@@ -93,6 +94,25 @@ function isSshKeyList(value: unknown): value is ListSshKeysOutput {
     && value.total_size >= value.items.length
     && (value.next_page_token == null || typeof value.next_page_token === "string")
     && value.items.every(item => isSshKey(item));
+}
+
+// O10 members pair an account identity with the project role and their activity readings.
+function isMember(value: unknown): value is Member {
+  if (!object(value) || !hasAccountIdentity(value.account) || !timestamp(value.added_at)) return false;
+  const { role, added_by, last_active_at, etag } = value as Record<string, unknown>;
+  return (role === "owner" || role === "member" || role === "viewer")
+    && (added_by == null || (object(added_by) && validId(added_by.id)
+      && typeof added_by.name === "string"))
+    && (last_active_at == null || timestamp(last_active_at))
+    && (etag === undefined || typeof etag === "string");
+}
+
+function isMemberList(value: unknown): value is ListMembersOutput {
+  return object(value) && Array.isArray(value.items)
+    && typeof value.total_size === "number" && Number.isSafeInteger(value.total_size)
+    && value.total_size >= value.items.length
+    && (value.next_page_token == null || typeof value.next_page_token === "string")
+    && value.items.every(item => isMember(item));
 }
 
 // Cluster settings and default quotas carry a nullable cap per field plus their etag.
@@ -467,6 +487,19 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         url.replace("{project}", encodeURIComponent(input.project)), { method, signal },
       );
       if (!isProjectSummary(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    // O10 reads one page of the project member list; the role filter rides the query.
+    async listMembers(input: ListMembersInput, signal?: AbortSignal): Promise<ListMembersOutput> {
+      const { url, method } = operations.listMembers;
+      const { project, ...params } = input;
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined) query.set(key, String(value));
+      }
+      const path = url.replace("{project}", encodeURIComponent(project));
+      const { body, requestId } = await request(query.size ? path + "?" + query : path, { method, signal });
+      if (!isMemberList(body)) throw new ApiError(0, requestId);
       return body;
     },
     async getClusterStatus(signal?: AbortSignal): Promise<GetClusterStatusOutput> {

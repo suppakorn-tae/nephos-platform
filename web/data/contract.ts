@@ -28,6 +28,7 @@ export const operations = {
   listSshKeys: { method: "GET", url: "/api/v1/me/ssh-keys" },
   getSshKey: { method: "GET", url: "/api/v1/me/ssh-keys/{key}" },
   deleteSshKey: { method: "DELETE", url: "/api/v1/me/ssh-keys/{key}" },
+  listMembers: { method: "GET", url: "/api/v1/projects/{project}/members" },
 } as const;
 
 export type LoginRequest = {
@@ -510,3 +511,23 @@ export type DeleteSshKeyInput = {
   etag?: string;
 };
 export type DeleteSshKeyOutput = void;
+export type Member = {
+  account: AccountSummary;
+  role: Role;
+  added_by?: Ref | null;
+  added_at: string;
+  last_active_at?: string | null;
+  etag?: string;
+};
+export type MemberList = Page & {
+  items: Array<Member>;
+};
+export type ListMembersInput = {
+  project: string;
+} & {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+  role?: Role;
+};
+export type ListMembersOutput = MemberList;
