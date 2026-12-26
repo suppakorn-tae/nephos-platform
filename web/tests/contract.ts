@@ -2,8 +2,9 @@
 import type { createClient } from "../data/client";
 import type {
   AdminUser, ChangeMyPasswordInput, CreateUserInput, FinishOidcInput, GetAuthConfigOutput, GetMeOutput,
-  GetSsoConfigOutput, ListProjectsInput, ListProjectsOutput, ListUsersInput, ListUsersOutput, LoginInput,
-  LoginOutput, PasswordReset, ResetUserPasswordInput, SetSsoConfigInput, UpdateMeInput, UpdateUserInput,
+  GetSsoConfigOutput, ListMembersInput, ListMembersOutput, ListProjectsInput, ListProjectsOutput,
+  ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, PasswordReset, ResetUserPasswordInput,
+  SetSsoConfigInput, UpdateMeInput, UpdateUserInput,
 } from "../data/contract";
 
 export const authConfigFixture = {
@@ -77,6 +78,19 @@ export const listUsersFixture = {
   input: { page_size: 25, q: "mai", kind: "sso" },
   output: { items: [adminUserFixture], total_size: 1 },
 } satisfies { input: ListUsersInput; output: ListUsersOutput };
+
+export const listMembersFixture = {
+  input: { project: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07", page_size: 25, role: "viewer" },
+  output: {
+    items: [{
+      account: { id: adminUserFixture.id, kind: "local", username: "tae", display_name: "Tae" },
+      role: "owner",
+      added_at: "2026-10-02T09:00:00Z",
+      last_active_at: "2026-12-26T09:00:00Z",
+    }],
+    total_size: 1,
+  },
+} satisfies { input: ListMembersInput; output: ListMembersOutput };
 
 export const createUserFixture = {
   input: {

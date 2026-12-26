@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createClient, startOidcUrl } from "../data/client.ts";
 import {
-  authConfigFixture, changeMyPasswordFixture, loginFixture, listProjectsFixture, meFixture, updateMeFixture,
+  authConfigFixture, changeMyPasswordFixture, listMembersFixture, loginFixture, listProjectsFixture,
+  meFixture, updateMeFixture,
 } from "./contract.ts";
 
 test("login and listProjects accept their typed contract fixtures", async () => {
@@ -39,6 +40,22 @@ test("project reads encode tokens and cancel with their caller", async () => {
     return globalThis.Response.json({ items: [], total_size: 0 });
   });
   assert.deepEqual(await api.listProjects({page_token: "a+b&c"}, signal), {items: [], total_size: 0});
+});
+
+test("listMembers encodes the project path and sends only its declared query", async () => {
+  const signal = new globalThis.AbortController().signal;
+  const api = createClient(async (url, options) => {
+    assert.equal(url, "/api/v1/projects/0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07/members?page_size=25&role=viewer");
+    assert.equal(options.method, "GET");
+    assert.equal(options.signal, signal);
+    return globalThis.Response.json(listMembersFixture.output);
+  });
+  assert.deepEqual(await api.listMembers(listMembersFixture.input, signal), listMembersFixture.output);
+  // A member without its required account identity cannot reach the table.
+  const malformed = createClient(async () => globalThis.Response.json({
+    items: [{ role: "owner", added_at: "2026-10-02T09:00:00Z", account: { id: "x" } }], total_size: 1,
+  }));
+  await assert.rejects(malformed.listMembers(listMembersFixture.input), { status: 0 });
 });
 
 test("logout posts once and settles on the empty 204 reply", async () => {

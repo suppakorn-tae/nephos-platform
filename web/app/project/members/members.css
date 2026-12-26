@@ -1,0 +1,96 @@
+/* Composes the O10 member directory and its role legend on the shared dashboard tokens. */
+.members-main { max-width: 100rem; padding: 2rem var(--gutter); }
+.members-main * { box-sizing: border-box; }
+.members-main h1 { margin: 0; }
+.members-header { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; }
+.members-crumbs { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; color: var(--muted); font-size: var(--type-helper); }
+.members-crumbs a { color: var(--accent-text); }
+.members-main > p { margin: .5rem 0 .75rem; color: var(--muted); }
+.members-main > .feedback-alert { margin-block-end: .75rem; }
+.members-main section {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--panel-radius);
+  overflow-wrap: anywhere;
+}
+.members-main :is(.panel-heading, .tools, footer) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+.members-main .panel-heading, .members-main .tools, .members-main footer { padding: .5rem var(--panel-padding); }
+.members-main .panel-heading h2 { margin: 0; font-size: var(--type-panel-title); }
+.members-main .panel-heading h2 span { color: var(--muted); font-weight: 400; }
+.members-main .panel-heading .dashboard-button { margin-inline-start: auto; }
+.members-main .tools .filter { flex: 1 1 16rem; min-width: 0; max-width: 26.25rem; }
+.members-main .tools .role { flex: 0 1 10rem; min-width: 0; }
+.members-main .tools :is(.form-field-label, .form-field-hint) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.members-main input::placeholder { color: var(--muted); opacity: 1; }
+.members-main :where(.columns, li) {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 6rem) minmax(0, 6rem) minmax(0, 7rem) minmax(0, 8rem);
+  gap: .5rem;
+  align-items: center;
+  min-height: var(--row-height-detail);
+  padding: .25rem var(--panel-padding);
+  border-block-start: 1px solid var(--line);
+}
+.members-main .columns { background: var(--surface-muted); font-weight: 600; min-height: var(--control-height); }
+.members-main ul { list-style: none; padding: 0; margin: 0; }
+/* Column labels stay out of the wide layout and label each stacked cell at narrow widths. */
+.members-label { display: none; }
+.members-name { color: var(--accent-text); font-weight: 600; }
+.members-name small { display: block; color: var(--muted); font-weight: 400; font-size: var(--type-helper); }
+.members-sort {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  min-height: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+}
+.members-main footer { border-top: 1px solid var(--line); color: var(--muted); }
+.members-main footer > span { margin-inline-start: auto; }
+.members-main footer :is(.form-field) { display: flex; align-items: center; }
+.members-link { color: var(--accent-text); }
+/* The legend sits outside the panel chrome: the section rule above would otherwise win. */
+.members-main .members-legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin-block-start: .75rem;
+  border: 0;
+  background: transparent;
+  /* Legend copy wraps at word boundaries even in narrow columns. */
+  overflow-wrap: break-word;
+}
+.members-legend-card {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--panel-radius);
+  padding: .75rem var(--panel-padding);
+}
+.members-legend-card h2 { margin: 0 0 .375rem; font-size: var(--type-body); }
+.members-legend-card p { margin: 0; color: var(--muted); font-size: var(--type-body); }
+.members-legend-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--type-helper); }
+
+@media (max-width: 47.999rem) {
+  .members-main .columns { display: none; }
+  .members-main li { grid-template-columns: 1fr; gap: .375rem; padding-block: .625rem; }
+  .members-main li > div { display: grid; grid-template-columns: 7rem 1fr; justify-items: start; align-items: center; }
+  .members-label { display: block; color: var(--muted); font-size: var(--type-helper); }
+  .members-main footer > span, .members-main .tools .filter { flex-basis: 100%; }
+  .members-main footer button { flex: 1; }
+  /* The legend stacks once three columns cannot hold readable copy. */
+  .members-main .members-legend { grid-template-columns: 1fr; }
+}

@@ -10,8 +10,8 @@ const sections: Record<string, Record<string, string>> = {
   },
   project: {
     // project/overview has its own route (app/project/overview/page.tsx).
+    // project/members has its own route (app/project/members/page.tsx).
     operations: "Operations",
-    members: "Members",
     quotas: "Quotas",
     settings: "Project settings",
     orbs: "Orbs",
