@@ -252,6 +252,9 @@ test("edit prefills the row draft and Escape hands focus back", async ({ page })
     event: "edit", userId: USERS[0].id, draft: { displayName: "Tae L", email: "", maxProjects: "5" },
   }]);
   await setMutation(page, { pending: { action: "edit", userId: USERS[0].id } });
+  // The fixture is the owner: let its pending render land before settling, otherwise React
+  // coalesces pending -> null and no real owner would ever do that.
+  await expect(dialog.getByRole("button", { name: "Saving…" })).toBeVisible();
   await setMutation(page, { pending: null });
   await expect(dialog).toBeHidden();
 
