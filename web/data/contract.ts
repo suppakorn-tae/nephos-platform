@@ -29,6 +29,13 @@ export const operations = {
   getSshKey: { method: "GET", url: "/api/v1/me/ssh-keys/{key}" },
   deleteSshKey: { method: "DELETE", url: "/api/v1/me/ssh-keys/{key}" },
   listMembers: { method: "GET", url: "/api/v1/projects/{project}/members" },
+  createSshKey: { method: "POST", url: "/api/v1/me/ssh-keys" },
+  getUser: { method: "GET", url: "/api/v1/admin/users/{user}" },
+  createProject: { method: "POST", url: "/api/v1/projects" },
+  searchAccounts: { method: "GET", url: "/api/v1/accounts" },
+  addMember: { method: "POST", url: "/api/v1/projects/{project}/members" },
+  getQuotas: { method: "GET", url: "/api/v1/projects/{project}/quotas" },
+  setQuotas: { method: "PATCH", url: "/api/v1/projects/{project}/quotas" },
 } as const;
 
 export type LoginRequest = {
@@ -543,3 +550,57 @@ export type ListMembersInput = {
   role?: Role;
 };
 export type ListMembersOutput = MemberList;
+export type SshKeyCreate = {
+  name: string;
+  public_key: string;
+};
+export type CreateSshKeyInput = {
+  idempotency_key?: string;
+} & SshKeyCreate;
+export type CreateSshKeyOutput = SshKey;
+export type GetUserInput = {
+  user: string;
+};
+export type GetUserOutput = AdminUser;
+export type ProjectCreate = {
+  name: string;
+  description?: string;
+};
+export type CreateProjectInput = {
+  idempotency_key?: string;
+} & ProjectCreate;
+export type CreateProjectOutput = Project;
+export type AccountSummaryList = Page & {
+  items: Array<AccountSummary>;
+};
+export type SearchAccountsInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+  q?: string;
+};
+export type SearchAccountsOutput = AccountSummaryList;
+export type MemberCreate = {
+  account_id: string;
+  role: Role;
+};
+export type AddMemberInput = {
+  project: string;
+  idempotency_key?: string;
+} & MemberCreate;
+export type AddMemberOutput = Member;
+export type GetQuotasInput = {
+  project: string;
+};
+export type GetQuotasOutput = Quotas;
+export type QuotaCaps = {
+  millivcpu?: number | null;
+  ram_mib?: number | null;
+  disk_gib?: number | null;
+  public_ip?: number | null;
+};
+export type SetQuotasInput = {
+  project: string;
+  etag?: string;
+} & QuotaCaps;
+export type SetQuotasOutput = Quotas;
