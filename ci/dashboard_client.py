@@ -93,6 +93,10 @@ def generate(doc):
         ("/projects/{project}/summary", "get", "200"),
         ("/events", "get", "200"),
         ("/cluster/status", "get", "200"),
+        # G15 SSH keys: the self list, one key's detail and its conditional delete.
+        ("/me/ssh-keys", "get", "200"),
+        ("/me/ssh-keys/{key}", "get", "200"),
+        ("/me/ssh-keys/{key}", "delete", "204"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]

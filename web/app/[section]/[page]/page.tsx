@@ -6,7 +6,7 @@ import { RouteShell } from "../../../components/route-shell";
 const sections: Record<string, Record<string, string>> = {
   account: {
     // account/profile has its own route (app/account/profile/page.tsx).
-    "ssh-keys": "SSH keys",
+    // account/ssh-keys has its own route (app/account/ssh-keys/page.tsx).
   },
   project: {
     // project/overview has its own route (app/project/overview/page.tsx).
