@@ -36,7 +36,7 @@ const sections: Record<string, Record<string, string>> = {
     pools: "Storage pools",
     settings: "Cluster settings",
     // admin/users has its own route (app/admin/users/page.tsx).
-    projects: "Projects",
+    // admin/projects has its own route (app/admin/projects/page.tsx).
     sizes: "Sizes",
     images: "Images",
     recipes: "Recipes",

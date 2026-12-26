@@ -1,0 +1,98 @@
+/* Composes the A14 projects admin screen on the shared dashboard layout and controls. */
+.projects-admin-main { max-width: 100rem; padding: 2rem var(--gutter); }
+.projects-admin-main * { box-sizing: border-box; }
+.projects-admin-main h1 { margin: 0; }
+.projects-admin-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+}
+.projects-admin-main > p { margin: .5rem 0 .75rem; color: var(--muted); }
+.projects-admin-main > .feedback-alert { margin-block-end: .75rem; }
+.projects-admin-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.projects-admin-side { display: grid; gap: 1rem; }
+.projects-admin-columns > section, .projects-panel {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--panel-radius);
+  overflow-wrap: anywhere;
+}
+.projects-panel { padding: 1rem; display: grid; gap: .75rem; }
+.projects-panel h2 { margin: 0; font-size: var(--type-panel-title); }
+.projects-panel-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+.projects-panel-heading span { color: var(--muted); font-size: var(--type-helper); }
+.projects-radio { display: grid; gap: .5rem; }
+.projects-radio label { display: flex; align-items: center; gap: .5rem; min-height: var(--control-height); }
+.projects-quota-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.projects-unit { display: flex; align-items: center; gap: .5rem; }
+.projects-unit input { flex: 1; min-width: 0; }
+.projects-unit > span { color: var(--muted); }
+.projects-admin-columns :is(.panel-heading, .tools, footer) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+.projects-admin-columns .panel-heading, .projects-admin-columns .tools, .projects-admin-columns footer {
+  padding: .5rem var(--panel-padding);
+}
+.projects-admin-columns .panel-heading h2 { margin: 0; font-size: var(--type-panel-title); }
+.projects-admin-columns .panel-heading h2 span { color: var(--muted); font-weight: 400; }
+.projects-admin-columns .tools .filter { flex: 1 1 16rem; min-width: 0; max-width: 26.25rem; }
+.projects-admin-columns .tools .filter :is(.form-field-label, .form-field-hint) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.projects-admin-main input::placeholder { color: var(--muted); opacity: 1; }
+.projects-admin-columns :where(.columns, li) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) minmax(0, 6rem) minmax(0, 14rem);
+  gap: .5rem;
+  align-items: center;
+  min-height: var(--row-height-detail);
+  padding: .25rem var(--panel-padding);
+  border-block-start: 1px solid var(--line);
+}
+.projects-admin-columns .columns { background: var(--surface-muted); font-weight: 600; min-height: var(--control-height); }
+.projects-admin-columns ul { list-style: none; padding: 0; margin: 0; }
+.projects-name { color: var(--accent-text); }
+.projects-sort {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  min-height: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+}
+.projects-admin-columns footer { border-block-start: 1px solid var(--line); color: var(--muted); }
+.projects-admin-columns footer > span { margin-inline-start: auto; }
+.projects-admin-columns footer :is(.form-field) { display: flex; align-items: center; }
+.projects-admin-main li > div::before { content: none; }
+
+@media (max-width: 47.999rem) {
+  .projects-admin-columns { grid-template-columns: 1fr; }
+  .projects-quota-grid { grid-template-columns: 1fr; }
+  .projects-admin-columns .columns { display: none; }
+  .projects-admin-columns li { grid-template-columns: 1fr; gap: .375rem; padding-block: .625rem; }
+  .projects-admin-columns li > div { display: flex; gap: .5rem; align-items: baseline; }
+  .projects-admin-columns li > div::before {
+    content: attr(data-label);
+    min-width: 7rem;
+    color: var(--muted);
+  }
+  .projects-admin-columns footer > span, .projects-admin-columns .tools .filter { flex-basis: 100%; }
+  .projects-admin-columns footer button { flex: 1; }
+}

@@ -35,7 +35,7 @@ def generate(doc):
                 field = render(value).replace("\n", "\n  ")
                 fields.append(f"  {key}{suffix}: {field};")
             return "{\n" + "\n".join(fields) + "\n}"
-        return {"integer": "number", "string": "string", "boolean": "boolean", "null": "null"}[kind]
+        return {"integer": "number", "number": "number", "string": "string", "boolean": "boolean", "null": "null"}[kind]
 
     def render_params(extras):
         fields = [
@@ -72,6 +72,11 @@ def generate(doc):
         ("/admin/users/{user}", "patch", "200"),
         ("/admin/users/{user}", "delete", "204"),
         ("/admin/users/{user}/password", "post", "204"),
+        ("/admin/settings", "get", "200"),
+        ("/admin/settings", "patch", "200"),
+        ("/admin/projects", "get", "200"),
+        ("/admin/quota-defaults", "get", "200"),
+        ("/admin/quota-defaults", "patch", "200"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
