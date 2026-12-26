@@ -1,6 +1,6 @@
 # Offline schema upgrades
 
-Fresh Nephos stores use `database/schema.sql` with SQLite `user_version` 6.
+Fresh Nephos stores use `database/schema.sql` with SQLite `user_version` 7.
 Use the migration runner on a consistent, offline Nephos snapshot. Keep a
 verified backup at the same Raft index. Never modify a running replica or
 apply a schema change to only one member of a cluster. This tool does not
@@ -19,6 +19,7 @@ unversioned layouts and refuses unknown schemas.
 | Version 3 | Scope project names to the creator. Preserve project IDs, descriptions and memberships. Projects whose creator was deleted can share a name. |
 | Version 4 | Add destination revisions, workload bindings and encrypted system backups. Existing folder policies stay unbound. Verify and bind them before switching destinations. System backups start off. |
 | Version 5 | Install durable policy revisions and manifest pins. Existing policies start at revision zero. Existing points remain unverified until independently validated against trusted records. Do not infer disk identity or trust from filenames. |
+| Version 6 | Preserve account IDs, password hashes and OIDC bindings. Both methods can coexist. SSO-only enforcement defaults to off. |
 | Current schema | Verify integrity and hostname uniqueness without rewriting the store. |
 
 The runner holds a single write transaction. It disables foreign key actions

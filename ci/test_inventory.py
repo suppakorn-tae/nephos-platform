@@ -44,7 +44,7 @@ class InventoryTest(unittest.TestCase):
         inventory = mvp1_operations(doc)
         expected = [op['operationId'] for path in doc['paths'].values()
                     for op in path.values() if op['x-mvp'] == 1]
-        self.assertEqual(len(expected), 202)
+        self.assertEqual(len(expected), 205)
         self.assertEqual(len(set(expected)), len(expected))
         self.assertEqual(set(inventory), set(expected))
         self.assertIn('listNodeWorkloads', inventory)

@@ -8,13 +8,13 @@ Text extracted from design cells, including sample data and background layers. C
 
 [Sign in](G1-sign-in.png) · [Flow 1](../../flows/README.md#flow-1) · [Flow 2](../../flows/README.md#flow-2) · [Flow 8](../../flows/README.md#flow-8) · [Flow 10](../../flows/README.md#flow-10)
 
-Sign in to Nephos · cluster homelab · Username · tae · Password · •••••••••••• · Sign in · or · Sign in with Homelab SSO · Forgot your password? Ask an admin to reset it.
+Sign in to Nephos · cluster homelab · Username · tae · Password · •••••••••••• · Sign in · or · Sign in with Homelab SSO · Forgot your local password? Ask an admin to reset it.
 
 ## G2
 
 [Sign in · errors](G2-sign-in-errors.png) · [Flow 2](../../flows/README.md#flow-2)
 
-Sign in to Nephos · cluster homelab · Wrong username or password. · Username · tae · Password · Try again, or ask an admin to reset it. · Sign in · Sign in with Homelab SSO · Homelab SSO didn’t answer · Use your local account until it’s back.
+Sign in to Nephos · cluster homelab · Wrong username or password. · Username · tae · Password · Try again or ask an admin for help. · Sign in · Sign in with Homelab SSO · Homelab SSO didn’t answer · Use your password if allowed, or try SSO later.
 
 ## G3
 
@@ -26,7 +26,7 @@ Services · Select a project · Search resources, services and docs · / · 1 no
 
 [Create project](G4-create-project.png) · [Flow 3](../../flows/README.md#flow-3)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1 · You become its owner. You have created 4 of 5. · Cancel · robotics · Lowercase letters, digits and dashes. Unique among projects you create. · Description · optional · Arm control experiments · Quotas · vCPU · 16 (cluster default) · RAM · 32 GiB (cluster default) · Disk · No cap · Pseudo public IPs · 5 (cluster default) · An owner can change these later on the Quotas page.
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · Members · Quotas · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1 · You become its owner. You have created 4 of 5. · Cancel · robotics · Lowercase letters, digits and dashes. Unique among projects you create. · Description · optional · Arm control experiments · vCPU · 16 (cluster default) · RAM · 32 GiB (cluster default) · Disk · No cap · Pseudo public IPs · 5 (cluster default) · An owner can change these later on the Quotas page.
 
 ## G5
 
@@ -84,9 +84,9 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 ## G14
 
-[Profile](G14-profile.png) · [Flow 8](../../flows/README.md#flow-8)
+[Profile](G14-profile.png) · [Flow 2](../../flows/README.md#flow-2) · [Flow 8](../../flows/README.md#flow-8)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · Profile · How others see you in Nephos. · Details · Save · Change picture · Display name · Tae · Username · tae · Set by an admin. · Email · optional · tae@homelab.lan · Time zone · Asia/Bangkok (UTC+7) · Nephos stores times in UTC and shows them in this zone. · Password · Current password · •••••••• · New password · At least 12 characters · Change password · SSO accounts change their password with the provider.
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · Profile · Manage your profile and how you sign in. · Details · Save · Change picture · Display name · set by an admin · Tae · Username · tae · Use this name to sign in with a password. · Email · optional · tae@homelab.lan · Time zone · Asia/Bangkok (UTC+7) · Nephos stores times in UTC and shows them in this zone. · Sign-in methods · Change password · Local password · Enabled · Sign in with your Nephos username. · Homelab SSO · Connected · Use your linked identity to sign in. · Unlink SSO · Both methods open the same account, with the same projects and permissions. · If you unlink SSO, you can still sign in with your password.
 
 ## G15
 
@@ -98,7 +98,7 @@ Services · Select a project · Search resources, services and docs · / · 1 no
 
 [Add SSH key](G16-add-ssh-key.png) · [Flow 8](../../flows/README.md#flow-8)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · SSH keys · Public keys you can put on new Orbs. Nephos never stores a private key. · (3) · Add SSH key · Filter keys · Name · Type · Fingerprint · Added · Last used · laptop · ed25519 · SHA256:q3Vt…8fPz · 2 Oct 2026 · Today, on web-1 · desktop · SHA256:Lk2a…0QwE · 14 Sep 2026 · 3 days ago · ci-bot · rsa 4096 · SHA256:7hYc…mR1s · 1 Sep 2026 · Never · Rows per page · 25 · 1–3 of 3 · 1 · It’s saved to your account and offered in Create Orb. · Add key · Cancel · tablet · Public key · ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK7v9mQ2 · xR4pLw8sYtN3bH0cZfVgJ1uEoX5aD6kQ tae@tablet · Starts with ssh-ed25519, ssh-rsa or ecdsa-sha2. · Need a key for one Orb only? Add it in Create Orb instead; it isn’t saved here.
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · SSH keys · Public keys you can put on new Orbs. Nephos never stores a private key. · (3) · Add SSH key · Filter keys · Name · Type · Fingerprint · Added · Last used · laptop · ed25519 · SHA256:q3Vt…8fPz · 2 Oct 2026 · Today, on web-1 · View · Copy · Remove · desktop · SHA256:Lk2a…0QwE · 14 Sep 2026 · 3 days ago · ci-bot · rsa 4096 · SHA256:7hYc…mR1s · 1 Sep 2026 · Never · Rows per page · 25 · 1–3 of 3 · 1 · It’s saved to your account and offered in Create Orb. · Add key · Cancel · tablet · Public key · ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK7v9mQ2 · xR4pLw8sYtN3bH0cZfVgJ1uEoX5aD6kQ tae@tablet · Starts with ssh-ed25519, ssh-rsa or ecdsa-sha2. · Need a key for one Orb only? Add it in Create Orb instead; it isn’t saved here.
 
 ## G17
 
@@ -108,21 +108,21 @@ Services · M · ml · Model training · Search resources, services and docs · 
 
 ## G18
 
-[Change password](G18-change-password.png)
+[Set or change password](G18-change-password.png) · [Flow 2](../../flows/README.md#flow-2)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · Profile · How others see you in Nephos. · Details · Save · Change picture · Display name · Tae · Username · tae · Set by an admin. · Email · optional · tae@homelab.lan · Time zone · Asia/Bangkok (UTC+7) · Nephos stores times in UTC and shows them in this zone. · Password · Current password · •••••••• · New password · •••••••••••• · Confirm password · Use at least 12 characters. · Change password
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · Profile · Manage your profile and how you sign in. · Details · Save · Change picture · Display name · set by an admin · Tae · Username · tae · Use this name to sign in with a password. · Email · optional · tae@homelab.lan · Time zone · Asia/Bangkok (UTC+7) · Nephos stores times in UTC and shows them in this zone. · Change local password · Current password · •••••••• · New password · •••••••••••• · Confirm password · Use at least 12 characters. Changing your password ends other sessions. · Change password · Cancel
 
 ## G19
 
-[Password mismatch](G19-password-mismatch.png)
+[Password mismatch](G19-password-mismatch.png) · [Flow 2](../../flows/README.md#flow-2)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · Profile · How others see you in Nephos. · Details · Save · Change picture · Display name · Tae · Username · tae · Set by an admin. · Email · optional · tae@homelab.lan · Time zone · Asia/Bangkok (UTC+7) · Nephos stores times in UTC and shows them in this zone. · Password · Current password · •••••••• · New password · •••••••••••• · Confirm password · ••••••• · The confirmation does not match. Enter the new password again. · Change password
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · Profile · Manage your profile and how you sign in. · Details · Save · Change picture · Display name · set by an admin · Tae · Username · tae · Use this name to sign in with a password. · Email · optional · tae@homelab.lan · Time zone · Asia/Bangkok (UTC+7) · Nephos stores times in UTC and shows them in this zone. · Set local password · Homelab SSO verified · New password · •••••••••••• · Confirm password · ••••••• · The confirmation does not match. Enter the new password again. · Set password · Cancel · You can still use SSO after setting a password. Use at least 12 characters.
 
 ## G20
 
 [SSH key details](G20-ssh-key-details.png)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · SSH keys · Public keys you can put on new Orbs. Nephos never stores a private key. · (3) · Add SSH key · Filter keys · Name · Type · Fingerprint · Added · Last used · laptop · ed25519 · SHA256:q3Vt…8fPz · 2 Oct 2026 · Today, on web-1 · desktop · SHA256:Lk2a…0QwE · 14 Sep 2026 · 3 days ago · ci-bot · rsa 4096 · SHA256:7hYc…mR1s · 1 Sep 2026 · Never · Rows per page · 25 · 1–3 of 3 · 1 · SSH key details · Personal SSH keys · Close · Key type · Today on web-1 · Next step · This key is available when you create an Orb. Nephos keeps only the public key.
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Account · SSH keys · Public keys you can put on new Orbs. Nephos never stores a private key. · (3) · Add SSH key · Filter keys · Name · Type · Fingerprint · Added · Last used · laptop · ed25519 · SHA256:q3Vt…8fPz · 2 Oct 2026 · Today, on web-1 · View · Copy · Remove · desktop · SHA256:Lk2a…0QwE · 14 Sep 2026 · 3 days ago · ci-bot · rsa 4096 · SHA256:7hYc…mR1s · 1 Sep 2026 · Never · Rows per page · 25 · 1–3 of 3 · 1 · SSH key details · Personal SSH keys · Close · Key type · Today on web-1 · Next step · This key is available when you create an Orb. Nephos keeps only the public key.
 
 ## G21
 
@@ -134,7 +134,7 @@ Services · Select a project · Search resources, services and docs · / · 1 no
 
 [Project name unavailable](G22-project-name-unavailable.png)
 
-Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1 · You become its owner. You have created 4 of 5. · Cancel · Project name · Description · optional · You already have a project named ml. Choose a different name.
+Services · Select a project · Search resources, services and docs · / · 1 node down · TK · Projects · Projects you belong to. You can create up to 5. · (6) · Create project · Filter by name, creator or role · Name · Your role · Created by · Created · ml · Model training · Owner · you · 2 Oct 2026 · Members · Quotas · web · Sites and APIs · 14 Sep 2026 · lab · Experiments · 1 Sep 2026 · scratch · Throwaway Orbs · 20 Aug 2026 · Shared · Team project · Member · Mai · 5 Aug 2026 · shared-dns · Cluster services · Viewer · Pim · 2 Jul 2026 · Rows per page · 25 · 1–6 of 6 · 1 · You become its owner. You have created 4 of 5. · Cancel · Project name · Description · optional · You already have a project named ml. Choose a different name.
 
 ## G23
 

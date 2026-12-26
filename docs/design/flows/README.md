@@ -8,8 +8,8 @@ The tables transcribe the source diagrams and include the required handoffs for 
 
 From | Label | To
 ---|---|---
-Open Nephos | — | G1 Sign in · local account or SSO
-G1 Sign in · local account or SSO | Success | G3 Projects · all memberships, no selection
+Open Nephos | — | G1 Sign in · password or SSO
+G1 Sign in · password or SSO | Success | G3 Projects · all memberships, no selection
 G3 Projects · all memberships, no selection | Select a project | G6 Project dashboard · usage, Orbs, health, activity
 G3 Projects · all memberships, no selection | Empty | No projects yet · create one, or ask to be added
 No projects yet · create one, or ask to be added | — | 2 · Sign-in and accounts
@@ -35,6 +35,8 @@ A3–A10 Cluster and nodes · nodes, pools, settings, placement | — | 7 · Adm
 
 [2 · Sign-in and accounts](02-sign-in-and-accounts.png)
 
+[Try the sign-in methods](../sign-in.html) · [Recovery and policy rules](transitions.md#sign-in-methods)
+
 From | Label | To
 ---|---|---
 Open Nephos | — | G1 Sign in · Forgot password? Ask an admin.
@@ -44,17 +46,32 @@ Nephos checks · username and password | — | Correct?
 Correct? | yes | Signed in · same Nephos user either way
 Correct? | no | G2 Local sign-in failed · Try again or ask for a reset.
 Which way? | SSO | Provider’s sign-in page · any OIDC provider, e.g. Kanidm
-Provider’s sign-in page · any OIDC provider, e.g. Kanidm | provider responds | Nephos finds your user · roles never come from its groups
+Provider’s sign-in page · any OIDC provider, e.g. Kanidm | Provider responds | Nephos finds your user · roles never come from its groups
 Nephos finds your user · roles never come from its groups | — | Signed in · same Nephos user either way
-Signed in · same Nephos user either way | — | G3 Projects · your projects and roles
-G3 Projects · your projects and roles | Select a project | G6 Project dashboard
-G3 Projects · your projects and roles | No memberships | No projects yet · create one, or ask to be added
+Signed in · same Nephos user either way | — | G3 Projects · always open after sign-in
+G3 Projects · always open after sign-in | Select a project | G6 Project dashboard
+G3 Projects · always open after sign-in | No memberships | No projects yet · create one, or ask to be added
 No projects yet · create one, or ask to be added | — | 3 · Projects and people
-A13 Sign-in settings · local always on; turn on SSO, set button label | shows SSO button | G1 Sign in · Forgot password? Ask an admin.
-A11 A12 Users · add local users, reset passwords | local accounts | Correct?
+A13 Sign-in settings · Protect local admin access and check for lockouts. | Enable | G1 Sign in · Forgot password? Ask an admin.
+A11 A12 Users · Manage methods and require SSO per user. | Policy | Correct?
 G2 Local sign-in failed · Try again or ask for a reset. | — | G1 Sign in · Forgot password? Ask an admin.
-Provider’s sign-in page · any OIDC provider, e.g. Kanidm | unavailable | G2 SSO unavailable · Use a local account.
-G2 SSO unavailable · Use a local account. | local sign-in | G1 Sign in · Forgot password? Ask an admin.
+Provider’s sign-in page · any OIDC provider, e.g. Kanidm | Offline | G2 SSO unavailable · Use a password if allowed.
+G2 SSO unavailable · Use a password if allowed. | local sign-in | G1 Sign in · Forgot password? Ask an admin.
+G14 Profile · Password enabled | — | Link SSO · Verify current password
+Link SSO · Verify current password | — | Sign in at provider · Use the identity to link
+Sign in at provider · Use the identity to link | — | Check identity · Already linked or expired?
+Check identity · Already linked or expired? | Available | G14 Both methods · Same projects and roles
+Check identity · Already linked or expired? | Already linked or expired | Link failed · Keep password. Retry or ask an admin.
+G14 Profile · SSO connected | — | Set password · Check SSO policy
+Set password · Check SSO policy | — | Verify with SSO · Use the linked identity
+Verify with SSO · Use the linked identity | — | G18 Set password · Enter and confirm 12+ characters
+G18 Set password · Enter and confirm 12+ characters | — | G14 Both methods · SSO stays connected
+G18 Set password · Enter and confirm 12+ characters | Confirmation differs | G19 Mismatch · Correct confirmation and retry.
+G14 Profile · Both methods enabled | — | Unlink SSO · Explain loss of SSO access
+Unlink SSO · Explain loss of SSO access | — | Verify password · Check policy again
+Verify password · Check policy again | — | Confirm unlink · End other sessions
+Confirm unlink · End other sessions | — | G14 Password only · Sign in locally
+Verify password · Check policy again | Policy changed | SSO required · Keep SSO. Contact an admin.
 
 ## Flow 3
 
@@ -267,8 +284,8 @@ G10 Search · press /; Orbs, VPCs, volumes | — | Result opens · in this proje
 G11 Notifications · alerts and finished jobs | — | O8 Incident · what fired, and when
 O8 Incident · what fired, and when | — | 9 · Charts and alerts
 G12 Help menu · docs, shortcuts, about | — | T16 Keyboard shortcuts · also opens with ?
-G13 Account menu · profile, SSH keys, sign out | — | G14 Profile · name, email, password
-G14 Profile · name, email, password | — | G15 SSH keys · used when you create Orbs
+G13 Account menu · profile, SSH keys, sign out | — | G14 Profile · details and sign-in methods
+G14 Profile · details and sign-in methods | — | G15 SSH keys · used when you create Orbs
 G15 SSH keys · used when you create Orbs | — | G16 Add SSH key · paste a public key
 G13 Account menu · profile, SSH keys, sign out | sign out | G1 Signed out · back to Sign in
 Top bar · services, project, search, account | — | T17 Cluster status · pill in the top bar: quorum, leader

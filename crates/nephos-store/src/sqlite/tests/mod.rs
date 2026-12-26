@@ -36,7 +36,7 @@ async fn migration_rerun_preserves_version_and_rows() -> Result<(), Box<dyn std:
     let version: i64 = sqlx::query_scalar("PRAGMA user_version")
         .fetch_one(&pool)
         .await?;
-    assert_eq!(version, 6);
+    assert_eq!(version, 7);
     sqlx::raw_sql(include_str!("fixtures.sql"))
         .execute(&pool)
         .await?;

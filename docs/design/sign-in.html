@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>Nephos · Sign-in methods preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5f7;color:#141820;font:13px/1.55 Inter,system-ui,sans-serif}
+header,.row,.buttons,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{background:#0f1623;color:#e8ecf2;padding:12px 5%;gap:24px}
+header strong{font-size:17px;letter-spacing:-.6px;color:white}
+main{width:min(940px,92%);margin:32px auto}
+h1{font-size:20px;line-height:32px;margin:0 0 16px}
+h2{font-size:14px;margin:0 0 12px}
+h3{font-size:13px;margin:0}
+p{margin:4px 0;color:#566274}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px;align-items:start}
+article,aside{padding:20px;background:white;border:1px solid #e2e5ea;border-radius:6px}
+.row{padding:20px 0;border-bottom:1px solid #e2e5ea;justify-content:space-between}
+.row>div{flex:1 1 242px}
+button,select,input{font:inherit;color:inherit;background:white;border:1px solid #758198;border-radius:4px;min-height:34px;padding:5px 12px}
+button{cursor:pointer;font-weight:600}
+button:hover{background:#edf2ff}
+button.primary{background:#2f5ce6;color:white;border-color:#2f5ce6}
+button.primary:hover{background:#2449c2}
+:focus-visible{outline:3px solid #2563eb;outline-offset:3px}
+nav{border-bottom:1px solid #d4d9e1;margin:0 0 16px}
+nav button{background:none;border:none;border-radius:0;padding:10px 12px;color:#566274}
+[aria-pressed=true]{color:#2449c2;border-bottom:3px solid #2f5ce6}
+label{display:block;font-weight:600;margin:12px 0 6px}
+input,select{width:100%;font-weight:400}
+.buttons{justify-content:flex-end;margin-top:20px}
+.badge{display:inline-block;margin-left:8px;color:#127342;background:#e7f5ed;border-radius:3px;padding:1px 6px;font-weight:600;font-size:12px}
+.off{color:#566274;background:#f1f3f6}
+.hint,#status:not(:empty),#error:not(:empty){margin:16px 0 0;padding:12px;border-radius:4px;background:#edf3ff;color:#3b4351}
+#status:not(:empty){background:#e7f5ed;color:#127342;margin:0 0 16px}
+#error:not(:empty){background:#fdedec;color:#a62220}
+aside p{font-size:12px;margin:12px 0}
+a{color:#2449c2}
+@media(max-width:740px){.grid{display:flex;flex-direction:column}.grid>*{width:100%}aside{order:-1}main{margin:16px auto}button,select,input{min-height:44px}header{gap:12px}nav{gap:0}nav button{padding:8px}article,aside{padding:16px}}
+</style>
+<header><strong>nephos</strong> Sign-in methods · Interactive preview</header>
+<main>
+<nav aria-label="Preview area">
+<button data-view="profile">Profile</button><button data-view="admin">Edit user</button><button data-view="provider">SSO settings</button>
+</nav>
+<div class="grid">
+<section>
+<div role="status" id="status"></div>
+<article id="panel"></article>
+</section>
+<aside>
+<h2>Try a starting state</h2>
+<label for="start">Tae’s account</label>
+<select id="start"><option value="local">Local password only</option><option value="sso">SSO only</option><option value="both">Both methods</option><option value="required">SSO required</option></select>
+<label for="result">Next verification</label>
+<select id="result"><option value="ok">Success</option><option value="wrong">Incorrect local password</option><option value="taken">SSO already linked elsewhere</option><option value="expired">Verification expired</option><option value="different">Different SSO identity</option><option value="down">Provider unavailable</option></select>
+<p>Use sample passwords only. This preview simulates verification locally. Nothing is sent or saved.</p>
+<button id="reset">Restart example</button>
+<p><a href="flows/02-sign-in-and-accounts.png">View the sign-in flow</a></p>
+</aside>
+</div>
+</main>
+<script>
+const byId = id => document.getElementById(id)
+const panel = byId('panel')
+let password, linked, required, provider, view = 'profile'
+function restart() {
+  const state = byId('start').value
+  password = state !== 'sso'
+  linked = state !== 'local'
+  required = state === 'required'
+  provider = true
+  byId('result').value = 'ok'
+  show()
+}
+function button(id, text, primary = false) {
+  return '<button type="button" data-action="'+id+'" class="'+(primary?'primary':'')+'">'+text+'</button>'
+}
+function row(title, state, description, action = '', active = true) {
+  return '<div class="row"><div><h3>'+title+'<span class="badge '+(active?'':'off')+'">'+state+'</span></h3><p>'+description+'</p></div>'+action+'</div>'
+}
+function show(message = '', focus = '') {
+  byId('status').textContent = message
+  for (const tab of document.querySelectorAll('[data-view]')) tab.setAttribute('aria-pressed',String(tab.dataset.view === view))
+  let content = ''
+  if (view === 'profile') {
+    content = '<h1>Sign-in methods</h1><p>Tae · tae@homelab.lan</p>'
+    content += row('Local password',required?'Blocked by policy':password?'Enabled':'Not set',
+      required?'Your administrator requires SSO.':password?'Use your Nephos username, tae.':'Verify with SSO before adding a password.',
+      required?'':password?button('change','Change password'):button('verify','Set password'),password && !required)
+    content += row('Homelab SSO',required?'Required':!provider?'Unavailable':linked?'Connected':'Not connected',
+      required?'Contact an administrator to change this policy.':!provider?'Your administrator has turned off SSO.':!linked?'Link your identity to this account.':password?'You can still use your password after unlinking.':'Set a password before unlinking SSO.',
+      required?'':linked && password?button('unlink','Unlink SSO'):!linked && provider?button('link','Link SSO'):'',linked && provider)
+    content += '<p class="hint">Both methods open the same account with the same projects and permissions.</p>'
+  } else if (view === 'admin') {
+    content = '<h1>Edit Tae</h1><h2>Sign-in methods</h2>'
+    content += row('Local password',required?'Blocked':password?'Enabled':'Not set',password?'Resetting leaves SSO linked.':'Only Tae can add a first password.',password && !required?button('resetPassword','Reset password'):'',password && !required)
+    content += row('Homelab SSO',required?'Required':linked?'Linked':'Not linked',linked && provider?'Changing policy ends active sessions.':'A usable SSO link is required for enforcement.',linked && provider?button('policy',required?'Allow password':'Require SSO'):'',linked && provider)
+    content += '<p class="hint">Pim can still administer this example cluster with a local password.</p>'
+  } else {
+    content = '<h1>SSO settings</h1>'+row('Homelab SSO',provider?'Enabled':'Off','Keep local administrator access.',button('toggle',provider?'Turn off SSO':'Turn on SSO'),provider)
+    content += '<p class="hint">Turning off SSO or replacing the issuer would block anyone who relies on SSO. Review affected users first.</p>'
+  }
+  panel.innerHTML = content+'<div id="error" role="alert"></div>'
+  if (focus) panel.querySelector('[data-action="'+focus+'"]')?.focus()
+}
+const field = (id,title) => '<label for="'+id+'">'+title+'</label><input type="password" id="'+id+'" autocomplete="off" required>'
+const steps = {
+  link:['Link Homelab SSO','Confirm your password, then sign in at Homelab SSO. Your account and access stay the same.','Continue to SSO'],
+  unlink:['Unlink Homelab SSO?','You will need your local password to sign in. Other sessions will end. Your provider account stays active.','Unlink SSO'],
+  verify:['Verify your SSO identity','Sign in again with the linked identity before adding a local password.','Continue to SSO'],
+  change:['Change local password','Use at least 12 characters. Other sessions will end.','Change password'],
+  setup:['Set local password','SSO verified. Use at least 12 characters. SSO will stay connected.','Set password'],
+  resetPassword:['Reset local password','Use at least 12 characters. Other sessions will end. SSO links stay intact.','Reset password']
+}
+let origin
+function openStep(action) {
+  if (action !== 'setup') origin = action
+  const [title,help,submit] = steps[action]
+  const current = ['link','unlink','change'].includes(action)
+  const create = ['change','setup','resetPassword'].includes(action)
+  panel.innerHTML = '<h1 tabindex="-1">'+title+'</h1><p>'+help+'</p><form novalidate>'+
+    (current?field('current','Current local password'):'')+
+    (create?field('next','New password')+field('confirm','Confirm password'):'')+
+    '<div id="error" role="alert"></div><div class="buttons">'+button('cancel','Cancel')+'<button class="primary">'+submit+'</button></div></form>'
+  panel.querySelector('h1').focus()
+  panel.querySelector('form').onsubmit = event => {
+    event.preventDefault()
+    if (current && (!byId('current').value || byId('result').value === 'wrong')) return fail('Enter the correct local password.', 'current')
+    if (create && [...byId('next').value].length < 12) return fail('Use at least 12 characters.','next')
+    if (create && byId('next').value !== byId('confirm').value) return fail('Passwords do not match. Enter the new password again.','confirm')
+    const result = byId('result').value
+    if (['link','verify','setup'].includes(action)) {
+      const failure = result === 'expired'?'Verification expired. Start again.':
+        result === 'down'?'Homelab SSO is unavailable. Try again later.':
+        result === 'taken' && action === 'link'?'This SSO identity is already linked to another account. Use another identity or ask an admin.':
+        result === 'different' && action !== 'link'?'This identity does not match your linked SSO. Try again with the linked identity.':''
+      if (failure) { show('',origin); return fail(failure) }
+    }
+    if (action === 'verify') return openStep('setup')
+    if (action === 'link') linked = true
+    if (action === 'unlink') linked = false
+    if (create) password = true
+    show(action === 'link'?'Homelab SSO connected.':action === 'unlink'?'SSO unlinked. Use your password to sign in.':'Local password saved.',action === 'link'?'unlink':action === 'unlink'?'link':action === 'resetPassword'?action:'change')
+  }
+}
+function fail(message,id) {
+  byId('error').textContent = message
+  if (id) {
+    const input = byId(id)
+    input.setAttribute('aria-invalid','true')
+    input.setAttribute('aria-describedby','error')
+    input.focus()
+    input.oninput = () => { input.removeAttribute('aria-invalid'); byId('error').textContent = '' }
+  }
+}
+panel.onclick = event => {
+  const action = event.target.dataset.action
+  if (!action) return
+  byId('status').textContent = ''
+  if (action === 'cancel') return show('',origin)
+  if (action === 'policy') {
+    required = !required
+    return show(required?'SSO required. Local access is blocked.':'SSO requirement removed.',action)
+  }
+  if (action === 'toggle') {
+    if (provider && (required || !password)) return fail('Tae would lose access. Review Edit user and make sure Tae can use a local password first.')
+    provider = !provider
+    return show('SSO settings updated.',action)
+  }
+  openStep(action)
+}
+panel.onkeydown = event => { if (event.key === 'Escape' && panel.querySelector('form')) show('',origin) }
+for (const tab of document.querySelectorAll('[data-view]')) tab.onclick = () => { view = tab.dataset.view; show() }
+byId('start').onchange = restart
+byId('reset').onclick = restart
+restart()
+</script>
+</html>

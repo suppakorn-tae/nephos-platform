@@ -26,7 +26,7 @@ contexts = screen_contexts()
 parent_sources = {
     'getSession': 'G3 G7 G12 G16 G18 G19 T1 T2 T3 T4 T5 T6',
     'getAuthConfig': 'G2',
-    'getMe': 'G4 G22',
+    'getMe': 'G4 G18 G19 G22',
     'listSshKeys': 'G21 G27',
     'listOperations': 'G24',
     'listOrbs': 'C2 C3',
@@ -67,6 +67,18 @@ parent_sources = {
 # These details cannot be inferred from x-ui. A screen can consume an earlier
 # response or present an action belonging to a different step of the same flow.
 guidance = {
+    'G14': 'Use Account.sign_in and provider availability. Link or unlink inline with password proof. Start first-password verification with authorizeMyPassword. Never replay finishOidc. Follow docs/design/flows/transitions.md#sign-in-methods.',
+    'G18': 'For initial setup require fresh SSO proof and first_password=true. For a change require current_password. Confirm the new password locally.',
+    'G19': 'Keep both setup and change modes. Focus the mismatched confirmation and send nothing. Clear secrets on expiry.',
+    'A11': 'Render method badges and policy from sign_in. Filter by creation origin separately. Keep Edit and Disable or Enable aligned.',
+    'A12': 'Allow Require SSO only for a usable link. Preserve local admin access. Explain session revocation before saving.',
+    'A13': 'Warn before changing issuer or disabling SSO. Keep current settings if users would lose access.',
+    'A49': 'Show Delete user only for an eligible disabled account. Keep Reset password in its table column when permitted.',
+    'A50': 'Create a password login. Explain how to link SSO in Profile.',
+    'A51': 'Only reset an existing password if policy permits. Preserve SSO.',
+    'A52': 'Explain that disabling blocks both methods and ends sessions.',
+    'A53': 'Deletion removes the Nephos account and its bindings. The provider account survives.',
+    'A54': 'Distinguish invalid settings from lockout risk. Preserve the draft and offer a path to review users.',
     'G1': 'Start OIDC only on sign-in. The callback handles finishOidc. Never replay it on reload.',
     'G3': 'Reuse useProjects for Session.account.id and ProjectList.items. Get admin access from Session.is_admin. '
           'Project.my_role is project-only. The full view uses Me.project_limit and Me.can_create_projects.',

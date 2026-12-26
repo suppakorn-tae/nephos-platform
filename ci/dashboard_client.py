@@ -13,13 +13,33 @@ def generate(doc):
     types = {}
 
     def render(schema):
+        if schema is False:
+            return "never"
         if "$ref" in schema:
             name = schema["$ref"].split("/")[-1]
             if name not in types:
                 types[name] = render(components["schemas"][name])
             return name
+        if "const" in schema:
+            return json.dumps(schema["const"])
         if "enum" in schema:
             return " | ".join(map(json.dumps, schema["enum"]))
+        # A oneOf of single required keys selects exactly one proof.
+        choices = schema.get("oneOf", [])
+        if schema.get("type") == "object" and choices and all(
+            set(choice) == {"required"} and len(choice["required"]) == 1 for choice in choices
+        ):
+            keys = [choice["required"][0] for choice in choices]
+            variants = []
+            for selected in keys:
+                branch = {k: v for k, v in schema.items() if k != "oneOf"}
+                branch["required"] = [*schema.get("required", []), selected]
+                branch["properties"] = {
+                    k: False if k in keys and k != selected else value
+                    for k, value in schema["properties"].items()
+                }
+                variants.append(render(branch))
+            return " | ".join(variants)
         for key, joiner in [("oneOf", " | "), ("allOf", " & "), ("anyOf", " | ")]:
             if key in schema:
                 return joiner.join(render(item) for item in schema[key])

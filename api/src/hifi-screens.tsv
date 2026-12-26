@@ -144,7 +144,7 @@ T14	Toasts	9 · Navigation and states	1
 T15	Unsaved changes	9 · Navigation and states	1
 T16	Keyboard shortcuts	9 · Navigation and states	1
 T17	Cluster status	9 · Navigation and states	1
-G18	Change password	Account and operations	1
+G18	Set or change password	Account and operations	1
 G19	Password mismatch	Account and operations	1
 G20	SSH key details	Account and operations	1
 G21	Remove SSH key	Account and operations	1
@@ -248,11 +248,11 @@ A45	Pool actions	Cluster administration	1
 A46	Pool limits	Cluster administration	1
 A47	Invalid pool limits	Cluster administration	1
 A48	Unsafe lease timing	Cluster administration	1
-A49	Local user actions	Cluster administration	1
+A49	User actions	Cluster administration	1
 A50	Create local user	Cluster administration	1
 A51	Reset local password	Cluster administration	1
 A52	Disable account	Cluster administration	1
-A53	Delete local account	Cluster administration	1
+A53	Delete account	Cluster administration	1
 A54	SSO configuration error	Cluster administration	1
 A55	Default quotas	Cluster administration	1
 A56	Size actions	Cluster administration	1

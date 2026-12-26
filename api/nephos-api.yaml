@@ -34,7 +34,7 @@ security:
 - token: []
 tags:
 - name: Auth
-  description: Sign-in, sessions and the CLI's browser sign-in. Local accounts always work (H-30); OIDC is another way in (D-75).
+  description: Sign-in, sessions and the CLI's browser sign-in. Local sign-in works independently of SSO (H-30); OIDC is another way in (D-75).
 - name: CLI sign-in
   description: OAuth 2.0 Device Authorization Grant (RFC 8628) for nephos login (MVP 3)
 - name: Account
@@ -107,8 +107,10 @@ paths:
       x-write: false
       x-db:
       - cluster_settings
+      - sso_provider
       x-ui:
       - G1
+      - G14
       responses:
         '200':
           description: OK.
@@ -128,16 +130,16 @@ paths:
   /auth/login:
     post:
       operationId: login
-      summary: Sign in with a local account
+      summary: Sign in with a local password
       tags:
       - Auth
       x-mvp: 1
       x-min-role: public
-      description: Wrong username or password both return 401 with the same message (G2). Failed attempts are rate limited per username and per IP (429).
+      description: Use v_password_login regardless of account origin. Unknown user, disabled account, SSO-only policy and wrong password all return 401 with the same message (G2). Failed attempts are rate
+        limited per username and per IP (429).
       x-write: true
       x-db:
-      - account
-      - local_credential
+      - v_password_login
       - session
       x-ui:
       - G1
@@ -285,14 +287,22 @@ paths:
       - Auth
       x-mvp: 1
       x-min-role: public
+      description: Validate issuer, subject, audience, nonce, PKCE and single-use state. Never match by email. For link or password setup require the original active browser session and account bound to
+        state. Never fall back to ordinary sign-in. Link atomically only if both sides are free, otherwise return 409. For setup require a fresh provider authentication matching the linked issuer and subject.
+        Set a short-lived, single-use Secure HttpOnly SameSite=Strict setup cookie bound to that session and identity, scoped to /api/v1/me/password. Recheck policy and quorum before committing. Preserve
+        the account ID and all project roles.
       x-write: true
       x-db:
       - account
+      - sso_provider
       - sso_identity
+      - v_sso_login
       - session
+      - local_credential
       x-ui:
       - G1
       - G2
+      - G14
       parameters:
       - name: code
         in: query
@@ -306,7 +316,7 @@ paths:
           type: string
       responses:
         '302':
-          description: 'Signed in: sets the session cookies and redirects to return_to.'
+          description: Complete ordinary sign-in or return to Profile after linking or reauthentication.
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -523,6 +533,8 @@ paths:
       x-write: false
       x-db:
       - account
+      - local_credential
+      - sso_identity
       - v_account_project_limit
       x-ui:
       - G13
@@ -605,18 +617,160 @@ paths:
           $ref: '#/components/responses/Unavailable'
         default:
           $ref: '#/components/responses/ServerError'
-  /me/password:
+  /me/sso/link:
     post:
-      operationId: changeMyPassword
-      summary: Change my password
+      operationId: linkMySso
+      summary: Link SSO to my account
       tags:
       - Account
       x-mvp: 1
       x-min-role: self
-      description: Local accounts only; SSO accounts change it at the provider (422 FAILED_PRECONDITION). Ends my other sessions.
+      description: Verify the current password and require an unlinked person. Start OIDC with fresh authentication, PKCE and single-use session-bound link state. Complete in finishOidc.
       x-write: true
       x-db:
+      - account
       - local_credential
+      - sso_identity
+      - sso_provider
+      - session
+      x-ui:
+      - G14
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordProof'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SsoRedirect'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
+  /me/sso/unlink:
+    post:
+      operationId: unlinkMySso
+      summary: Unlink SSO
+      tags:
+      - Account
+      x-mvp: 1
+      x-min-role: self
+      description: Verify the current password. Require a usable local password and no SSO-only policy. Remove the binding and end other sessions atomically.
+      x-write: true
+      x-db:
+      - account
+      - local_credential
+      - sso_identity
+      - sso_provider
+      - session
+      x-ui:
+      - G14
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordProof'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
+  /me/password/authorize:
+    post:
+      operationId: authorizeMyPassword
+      summary: Verify SSO before adding a password
+      tags:
+      - Account
+      x-mvp: 1
+      x-min-role: self
+      description: Require a linked person without a password or SSO-only policy. Start fresh OIDC authentication with PKCE and single-use session-bound setup state. Complete in finishOidc.
+      x-write: true
+      x-db:
+      - account
+      - local_credential
+      - sso_identity
+      - sso_provider
+      - session
+      x-ui:
+      - G14
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SsoRedirect'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/ServerError'
+  /me/password:
+    post:
+      operationId: changeMyPassword
+      summary: Set or change my local password
+      tags:
+      - Account
+      x-mvp: 1
+      x-min-role: self
+      description: Require current_password for changes. Require first_password=true and the setup cookie for initial setup only. Atomically check and consume the proof, reject IAM or SSO-only, store the
+        hash and end other sessions. Keep the SSO binding.
+      x-write: true
+      x-db:
+      - account
+      - local_credential
+      - sso_identity
+      - sso_provider
+      - session
       x-ui:
       - G14
       - G18
@@ -8698,6 +8852,8 @@ paths:
       x-write: false
       x-db:
       - account
+      - local_credential
+      - sso_identity
       - v_account_project_limit
       x-ui:
       - A11
@@ -8797,6 +8953,10 @@ paths:
       x-write: false
       x-db:
       - account
+      - local_credential
+      - sso_identity
+      - sso_provider
+      - session
       x-ui:
       - A12
       parameters:
@@ -8833,10 +8993,15 @@ paths:
       - 'Admin: people'
       x-mvp: 1
       x-min-role: admin
-      description: Disabling ends the user's sessions and revokes their API tokens (MVP 3).
+      description: Only enforce SSO with a matching enabled provider and linked identity. Preserve a password-capable administrator. Revoke sessions on policy changes. Disabling ends the user's sessions
+        and revokes their API tokens (MVP 3).
       x-write: true
       x-db:
       - account
+      - local_credential
+      - sso_identity
+      - sso_provider
+      - session
       x-ui:
       - A12
       - A52
@@ -8926,9 +9091,13 @@ paths:
       - 'Admin: people'
       x-mvp: 1
       x-min-role: admin
+      description: Reset existing local passwords only. Reject IAM and SSO-only. End other sessions.
       x-write: true
       x-db:
+      - account
       - local_credential
+      - sso_identity
+      - sso_provider
       - session
       x-ui:
       - A12
@@ -8973,6 +9142,10 @@ paths:
       x-write: false
       x-db:
       - sealed_secret
+      - sso_provider
+      - sso_identity
+      - account
+      - local_credential
       x-ui:
       - A13
       parameters:
@@ -9008,9 +9181,14 @@ paths:
       - 'Admin: people'
       x-mvp: 1
       x-min-role: admin
+      description: Reject disabling or changing the issuer if it would strand a person without an allowed password. Preserve local administrator access.
       x-write: true
       x-db:
       - sealed_secret
+      - sso_provider
+      - sso_identity
+      - account
+      - local_credential
       x-ui:
       - A13
       - A54
@@ -12377,9 +12555,27 @@ components:
       - created_by
       - created_at
       description: A long-running operation (job + job_step). Every 202 response returns one; poll GET /operations/{id} or watch operation.updated on the event stream.
+    SignInMethods:
+      type: object
+      properties:
+        has_password:
+          type: boolean
+          description: A local password exists.
+        has_sso:
+          type: boolean
+          description: An OIDC identity is linked.
+        sso_only:
+          type: boolean
+          description: Administrator requires SSO. Blocks password sign-in, setup, reset and unlinking.
+      required:
+      - has_password
+      - has_sso
+      - sso_only
     Account:
       type: object
       properties:
+        sign_in:
+          $ref: '#/components/schemas/SignInMethods'
         id:
           type: string
           format: uuid
@@ -12391,6 +12587,7 @@ components:
           - local
           - sso
           - iam
+          description: Account origin. A person can use both sign-in methods.
         username:
           type: string
         display_name:
@@ -12429,6 +12626,7 @@ components:
       - display_name
       - is_admin
       - created_at
+      - sign_in
     AccountSummary:
       type: object
       properties:
@@ -12443,6 +12641,7 @@ components:
           - local
           - sso
           - iam
+          description: Account origin. A person can use both sign-in methods.
         username:
           type: string
         display_name:
@@ -12493,6 +12692,24 @@ components:
           - string
           - 'null'
       description: JSON Merge Patch. Display name is set by an admin (G14).
+    PasswordProof:
+      type: object
+      properties:
+        current_password:
+          type: string
+          format: password
+          writeOnly: true
+      required:
+      - current_password
+      additionalProperties: false
+    SsoRedirect:
+      type: object
+      properties:
+        authorization_url:
+          type: string
+          format: uri
+      required:
+      - authorization_url
     PasswordChange:
       type: object
       properties:
@@ -12500,14 +12717,22 @@ components:
           type: string
           format: password
           writeOnly: true
+        first_password:
+          const: true
+          description: Requires a valid password setup cookie.
         new_password:
           type: string
           format: password
           minLength: 12
           writeOnly: true
       required:
-      - current_password
       - new_password
+      additionalProperties: false
+      oneOf:
+      - required:
+        - current_password
+      - required:
+        - first_password
     Session:
       type: object
       properties:
@@ -17284,6 +17509,9 @@ components:
     AdminUserUpdate:
       type: object
       properties:
+        sso_only:
+          type: boolean
+          description: Require a linked, enabled SSO identity for this person.
         display_name:
           type: string
         email:
@@ -17340,7 +17568,7 @@ components:
           type: string
           description: Strong entity tag of this representation; send it back in If-Match.
           readOnly: true
-      description: A13. Local accounts are always on (H-30); no group mapping (D-75).
+      description: A13. Preserve local admin access (H-30). Project roles stay in Nephos (D-75).
     AdminProject:
       allOf:
       - $ref: '#/components/schemas/Project'

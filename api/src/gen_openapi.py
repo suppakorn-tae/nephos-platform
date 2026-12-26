@@ -146,12 +146,18 @@ SC['Operation'] = obj({
     'A long-running operation (job + job_step). Every 202 response returns one; poll GET /operations/{id} or watch operation.updated on the event stream.')
 
 # ---------------------------------------------------------------- identity
+SC['SignInMethods'] = obj({
+    'has_password': b('A local password exists.'),
+    'has_sso': b('An OIDC identity is linked.'),
+    'sso_only': b('Administrator requires SSO. Blocks password sign-in, setup, reset and unlinking.')},
+    ['has_password', 'has_sso', 'sso_only'])
 SC['Account'] = obj({
-    'id': UUID, 'kind': enum(['local', 'sso', 'iam']), 'username': s(), 'display_name': s(),
+    'sign_in': ref('SignInMethods'),
+    'id': UUID, 'kind': enum(['local', 'sso', 'iam'], 'Account origin. A person can use both sign-in methods.'), 'username': s(), 'display_name': s(),
     'email': nullable(s(format='email')), 'is_admin': b(), 'time_zone': nullable(s('IANA zone for display only; null = the browser\'s zone (D-111, A-2).', examples=['Asia/Bangkok'])),
     'disabled': b('Disabled accounts can\'t sign in (A11, A12).'),
-    'created_at': TS, 'last_sign_in_at': nullable(TS)}, ['id', 'kind', 'username', 'display_name', 'is_admin', 'created_at'])
-SC['AccountSummary'] = obj({'id': UUID, 'kind': enum(['local', 'sso', 'iam']), 'username': s(), 'display_name': s()},
+    'created_at': TS, 'last_sign_in_at': nullable(TS)}, ['id', 'kind', 'username', 'display_name', 'is_admin', 'created_at', 'sign_in'])
+SC['AccountSummary'] = obj({'id': UUID, 'kind': enum(['local', 'sso', 'iam'], 'Account origin. A person can use both sign-in methods.'), 'username': s(), 'display_name': s()},
                            ['id', 'kind', 'username', 'display_name'], 'The fields any signed-in user may see about another account (member picker O11).')
 SC['Me'] = obj({'account': ref('Account'),
                 'project_limit': obj({'max_projects': nullable(i()), 'created_projects': i(), 'over_limit': b()}, ['created_projects', 'over_limit'],
@@ -159,8 +165,14 @@ SC['Me'] = obj({'account': ref('Account'),
                 'can_create_projects': b('H-37 and D-66 together.')}, ['account', 'project_limit', 'can_create_projects'])
 SC['MeUpdate'] = obj({'email': nullable(s(format='email')), 'time_zone': nullable(s())},
                      desc='JSON Merge Patch. Display name is set by an admin (G14).')
+SC['PasswordProof'] = obj({'current_password': s(format='password', writeOnly=True)},
+                          ['current_password'], extra={'additionalProperties': False})
+SC['SsoRedirect'] = obj({'authorization_url': s(format='uri')}, ['authorization_url'])
 SC['PasswordChange'] = obj({'current_password': s(format='password', writeOnly=True),
-                            'new_password': s(format='password', minLength=12, writeOnly=True)}, ['current_password', 'new_password'])
+                            'first_password': {'const': True, 'description': 'Requires a valid password setup cookie.'},
+                            'new_password': s(format='password', minLength=12, writeOnly=True)}, ['new_password'],
+                           extra={'additionalProperties': False, 'oneOf': [
+                               {'required': ['current_password']}, {'required': ['first_password']}]})
 SC['Session'] = obj({'account': ref('AccountSummary'), 'is_admin': b(), 'expires_at': TS,
                      'csrf_token': s('Send back in X-CSRF-Token on unsafe requests that use the cookie.'),
                      'auth': enum(['session', 'token'])}, ['account', 'is_admin', 'expires_at', 'auth'])
@@ -691,13 +703,13 @@ SC['QuotaDefaults'] = obj({r: nullable(i(minimum=0)) for r in QRES} | {'etag': E
 SC['AdminUser'] = {'allOf': [ref('Account'), obj({'projects_created': i(), 'max_projects': nullable(i()), 'over_limit': b()})]}
 SC['AdminUserCreate'] = obj({'username': s(maxLength=64), 'display_name': s(), 'email': s(format='email'), 'password': s(format='password', writeOnly=True, minLength=12),
                              'is_admin': b(default=False), 'max_projects': nullable(i(minimum=0))}, ['username', 'display_name', 'password'])
-SC['AdminUserUpdate'] = obj({'display_name': s(), 'email': nullable(s(format='email')), 'is_admin': b(), 'max_projects': nullable(i(minimum=0)), 'disabled': b()},
+SC['AdminUserUpdate'] = obj({'sso_only': b('Require a linked, enabled SSO identity for this person.'), 'display_name': s(), 'email': nullable(s(format='email')), 'is_admin': b(), 'max_projects': nullable(i(minimum=0)), 'disabled': b()},
                             desc='JSON Merge Patch. max_projects null = the system default (D-66).')
 SC['PasswordReset'] = obj({'new_password': s(format='password', writeOnly=True, minLength=12)}, ['new_password'])
 SC['SsoConfig'] = obj({'enabled': b(), 'issuer': nullable(s(format='uri')), 'client_id': nullable(s()),
                        'client_secret': s('Write-only; sealed in the store (sealed_secret). Omit to keep the current one.', writeOnly=True),
                        'client_secret_set': b(readOnly=True), 'button_label': nullable(s()), 'etag': ETAG},
-                      desc='A13. Local accounts are always on (H-30); no group mapping (D-75).')
+                      desc='A13. Preserve local admin access (H-30). Project roles stay in Nephos (D-75).')
 SC['AdminProject'] = {'allOf': [ref('Project'), obj({'caps': obj({r: nullable(i()) for r in QRES}), 'uses_defaults': b()})]}
 SC['ReservedRange'] = obj({'id': UUID, 'cidr': CIDR, 'label': s(), 'conflicting_vpcs': arr(ref('Ref')), 'created_at': TS}, ['id', 'cidr', 'label', 'created_at'])
 SC['ReservedRangeCreate'] = obj({'cidr': CIDR, 'label': s()}, ['cidr', 'label'])
@@ -982,12 +994,12 @@ def crud(base, item, res, tagname, *, schema, create_schema=None, update_schema=
 PUB = []  # security: [] for public endpoints
 
 # ================================================================ AUTH
-tag('Auth', 'Sign-in, sessions and the CLI\'s browser sign-in. Local accounts always work (H-30); OIDC is another way in (D-75).')
-op('get', '/auth/config', 'getAuthConfig', 'What the sign-in page shows', ['Auth'], role='public', ok=ref('AuthConfig'), security=PUB, ui=['G1'], db=['cluster_settings'])
-op('post', '/auth/login', 'login', 'Sign in with a local account', ['Auth'], role='public', body=json_body(ref('LoginRequest')), security=PUB,
-   ok=ref('Session'), ok_desc='Signed in. Sets the nephos_session and nephos_csrf cookies.', db=['account', 'local_credential', 'session'], ui=['G1', 'G2'],
+tag('Auth', 'Sign-in, sessions and the CLI\'s browser sign-in. Local sign-in works independently of SSO (H-30); OIDC is another way in (D-75).')
+op('get', '/auth/config', 'getAuthConfig', 'What the sign-in page shows', ['Auth'], role='public', ok=ref('AuthConfig'), security=PUB, ui=['G1', 'G14'], db=['cluster_settings', 'sso_provider'])
+op('post', '/auth/login', 'login', 'Sign in with a local password', ['Auth'], role='public', body=json_body(ref('LoginRequest')), security=PUB,
+   ok=ref('Session'), ok_desc='Signed in. Sets the nephos_session and nephos_csrf cookies.', db=['v_password_login', 'session'], ui=['G1', 'G2'],
    extra_responses={'401': prob('UNAUTHENTICATED: incorrect username or password. Use the same message for both.')},
-   desc='Wrong username or password both return 401 with the same message (G2). Failed attempts are rate limited per username and per IP (429).')
+   desc='Use v_password_login regardless of account origin. Unknown user, disabled account, SSO-only policy and wrong password all return 401 with the same message (G2). Failed attempts are rate limited per username and per IP (429).')
 op('post', '/auth/logout', 'logout', 'Sign out', ['Auth'], role='self', db=['session'], ui=['G13'])
 op('get', '/auth/session', 'getSession', 'The current session and its CSRF token', ['Auth'], role='self', ok=ref('Session'), db=['session'], ui=['T13'], write=False)
 op('get', '/auth/oidc/authorize', 'startOidc', 'Start SSO sign-in (redirect to the provider)', ['Auth'], role='public', security=PUB, write=False,
@@ -997,7 +1009,14 @@ op('get', '/auth/oidc/authorize', 'startOidc', 'Start SSO sign-in (redirect to t
 PATHS['/auth/oidc/authorize']['get']['responses'].pop('204', None)
 op('get', '/auth/oidc/callback', 'finishOidc', 'SSO callback from the provider', ['Auth'], role='public', security=PUB, write=True,
    params=[{'name': 'code', 'in': 'query', 'required': True, 'schema': s()}, {'name': 'state', 'in': 'query', 'required': True, 'schema': s()}],
-   extra_responses={'302': {'description': 'Signed in: sets the session cookies and redirects to return_to.'}}, ui=['G1', 'G2'], db=['account', 'sso_identity', 'session'])
+   extra_responses={'302': {'description': 'Complete ordinary sign-in or return to Profile after linking or reauthentication.'}},
+   ui=['G1', 'G2', 'G14'], db=['account', 'sso_provider', 'sso_identity', 'v_sso_login', 'session', 'local_credential'],
+   desc='Validate issuer, subject, audience, nonce, PKCE and single-use state. Never match by email. '
+        'For link or password setup require the original active browser session and account bound to state. '
+        'Never fall back to ordinary sign-in. Link atomically only if both sides are free, otherwise return 409. '
+        'For setup require a fresh provider authentication matching the linked issuer and subject. '
+        'Set a short-lived, single-use Secure HttpOnly SameSite=Strict setup cookie bound to that session and identity, scoped to /api/v1/me/password. '
+        'Recheck policy and quorum before committing. Preserve the account ID and all project roles.')
 PATHS['/auth/oidc/callback']['get']['responses'].pop('204', None)
 
 tag('CLI sign-in', 'OAuth 2.0 Device Authorization Grant (RFC 8628) for nephos login', 3)
@@ -1014,10 +1033,21 @@ op('post', '/auth/device/{user_code}/deny', 'denyDevice', 'Cancel the CLI sign-i
 
 # ================================================================ ACCOUNT
 tag('Account', 'The signed-in account: profile, time zone, password, SSH keys.')
-op('get', '/me', 'getMe', 'Get my account', ['Account'], role='self', ok=ref('Me'), etag_read=True, db=['account', 'v_account_project_limit'], ui=['G13', 'G14', 'G3', 'G5'])
+op('get', '/me', 'getMe', 'Get my account', ['Account'], role='self', ok=ref('Me'), etag_read=True, db=['account', 'local_credential', 'sso_identity', 'v_account_project_limit'], ui=['G13', 'G14', 'G3', 'G5'])
 op('patch', '/me', 'updateMe', 'Update my email or time zone', ['Account'], role='self', body=json_body(ref('MeUpdate'), merge=True), ok=ref('Me'), etag_write=True, db=['account'], ui=['G14'])
-op('post', '/me/password', 'changeMyPassword', 'Change my password', ['Account'], role='self', body=json_body(ref('PasswordChange')), db=['local_credential'], ui=['G14'],
-   desc='Local accounts only; SSO accounts change it at the provider (422 FAILED_PRECONDITION). Ends my other sessions.')
+method_tables = ['account', 'local_credential', 'sso_identity', 'sso_provider', 'session']
+op('post', '/me/sso/link', 'linkMySso', 'Link SSO to my account', ['Account'], role='self',
+   body=json_body(ref('PasswordProof')), ok=ref('SsoRedirect'), db=method_tables, ui=['G14'],
+   desc='Verify the current password and require an unlinked person. Start OIDC with fresh authentication, PKCE and single-use session-bound link state. Complete in finishOidc.')
+op('post', '/me/sso/unlink', 'unlinkMySso', 'Unlink SSO', ['Account'], role='self',
+   body=json_body(ref('PasswordProof')), db=method_tables, ui=['G14'],
+   desc='Verify the current password. Require a usable local password and no SSO-only policy. Remove the binding and end other sessions atomically.')
+op('post', '/me/password/authorize', 'authorizeMyPassword', 'Verify SSO before adding a password', ['Account'], role='self',
+   ok=ref('SsoRedirect'), db=method_tables, ui=['G14'],
+   desc='Require a linked person without a password or SSO-only policy. Start fresh OIDC authentication with PKCE and single-use session-bound setup state. Complete in finishOidc.')
+op('post', '/me/password', 'changeMyPassword', 'Set or change my local password', ['Account'], role='self',
+   body=json_body(ref('PasswordChange')), db=method_tables, ui=['G14'],
+   desc='Require current_password for changes. Require first_password=true and the setup cookie for initial setup only. Atomically check and consume the proof, reject IAM or SSO-only, store the hash and end other sessions. Keep the SSO binding.')
 crud('/me/ssh-keys', '/me/ssh-keys/{key}', 'SshKey', 'Account', schema='SshKey', create_schema='SshKeyCreate', role_read='self', role_write='self',
      db=['ssh_key'], ui_list=['G15', 'C6'], ui_create=['G16'], ui_get=['G15'], ui_delete=['G15'], no_update=True)
 op('get', '/accounts', 'searchAccounts', 'Find accounts to add as members', ['Account'], role='self', list_of='AccountSummary', params=[pref('Q')], db=['account'], ui=['O11'],
@@ -1374,16 +1404,16 @@ op('patch', '/admin/storage-pools/{pool}', 'updateStoragePool', 'Set pool disk o
 
 tag('Admin: people', 'Admins only: users, sign-in and projects.')
 op('get', '/admin/users', 'listUsers', 'List users', ['Admin: people'], role='admin', list_of='AdminUser', params=[pref('Q'), {'name': 'kind', 'in': 'query', 'schema': enum(['local', 'sso', 'iam'])}],
-   db=['account', 'v_account_project_limit'], ui=['A11'])
+   db=['account', 'local_credential', 'sso_identity', 'v_account_project_limit'], ui=['A11'])
 op('post', '/admin/users', 'createUser', 'Create a local user', ['Admin: people'], role='admin', body=json_body(ref('AdminUserCreate')), ok=ref('AdminUser'), ok_code='201', create=True,
    db=['account', 'local_credential'], ui=['A11'])
-op('get', '/admin/users/{user}', 'getUser', 'Get a user', ['Admin: people'], role='admin', ok=ref('AdminUser'), etag_read=True, db=['account'], ui=['A12'])
+op('get', '/admin/users/{user}', 'getUser', 'Get a user', ['Admin: people'], role='admin', ok=ref('AdminUser'), etag_read=True, db=method_tables, ui=['A12'])
 op('patch', '/admin/users/{user}', 'updateUser', 'Edit a user', ['Admin: people'], role='admin', body=json_body(ref('AdminUserUpdate'), merge=True), ok=ref('AdminUser'), etag_write=True,
-   db=['account'], ui=['A12'], desc='Disabling ends the user\'s sessions and revokes their API tokens (MVP 3).')
-op('post', '/admin/users/{user}/password', 'resetUserPassword', 'Set a new password', ['Admin: people'], role='admin', body=json_body(ref('PasswordReset')), db=['local_credential', 'session'], ui=['A12'])
+   db=method_tables, ui=['A12'], desc='Only enforce SSO with a matching enabled provider and linked identity. Preserve a password-capable administrator. Revoke sessions on policy changes. Disabling ends the user\'s sessions and revokes their API tokens (MVP 3).')
+op('post', '/admin/users/{user}/password', 'resetUserPassword', 'Set a new password', ['Admin: people'], role='admin', body=json_body(ref('PasswordReset')), db=method_tables, ui=['A12'], desc='Reset existing local passwords only. Reject IAM and SSO-only. End other sessions.')
 op('delete', '/admin/users/{user}', 'deleteUser', 'Delete a user', ['Admin: people'], role='admin', etag_write=True, db=['account'], ui=['A11'])
-op('get', '/admin/sign-in', 'getSsoConfig', 'Get SSO settings', ['Admin: people'], role='admin', ok=ref('SsoConfig'), etag_read=True, db=['sealed_secret'], ui=['A13'])
-op('put', '/admin/sign-in', 'setSsoConfig', 'Set SSO settings', ['Admin: people'], role='admin', body=json_body(ref('SsoConfig')), ok=ref('SsoConfig'), etag_write=True, db=['sealed_secret'], ui=['A13'])
+op('get', '/admin/sign-in', 'getSsoConfig', 'Get SSO settings', ['Admin: people'], role='admin', ok=ref('SsoConfig'), etag_read=True, db=['sealed_secret', 'sso_provider', 'sso_identity', 'account', 'local_credential'], ui=['A13'])
+op('put', '/admin/sign-in', 'setSsoConfig', 'Set SSO settings', ['Admin: people'], role='admin', desc='Reject disabling or changing the issuer if it would strand a person without an allowed password. Preserve local administrator access.', body=json_body(ref('SsoConfig')), ok=ref('SsoConfig'), etag_write=True, db=['sealed_secret', 'sso_provider', 'sso_identity', 'account', 'local_credential'], ui=['A13'])
 op('get', '/admin/projects', 'listAllProjects', 'List every project with its caps', ['Admin: people'], role='admin', list_of='AdminProject', params=[pref('Q')], db=['project', 'project_quota'], ui=['A14'])
 op('get', '/admin/quota-defaults', 'getQuotaDefaults', 'Default quotas', ['Admin: people'], role='admin', ok=ref('QuotaDefaults'), etag_read=True, db=['quota_default'], ui=['A14'])
 op('patch', '/admin/quota-defaults', 'setQuotaDefaults', 'Set default quotas', ['Admin: people'], role='admin', body=json_body(ref('QuotaDefaults'), merge=True), ok=ref('QuotaDefaults'), etag_write=True, db=['quota_default'], ui=['A14'])

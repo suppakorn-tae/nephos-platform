@@ -8,6 +8,16 @@ For UI changes, follow the [visual review checklist](ui-review.md). Check the li
 
 See [architecture](architecture.pdf) and [CI](../CI.md). The application contracts are authoritative. The Nephos CLI is deferred.
 
+## Personal sign-in methods (D-30)
+
+G14 shows the methods returned by `getMe`. The account kind records how the person first signed up. Keep the same account ID, projects, roles and keys through every change. IAM accounts cannot use these controls.
+
+- For a password login, **Link SSO** verifies the password through `linkMySso` and redirects to the configured provider. A conflicting binding fails without moving either identity. Never link by email.
+- For SSO without a password, **Set local password** starts `authorizeMyPassword`. Require fresh authentication of the same issuer and subject. After returning to G14, confirm the new password twice and submit `changeMyPassword`. Use the current local password for subsequent changes.
+- For both methods, **Unlink SSO** requires the current password through `unlinkMySso`. Keep the password. Cancelled, expired or replayed callbacks leave both methods unchanged.
+- Bind each flow to its purpose, account, browser session and original credential. Check CSRF on all profile writes. Recheck enabled status, binding, policy and quorum at commit. Never put passwords or setup proofs in URLs, logs or audit events.
+- A12 can require SSO for a linked user. Block local login, password changes, admin resets and unlinking while enforced. A13 must reject provider changes that would strand users. Keep a local administrator available. Show the policy in G14.
+
 ## Strata workload mapping
 
 Nephos owns product names. Translate them at the Strata client boundary in both directions, including nested workload specs in moves and restores. Keep the public Nephos API and Nephos database vocabulary unchanged.

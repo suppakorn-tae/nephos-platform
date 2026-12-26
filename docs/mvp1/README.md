@@ -9,7 +9,7 @@ Run `python3 tools/mvp1/next.py` from the repository root to read one available 
 Milestone | Focus | Tasks here
 ---|---|---:
 [v0.1.0](v0.1.0/README.md) | Standalone cluster | 27
-[v0.2.0](v0.2.0/README.md) | First managed cluster | 328
+[v0.2.0](v0.2.0/README.md) | First managed cluster | 337
 [v0.3.0](v0.3.0/README.md) | Provisioning prerequisites | 455
 [v0.4.0](v0.4.0/README.md) | First Orb | 207
 [v0.5.0](v0.5.0/README.md) | Data recovery | 152
