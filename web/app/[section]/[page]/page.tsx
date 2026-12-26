@@ -5,7 +5,7 @@ import { RouteShell } from "../../../components/route-shell";
 // Browser paths are defined in docs/design/handoff.md.
 const sections: Record<string, Record<string, string>> = {
   account: {
-    profile: "Profile",
+    // account/profile has its own route (app/account/profile/page.tsx).
     "ssh-keys": "SSH keys",
   },
   project: {

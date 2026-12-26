@@ -4,6 +4,8 @@ export const operations = {
   logout: { method: "POST", url: "/api/v1/auth/logout" },
   getSession: { method: "GET", url: "/api/v1/auth/session" },
   getMe: { method: "GET", url: "/api/v1/me" },
+  updateMe: { method: "PATCH", url: "/api/v1/me" },
+  changeMyPassword: { method: "POST", url: "/api/v1/me/password" },
   listProjects: { method: "GET", url: "/api/v1/projects" },
   getAuthConfig: { method: "GET", url: "/api/v1/auth/config" },
   startOidc: { method: "GET", url: "/api/v1/auth/oidc/authorize", status: 302 },
@@ -68,6 +70,20 @@ export type Me = {
 };
 export type GetMeInput = void;
 export type GetMeOutput = Me;
+export type MeUpdate = {
+  email?: string | null;
+  time_zone?: string | null;
+};
+export type UpdateMeInput = {
+  etag?: string;
+} & MeUpdate;
+export type UpdateMeOutput = Me;
+export type PasswordChange = {
+  current_password: string;
+  new_password: string;
+};
+export type ChangeMyPasswordInput = PasswordChange;
+export type ChangeMyPasswordOutput = void;
 export type Page = {
   next_page_token?: string | null;
   total_size: number;

@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createClient, startOidcUrl } from "../data/client.ts";
-import { authConfigFixture, loginFixture, listProjectsFixture } from "./contract.ts";
+import {
+  authConfigFixture, changeMyPasswordFixture, loginFixture, listProjectsFixture, meFixture, updateMeFixture,
+} from "./contract.ts";
 
 test("login and listProjects accept their typed contract fixtures", async () => {
   const login = createClient(async () => globalThis.Response.json(loginFixture.output));
@@ -90,4 +92,41 @@ test("safe request IDs survive HTTP and malformed-response errors without exposi
   await assert.rejects(invalid.listProjects(), { status: 0, requestId: "req-129" });
   const unsafe = createClient(async () => globalThis.Response.json({ request_id: "secret with spaces" }, { status: 403 }));
   await assert.rejects(unsafe.listProjects(), { status: 403, requestId: undefined });
+});
+
+test("getMe keeps the profile etag from the response header", async () => {
+  const api = createClient(async (url, options) => {
+    assert.equal(url, "/api/v1/me");
+    assert.equal(options.method, "GET");
+    return globalThis.Response.json(meFixture, { headers: { ETag: '"me-1"' } });
+  });
+  const me = await api.getMe();
+  assert.equal(me.etag, '"me-1"');
+  assert.equal(me.account.username, "tae");
+  const malformed = createClient(async () => globalThis.Response.json({ account: { id: "x" } }));
+  await assert.rejects(malformed.getMe(), { status: 0 });
+});
+
+test("updateMe patches with If-Match and changeMyPassword settles on the empty 204", async () => {
+  const sent = [];
+  const api = createClient(async (url, options) => {
+    sent.push({ url, method: options.method, headers: options.headers, body: JSON.parse(options.body) });
+    if (options.method === "PATCH") {
+      const saved = { ...meFixture, account: { ...meFixture.account, email: "new@homelab.lan" } };
+      return globalThis.Response.json(saved, { headers: { ETag: '"me-2"' } });
+    }
+    return new globalThis.Response(null, { status: 204 });
+  });
+  const saved = await api.updateMe(updateMeFixture.input);
+  assert.deepEqual(sent[0], {
+    url: "/api/v1/me",
+    method: "PATCH",
+    headers: { "Content-Type": "application/merge-patch+json", "If-Match": '"me-1"' },
+    body: { email: "tae@homelab.lan", time_zone: "Asia/Bangkok" },
+  });
+  assert.equal(saved.etag, '"me-2"');
+  assert.equal(await api.changeMyPassword(changeMyPasswordFixture.input), undefined);
+  assert.equal(sent[1].url, "/api/v1/me/password");
+  assert.equal(sent[1].method, "POST");
+  assert.deepEqual(sent[1].body, changeMyPasswordFixture.input);
 });
