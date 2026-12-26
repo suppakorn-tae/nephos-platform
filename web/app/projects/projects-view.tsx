@@ -1,4 +1,5 @@
-// Presents the G3 project directory from the owner's authorized reads and callbacks.
+// Presents the G3 project directory from the owner's authorized reads and callbacks, and mounts
+// the G22 create-project drawer over it when the owner opens one.
 import { useRef } from "react";
 import { Alert } from "../../components/feedback/alert";
 import { EmptyState, ErrorState, Skeleton } from "../../components/feedback/read-state";
@@ -7,7 +8,20 @@ import { RouteShell } from "../../components/route-shell";
 import { Button } from "../../components/ui/button";
 import { StatusBadge } from "../../components/ui/status-badge";
 import type { Me, Project, ProjectList } from "../../data/contract";
+import {
+  CreateProjectView, type CreateProjectFailure, type CreateProjectSubmit,
+} from "./create-project-view";
 import { identity, ProjectName, ProjectSwitcher } from "./project-switcher";
+
+/** G22 drawer state owned by the route; undefined while the directory read is not ready. */
+export type ProjectsCreateState = {
+  open: boolean;
+  pending: boolean;
+  failure: CreateProjectFailure;
+  createdProjects: number;
+  maxProjects?: number | null;
+  existingNames: readonly string[];
+};
 
 type Props = {
   page?: ProjectList;
@@ -22,6 +36,7 @@ type Props = {
   loading: boolean;
   pending?: boolean;
   failure?: { title: string; instruction: string; requestId?: string };
+  create?: ProjectsCreateState;
   administrationHref: string;
   onRefresh: () => void;
   onFilter: (value: string) => void;
@@ -29,6 +44,8 @@ type Props = {
   onPageSize: (value: number) => void;
   onSelect: (project: Project) => void;
   onCreate: () => void;
+  onCreateCancel: () => void;
+  onCreateSubmit: (draft: CreateProjectSubmit) => void;
   onPrevious: () => void;
   onNext: () => void;
   onFirstPage: () => void;
@@ -66,8 +83,8 @@ function ProjectRow({ project, accountId, active, onSelect }: {
 
 export function ProjectsView({
   page, items, accountId = "", isAdmin, policy, navigation, filterLimit, sortOptions, pageSizes,
-  loading, pending, failure, administrationHref, onRefresh, onFilter, onSort, onPageSize,
-  onSelect, onCreate, onPrevious, onNext, onFirstPage,
+  loading, pending, failure, create, administrationHref, onRefresh, onFilter, onSort, onPageSize,
+  onSelect, onCreate, onCreateCancel, onCreateSubmit, onPrevious, onNext, onFirstPage,
 }: Props) {
   const { filter, selected, number, sort, pageSize } = navigation;
   const search = useRef<HTMLInputElement>(null);
@@ -77,8 +94,9 @@ export function ProjectsView({
   const createDisabled = !policy?.can_create_projects || pending;
 
   return (
-    <div className="projects">
-      <header className="projects-header">
+    <>
+      <div className="projects">
+        <header className="projects-header">
         <img src="/nephos.svg" width="88" height="20" alt="Nephos" />
         <ProjectSwitcher projects={page?.items ?? []} accountId={accountId}
           active={active} select={onSelect} pageNumber={page && page.total_size > page.items.length ? number : undefined} />
@@ -167,6 +185,17 @@ export function ProjectsView({
           </footer>
         </section>
       </RouteShell>
-    </div>
+      </div>
+      {/* G22 opens over the directory, outside the .projects wrapper so the G3 footer rules
+          cannot reach the drawer. The underlying list keeps its state and scroll. */}
+      {create?.open && <CreateProjectView
+        createdProjects={create.createdProjects}
+        maxProjects={create.maxProjects}
+        existingNames={create.existingNames}
+        pending={create.pending}
+        failure={create.failure}
+        onCancel={onCreateCancel}
+        onSubmit={onCreateSubmit} />}
+    </>
   );
 }

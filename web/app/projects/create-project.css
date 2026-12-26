@@ -1,0 +1,73 @@
+/* Composes the G22 create-project drawer over the G3 directory on shared tokens. */
+/* The scrim dims the directory while the draft stays editable beside it. */
+.create-project-overlay { position: fixed; inset: 0; z-index: 20; background: var(--overlay); }
+.create-project-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(32.5rem, 100%);
+  box-sizing: border-box;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+/* The container is focused programmatically on open; its controls show the focus ring. */
+.create-project-drawer:focus { outline: none; }
+.create-project-drawer-header {
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--panel-padding);
+  border-block-end: 1px solid var(--line);
+}
+.create-project-drawer-header h2 {
+  margin: 0;
+  font-size: var(--type-dialog-title);
+  line-height: var(--leading-dialog-title);
+  font-weight: var(--weight-semibold);
+}
+.create-project-subtitle { margin: .25rem 0 0; color: var(--text-secondary); }
+.create-project-drawer-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--target-size);
+  block-size: var(--target-size);
+  margin: -.5rem -.5rem 0 0;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.create-project-drawer-close:hover { background: var(--surface-hover); }
+/* The form fills the sheet so the fields scroll while the footer actions stay pinned. */
+.create-project-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.create-project-fields {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  gap: var(--panel-gap);
+  align-content: start;
+  padding: var(--panel-padding);
+}
+.create-project-optional { color: var(--muted); font-weight: 400; font-size: var(--type-helper); }
+.create-project-drawer-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  justify-content: flex-end;
+  padding: var(--panel-padding);
+  border-block-start: 1px solid var(--line);
+}
