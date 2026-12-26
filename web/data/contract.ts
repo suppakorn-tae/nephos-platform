@@ -22,6 +22,9 @@ export const operations = {
   listAllProjects: { method: "GET", url: "/api/v1/admin/projects" },
   getQuotaDefaults: { method: "GET", url: "/api/v1/admin/quota-defaults" },
   setQuotaDefaults: { method: "PATCH", url: "/api/v1/admin/quota-defaults" },
+  getProjectSummary: { method: "GET", url: "/api/v1/projects/{project}/summary" },
+  streamEvents: { method: "GET", url: "/api/v1/events" },
+  getClusterStatus: { method: "GET", url: "/api/v1/cluster/status" },
 } as const;
 
 export type LoginRequest = {
@@ -269,3 +272,210 @@ export type GetQuotaDefaultsInput = void;
 export type GetQuotaDefaultsOutput = QuotaDefaults;
 export type SetQuotaDefaultsInput = QuotaDefaults;
 export type SetQuotaDefaultsOutput = QuotaDefaults;
+export type QuotaResource = "millivcpu" | "ram_mib" | "disk_gib" | "public_ip" | "orbs" | "sparks" | "cubes";
+export type QuotaLine = {
+  resource: QuotaResource;
+  used: number;
+  cap: number | null;
+  source: "project" | "cluster_default" | "none";
+};
+export type Quotas = {
+  project_id: string;
+  lines: Array<QuotaLine>;
+  etag?: string;
+};
+export type Actor = {
+  id?: string | null;
+  name: string;
+  kind: "account" | "iam" | "nephos" | "strata" | "stratactl";
+};
+export type AuditEvent = {
+  id: number;
+  at: string;
+  actor: Actor;
+  via_token?: Ref | null;
+  project_id?: string | null;
+  action: "create" | "update" | "delete";
+  resource_type: string;
+  resource_id: string;
+  resource_name?: string | null;
+  detail?: {
+    [key: string]: unknown;
+  };
+  summary: string;
+};
+export type ClusterStatus = {
+  quorum: "holds" | "lost";
+  voters_up: number;
+  voters: number;
+  leader?: Ref | null;
+  stand_ins?: Array<Ref>;
+  nodes_up: number;
+  nodes: number;
+  down?: Array<{
+    node: Ref;
+    since: string;
+  }>;
+  status: "healthy" | "degraded" | "read_only";
+  nephos_version?: string;
+  term?: number;
+};
+export type ProjectSummary = {
+  project: Project;
+  counts: {
+    orbs?: {
+      total: number;
+      by_state?: {
+        [key: string]: number;
+      };
+    };
+    sparks?: {
+      total: number;
+      by_state?: {
+        [key: string]: number;
+      };
+    };
+    cubes?: {
+      total: number;
+      by_state?: {
+        [key: string]: number;
+      };
+    };
+    volumes?: {
+      total: number;
+      by_state?: {
+        [key: string]: number;
+      };
+    };
+    backups?: {
+      total: number;
+      by_state?: {
+        [key: string]: number;
+      };
+    };
+    alerts?: {
+      total: number;
+      by_state?: {
+        [key: string]: number;
+      };
+    };
+  };
+  quotas: Quotas;
+  recent_activity?: Array<AuditEvent>;
+  cluster?: ClusterStatus;
+};
+export type GetProjectSummaryInput = {
+  project: string;
+};
+export type GetProjectSummaryOutput = ProjectSummary;
+export type EventType = "hello" | "notification.created" | "resource.changed" | "operation.updated" | "incident.changed" | "cluster.status" | "session.expiring" | "resync";
+export type SseHello = {
+  leader?: Ref;
+  term?: number;
+  nephos_version?: string;
+  replayed?: number;
+};
+export type Notification = {
+  id: number;
+  title: string;
+  body: string;
+  project_id?: string | null;
+  incident_id?: string | null;
+  link?: string | null;
+  created_at: string;
+  read: boolean;
+};
+export type ResourceChanged = {
+  resource_type: string;
+  id: string;
+  change: "created" | "updated" | "deleted";
+  state?: string | null;
+  etag?: string | null;
+};
+export type OperationStep = {
+  seq: number;
+  name: string;
+  state: "pending" | "running" | "done" | "failed" | "skipped";
+  started_at?: string | null;
+  finished_at?: string | null;
+  error?: string | null;
+};
+export type ErrorCode = "INVALID_ARGUMENT" | "UNAUTHENTICATED" | "SESSION_EXPIRED" | "CSRF_MISMATCH" | "PERMISSION_DENIED" | "NOT_FOUND" | "ALREADY_EXISTS" | "CONFLICT" | "PRECONDITION_FAILED" | "PRECONDITION_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "FAILED_PRECONDITION" | "QUOTA_EXCEEDED" | "PROJECT_LIMIT_REACHED" | "PROJECT_CREATION_DISABLED" | "NO_CAPACITY" | "NODE_UNAVAILABLE" | "POOL_FULL" | "RANGE_RESERVED" | "RANGE_OVERLAP" | "RESOURCE_IN_USE" | "PROJECT_NOT_EMPTY" | "DEVICE_PINNED" | "RESIZE_NEEDS_STOP" | "RESIZE_NEEDS_RESTART" | "UNSUPPORTED_RECORD_TYPE" | "UNSAFE_LEASE_TIMING" | "CLUSTER_READ_ONLY" | "NOT_LEADER" | "RATE_LIMITED" | "UNAVAILABLE" | "DEADLINE_EXCEEDED" | "INTERNAL";
+export type Violation = {
+  field?: string;
+  code: ErrorCode;
+  message: string;
+  limit?: number;
+  requested?: number;
+  used?: number;
+};
+export type Problem = {
+  type: string;
+  title: string;
+  status: number;
+  detail?: string;
+  instance?: string;
+  code: ErrorCode;
+  request_id?: string;
+  violations?: Array<Violation>;
+  retry_after_s?: number;
+  operation_id?: string;
+};
+export type Operation = {
+  id: string;
+  kind: string;
+  state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  project_id?: string | null;
+  target: {
+    type: string;
+    id: string;
+    name?: string;
+  };
+  progress_pct?: number | null;
+  steps: Array<OperationStep>;
+  error?: Problem | null;
+  result?: {
+    [key: string]: unknown;
+  } | null;
+  created_by: Actor;
+  created_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+};
+export type Incident = {
+  id: string;
+  kind: string;
+  severity: "info" | "warning" | "critical";
+  policy?: Ref | null;
+  project_id?: string | null;
+  resource?: {
+    [key: string]: unknown;
+  } | null;
+  message: string;
+  status: "open" | "acknowledged" | "resolved";
+  raised_at: string;
+  acknowledged_by?: Ref | null;
+  acknowledged_at?: string | null;
+  resolved_at?: string | null;
+  peak?: number | null;
+};
+export type SseSessionExpiring = {
+  expires_at: string;
+};
+export type SseResync = {
+  reason: "leader_changed" | "buffer_overflow" | "too_old";
+};
+export type EventEnvelope = {
+  type: EventType;
+  at: string;
+  project_id?: string | null;
+  data: SseHello | Notification | ResourceChanged | Operation | Incident | ClusterStatus | SseSessionExpiring | SseResync;
+};
+export type StreamEventsInput = {
+  last_event_id?: string;
+} & {
+  project?: string;
+};
+export type StreamEventsOutput = EventEnvelope;
+export type GetClusterStatusInput = void;
+export type GetClusterStatusOutput = ClusterStatus;

@@ -20,7 +20,7 @@ def generate(doc):
             return name
         if "enum" in schema:
             return " | ".join(map(json.dumps, schema["enum"]))
-        for key, joiner in [("oneOf", " | "), ("allOf", " & ")]:
+        for key, joiner in [("oneOf", " | "), ("allOf", " & "), ("anyOf", " | ")]:
             if key in schema:
                 return joiner.join(render(item) for item in schema[key])
         kind = schema["type"]
@@ -30,10 +30,20 @@ def generate(doc):
             return f'Array<{render(schema["items"])}>'
         if kind == "object":
             fields = []
-            for key, value in schema["properties"].items():
+            properties = schema.get("properties", {})
+            for key, value in properties.items():
                 suffix = "" if key in schema.get("required", []) else "?"
                 field = render(value).replace("\n", "\n  ")
                 fields.append(f"  {key}{suffix}: {field};")
+            # Map-shaped objects (for example state counts) keep an index signature;
+            # additionalProperties: false stays a closed object. A type list such as
+            # ["object", "null"] reaches this branch without the sibling keys, so a
+            # propertyless object falls back to unknown values.
+            extra = schema.get("additionalProperties")
+            if isinstance(extra, dict):
+                fields.append(f"  [key: string]: {render(extra).replace(chr(10), chr(10) + '  ')};")
+            elif not properties:
+                fields.append("  [key: string]: unknown;")
             return "{\n" + "\n".join(fields) + "\n}"
         return {"integer": "number", "number": "number", "string": "string", "boolean": "boolean", "null": "null"}[kind]
 
@@ -79,6 +89,10 @@ def generate(doc):
         ("/admin/projects", "get", "200"),
         ("/admin/quota-defaults", "get", "200"),
         ("/admin/quota-defaults", "patch", "200"),
+        # G17 dashboard reads: summary, live events and cluster status.
+        ("/projects/{project}/summary", "get", "200"),
+        ("/events", "get", "200"),
+        ("/cluster/status", "get", "200"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
@@ -114,6 +128,11 @@ def generate(doc):
                 # The dashboard uses uncached reads and does not send conditional headers.
                 if param["in"] == "header" and param["name"] == "If-None-Match":
                     continue
+                if param["in"] == "header" and param["name"] == "Last-Event-ID":
+                    # SSE reconnects replay missed notifications; the client sends the id
+                    # optionally, so it rides along the request instead of the body.
+                    extras["last_event_id"] = (param["schema"], False)
+                    continue
                 if param["in"] == "header":
                     # Bodyless writes carry their concurrency tag outside the request.
                     assert param["name"] == "If-Match", name
@@ -133,8 +152,12 @@ def generate(doc):
                 request = render_params(extras) + ("" if request == "void" else " & " + request)
         success = op["responses"][status]
         redirect = f", status: {status}" if status == "302" else ""
-        # 204 and redirect replies carry no JSON body to bind.
-        content = success.get("content", {}).get("application/json", {}).get("schema")
+        # 204 and redirect replies carry no JSON body to bind. A stream binds its single
+        # non-JSON media type (text/event-stream) so every SSE event stays typed.
+        media = success.get("content", {})
+        content = media.get("application/json", {}).get("schema")
+        if content is None and len(media) == 1:
+            content = next(iter(media.values())).get("schema")
         response = "void" if redirect or content is None else render(content)
         operations.append(f'  {name}: {{ method: "{method.upper()}", url: "{base}{path}"{redirect} }},')
         types[name[0].upper() + name[1:] + "Input"] = request
