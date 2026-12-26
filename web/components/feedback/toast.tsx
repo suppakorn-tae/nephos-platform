@@ -3,7 +3,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Button } from "../ui/button";
+import { Button } from "../ui/button.tsx";
 
 type Notice = {
   tone: "success" | "error" | "warning" | "info";

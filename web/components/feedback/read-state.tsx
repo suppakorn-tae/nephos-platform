@@ -1,6 +1,6 @@
 // Shared loading, empty and failed-read feedback for dashboard collections.
 import type { ReactNode } from "react";
-import { Alert } from "./alert";
+import { Alert } from "./alert.tsx";
 
 export function Skeleton({ label }: { label: string }) {
   return <div className="read-skeleton">

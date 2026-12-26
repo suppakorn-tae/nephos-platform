@@ -10,6 +10,11 @@ export const operations = {
   finishOidc: { method: "GET", url: "/api/v1/auth/oidc/callback", status: 302 },
   getSsoConfig: { method: "GET", url: "/api/v1/admin/sign-in" },
   setSsoConfig: { method: "PUT", url: "/api/v1/admin/sign-in" },
+  listUsers: { method: "GET", url: "/api/v1/admin/users" },
+  createUser: { method: "POST", url: "/api/v1/admin/users" },
+  updateUser: { method: "PATCH", url: "/api/v1/admin/users/{user}" },
+  deleteUser: { method: "DELETE", url: "/api/v1/admin/users/{user}" },
+  resetUserPassword: { method: "POST", url: "/api/v1/admin/users/{user}/password" },
 } as const;
 
 export type LoginRequest = {
@@ -119,3 +124,55 @@ export type GetSsoConfigInput = void;
 export type GetSsoConfigOutput = SsoConfig;
 export type SetSsoConfigInput = SsoConfig;
 export type SetSsoConfigOutput = SsoConfig;
+export type AdminUser = Account & {
+  projects_created?: number;
+  max_projects?: number | null;
+  over_limit?: boolean;
+};
+export type AdminUserList = Page & {
+  items: Array<AdminUser>;
+};
+export type ListUsersInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+  q?: string;
+  kind?: "local" | "sso" | "iam";
+};
+export type ListUsersOutput = AdminUserList;
+export type AdminUserCreate = {
+  username: string;
+  display_name: string;
+  email?: string;
+  password: string;
+  is_admin?: boolean;
+  max_projects?: number | null;
+};
+export type CreateUserInput = {
+  idempotency_key?: string;
+} & AdminUserCreate;
+export type CreateUserOutput = AdminUser;
+export type AdminUserUpdate = {
+  display_name?: string;
+  email?: string | null;
+  is_admin?: boolean;
+  max_projects?: number | null;
+  disabled?: boolean;
+};
+export type UpdateUserInput = {
+  user: string;
+  etag?: string;
+} & AdminUserUpdate;
+export type UpdateUserOutput = AdminUser;
+export type DeleteUserInput = {
+  user: string;
+  etag?: string;
+};
+export type DeleteUserOutput = void;
+export type PasswordReset = {
+  new_password: string;
+};
+export type ResetUserPasswordInput = {
+  user: string;
+} & PasswordReset;
+export type ResetUserPasswordOutput = void;

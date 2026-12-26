@@ -37,6 +37,23 @@ def generate(doc):
             return "{\n" + "\n".join(fields) + "\n}"
         return {"integer": "number", "string": "string", "boolean": "boolean", "null": "null"}[kind]
 
+    def render_params(extras):
+        fields = [
+            f"  {key}{'' if required else '?'}: {render(schema)};"
+            for key, (schema, required) in extras.items()
+        ]
+        return "{\n" + "\n".join(fields) + "\n}"
+
+    def body_carries_etag(content):
+        # Schemas that round-trip their tag (SsoConfig.etag) carry it in the JSON body.
+        for media in content.values():
+            schema = media["schema"]
+            if "$ref" in schema:
+                schema = components["schemas"][schema["$ref"].split("/")[-1]]
+            if "etag" in schema.get("properties", {}):
+                return True
+        return False
+
     operations = []
     base = doc["servers"][0]["url"].split("{cluster}")[1]
     for path, method, status in [
@@ -50,26 +67,53 @@ def generate(doc):
         ("/auth/oidc/callback", "get", "302"),
         ("/admin/sign-in", "get", "200"),
         ("/admin/sign-in", "put", "200"),
+        ("/admin/users", "get", "200"),
+        ("/admin/users", "post", "201"),
+        ("/admin/users/{user}", "patch", "200"),
+        ("/admin/users/{user}", "delete", "204"),
+        ("/admin/users/{user}/password", "post", "204"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
         if "requestBody" in op:
+            extras = {}
             for param in op.get("parameters", []):
                 if "$ref" in param:
                     param = components["parameters"][param["$ref"].split("/")[-1]]
                 # Conditional headers ride along the request, not the JSON body; the
                 # dashboard client maps SsoConfig.etag onto If-Match for 412 handling.
-                assert param["in"] == "header", name
-                assert param["name"] in ("If-Match", "If-None-Match"), name
-            request = render(op["requestBody"]["content"]["application/json"]["schema"])
+                assert param["in"] in ("header", "path"), name
+                if param["in"] == "path":
+                    extras[param["name"]] = (param["schema"], True)
+                    continue
+                assert param["name"] in ("If-Match", "If-None-Match", "Idempotency-Key"), name
+                if param["name"] == "If-None-Match":
+                    continue
+                if param["name"] == "If-Match" and body_carries_etag(op["requestBody"]["content"]):
+                    continue
+                extras["etag" if param["name"] == "If-Match" else "idempotency_key"] = (param["schema"], False)
+            content = op["requestBody"]["content"]
+            media = "application/json" if "application/json" in content else "application/merge-patch+json"
+            request = render(content[media]["schema"])
+            if extras:
+                request = render_params(extras) + " & " + request
         else:
             properties = {}
             required = []
+            extras = {}
             for param in op.get("parameters", []):
                 if "$ref" in param:
                     param = components["parameters"][param["$ref"].split("/")[-1]]
                 # The dashboard uses uncached reads and does not send conditional headers.
                 if param["in"] == "header" and param["name"] == "If-None-Match":
+                    continue
+                if param["in"] == "header":
+                    # Bodyless writes carry their concurrency tag outside the request.
+                    assert param["name"] == "If-Match", name
+                    extras["etag"] = (param["schema"], False)
+                    continue
+                if param["in"] == "path":
+                    extras[param["name"]] = (param["schema"], True)
                     continue
                 assert param["in"] == "query"
                 properties[param["name"]] = param["schema"]
@@ -78,6 +122,8 @@ def generate(doc):
             request = render({
                 "type": "object", "properties": properties, "required": required,
             }) if properties else "void"
+            if extras:
+                request = render_params(extras) + ("" if request == "void" else " & " + request)
         success = op["responses"][status]
         redirect = f", status: {status}" if status == "302" else ""
         # 204 and redirect replies carry no JSON body to bind.

@@ -1,8 +1,10 @@
 // Owns same-origin JSON requests, cancellation and response checks for the static dashboard.
 import { operations } from "./contract.ts";
 import type {
-  GetAuthConfigOutput, GetMeOutput, GetSessionOutput, GetSsoConfigOutput, LoginInput, LoginOutput,
-  ListProjectsInput, ListProjectsOutput, LogoutOutput, SetSsoConfigInput, StartOidcInput,
+  AdminUser, CreateUserInput, CreateUserOutput, DeleteUserInput, DeleteUserOutput, GetAuthConfigOutput,
+  GetMeOutput, GetSessionOutput, GetSsoConfigOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput,
+  ListProjectsInput, ListProjectsOutput, LogoutOutput, ResetUserPasswordInput, ResetUserPasswordOutput,
+  SetSsoConfigInput, StartOidcInput, UpdateUserInput, UpdateUserOutput,
 } from "./contract.ts";
 
 // The displayable fields projected from a Problem violation.
@@ -50,6 +52,24 @@ function isPage(value: unknown): value is ListProjectsOutput {
       && (p.etag === undefined || typeof p.etag === "string")
       && (p.created_by == null || (object(p.created_by) && validId(p.created_by.id)
         && typeof p.created_by.name === "string")));
+}
+
+function isAdminUser(value: unknown): value is AdminUser {
+  if (!hasAccountIdentity(value)) return false;
+  const { projects_created, max_projects, over_limit } = value as Record<string, unknown>;
+  return (projects_created === undefined || (typeof projects_created === "number"
+    && Number.isSafeInteger(projects_created) && projects_created >= 0))
+    && (max_projects === undefined || max_projects === null || (typeof max_projects === "number"
+      && Number.isSafeInteger(max_projects) && max_projects >= 0))
+    && (over_limit === undefined || typeof over_limit === "boolean");
+}
+
+function isUserList(value: unknown): value is ListUsersOutput {
+  return object(value) && Array.isArray(value.items)
+    && typeof value.total_size === "number" && Number.isSafeInteger(value.total_size)
+    && value.total_size >= value.items.length
+    && (value.next_page_token == null || typeof value.next_page_token === "string")
+    && value.items.every(item => isAdminUser(item));
 }
 
 function hasAccountIdentity(value: unknown) {
@@ -200,6 +220,54 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const { body, requestId } = await request(params.size ? url + "?" + params : url, { method, signal });
       if (!isPage(body)) throw new ApiError(0, requestId);
       return body;
+    },
+    async listUsers(input: ListUsersInput = {}, signal?: AbortSignal): Promise<ListUsersOutput> {
+      const { url, method } = operations.listUsers;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? url + "?" + params : url, { method, signal });
+      if (!isUserList(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    async createUser(input: CreateUserInput, signal?: AbortSignal): Promise<CreateUserOutput> {
+      const { url, method } = operations.createUser;
+      const { idempotency_key, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      // Retried creates reuse one key so a duplicate POST cannot mint two accounts.
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: saved, requestId } = await request(url, {
+        method, signal, headers, body: JSON.stringify(body),
+      });
+      if (!isAdminUser(saved)) throw new ApiError(0, requestId);
+      return saved;
+    },
+    async updateUser(input: UpdateUserInput, signal?: AbortSignal): Promise<UpdateUserOutput> {
+      const { url, method } = operations.updateUser;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (input.etag !== undefined) headers["If-Match"] = input.etag;
+      const body = Object.fromEntries(Object.entries(input)
+        .filter(([key]) => key !== "user" && key !== "etag"));
+      const { body: saved, requestId } = await request(url.replace("{user}", encodeURIComponent(input.user)), {
+        method, signal, headers, body: JSON.stringify(body),
+      });
+      if (!isAdminUser(saved)) throw new ApiError(0, requestId);
+      return saved;
+    },
+    async deleteUser(input: DeleteUserInput, signal?: AbortSignal): Promise<DeleteUserOutput> {
+      const { url, method } = operations.deleteUser;
+      const headers: Record<string, string> = {};
+      if (input.etag !== undefined) headers["If-Match"] = input.etag;
+      await checked(url.replace("{user}", encodeURIComponent(input.user)), { method, signal, headers });
+    },
+    async resetUserPassword(input: ResetUserPasswordInput, signal?: AbortSignal): Promise<ResetUserPasswordOutput> {
+      const { url, method } = operations.resetUserPassword;
+      // The 204 reply carries no body; only the settled status confirms the reset.
+      const body = Object.fromEntries(Object.entries(input).filter(([key]) => key !== "user"));
+      await checked(url.replace("{user}", encodeURIComponent(input.user)), {
+        method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
     },
   };
 }
