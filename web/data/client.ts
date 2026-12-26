@@ -2,12 +2,13 @@
 import { operations } from "./contract.ts";
 import type {
   AdminProject, AdminUser, ChangeMyPasswordInput, ChangeMyPasswordOutput, CreateUserInput, CreateUserOutput,
-  DeleteUserInput, DeleteUserOutput, GetAuthConfigOutput, GetMeOutput, GetQuotaDefaultsOutput, GetSessionOutput,
+  DeleteUserInput, DeleteUserOutput, EventEnvelope, GetAuthConfigOutput, GetClusterStatusOutput,
+  GetMeOutput, GetProjectSummaryInput, GetProjectSummaryOutput, GetQuotaDefaultsOutput, GetSessionOutput,
   GetSettingsOutput, GetSsoConfigOutput, ListAllProjectsInput, ListAllProjectsOutput, ListUsersInput, ListUsersOutput,
-  LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput, LogoutOutput, Me, QuotaDefaults,
+  LoginInput, LoginOutput, ListProjectsInput, ListProjectsOutput, LogoutOutput, Me, ProjectSummary, QuotaDefaults,
   ResetUserPasswordInput, ResetUserPasswordOutput, SetQuotaDefaultsInput, SetQuotaDefaultsOutput, SetSsoConfigInput,
-  Settings, StartOidcInput, UpdateMeInput, UpdateMeOutput, UpdateSettingsInput, UpdateSettingsOutput, UpdateUserInput,
-  UpdateUserOutput,
+  Settings, StartOidcInput, StreamEventsInput, UpdateMeInput, UpdateMeOutput, UpdateSettingsInput, UpdateSettingsOutput,
+  UpdateUserInput, UpdateUserOutput,
 } from "./contract.ts";
 
 // The displayable fields projected from a Problem violation.
@@ -157,6 +158,39 @@ function isSsoConfig(value: unknown): value is GetSsoConfigOutput {
     && (value.client_secret_set === undefined || typeof value.client_secret_set === "boolean")
     && (value.button_label === undefined || value.button_label === null || typeof value.button_label === "string")
     && (value.etag === undefined || typeof value.etag === "string");
+}
+
+// The G17 dashboard reads: cluster status, project summary and one SSE envelope.
+function isClusterStatus(value: unknown): value is GetClusterStatusOutput {
+  if (!object(value)) return false;
+  const { quorum, status, voters_up, voters, nodes_up, nodes, leader, nephos_version, term } =
+    value as Record<string, unknown>;
+  return (quorum === "holds" || quorum === "lost")
+    && (status === "healthy" || status === "degraded" || status === "read_only")
+    && [voters_up, voters, nodes_up, nodes].every(count => typeof count === "number"
+      && Number.isSafeInteger(count) && count >= 0)
+    && (leader === undefined || leader === null || (object(leader) && validId(leader.id)
+      && typeof leader.name === "string"))
+    && (nephos_version === undefined || typeof nephos_version === "string")
+    && (term === undefined || (typeof term === "number" && Number.isSafeInteger(term)));
+}
+
+function isProjectSummary(value: unknown): value is ProjectSummary {
+  if (!object(value) || !object(value.project) || !object(value.quotas) || !object(value.counts)) return false;
+  const project = value.project as Record<string, unknown>;
+  const quotas = value.quotas as Record<string, unknown>;
+  if (!validId(project.id) || typeof project.name !== "string" || !timestamp(project.created_at)) return false;
+  if (!validId(quotas.project_id) || !Array.isArray(quotas.lines)) return false;
+  if (project.my_role != null && !["owner", "member", "viewer"].includes(String(project.my_role))) return false;
+  return Object.values(value.counts).every(group => {
+    if (!object(group)) return false;
+    const total = (group as Record<string, unknown>).total;
+    return typeof total === "number" && Number.isSafeInteger(total) && total >= 0;
+  });
+}
+
+function isEventEnvelope(value: unknown): value is EventEnvelope {
+  return object(value) && typeof value.type === "string" && timestamp(value.at) && object(value.data);
 }
 
 export function startOidcUrl({ return_to }: StartOidcInput) {
@@ -380,6 +414,64 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       });
       if (!isQuotaDefaults(saved)) throw new ApiError(0, requestId);
       return saved.etag === undefined && savedEtag !== undefined ? { ...saved, etag: savedEtag } : saved;
+    },
+    async getProjectSummary(input: GetProjectSummaryInput,
+      signal?: AbortSignal): Promise<GetProjectSummaryOutput> {
+      const { url, method } = operations.getProjectSummary;
+      const { body, requestId } = await request(
+        url.replace("{project}", encodeURIComponent(input.project)), { method, signal },
+      );
+      if (!isProjectSummary(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    async getClusterStatus(signal?: AbortSignal): Promise<GetClusterStatusOutput> {
+      const { url, method } = operations.getClusterStatus;
+      const { body, requestId } = await request(url, { method, signal });
+      if (!isClusterStatus(body)) throw new ApiError(0, requestId);
+      return body;
+    },
+    // The stream stays open until the server ends it or the caller aborts; each frame's
+    // data: line carries one EventEnvelope. Comments (": ping") and id-only frames skip.
+    async streamEvents(input: StreamEventsInput, onEvent: (event: EventEnvelope) => void,
+      signal?: AbortSignal): Promise<void> {
+      const { url, method } = operations.streamEvents;
+      const params = new URLSearchParams();
+      if (input.project !== undefined) params.set("project", input.project);
+      const headers: Record<string, string> = { Accept: "text/event-stream" };
+      // A reconnect replays notifications missed since the last id (D-73).
+      if (input.last_event_id !== undefined) headers["Last-Event-ID"] = input.last_event_id;
+      const { response } = await checked(params.size ? url + "?" + params : url, { method, signal, headers });
+      const reader = response.body?.getReader();
+      if (!reader) throw new ApiError(0);
+      const decoder = new TextDecoder();
+      let buffer = "";
+      const takeFrame = () => {
+        const index = buffer.indexOf("\n\n");
+        if (index === -1) return false;
+        const frame = buffer.slice(0, index);
+        buffer = buffer.slice(index + 2);
+        const data = frame.split("\n").filter(line => line.startsWith("data:"))
+          .map(line => line.slice(5).replace(/^ /, "")).join("\n");
+        if (!data.trim()) return true;
+        try {
+          const parsed: unknown = JSON.parse(data);
+          // A malformed frame does not stop the stream; the next frame still parses.
+          if (isEventEnvelope(parsed)) onEvent(parsed);
+        } catch {
+          // Keep reading; one bad frame is not a reason to drop the live view.
+        }
+        return true;
+      };
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          while (takeFrame());
+        }
+      } finally {
+        reader.cancel().catch(() => undefined);
+      }
     },
   };
 }

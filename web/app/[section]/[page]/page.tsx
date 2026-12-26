@@ -9,7 +9,7 @@ const sections: Record<string, Record<string, string>> = {
     "ssh-keys": "SSH keys",
   },
   project: {
-    overview: "Project overview",
+    // project/overview has its own route (app/project/overview/page.tsx).
     operations: "Operations",
     members: "Members",
     quotas: "Quotas",
