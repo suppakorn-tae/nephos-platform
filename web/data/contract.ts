@@ -392,6 +392,9 @@ export type ProjectSummary = {
         [key: string]: number;
       };
     };
+    vpcs?: {
+      total: number;
+    };
   };
   quotas: Quotas;
   recent_activity?: Array<AuditEvent>;

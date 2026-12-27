@@ -16888,6 +16888,15 @@ components:
                     type: integer
               required:
               - total
+            vpcs:
+              type: object
+              properties:
+                total:
+                  type: integer
+              required:
+              - total
+              description: VPCs this project owns. VPCs shared into the project are excluded.
+              additionalProperties: false
         quotas:
           $ref: '#/components/schemas/Quotas'
         recent_activity:
