@@ -13,6 +13,7 @@ import { StatusBadge } from "../../../components/ui/status-badge.tsx";
 import type { AdminUser, AdminUserList } from "../../../data/contract.ts";
 import { EditUserPage } from "./_edit-user/page.tsx";
 import { DisableAccount, type DisableRecovery } from "./disable-account.tsx";
+import { DeleteAccount, type DeleteRecovery } from "./delete-account.tsx";
 import "./users.css";
 
 export type UsersKindFilter = "all" | "local" | "sso" | "iam";
@@ -37,6 +38,7 @@ export type UsersMutationFailure = {
   messages?: readonly string[];
   fields?: Partial<Record<UserDraftField, readonly string[]>>;
   disableRecovery?: DisableRecovery;
+  deleteRecovery?: DeleteRecovery;
 } | null;
 export type UserCreateDraft = {
   username: string;
@@ -62,7 +64,7 @@ export type UsersViewProps = {
   onEdit: (user: AdminUser, draft: UserEditDraft) => void;
   onResetPassword: (user: AdminUser, newPassword: string) => void;
   onSetDisabled: (user: AdminUser, disabled: boolean) => void | Promise<boolean | void>;
-  onDelete: (user: AdminUser) => void;
+  onDelete: (user: AdminUser) => void | Promise<boolean | void>;
   onFilter: (value: string) => void;
   onKindChange: (kind: UsersKindFilter) => void;
   onSortChange: (sort: UsersSort) => void;
@@ -614,6 +616,11 @@ export function UsersView({
   const disableFailure = mutationFailure?.action === "disable" && mutationFailure.userId === disableTarget?.id
     ? mutationFailure : null;
 
+  const deleteTarget = isAdmin && dialog?.kind === "delete"
+    ? items.find(item => item.id === dialog.user.id) ?? dialog.user : undefined;
+  const deleteFailure = mutationFailure?.action === "delete" && mutationFailure.userId === deleteTarget?.id
+    ? mutationFailure : null;
+
   return <RouteShell scope="public" className="users-main">
     <header className="users-header">
       <h1 ref={heading} tabIndex={-1}>Users</h1>
@@ -817,20 +824,16 @@ export function UsersView({
       })}
       onConfirmError={() => openDialog(null)} />}
 
-    {dialog?.kind === "delete" && <ConfirmDialog trigger={<ConfirmAnchor
-      label={"Delete confirmation for " + dialog.user.display_name} />} open
-      onOpenChange={open => { if (!open) openDialog(null); }}
-      title={"Delete " + dialog.user.display_name + "?"}
-      description={"Their local credential and sessions are removed and " + dialog.user.username + " cannot sign in again. This cannot be undone."}
-      confirmLabel="Delete user" pendingLabel="Deleting…" destructive
-      messages={mutationFailure?.action === "delete" && mutationFailure.userId === dialog.user.id
-        ? mutationFailure.messages ?? [] : []}
-      onConfirm={() => new Promise<void>(resolve => {
-        watchSettled("delete", dialog.user.id);
-        confirmSettled.current["delete:" + dialog.user.id] = resolve;
-        onDelete(dialog.user);
-      })}
-      onConfirmError={() => openDialog(null)} />}
+    {deleteTarget && <DeleteAccount user={deleteTarget} kindLabel={kindLabels[deleteTarget.kind]}
+      pending={pending?.action === "delete" && pending.userId === deleteTarget.id} messages={deleteFailure?.messages}
+      recovery={deleteFailure?.deleteRecovery}
+      onCancel={() => openDialog(null)} onSubmit={() => {
+        watchSettled("delete", deleteTarget.id);
+        void submit(async () => {
+          if (await onDelete(deleteTarget)) openDialog(null);
+        });
+      }} />}
+
   </RouteShell>;
 }
 

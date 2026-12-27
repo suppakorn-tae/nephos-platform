@@ -221,8 +221,39 @@ export function useUsers() {
     }
   }, [mutate, state]);
 
-  const remove = useCallback((user: AdminUser) => mutate("delete", user.id,
-    () => api.deleteUser({ user: user.id })), [mutate]);
+  const remove = useCallback(async (user: AdminUser) => {
+    if (state.kind !== "ready" || !state.isAdmin || state.pending) return false;
+    function settle(updated?: AdminUser, failure: UsersMutationFailure = null) {
+      setState(previous => previous.kind === "ready" ? { ...previous, pending: null, mutationFailure: failure,
+        page: updated ? { ...previous.page, items: previous.page.items.map(item => item.id === user.id ? updated : item) }
+          : previous.page } : previous);
+    }
+    async function refreshForReview(recovery: "stale" | "review") {
+      try {
+        const updated = await api.getUser({ user: user.id }, AbortSignal.timeout(readDeadline));
+        if (updated.id !== user.id || !disableEtag(updated)) throw new ApiError(0);
+        settle(updated, { action: "delete", userId: user.id, deleteRecovery: recovery });
+      } catch {
+        settle(undefined, { action: "delete", userId: user.id, deleteRecovery: "refresh-failed",
+          messages: ["Couldn’t refresh this account. Close this drawer and reload the users list before trying again."] });
+      }
+      return false;
+    }
+    setState({ ...state, pending: { action: "delete", userId: user.id }, mutationFailure: null });
+    const etag = disableEtag(user);
+    if (!etag) return refreshForReview("review");
+    try {
+      await api.deleteUser({ user: user.id, etag });
+      setState(previous => previous.kind === "ready" ? { ...previous, pending: null,
+        page: { ...previous.page, items: previous.page.items.filter(item => item.id !== user.id),
+          total_size: Math.max(0, previous.page.total_size - 1) } } : previous);
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 412) return refreshForReview("stale");
+      settle(undefined, mutationFailureOf(error, "delete", user.id));
+      return false;
+    }
+  }, [state]);
 
   const ready = state.kind === "ready" ? state : undefined;
   return {

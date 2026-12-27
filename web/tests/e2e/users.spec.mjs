@@ -293,7 +293,7 @@ test("a coalesced pending settle still closes the confirmation", async ({ page }
   await page.getByRole("menuitem", { name: "Delete user" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByRole("heading", { name: "Delete Guest?" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Delete user" }).click();
+  await dialog.getByRole("button", { name: "Delete account" }).click();
   // Owner sets pending and clears it in one task: React batches it, so no render ever shows pending.
   await page.evaluate(id => {
     globalThis.usersControl.setMutation({ pending: { action: "delete", userId: id } });
@@ -386,8 +386,8 @@ test("disable and delete confirm with impact and emit their callbacks", async ({
   await page.getByRole("button", { name: "Actions for Guest" }).click();
   await page.getByRole("menuitem", { name: "Delete user" }).click();
   await expect(dialog.getByRole("heading", { name: "Delete Guest?" })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Delete user" })).toHaveAttribute("data-variant", "destructive");
-  await dialog.getByRole("button", { name: "Delete user" }).click();
+  await expect(dialog.getByRole("button", { name: "Delete account" })).toHaveAttribute("data-variant", "destructive");
+  await dialog.getByRole("button", { name: "Delete account" }).click();
   expect(await eventsOf(page)).toContainEqual({ event: "delete", userId: USERS[3].id });
 });
 
