@@ -111,7 +111,8 @@ struct Subnet {
 
 #[test]
 fn request_matches_contract() {
-    for body in [json!({"name": "renamed-subnet"})] {
+    {
+        let body = json!({"name": "renamed-subnet"});
         let request = UpdateSubnetRequest {
             method: Method::PATCH,
             path: serde_json::from_value(
