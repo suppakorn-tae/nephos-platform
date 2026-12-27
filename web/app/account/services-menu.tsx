@@ -1,7 +1,7 @@
-// Renders G7 and connects the project chrome to browser-local service shortcuts.
+// Renders the G7 catalogue and G8 local search in the project Services popover.
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/ui/button.tsx";
 import "./services-menu.css";
 
@@ -33,21 +33,65 @@ export const serviceCatalogue: readonly ServiceEntry[] = [
   { id: "cloudflare", label: "Cloudflare", description: "Publish services through tunnels", group: "Administration", href: null },
 ];
 
+type AccountAction = "theme" | "sign-out";
+
+type FeatureEntry = Omit<ServiceEntry, "group" | "href"> & { group: string; icon: string } & (
+  { href: string } | { href: null; accountAction: AccountAction }
+);
+
+type SearchResult = (ServiceEntry & { kind: "Services" }) | (FeatureEntry & { kind: "Features" });
+
+const resultLimit = 8;
+const historyLimit = 5;
+
 export type ServicesMenuProps = {
   catalogue: readonly ServiceEntry[];
+  features?: readonly FeatureEntry[];
   recentIds: readonly string[];
   favoriteIds: readonly string[];
+  recentSearches?: readonly string[];
   onOpen: () => void;
   onActivate: (id: string) => void;
   onToggleFavorite: (id: string) => void;
+  onRememberSearch?: (query: string) => void;
+  onAccountAction?: (action: AccountAction) => void;
 };
 
-export function filterServices(catalogue: readonly ServiceEntry[], query: string) {
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return catalogue.filter(({ label, description, group }) => {
+function cleanQuery(query: string) {
+  return query.trim().replace(/\s+/g, " ");
+}
+
+export function searchServices(catalogue: readonly ServiceEntry[], features: readonly FeatureEntry[], query: string) {
+  const phrase = cleanQuery(query).toLowerCase();
+  if (!phrase) return [];
+  const terms = phrase.split(" ");
+  const entries: SearchResult[] = [
+    ...catalogue.map(entry => ({ ...entry, kind: "Services" as const })),
+    ...features.map(entry => ({ ...entry, kind: "Features" as const })),
+  ];
+  const ranked = entries.flatMap(entry => {
+    const { label, description, group } = entry;
     const text = `${label} ${description} ${group}`.toLowerCase();
-    return terms.every(term => text.includes(term));
+    if (!terms.every(term => text.includes(term))) return [];
+    const name = label.toLowerCase();
+    const rank = name.startsWith(phrase) ? 0 : terms.every(term => name.includes(term)) ? 1 : 2;
+    return [{ entry, rank }];
+  }).sort((a, b) => a.rank - b.rank);
+
+  // Service and feature labels can point at the same page. Keep the best match.
+  const seen = new Set<string>();
+  return ranked.flatMap(({ entry }) => {
+    const destination = entry.href ?? `${entry.kind}:${entry.id}`;
+    if (seen.has(destination)) return [];
+    seen.add(destination);
+    return [entry];
   });
+}
+
+function highlight(text: string, pattern?: RegExp) {
+  if (!pattern) return text;
+  return text.split(pattern).map((part, index) =>
+    index % 2 ? <mark key={index}>{part}</mark> : part);
 }
 
 function glyph(path: string) {
@@ -60,70 +104,103 @@ function glyph(path: string) {
 const gridIcon = "M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z";
 const starIcon = "m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z";
 
-function serviceIcon({ id }: ServiceEntry) {
+function serviceIcon(id: string) {
   return <span className="services-menu-icon" data-service={id} aria-hidden="true" />;
 }
 
-function ServiceRow({ entry, favorite, activate, toggleFavorite }: {
-  entry: ServiceEntry;
-  favorite: boolean;
+function ServiceRow({ entry, favorite, activate, toggleFavorite, terms = [] }: {
+  entry: ServiceEntry | FeatureEntry;
+  favorite?: boolean;
   activate: () => void;
-  toggleFavorite: () => void;
+  toggleFavorite?: () => void;
+  terms?: readonly string[];
 }) {
+  const pattern = terms.length ? new RegExp(`(${terms.map(term => RegExp.escape(term)).join("|")})`, "iu") : undefined;
+  const labelAndDescription = `${entry.label} ${entry.description}`.toLowerCase();
+  const folderMatch = terms.some(term => !labelAndDescription.includes(term) && entry.group.toLowerCase().includes(term));
+  const context = folderMatch ? `${entry.description} · ${entry.group}` : entry.description;
+  const unavailable = !entry.href && !("accountAction" in entry);
   const details = <>
-    {serviceIcon(entry)}
+    {serviceIcon("icon" in entry ? entry.icon : entry.id)}
     <span className="services-menu-details">
-      <strong>{entry.label}</strong>
+      <strong>{highlight(entry.label, pattern)}</strong>
       <span className="services-menu-description">
-        {entry.description}{!entry.href && <span className="services-menu-unavailable">Unavailable</span>}
+        <span className="services-menu-context">{highlight(context, pattern)}</span>
+        {unavailable && <span className="services-menu-unavailable">Unavailable</span>}
       </span>
     </span>
   </>;
 
   return <li className="services-menu-row">
-    {entry.href ? <>
-      <a href={entry.href} className="services-menu-entry" data-service-entry onClick={activate}
-        onAuxClick={event => { if (event.button === 1) activate(); }}>{details}</a>
+    {entry.href ? <a href={entry.href} className="services-menu-entry" data-service-entry onClick={activate}
+      onAuxClick={event => { if (event.button === 1) activate(); }}>{details}</a>
+      : <Button className="services-menu-entry" data-service-entry aria-disabled={unavailable} onClick={activate}>{details}</Button>}
+    {entry.href && toggleFavorite &&
       <Button className="services-menu-star" aria-label={`Favorite ${entry.label}`} aria-pressed={favorite}
         title={favorite ? `Remove ${entry.label} from favorites` : `Add ${entry.label} to favorites`}
-        onClick={toggleFavorite}>{glyph(starIcon)}</Button>
-    </> : <Button className="services-menu-entry" data-service-entry aria-disabled="true">{details}</Button>}
+        onClick={toggleFavorite}>{glyph(starIcon)}</Button>}
   </li>;
 }
 
-export function ServicesMenu({ catalogue, recentIds, favoriteIds, onOpen, onActivate, onToggleFavorite }: ServicesMenuProps) {
+export function ServicesMenu({
+  catalogue, features = [], recentIds, favoriteIds, recentSearches = [],
+  onOpen, onActivate, onToggleFavorite, onRememberSearch, onAccountAction,
+}: ServicesMenuProps) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const matches = filterServices(catalogue, query);
-  const linkedMatches = new Map(matches.filter(entry => entry.href).map(entry => [entry.id, entry]));
+  const pendingSection = useRef<string>(null);
+  const pendingAccountAction = useRef<AccountAction>(null);
+  const phrase = cleanQuery(query);
+  const terms = phrase ? phrase.toLowerCase().split(" ").sort((a, b) => b.length - a.length) : [];
+  const results = searchServices(catalogue, features, phrase);
+  const shownResults = results.slice(0, resultLimit);
+  const linkedServices = new Map(catalogue.filter(entry => entry.href).map(entry => [entry.id, entry]));
   const shortcuts = [
     { heading: "Recently visited", ids: recentIds, icon: "M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" },
     { heading: "Favorites", ids: favoriteIds, icon: starIcon },
   ].map(({ ids, ...group }) => ({
-    ...group, entries: ids.flatMap(id => linkedMatches.get(id) ?? []),
+    ...group, entries: ids.flatMap(id => linkedServices.get(id) ?? []),
   })).filter(group => group.entries.length);
   const groups = serviceGroups.map(heading => ({
-    heading, entries: matches.filter(entry => entry.group === heading),
+    heading, entries: catalogue.filter(entry => entry.group === heading),
   })).filter(group => group.entries.length);
 
-  function activate(id: string) {
-    onActivate(id);
+  function rememberSearch() {
+    if (results.length) onRememberSearch?.(phrase);
+  }
+
+  function clearSearch() {
+    rememberSearch();
+    setQuery("");
+    search.current?.focus();
+  }
+
+  function activate(entry: ServiceEntry | SearchResult) {
+    if (!("kind" in entry) || entry.kind === "Services") onActivate(entry.id);
+    if ("accountAction" in entry) pendingAccountAction.current = entry.accountAction;
     panel.current?.hidePopover();
   }
 
   function onPanelKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing || event.defaultPrevented) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      panel.current?.hidePopover();
+      if (query) clearSearch();
+      else panel.current?.hidePopover();
+      return;
+    }
+    if (event.key === "Enter" && event.target === search.current) {
+      rememberSearch();
       return;
     }
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     if (event.target === search.current && (event.key === "Home" || event.key === "End")) return;
-    const entries = Array.from(panel.current?.querySelectorAll<HTMLElement>("[data-service-entry]") ?? []);
+    const selector = phrase ? '[data-service-entry]:not([aria-disabled="true"])' : "[data-service-entry]";
+    const entries = Array.from(panel.current?.querySelectorAll<HTMLElement>(selector) ?? []);
     if (!entries.length) return;
     event.preventDefault();
     const row = (event.target as HTMLElement).closest(".services-menu-row");
@@ -134,10 +211,25 @@ export function ServicesMenu({ catalogue, recentIds, favoriteIds, onOpen, onActi
     entries[next].focus();
   }
 
-  function jumpTo(section: string) {
+  function focusSection(section: string) {
     const sections = panel.current?.querySelectorAll<HTMLElement>("[data-services-section]");
     const target = Array.from(sections ?? []).find(element => element.dataset.servicesSection === section);
     (target?.querySelector<HTMLElement>("[data-service-entry]") ?? search.current)?.focus();
+  }
+
+  useLayoutEffect(() => {
+    if (!phrase && pendingSection.current) {
+      focusSection(pendingSection.current);
+      pendingSection.current = null;
+    }
+  }, [phrase]);
+
+  function jumpTo(section: string) {
+    if (!phrase) focusSection(section);
+    else {
+      pendingSection.current = section;
+      clearSearch();
+    }
   }
 
   return <div className="services-menu">
@@ -151,7 +243,9 @@ export function ServicesMenu({ catalogue, recentIds, favoriteIds, onOpen, onActi
       {glyph(gridIcon)}<span className="services-menu-trigger-label">Services</span>
     </Button>
     <div id={panelId} ref={panel} className="services-menu-panel" role="group" aria-label="Services menu"
-      popover="auto" onKeyDown={onPanelKeyDown} onToggle={event => {
+      popover="auto" onKeyDown={onPanelKeyDown} onBeforeToggle={event => {
+        if (event.newState === "closed") rememberSearch();
+      }} onToggle={event => {
         const opened = event.newState === "open";
         setOpen(opened);
         if (opened) {
@@ -162,19 +256,22 @@ export function ServicesMenu({ catalogue, recentIds, favoriteIds, onOpen, onActi
         } else {
           setQuery("");
           trigger.current?.focus();
+          const action = pendingAccountAction.current;
+          pendingAccountAction.current = null;
+          if (action) onAccountAction?.(action);
         }
       }}>
       <label className="services-menu-search">
         {glyph("M15.5 15.5 21 21m-3-10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z")}
         <span className="visually-hidden">Search services and features</span>
-        <input ref={search} type="search" placeholder="Search services and features" value={query}
-          onChange={event => setQuery(event.target.value)} />
+        <input ref={search} type="search" placeholder="Search services and features" value={query} autoComplete="off"
+          onChange={event => { if (event.target.value) setQuery(event.target.value); else clearSearch(); }} />
       </label>
       <nav className="services-menu-index" aria-label="Service sections">
         {shortcuts.map(({ heading, icon }) => <Button key={heading} onClick={() => jumpTo(heading)}>
           {glyph(icon)}{heading}
         </Button>)}
-        <Button className="services-menu-index-all" onClick={() => jumpTo("All services")}>
+        <Button className={phrase ? undefined : "services-menu-index-all"} onClick={() => jumpTo("All services")}>
           {glyph(gridIcon)}All services
         </Button>
         <div className="services-menu-index-groups">
@@ -182,44 +279,105 @@ export function ServicesMenu({ catalogue, recentIds, favoriteIds, onOpen, onActi
         </div>
       </nav>
       <div className="services-menu-content">
-        {shortcuts.map(({ heading, entries }) => <section key={heading} aria-label={heading} data-services-section={heading}>
-          <h2>{heading}</h2>
-          <ul className="services-menu-shortcuts">
-            {entries.map(entry => <li key={entry.id}>
-              <a href={entry.href ?? undefined} data-service-entry onClick={() => activate(entry.id)}
-                onAuxClick={event => { if (event.button === 1) activate(entry.id); }}>
-                {serviceIcon(entry)}{entry.label}
-              </a>
-            </li>)}
-          </ul>
-        </section>)}
-        <section className="services-menu-all" aria-label="All services" data-services-section="All services">
-          <h2>All services</h2>
-          <p className={matches.length ? "visually-hidden" : "services-menu-empty"} role="status">
-            {matches.length ? "" : "No services match"}
-          </p>
-          <div className="services-menu-groups">
-            {groups.map(({ heading, entries }) => <section key={heading} aria-label={heading} data-services-section={heading}>
-              <h3>{heading}</h3>
-              <ul>
-                {entries.map(entry => <ServiceRow key={entry.id} entry={entry} favorite={favoriteIds.includes(entry.id)}
-                  activate={() => activate(entry.id)} toggleFavorite={() => onToggleFavorite(entry.id)} />)}
-              </ul>
-            </section>)}
-          </div>
-        </section>
+        <p className={phrase ? "services-menu-count" : "visually-hidden"} role="status">
+          {phrase && `${results.length} ${results.length === 1 ? "result" : "results"} for ${phrase}`}
+        </p>
+        {phrase ? <>
+          {results.length ? <>
+            {(["Services", "Features"] as const).map(heading => {
+              const entries = shownResults.filter(entry => entry.kind === heading);
+              return entries.length > 0 && <section key={heading} aria-label={heading} className="services-menu-results">
+                <h2>{heading}</h2>
+                <ul>{entries.map(entry => <ServiceRow key={entry.id} entry={entry} terms={terms}
+                  favorite={favoriteIds.includes(entry.id)} activate={() => activate(entry)}
+                  toggleFavorite={entry.kind === "Services" ? () => onToggleFavorite(entry.id) : undefined} />)}</ul>
+              </section>;
+            })}
+            {results.length > resultLimit && <p className="services-menu-more">+{results.length - resultLimit} more</p>}
+          </> : <div className="services-menu-empty">
+            <p>No services or features match</p>
+            <Button data-service-entry onClick={clearSearch}>Search all services</Button>
+          </div>}
+        </> : <>
+          {recentSearches.length > 0 && <section aria-label="Recent searches">
+            <h2>Recent searches</h2>
+            <ul className="services-menu-shortcuts services-menu-recent-searches">
+              {recentSearches.map(value => <li key={value}>
+                <Button data-service-entry onClick={() => { setQuery(value); search.current?.focus(); }}>{value}</Button>
+              </li>)}
+            </ul>
+          </section>}
+          {shortcuts.map(({ heading, entries }) => <section key={heading} aria-label={heading} data-services-section={heading}>
+            <h2>{heading}</h2>
+            <ul className="services-menu-shortcuts">
+              {entries.map(entry => <li key={entry.id}>
+                <a href={entry.href ?? undefined} data-service-entry onClick={() => activate(entry)}
+                  onAuxClick={event => { if (event.button === 1) activate(entry); }}>
+                  {serviceIcon(entry.id)}{entry.label}
+                </a>
+              </li>)}
+            </ul>
+          </section>)}
+          <section className="services-menu-all" aria-label="All services" data-services-section="All services">
+            <h2>All services</h2>
+            <div className="services-menu-groups">
+              {groups.map(({ heading, entries }) => <section key={heading} aria-label={heading} data-services-section={heading}>
+                <h3>{heading}</h3>
+                <ul>
+                  {entries.map(entry => <ServiceRow key={entry.id} entry={entry} favorite={favoriteIds.includes(entry.id)}
+                    activate={() => activate(entry)} toggleFavorite={() => onToggleFavorite(entry.id)} />)}
+                </ul>
+              </section>)}
+            </div>
+          </section>
+        </>}
       </div>
     </div>
   </div>;
 }
 
-const storageKeys = { recent: "nephos.services.recent", favorites: "nephos.services.favorites" };
-const emptyShortcuts = { recent: [] as string[], favorites: [] as string[] };
+const projectFeatures = [
+  { id: "snapshots", label: "Snapshots", description: "Volumes › Snapshots", group: "Storage", icon: "volumes", href: "/project/snapshots/" },
+  { id: "quotas", label: "Quotas", description: "Project › Resource usage and limits", group: "Management", icon: "project", href: "/project/quotas/" },
+  { id: "members", label: "Members", description: "Identity › Project members and roles", group: "Management", icon: "identity", href: "/project/members/" },
+] satisfies readonly FeatureEntry[];
 
-function parseServiceIds(value: string | null) {
+const adminFeatures = [
+  { id: "placement", label: "Placement", description: "Cluster › Workload placement policy", group: "Administration", icon: "cluster", href: "/admin/placement/" },
+  { id: "reset-password", label: "Reset password", description: "Cluster › Users · Choose a user to reset their password", group: "Administration", icon: "identity", href: "/admin/users/" },
+] satisfies readonly FeatureEntry[];
+
+const accountFeatures = [
+  { id: "theme", label: "Theme", description: "Account › Choose light, dark or auto", group: "Account", icon: "identity", href: null, accountAction: "theme" },
+  { id: "sign-out", label: "Sign out", description: "Account › Open the sign-out control", group: "Account", icon: "identity", href: null, accountAction: "sign-out" },
+] satisfies readonly FeatureEntry[];
+
+function accountInvoker() {
+  return document.querySelector<HTMLButtonElement>('button[popovertarget="account-menu-panel"]');
+}
+
+function openAccountAction(action: AccountAction) {
+  const invoker = accountInvoker();
+  const accountPanel = invoker?.popoverTargetElement;
+  if (!accountPanel) return;
+  // The existing Account popover owns both controls and their side effects.
+  accountPanel.addEventListener("toggle", () => {
+    const selector = action === "theme" ? '[role="group"][aria-label="Theme"] [aria-pressed="true"]'
+      : ".account-menu-signout";
+    if (accountPanel.matches(":popover-open")) accountPanel.querySelector<HTMLElement>(selector)?.focus();
+  }, { once: true });
+  invoker.click();
+}
+
+const storageKeys = {
+  recent: "nephos.services.recent", favorites: "nephos.services.favorites", searches: "nephos.services.searches",
+};
+const emptyShortcuts = { recent: [] as string[], favorites: [] as string[], searches: [] as string[] };
+
+function parseStoredStrings(value: string | null) {
   try {
-    const ids: unknown = JSON.parse(value ?? "null");
-    return Array.isArray(ids) ? [...new Set(ids.filter((id): id is string => typeof id === "string"))] : [];
+    const values: unknown = JSON.parse(value ?? "null");
+    return Array.isArray(values) ? [...new Set(values.filter((item): item is string => typeof item === "string"))] : [];
   } catch {
     return [];
   }
@@ -227,21 +385,34 @@ function parseServiceIds(value: string | null) {
 
 function readShortcuts(storage: Storage) {
   return {
-    recent: parseServiceIds(storage.getItem(storageKeys.recent)).slice(0, 5),
-    favorites: parseServiceIds(storage.getItem(storageKeys.favorites)),
+    recent: parseStoredStrings(storage.getItem(storageKeys.recent)).slice(0, 5),
+    favorites: parseStoredStrings(storage.getItem(storageKeys.favorites)),
+    searches: parseStoredStrings(storage.getItem(storageKeys.searches)).reduce<string[]>((searches, value) => {
+      const query = cleanQuery(value);
+      if (query && searches.length < historyLimit && !searches.some(saved => saved.toLowerCase() === query.toLowerCase())) {
+        searches.push(query);
+      }
+      return searches;
+    }, []),
   };
 }
 
 export function ProjectServicesMenu({ projectId, isAdmin }: { projectId: string | null; isAdmin: boolean }) {
   const [shortcuts, setShortcuts] = useState(emptyShortcuts);
+  const [hasAccountMenu, setHasAccountMenu] = useState(false);
   const storageFailed = useRef(false);
+  function scopedHref(href: string | null) {
+    return projectId && href?.startsWith("/project/") ? `${href}?${new URLSearchParams({ project: projectId })}` : href;
+  }
   const catalogue = serviceCatalogue.map(entry => {
     if (entry.id === "cluster" && !isAdmin) return { ...entry, href: null };
-    if (projectId && entry.href?.startsWith("/project/")) {
-      return { ...entry, href: `${entry.href}?${new URLSearchParams({ project: projectId })}` };
-    }
-    return entry;
+    return { ...entry, href: scopedHref(entry.href) };
   });
+  const features: FeatureEntry[] = [
+    ...projectFeatures.map(entry => ({ ...entry, href: scopedHref(entry.href) ?? entry.href })),
+    ...(isAdmin ? adminFeatures : []),
+    ...(hasAccountMenu ? accountFeatures : []),
+  ];
 
   function withShortcuts(update?: (storage: Storage, current: typeof emptyShortcuts) => typeof emptyShortcuts) {
     if (storageFailed.current) return;
@@ -255,17 +426,21 @@ export function ProjectServicesMenu({ projectId, isAdmin }: { projectId: string 
     }
   }
 
-  function updateShortcuts(kind: keyof typeof storageKeys, update: (ids: string[]) => string[]) {
+  function updateShortcuts(kind: keyof typeof storageKeys, update: (values: string[]) => string[]) {
     withShortcuts((storage, current) => {
-      const ids = update(current[kind]);
-      storage.setItem(storageKeys[kind], JSON.stringify(ids));
-      return { ...current, [kind]: ids };
+      const values = update(current[kind]);
+      storage.setItem(storageKeys[kind], JSON.stringify(values));
+      return { ...current, [kind]: values };
     });
   }
 
-  return <ServicesMenu catalogue={catalogue} recentIds={shortcuts.recent} favoriteIds={shortcuts.favorites}
-    onOpen={() => withShortcuts()}
+  return <ServicesMenu catalogue={catalogue} features={features} recentIds={shortcuts.recent}
+    favoriteIds={shortcuts.favorites} recentSearches={shortcuts.searches}
+    onOpen={() => { setHasAccountMenu(!!accountInvoker()); withShortcuts(); }}
     onActivate={id => updateShortcuts("recent", ids => [id, ...ids.filter(value => value !== id)].slice(0, 5))}
     onToggleFavorite={id => updateShortcuts("favorites", ids => ids.includes(id)
-      ? ids.filter(value => value !== id) : [...ids, id])} />;
+      ? ids.filter(value => value !== id) : [...ids, id])}
+    onRememberSearch={query => updateShortcuts("searches", searches =>
+      [query, ...searches.filter(saved => saved.toLowerCase() !== query.toLowerCase())].slice(0, historyLimit))}
+    onAccountAction={openAccountAction} />;
 }

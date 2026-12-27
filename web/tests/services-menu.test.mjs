@@ -1,4 +1,4 @@
-// Checks G7 filtering and markup independently of the browser and the project catalogue.
+// Checks Services catalogue markup and local search ranking with synthetic entries.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -19,7 +19,7 @@ const jsx = registerHooks({
     return { format: "module", source: code, shortCircuit: true };
   },
 });
-const { filterServices, ServicesMenu, serviceCatalogue } = await import("../app/account/services-menu.tsx");
+const { searchServices, ServicesMenu, serviceCatalogue } = await import("../app/account/services-menu.tsx");
 jsx.deregister();
 
 const catalogue = [
@@ -35,11 +35,34 @@ function renderMenu({ recentIds = [], favoriteIds = [] } = {}) {
 }
 
 test("filtering matches label, description and category with case-insensitive terms", () => {
-  assert.deepEqual(filterServices(catalogue, "  "), catalogue);
-  assert.deepEqual(filterServices(catalogue, "ArCH Storage"), [catalogue[0]]);
-  assert.deepEqual(filterServices(catalogue, "records"), [catalogue[1]]);
-  assert.deepEqual(filterServices(catalogue, "repli"), [catalogue[2]]);
-  assert.deepEqual(filterServices(catalogue, "missing"), []);
+  const ids = query => searchServices(catalogue, [], query).map(entry => entry.id);
+  assert.deepEqual(ids("  "), []);
+  assert.deepEqual(ids("  ArCH   Storage  "), ["shares"]);
+  assert.deepEqual(ids("records"), ["records"]);
+  assert.deepEqual(ids("repli"), ["preview"]);
+  assert.deepEqual(ids("missing"), []);
+});
+
+test("label prefixes outrank label substrings and context matches across both groups", () => {
+  const entries = [
+    { ...catalogue[0], description: "Snapshot archives" },
+    { ...catalogue[1], label: "Saved snapshots" },
+    catalogue[2],
+  ];
+  const features = [{ id: "snapshots", label: "Snapshots", description: "Preview › Snapshots", icon: "preview",
+    group: "Storage", href: "/test/snapshots/" }];
+  assert.deepEqual(searchServices(entries, features, "sNaP").map(({ kind, id }) => [kind, id]), [
+    ["Features", "snapshots"], ["Services", "records"], ["Services", "shares"],
+  ]);
+});
+
+test("the highest-ranked label wins when results link to the same destination", () => {
+  const features = [
+    { ...catalogue[0], id: "archives", label: "Archives", icon: "shares" },
+    { ...catalogue[0], id: "browse-archives", label: "Browse archives", icon: "shares" },
+  ];
+  assert.deepEqual(searchServices(catalogue, features, "arch").map(entry => entry.id), ["archives"]);
+  assert.deepEqual(searchServices(catalogue, features, "shares").map(entry => entry.id), ["shares"]);
 });
 
 test("the closed popover renders the supplied groups, omitting empty shortcut groups", () => {
