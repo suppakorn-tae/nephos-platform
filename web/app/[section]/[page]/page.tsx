@@ -1,6 +1,7 @@
 // Expands the finite MVP 1 account, project and admin shells at build time.
 import { notFound } from "next/navigation";
 import { RouteShell } from "../../../components/route-shell";
+import { AppFrame } from "../../_chrome/app-frame";
 
 // Browser paths are defined in docs/design/handoff.md.
 const sections: Record<string, Record<string, string>> = {
@@ -59,5 +60,11 @@ export default async function Page({ params }: { params: Promise<{ section: stri
   const { section, page } = await params;
   const pages = sections[section];
   if (!Object.hasOwn(sections, section) || !Object.hasOwn(pages, page)) notFound();
-  return <RouteShell title={pages[page]} />;
+  const shell = <RouteShell title={pages[page]} />;
+  // These placeholders live outside app/admin and app/account, so their group layouts
+  // never wrap them; the F6 frame is mounted here for those two sections.
+  if (section === "admin" || section === "account") {
+    return <AppFrame group={section}>{shell}</AppFrame>;
+  }
+  return shell;
 }
