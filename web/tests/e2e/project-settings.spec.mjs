@@ -77,7 +77,7 @@ test("the read fills General and the delete guard uses live resource counts", as
   await expect(name(page)).toHaveAccessibleDescription("Used in DNS names. Renaming doesn't rename Orbs.");
   await expect(description(page)).toHaveValue("Model training");
   await expect(page.getByText("Delete every Orb, volume, VPC and backup in ml first. This can't be undone.")).toBeVisible();
-  await expect(remove(page)).toBeDisabled();
+  await expect(remove(page)).toBeEnabled();
   await expect(remove(page)).toHaveAccessibleDescription("ml still has 6 Orbs and 3 VPCs.");
   expect(calls).toEqual(expect.arrayContaining([["GET", endpoint], ["GET", endpoint + "/summary"]]));
 
@@ -86,7 +86,7 @@ test("the read fills General and the delete guard uses live resource counts", as
   await expect(remove(page)).toHaveAccessibleDescription("ml still has 1 volume and 2 backups.");
   fixture.counts = { orbs: { total: 0 }, volumes: { total: 0 }, backups: { total: 0 } };
   await page.reload();
-  await expect(remove(page)).toBeDisabled();
+  await expect(remove(page)).toBeEnabled();
   await expect(remove(page)).toHaveAccessibleDescription("Project resource counts are unavailable.");
   expect(sessionReads(calls)).toHaveLength(0);
   expect(writes).toEqual([]);
@@ -246,6 +246,19 @@ for (const [status, message] of [[403, "You don’t have permission to delete"],
   });
 }
 
+test("a 412 with new resources keeps the confirmation error until dismissed", async ({ page }) => {
+  const { fixture } = await stubApi(page, { counts: emptyCounts });
+  fixture.delete = () => { fixture.counts = sampleCounts; return problem(412); };
+  await page.goto(path);
+  await remove(page).click();
+  await dialog(page).getByLabel("Type ml to confirm").fill("ml");
+  await dialog(page).getByRole("button", { name: "Delete ml" }).click();
+  await expect(dialog(page).getByRole("alert")).toContainText("Review the current project and resources");
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await remove(page).click();
+  await expect(dialog(page)).toHaveAccessibleName("Project still in use");
+});
+
 test("a non-owner sees the live values and both unavailable actions explain the permission", async ({ page }) => {
   const { fixture, writes } = await stubApi(page, { counts: emptyCounts });
   fixture.project = { ...fixture.project, name: "shared-lab", description: "Read-only values", my_role: "viewer" };
@@ -312,4 +325,49 @@ test("capture delete confirmation states and responsive themes", async ({ page }
   await page.setViewportSize({ width: 320, height: 900 });
   await expect.poll(() => page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
   if (output) await page.screenshot({ path: `${output}/dialog-narrow-320.png` });
+});
+
+
+test("O30 compares available counts, restores focus and never writes", async ({ page }) => {
+  const output = process.env.O30_SCREENSHOT_DIR;
+  if (output) await mkdir(output, { recursive: true });
+  const { fixture, writes } = await stubApi(page, { counts: { ...emptyCounts, orbs: { total: 6 },
+    volumes: { total: 5 }, vpcs: { total: 4 }, backups: { total: 2 } } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(path);
+  await remove(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toHaveAccessibleName("Project still in use");
+  await expect(dialog(page)).toHaveAccessibleDescription("Delete or move the project resources first. Deleting a project requires an empty project.");
+  const rows = dialog(page).getByRole("listitem");
+  await expect(rows).toHaveText(["Orbs6", "Volumes5", "VPCs4", "Backups2"]);
+  const widths = await rows.locator(".still-in-use-track > span").evaluateAll(els => els.map(el => el.getBoundingClientRect().width));
+  expect(widths[1] / widths[0]).toBeCloseTo(5 / 6, 2);
+  expect(widths[2] / widths[0]).toBeCloseTo(4 / 6, 2);
+  if (output) await page.screenshot({ path: `${output}/dialog-light-1440.png` });
+  await page.emulateMedia({ colorScheme: "dark" });
+  if (output) await page.screenshot({ path: `${output}/dialog-dark-1440.png` });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect.poll(() => page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(dialog(page).getByRole("button", { name: "Back to project settings" })).toBeInViewport();
+  if (output) await page.screenshot({ path: `${output}/dialog-narrow-320.png` });
+  await dialog(page).getByRole("button", { name: "Close" }).click();
+  await expect(remove(page)).toBeFocused();
+  fixture.counts = { ...fixture.counts, volumes: undefined };
+  await page.reload();
+  await remove(page).click();
+  await expect(dialog(page).getByRole("listitem")).toHaveText(["Orbs6", "VPCs4", "Backups2"]);
+  if (output) await page.screenshot({ path: `${output}/dialog-unavailable-count.png` });
+  await dialog(page).getByRole("button", { name: "Back to project settings" }).click();
+  await expect(remove(page)).toBeFocused();
+  fixture.counts = {};
+  await page.reload();
+  await remove(page).click();
+  await expect(dialog(page).getByText("Project resource counts are unavailable.")).toBeVisible();
+  await expect(dialog(page).getByRole("listitem")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(remove(page)).toBeFocused();
+  await page.reload();
+  expect(writes).toEqual([]);
 });

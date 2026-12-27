@@ -23,6 +23,8 @@ test("the delete guard requires observed zeroes for all four resources", () => {
     { allowed: true, message: "scratch is empty." });
   assert.deepEqual(projectDeleteState("scratch", { ...counts, vpcs: undefined }),
     { allowed: false, message: "Project resource counts are unavailable." });
+  assert.deepEqual(projectDeleteState("scratch", {}),
+    { allowed: false, message: "Project resource counts are unavailable." });
   assert.deepEqual(projectDeleteState("scratch", { orbs: { total: 1 } }),
     { allowed: false, message: "scratch still has 1 Orb." });
 });

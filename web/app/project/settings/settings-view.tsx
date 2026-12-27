@@ -7,6 +7,7 @@ import { ValidationMessage } from "../../../components/forms/validation-message.
 import { RouteShell } from "../../../components/route-shell.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { DeleteProject } from "./delete-project.tsx";
+import { StillInUse } from "./still-in-use.tsx";
 import { ownerNote, readFailure, type useProjectSettings } from "./use-project-settings.ts";
 import "./settings.css";
 
@@ -63,11 +64,14 @@ function SettingsSections({ name, description, settings }: { name: string; descr
       <h2 id="settings-delete-title">Delete project</h2>
       <p>Delete every Orb, volume, VPC and backup in {name} first. This can't be undone.</p>
       <div className="settings-delete-actions">
-        <DeleteProject name={name} canDelete={!!settings.canDelete} trigger={<Button aria-disabled={!settings.canDelete || !!pending}
-          aria-describedby={deleteReason}>Delete project</Button>}
-          open={settings.deleteOpen} onOpenChange={settings.changeDeleteOpen}
-          messages={settings.deleteErrors}
-          onConfirm={settings.confirmDelete} onConfirmError={settings.deleteFailed} />
+        {settings.state.kind === "ready" && !settings.deleteState?.allowed && !settings.deleteOpen
+          ? <StillInUse counts={settings.state.counts} trigger={<Button aria-disabled={!!pending}
+            aria-describedby={deleteReason}>Delete project</Button>} />
+          : <DeleteProject name={name} canDelete={!!settings.canDelete} trigger={<Button aria-disabled={!settings.canDelete || !!pending}
+            aria-describedby={deleteReason}>Delete project</Button>}
+            open={settings.deleteOpen} onOpenChange={settings.changeDeleteOpen}
+            messages={settings.deleteErrors}
+            onConfirm={settings.confirmDelete} onConfirmError={settings.deleteFailed} />}
         <p id={deleteReasonId}>{settings.deleteState?.message}</p>
       </div>
     </section>
