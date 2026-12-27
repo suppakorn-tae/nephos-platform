@@ -14,6 +14,8 @@ The first pass flagged 155 potential contrast issues, 20 boards with oversized t
 
 [Add node](../add-node.html) defaults to host discovery and confirmation. A81 and A82 support optional automation. A4 shows a token-only command. The staged librsvg PDF verified IBM Plex Mono on the command and Inter on labels. A6 keeps A5’s four cards and six charts beneath the quorum alert. A7, A43 and A44 retain this background. Reviewed at 1444 × 904. The revised previews still need browser, keyboard and live enrollment checks.
 
+A9 and A48 preserve the read-only service addresses. The segmented example uses IBM Plex Mono for the addresses and Inter for the labels in the staged vector proof. A3 and A40 explain the network checks for stand-ins.
+
 A subsequent review of [A9 and A48](../dashboard.md#cluster-settings) caught a missing bottom gutter inside the control-node panel. The original scan checked the outer board and missed the nested table. The added check detects both original failures and verifies the 16 px inset on the corrected pair. A9 shows valid defaults. A48 alone illustrates the rejected lease draft.
 
 | Area | Change | Verification |

@@ -8,6 +8,17 @@ For UI changes, follow the [visual review checklist](ui-review.md). Check the li
 
 See [architecture](architecture.pdf) and [CI](../CI.md). The application contracts are authoritative. The Nephos CLI is deferred.
 
+## Service address acceptance
+
+Run shared and segmented activation on separate empty clusters. Record the leader, term and observed addresses on both VLANs. Keep tenant virtual IP tests separate.
+
+- **Shared default.** Omit both flags. Check that enrollment and Nephos use the management VIP. Upgrade an existing cluster and verify that it stays shared.
+- **Segmented.** Configure the dedicated CIDR and tag together. Reject partial input, missing voter paths, conflicting IPs and unsupported members. Retry an interrupted activation with the original settings. A changed request under the same ID must fail.
+- **Access.** A4 names the management VIP. In A9 and A48, compare shared, dedicated and unavailable values. Neither address is editable. A lease change sends neither endpoint.
+- **Failover.** Observe both networks during transfer, isolation, reboot and recovery. Allow a gap. Each address has at most one holder and both must belong to the same leader. Verify no stale writes. Drop only the Nephos VLAN and check management access remains available without dashboard fallback.
+- **Stand-ins.** A management-only worker can run workloads. Skip it for promotion. With no eligible replacement, keep the voter set and report degraded redundancy. Recheck network paths before restoring a preferred voter.
+
+
 ## Personal sign-in methods (D-30)
 
 G14 shows the methods returned by `getMe`. The account kind records how the person first signed up. Keep the same account ID, projects, roles and keys through every change. IAM accounts cannot use these controls.

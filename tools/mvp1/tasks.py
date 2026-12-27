@@ -44,6 +44,12 @@ def api(name):
     errors=', '.join(str(n) for n in o['responses'] if str(n)[0] not in '12')
     location=f"api/nephos-api.yaml → `{name}` · {verb} `/api/v1{path}`"
     info=f"{location}\n\n{args or 'No operation parameters'} · input {schemas(o.get('requestBody',{}))} · role {o['x-min-role']} · success {success}."
+    endpoint_checks = {
+        'getClusterConfig': ' Distinguish shared (null), dedicated (address, prefix and VLAN) and unavailable (omitted) nephos_vip. Preserve the management vip_address.',
+        'updateClusterConfig': ' Treat both service addresses as read-only. Verify neither endpoint changes during valid, unsafe or stale lease edits.',
+        'createJoinToken': ' Return cluster_name and the Strata management vip_address in either topology. Allow interactive discovery without disk arguments. Bind the ordered selection for automation.',
+    }
+    info += endpoint_checks.get(name, '')
     source=', '.join(o.get('x-db',[])+o.get('x-strata',[])) or 'operation schema'
     feature=f'Rust API module for {name}'
     fixture=emit(name+'-contract','Define request fixtures for '+name,scope,'test',feature+' contract fixtures',
@@ -75,12 +81,16 @@ def api(name):
 
 # These screens exercise the foundation components in product context.
 feedback_checks = {
+    'A9': 'Show read-only addresses. Distinguish a shared VIP from a dedicated address with prefix and VLAN, and show unavailable for an omitted field.',
+    'A48': 'Keep the A9 addresses and draft visible beneath the timing warning. Exclude both endpoints from edits.',
+    'A3': 'Explain stand-in eligibility. Do not promise promotion if no candidate can serve all configured VIPs.',
+    'A40': 'Preference and rank cannot bypass catch-up, quorum or service network checks.',
     'G1': 'Use the shared Button. Repeated clicks and Enter while signing in must send one request. Both local and SSO success open G3 with no selection.',
     'G3': 'Start on Projects even for a single membership. Keep the empty state here. Offer Administration to admins without a project choice.',
     'G4': 'After creation refresh G3 and let the user choose a project.',
     'G6': 'Require explicit project selection and revalidated membership before opening the dashboard.',
     'A6': ' Render the same Overview as A5. Keep range, allocations and all six historical charts. Leave gaps after the last sample, mark live values unavailable and add the outage, quorum and conditional stand-in banner.',
-    'A4': ' Use one instruction above the command with the host, issuing cluster name and VIP from the response. Keep expiry beside the command heading. Show a token-only command by default. Explain local discovery and confirmation. For automation show one --disk per selected input. Clear the command on close or expiry.',
+    'A4': ' Use one instruction above the command with the host, issuing cluster name and management VIP from the response. Keep expiry beside the command heading. Show a token-only command by default. Explain local discovery and confirmation. For automation show one --disk per selected input. Clear the command on close or expiry.',
     'A80': ' Import a read-only lsblk inventory from the new node. Show model, capacity and partition. Default to local discovery without an inventory or selection. Generate only after validation. Lock inputs while pending.',
     'A81': ' Add disk or partition opens a checkbox list. Keep it open while toggling devices. Show the count on Done and derive paths from inventory. Explain unavailable devices.',
     'A82': ' Keep selected devices checked and editable. Allow clearing all selections. Clearing the last device restores interactive discovery. Disable mounted, formatted, read-only and overlapping devices. Check actual devices on the host.',
@@ -99,6 +109,13 @@ feedback_checks = {
 }
 
 live_feedback_checks = {
+    'A9': ' Test both activation modes. Verify a lease edit excludes both service addresses and reloading preserves the endpoints.',
+    'A48': ' Reject unsafe timing with a dedicated VIP. Retain both addresses and draft on return to A9.',
+    'A4': ' Join through the management VIP while accessing the dashboard on a separate VLAN. Check cluster name, expiry, token-only and bound commands.',
+    'A6': ' Lose and restore contact on the same Overview. Keep allocations, chart gaps and range. Do not announce a stand-in without an eligible candidate.',
+    'A80': ' Generate without importing devices. Clearing the last selection restores the interactive default.',
+    'A82': ' Clear the selection and return to A80. No token is issued until Generate.',
+
     'T14': ' Verify the real operation distinguishes started from finished. Check success dismissal and persistent errors without duplicate announcements.',
     'C9': ' Check real field violations, retained input and focus recovery after a rejected create.',
     'G1': ' Verify a repeated submit while pending sends one login request. Local and SSO sign-in must land on /projects/ without restoring a prior project.',
