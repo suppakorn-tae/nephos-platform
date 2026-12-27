@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 const project = "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07";
 const now = new Date("2026-12-18T14:00:00Z");
 const routePath = "/project/overview/?project=" + project;
+const csrfToken = "notifications-csrf-fixture";
 
 function notice(id, title, other = {}) {
   return {
@@ -21,11 +22,19 @@ async function stubNotifications(page, { rows = [], feeds = [], projectName = "o
   await page.clock.setFixedTime(now);
   const reads = [];
   const writes = [];
+  const sessionReads = [];
   const cursors = [];
   let through = 0;
   await page.route("**/api/v1/**", async route => {
     const request = route.request();
     const { pathname, searchParams } = new URL(request.url());
+    if (pathname === "/api/v1/auth/session") {
+      sessionReads.push(request.method());
+      return route.fulfill({ json: {
+        account: { id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b08", kind: "local", username: "orchard", display_name: "Orchard" },
+        is_admin: false, expires_at: "2026-12-19T14:00:00Z", auth: "session", csrf_token: csrfToken,
+      } });
+    }
     if (pathname === "/api/v1/projects") {
       return route.fulfill({ json: { items: [{ id: project, name: projectName, created_at: now.toISOString() }], total_size: 1 } });
     }
@@ -38,7 +47,7 @@ async function stubNotifications(page, { rows = [], feeds = [], projectName = "o
     }
     if (pathname === "/api/v1/notifications/read") {
       const body = request.postDataJSON();
-      writes.push(body);
+      writes.push({ headers: request.headers(), body });
       if (writes.length <= failures) return route.fulfill({ status: 503 });
       through = Math.max(through, body.through_id);
       return route.fulfill({ status: 204 });
@@ -50,16 +59,34 @@ async function stubNotifications(page, { rows = [], feeds = [], projectName = "o
     }
     return route.fulfill({ status: 404 });
   });
-  return { reads, writes, cursors };
+  return { reads, writes, sessionReads, cursors };
 }
 
 const bellFor = page => page.getByRole("button", { name: "Notifications", exact: true });
 const panelFor = page => page.getByRole("region", { name: "Notifications" });
 
+test("marks visible unread notifications with the session CSRF token on a cold page", async ({ page }) => {
+  const { writes, sessionReads } = await stubNotifications(page, { rows: [
+    notice(41, "Backup finished"),
+    notice(67, "Snapshot ready"),
+    notice(85, "Restore completed", { read: true }),
+  ] });
+  await page.goto(routePath);
+  await bellFor(page).click();
+  const panel = panelFor(page);
+  await expect(panel.getByRole("button", { name: "Unread 2" })).toBeVisible();
+  expect(sessionReads).toEqual([]);
+  await panel.getByRole("button", { name: "Mark all read" }).click();
+  await expect(panel.getByText("No unread notifications.")).toBeVisible();
+  expect(sessionReads).toEqual(["GET"]);
+  expect(writes.map(write => write.body)).toEqual([{ through_id: 67 }]);
+  expect(writes[0].headers["x-csrf-token"]).toBe(csrfToken);
+});
+
 test("opens from the bell, gives keyboard focus to G11 and marks the highest visible ID", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  const { reads, writes } = await stubNotifications(page, { failures: 1, rows: [
+  const { reads, writes, sessionReads } = await stubNotifications(page, { failures: 1, rows: [
     notice(18, "Backup finished"),
     notice(47, "Database is unknown", { body: "The host lost contact.", created_at: "2026-12-18T10:00:00Z" }),
     notice(12, "Restore completed", { read: true }),
@@ -92,13 +119,15 @@ test("opens from the bell, gives keyboard focus to G11 and marks the highest vis
   await page.keyboard.press("Enter");
   await expect(panel.getByRole("alert")).toHaveText("Couldn't mark notifications as read. Try again.");
   await expect(panel.getByText("Database is unknown")).toBeVisible();
-  expect(writes).toEqual([{ through_id: 47 }]);
+  expect(writes.map(write => write.body)).toEqual([{ through_id: 47 }]);
 
   await page.keyboard.press("Enter");
   await expect(panel.getByText("No unread notifications.")).toBeVisible();
   await expect(mark).toBeDisabled();
   await expect(mark).toBeFocused();
-  expect(writes).toEqual([{ through_id: 47 }, { through_id: 47 }]);
+  expect(writes.map(write => write.body)).toEqual([{ through_id: 47 }, { through_id: 47 }]);
+  expect(writes.map(write => write.headers["x-csrf-token"])).toEqual([csrfToken, csrfToken]);
+  expect(sessionReads).toEqual(["GET"]);
 
   await panel.getByRole("button", { name: "All", exact: true }).click();
   await expect(panel.getByText("Restore completed")).toBeVisible();
