@@ -1,4 +1,4 @@
-/* Lays out the O13 quota table on shared dashboard tokens at desktop and phone widths. */
+/* Lays out the O13 table and O14 drawer on shared dashboard tokens. */
 .quotas-main { overflow-wrap: anywhere; }
 .quotas-main a { color: var(--accent-text); }
 .quotas-crumbs, .quotas-title {
@@ -18,7 +18,7 @@
   text-decoration: none;
 }
 .quotas-main .quotas-edit:hover { background: var(--accent-text); border-color: var(--accent-text); }
-.quotas-main header p, .quotas-readonly { margin: .5rem 0 .75rem; color: var(--muted); }
+.quotas-main > header p, .quotas-readonly { margin: .5rem 0 .75rem; color: var(--muted); }
 .quotas-main > .feedback-alert { margin-block-end: .75rem; }
 .quotas-panel { border: 1px solid var(--line); border-radius: var(--panel-radius); background: var(--surface); }
 .quotas-panel h2 {
@@ -58,7 +58,77 @@
 .quota-meter[data-level="limit"] > span { background: var(--danger-text); }
 .quota-cell-label { display: none; }
 
+.quota-editor {
+  position: fixed;
+  inset: var(--top-bar-height) 0 0 auto;
+  box-sizing: border-box;
+  width: min(32.5rem, 100%);
+  max-width: 100%;
+  height: calc(100dvh - var(--top-bar-height));
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.quota-editor[open], .quota-editor form { display: flex; flex-direction: column; }
+.quota-editor::backdrop { background: var(--overlay); }
+.quota-editor form { flex: 1; min-height: 0; }
+.quota-editor-header, .quota-editor-body, .quota-editor-footer { padding: .875rem var(--gutter); }
+.quota-editor-header, .quota-editor-footer { display: flex; gap: .5rem; }
+.quota-editor-header { border-block-end: 1px solid var(--line); align-items: flex-start; justify-content: space-between; }
+.quota-editor-header h2 { margin: 0; font-size: var(--type-dialog-title); line-height: var(--leading-dialog-title); }
+.quota-editor-header p { margin: .25rem 0 0; color: var(--muted); }
+.quota-editor-close { border-color: transparent; padding: 0; font-size: 1.125rem; }
+.quota-editor-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: .75rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.quota-editor-row .form-field { gap: .25rem; }
+.quota-editor-control { display: flex; width: min(16.25rem, 100%); }
+.quota-editor-input { position: relative; flex: 1; min-width: 0; }
+.quota-editor-input input { width: 100%; border-start-end-radius: 0; border-end-end-radius: 0; }
+.quota-editor-input:has(span) input { padding-inline-end: 2.875rem; }
+.quota-editor-input span {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: .75rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.quota-editor-control button { margin-inline-start: -1px; border-radius: 0; padding: 0; }
+.quota-editor-control button:last-child {
+  border-start-end-radius: var(--control-radius);
+  border-end-end-radius: var(--control-radius);
+}
+.quota-editor-control :focus-visible { position: relative; z-index: 1; }
+.quota-editor-readonly { width: min(16.25rem, 100%); background: var(--surface-muted); }
+.quota-editor-readonly::placeholder { color: var(--muted); opacity: 1; }
+.quota-editor-current {
+  margin: .125rem 0 0;
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+.quota-editor .quota-editor-note { color: var(--text); }
+.quota-editor-footer { border-block-start: 1px solid var(--line); justify-content: flex-end; }
+
+@media (min-width: 48rem) and (pointer: fine) {
+  .quota-editor { --target-size: var(--control-height); }
+  .quota-editor :is(.form-field-control, .dashboard-button) { padding-block: .25rem; }
+}
+
 @media (max-width: 47.999rem) {
+  .quota-editor { inset-block-start: 0; height: 100dvh; border: none; }
   /* Keep the column headings available to assistive technology on stacked rows. */
   .quotas-panel thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   .quotas-panel :is(table, tbody) { display: block; }

@@ -1,4 +1,4 @@
-// Covers O13 rendering with quota lines, permissions and read-state fixtures.
+// Covers O13 and O14 rendering, permissions and exact quota conversion.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -27,6 +27,8 @@ const jsx = registerHooks({
   },
 });
 const { QuotasView } = await import("../app/project/quotas/quotas-view.tsx");
+const { QuotaEditor } = await import("../app/project/quotas/quota-editor.tsx");
+const { parseQuotaCap, quotaDisplayValue } = await import("../app/project/quotas/use-quotas.ts");
 const { ToastProvider } = await import("../components/feedback/toast.tsx");
 jsx.deregister();
 
@@ -45,7 +47,7 @@ const ready = {
 
 function render(props = {}) {
   return renderToStaticMarkup(createElement(ToastProvider, null, createElement(QuotasView, {
-    projectId, state: ready, editing: false, onRetry: () => assert.fail("Render triggered a read"),
+    projectId, state: ready, onRetry: () => assert.fail("Render triggered a read"),
     ...props,
   })));
 }
@@ -63,16 +65,51 @@ test("quota lines keep exact units, separate unlimited and zero, and show each c
 });
 
 test("edit is scoped to the current project owner and a writable cluster", () => {
-  assert.ok(render().includes('/project/quotas/?project=' + projectId + '&amp;view=edit'));
-  assert.match(render({ editing: true }), /Back to quotas/);
+  const editor = createElement("p", null, "Quota editor content");
+  const editHref = render().match(/class="dashboard-button quotas-edit"[^>]*href="([^"]+)/)?.[1];
+  const editUrl = new URL(editHref.replaceAll("&amp;", "&"), "https://dashboard.example");
+  assert.match(editUrl.pathname, /^\/project\/quotas\/?$/);
+  assert.deepEqual([...editUrl.searchParams], [["project", projectId], ["view", "edit"]]);
+  assert.match(render({ editor }), /Quota editor content/);
   for (const my_role of ["member", "viewer", null]) {
-    const markup = render({ editing: true, state: { ...ready, project: { name: "nightly", my_role } } });
+    const markup = render({ editor, state: { ...ready, project: { name: "nightly", my_role } } });
     assert.match(markup, /Only project owners can edit quotas/);
-    assert.doesNotMatch(markup, /Edit quotas|Back to quotas/);
+    assert.doesNotMatch(markup, /Edit quotas|Quota editor content/);
   }
-  const readOnly = render({ state: { ...ready, readOnly: true } });
+  const readOnly = render({ editor, state: { ...ready, readOnly: true } });
   assert.match(readOnly, /The cluster is read-only/);
-  assert.doesNotMatch(readOnly, /Edit quotas/);
+  assert.doesNotMatch(readOnly, /Edit quotas|Quota editor content/);
+});
+
+test("the editor shows scoped hints, units, and the optional uncapped Orbs line", () => {
+  const lines = [...ready.lines, { resource: "orbs", used: 4, cap: null, source: "none" }];
+  const editor = { errors: new Map([["/millivcpu", ["CPU rejected."]]]), formErrors: [], fieldValue: () => "" };
+  const markup = renderToStaticMarkup(createElement(QuotaEditor, { name: "nightly", lines, editor }));
+  assert.match(markup, /Only owners can change these\./);
+  assert.match(markup, /vCPU · up to 3 decimal places[\s\S]*?aria-invalid="true"[\s\S]*?CPU rejected\./);
+  assert.match(markup, /Empty: use the cluster default, 100 GiB\./);
+  assert.match(markup, /Empty: use the cluster default, 0\./);
+  assert.match(markup, /Orbs<\/label><input[^>]*readOnly=""[^>]*>[\s\S]*?Empty: no cap\./i);
+  assert.match(markup, /With 0 pseudo public IPs, new Orbs in nightly get none\./);
+});
+
+test("quota cap parsing distinguishes zero and blank and converts units exactly", () => {
+  assert.equal(parseQuotaCap("millivcpu", "2.010"), 2010);
+  assert.equal(parseQuotaCap("millivcpu", ".001"), 1);
+  assert.equal(parseQuotaCap("millivcpu", "9007199254740.991"), Number.MAX_SAFE_INTEGER);
+  assert.throws(() => parseQuotaCap("millivcpu", "2.0100"), /up to 3 decimal places/);
+  assert.throws(() => parseQuotaCap("millivcpu", "9007199254740.992"), /too large/);
+  assert.equal(parseQuotaCap("ram_mib", "1.25"), 1280);
+  assert.equal(parseQuotaCap("ram_mib", "0.0009765625"), 1);
+  for (const field of ["millivcpu", "ram_mib"]) {
+    const cap = Number.MAX_SAFE_INTEGER;
+    assert.equal(parseQuotaCap(field, quotaDisplayValue(field, cap)), cap);
+  }
+  assert.throws(() => parseQuotaCap("ram_mib", "1.1"), /whole MiB/);
+  assert.equal(parseQuotaCap("disk_gib", "  "), null);
+  assert.equal(parseQuotaCap("public_ip", "0"), 0);
+  assert.throws(() => parseQuotaCap("public_ip", "1.5"), /whole number/);
+  assert.throws(() => parseQuotaCap("disk_gib", "-1"), /non-negative/);
 });
 
 test("loading, missing scope, empty and failed reads render their own feedback", () => {
