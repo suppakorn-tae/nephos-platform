@@ -1,0 +1,66 @@
+/* Sizes the collapsed rail and keeps its tooltips beside their glyphs. */
+.nav-rail {
+  box-sizing: border-box;
+  padding-block: .25rem;
+  border-inline-end: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+.nav-rail-group {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nav-rail-group + .nav-rail-group {
+  margin-block-start: .25rem;
+  padding-block-start: .25rem;
+  border-block-start: 1px solid var(--line);
+}
+.nav-rail-item { position: relative; }
+.nav-rail-item > .nav-rail-control {
+  --focus: var(--header-focus);
+  --focus-offset: 1px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: var(--target-size);
+  block-size: var(--target-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--panel-radius);
+  background: transparent;
+  color: inherit;
+}
+.nav-rail-item > a:hover { background: var(--surface-hover); }
+.nav-rail-item > a[aria-current] {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.nav-rail-control[aria-disabled="true"] .nav-rail-icon { opacity: .55; }
+.nav-rail-icon { display: grid; place-items: center; }
+.nav-rail-icon .services-menu-icon { inline-size: 1rem; block-size: 1rem; }
+.nav-rail-tooltip {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  inset-inline-start: 100%;
+  transform: translateY(-50%);
+  padding-inline-start: .5rem;
+  inline-size: max-content;
+  max-inline-size: min(14rem, calc(100vw - var(--rail-width) - var(--gutter)));
+}
+.nav-rail-tooltip-label {
+  display: block;
+  padding: .375rem .625rem;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 8px var(--shadow);
+  font-size: var(--type-helper);
+  overflow-wrap: anywhere;
+}
+.nav-rail-unavailable { display: block; color: var(--warning-text); }
