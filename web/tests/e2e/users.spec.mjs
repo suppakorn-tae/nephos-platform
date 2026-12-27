@@ -1,4 +1,4 @@
-// Exercises the A11 Users screen in a real browser with the exported dashboard styles.
+// Exercises the A11 directory and A49 actions in the browser with the exported dashboard styles.
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -14,21 +14,25 @@ const USERS = [
     id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b01", kind: "local", username: "tae", display_name: "Tae",
     is_admin: true, created_at: "2026-10-02T09:00:00Z", projects_created: 4, max_projects: 5,
     over_limit: false, last_sign_in_at: "2026-12-26T09:00:00Z",
+    sign_in: { has_password: true, has_sso: true, sso_only: false },
   },
   {
     id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b02", kind: "sso", username: "mai@homelab", display_name: "Mai",
     is_admin: false, created_at: "2026-11-02T09:00:00Z", projects_created: 2, max_projects: 5,
     over_limit: false, last_sign_in_at: "2026-12-25T10:00:00Z",
+    sign_in: { has_password: false, has_sso: true, sso_only: false },
   },
   {
     id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b03", kind: "local", username: "pim", display_name: "Pim",
     is_admin: false, created_at: "2026-12-02T09:00:00Z", projects_created: 0, max_projects: null,
     over_limit: false, last_sign_in_at: null,
+    sign_in: { has_password: true, has_sso: false, sso_only: false },
   },
   {
     id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b04", kind: "local", username: "guest", display_name: "Guest",
     is_admin: false, created_at: "2026-12-10T09:00:00Z", projects_created: 0, max_projects: 5,
     over_limit: false, disabled: true, last_sign_in_at: null,
+    sign_in: { has_password: true, has_sso: false, sso_only: false },
   },
 ];
 const ALTERNATE = [
@@ -36,11 +40,13 @@ const ALTERNATE = [
     id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b05", kind: "iam", username: "nok@homelab", display_name: "Nok",
     is_admin: false, created_at: "2026-09-02T09:00:00Z", projects_created: 1, max_projects: 3,
     over_limit: true, last_sign_in_at: "2026-12-03T09:00:00Z",
+    sign_in: { has_password: false, has_sso: false, sso_only: false },
   },
   {
     id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b06", kind: "sso", username: "orchid", display_name: "Orchid",
     is_admin: true, created_at: "2026-08-02T09:00:00Z", projects_created: 9, max_projects: 5,
     over_limit: true, last_sign_in_at: null,
+    sign_in: { has_password: true, has_sso: true, sso_only: true },
   },
 ];
 
@@ -131,6 +137,7 @@ test("a different dataset changes every row, counter and status", async ({ page 
   await expect(nok.getByText("1 of 3")).toBeVisible();
   await expect(rowOf(page, "Orchid").getByText("9 of 5")).toBeVisible();
   await expect(rowOf(page, "Orchid").getByText("Never")).toBeVisible();
+  await expect(rowOf(page, "Orchid").getByRole("button", { name: /Reset password/ })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "1–2 of 2" })).toBeVisible();
 });
 
@@ -262,59 +269,56 @@ test("the row name editor prefills the row draft and Escape hands focus back", a
   await expect(dialog.getByLabel("Display name")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden({ timeout: 10000 });
-  await expect.poll(() => focusedLabel(page)).toBe("Actions for Tae");
+  await expect(editName).toBeFocused();
   expect(await eventsOf(page)).toHaveLength(1);
 });
 
 test("a coalesced pending settle still closes the confirmation", async ({ page }) => {
   await openUsers(page, { users: USERS, isAdmin: true });
-  await page.getByRole("button", { name: "Actions for Mai" }).click();
-  await page.getByRole("menu", { name: "Actions for Mai" }).getByRole("menuitem", { name: "Delete user…" }).click();
+  await page.getByRole("button", { name: "Actions for Guest" }).click();
+  await page.getByRole("menuitem", { name: "Delete user" }).click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog.getByRole("heading", { name: "Delete Mai?" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Delete Guest?" })).toBeVisible();
   await dialog.getByRole("button", { name: "Delete user" }).click();
   // Owner sets pending and clears it in one task: React batches it, so no render ever shows pending.
   await page.evaluate(id => {
     globalThis.usersControl.setMutation({ pending: { action: "delete", userId: id } });
     globalThis.usersControl.setMutation({ pending: null });
-  }, USERS[1].id);
+  }, USERS[3].id);
   await expect(dialog).toBeHidden({ timeout: 10000 });
 });
 
 test("reset password validates length and submits the new password", async ({ page }) => {
   await openUsers(page, { users: USERS, isAdmin: true });
-  const kebab = page.getByRole("button", { name: "Actions for Mai" });
-  await kebab.click();
-  await page.getByRole("menu", { name: "Actions for Mai" }).getByRole("menuitem", { name: "Reset password…" }).click();
+  const reset = page.getByRole("button", { name: "Reset password for Tae" });
+  await reset.click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog.getByRole("heading", { name: /Reset password · Mai/ })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Reset password · Tae" })).toBeVisible();
   await dialog.getByLabel("New password").fill("short");
   await dialog.getByRole("button", { name: "Set password" }).click();
   await expect(dialog.getByText("Use at least 12 characters.")).toBeVisible();
   await expect.poll(() => focusedLabel(page)).toBe("users-reset-password");
   await dialog.getByLabel("New password").fill("synthetic-password-2");
   await dialog.getByRole("button", { name: "Set password" }).click();
-  expect(await eventsOf(page)).toEqual([{ event: "reset", userId: USERS[1].id, password: "synthetic-password-2" }]);
+  expect(await eventsOf(page)).toEqual([{ event: "reset", userId: USERS[0].id, password: "synthetic-password-2" }]);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect.poll(() => focusedLabel(page)).toBe("Actions for Mai");
+  await expect(reset).toBeFocused();
 });
 
 test("disable and delete confirm with impact and emit their callbacks", async ({ page }) => {
   await openUsers(page, { users: USERS, isAdmin: true });
-  const kebab = page.getByRole("button", { name: "Actions for Mai" });
-  await kebab.click();
-  await page.getByRole("menu", { name: "Actions for Mai" }).getByRole("menuitem", { name: "Disable account" }).click();
-  let dialog = page.getByRole("alertdialog");
+  const disable = page.getByRole("button", { name: "Disable Mai" });
+  await disable.click();
+  const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByRole("heading", { name: "Disable Mai?" })).toBeVisible();
   await expect(dialog).toContainText("Their sessions end and their API tokens are revoked.");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect.poll(() => focusedLabel(page)).toBe("Actions for Mai");
+  await expect(disable).toBeFocused();
   expect(await eventsOf(page)).toEqual([]);
 
-  await kebab.click();
-  await page.getByRole("menu", { name: "Actions for Mai" }).getByRole("menuitem", { name: "Disable account" }).click();
+  await disable.click();
   await dialog.getByRole("button", { name: "Disable" }).click();
   expect(await eventsOf(page)).toEqual([{ event: "disable", userId: USERS[1].id, disabled: true }]);
   await setMutation(page, { pending: { action: "disable", userId: USERS[1].id } });
@@ -322,22 +326,33 @@ test("disable and delete confirm with impact and emit their callbacks", async ({
   await setMutation(page, { pending: null });
   await expect(dialog).toBeHidden();
 
-  await kebab.click();
-  await page.getByRole("menu", { name: "Actions for Mai" }).getByRole("menuitem", { name: "Delete user…" }).click();
-  dialog = page.getByRole("alertdialog");
-  await expect(dialog.getByRole("heading", { name: "Delete Mai?" })).toBeVisible();
+  await page.getByRole("button", { name: "Actions for Guest" }).click();
+  await page.getByRole("menuitem", { name: "Delete user" }).click();
+  await expect(dialog.getByRole("heading", { name: "Delete Guest?" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Delete user" })).toHaveAttribute("data-variant", "destructive");
   await dialog.getByRole("button", { name: "Delete user" }).click();
-  expect(await eventsOf(page)).toContainEqual({ event: "delete", userId: USERS[1].id });
+  expect(await eventsOf(page)).toContainEqual({ event: "delete", userId: USERS[3].id });
 });
 
-test("a disabled account offers Enable and keeps the destructive delete separate", async ({ page }) => {
+test("inline action availability follows the account's status and sign-in methods", async ({ page }) => {
   await openUsers(page, { users: USERS, isAdmin: true });
-  await page.getByRole("button", { name: "Actions for Guest" }).click();
-  const menu = page.getByRole("menu", { name: "Actions for Guest" });
-  await expect(menu.getByRole("menuitem", { name: "Enable account" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Reset password…" })).toHaveCount(0);
-  await menu.getByRole("menuitem", { name: "Enable account" }).click();
+  const tae = rowOf(page, "Tae");
+  for (const [name, label] of [["Edit account for Tae", "Edit"], ["Disable Tae", "Disable"], ["Reset password for Tae", "Reset password"]]) {
+    const action = tae.getByRole("button", { name });
+    await expect(action).toHaveText(label);
+    await expect(action.locator("svg[aria-hidden=true]")).toBeVisible();
+  }
+  const mai = rowOf(page, "Mai");
+  await expect(mai.getByRole("button", { name: "Disable Mai" })).toBeVisible();
+  await expect(mai.getByRole("button", { name: "Reset password for Mai" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Actions for / })).toHaveCount(1);
+
+  const guest = rowOf(page, "Guest");
+  await expect(guest.getByRole("button", { name: "Disable Guest" })).toHaveCount(0);
+  await expect(guest.getByRole("button", { name: "Reset password for Guest" })).toHaveCount(0);
+  const enable = guest.getByRole("button", { name: "Enable Guest" });
+  await expect(enable).toBeVisible();
+  await enable.click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByRole("heading", { name: "Enable Guest?" })).toBeVisible();
   await dialog.getByRole("button", { name: "Enable" }).click();
@@ -348,20 +363,25 @@ test("keyboard walks the controls and the row menu restores focus", async ({ pag
   await openUsers(page, { users: USERS, isAdmin: true });
   await page.getByPlaceholder("Filter by name or account").focus();
   // Rows sort by display name, so Guest leads the tab order.
-  const order = ["users-filter", "users-kind", "Sort by name, ascending", "Edit Guest", "Actions for Guest"];
+  const order = ["users-filter", "users-kind", "Sort by name, ascending", "Edit Guest", "Edit account for Guest",
+    "Enable Guest", "Actions for Guest"];
   for (const stop of order) {
     await expect.poll(() => focusedLabel(page)).toBe(stop);
-    await page.keyboard.press("Tab");
+    if (stop !== "Actions for Guest") await page.keyboard.press("Tab");
   }
-  const kebab = page.getByRole("button", { name: "Actions for Tae" });
-  await kebab.focus();
+  const kebab = page.getByRole("button", { name: "Actions for Guest" });
   await page.keyboard.press("Enter");
-  const menu = page.getByRole("menu", { name: "Actions for Tae" });
+  const menu = page.getByRole("menu", { name: "Actions for Guest" });
   await expect(menu).toBeVisible();
-  await expect.poll(() => focusedLabel(page)).toBe("Edit user…");
+  const deleteUser = menu.getByRole("menuitem", { name: "Delete user" });
+  await expect(menu.getByRole("menuitem")).toHaveCount(1);
+  await expect(deleteUser).toBeFocused();
+  await expect(kebab).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
-  await expect.poll(() => focusedLabel(page)).toBe("Actions for Tae");
+  await expect(kebab).toBeFocused();
+  await expect(kebab).toHaveAttribute("aria-expanded", "false");
+  expect(await eventsOf(page)).toEqual([]);
 });
 
 test("loading and failed reads stay visible and Retry emits a refresh", async ({ page }) => {
@@ -383,33 +403,47 @@ test("reloading never runs a mutation and the screen starts closed", async ({ pa
   const apiRequests = [];
   page.on("request", request => { if (request.url().includes("/api/")) apiRequests.push(request.url()); });
   await openUsers(page, { users: USERS, isAdmin: true });
-  await page.getByRole("button", { name: "Actions for Tae" }).click();
-  await expect(page.getByRole("menu", { name: "Actions for Tae" })).toBeVisible();
+  await page.getByRole("button", { name: "Actions for Guest" }).click();
+  await expect(page.getByRole("menu", { name: "Actions for Guest" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Users", exact: true })).toBeVisible();
-  await expect(page.getByRole("menu", { name: "Actions for Tae" })).toBeHidden();
+  await expect(page.getByRole("menu", { name: "Actions for Guest" })).toBeHidden();
   expect(await eventsOf(page)).toEqual([]);
   expect(apiRequests).toEqual([]);
 });
 
 for (const scheme of ["light", "dark"]) {
   test(`the screen renders in the ${scheme} theme without overflow`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: scheme });
-    await openUsers(page, { users: USERS, isAdmin: true });
+    const users = USERS.map(user => user.username === "pim" ? { ...user, username: "pim".repeat(21) } : user);
+    await openUsers(page, { users, isAdmin: true });
     const section = page.getByRole("region", { name: "Users" });
     await expect(section).toBeVisible();
     const background = await section.evaluate(el => globalThis.getComputedStyle(el).backgroundColor);
     expect(background).toBe(scheme === "light" ? "rgb(255, 255, 255)" : "rgb(28, 30, 33)");
-    await page.setViewportSize({ width: 320, height: 640 });
-    expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
-    const kebab = page.getByRole("button", { name: "Actions for Tae" });
-    await expect(kebab).toBeVisible();
-    await kebab.click();
-    const menu = page.getByRole("menu", { name: "Actions for Tae" });
-    await expect(menu).toBeVisible();
-    const bounds = await menu.boundingBox();
-    expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+    const kebab = page.getByRole("button", { name: "Actions for Guest" });
+    const menu = page.getByRole("menu", { name: "Actions for Guest" });
+    const deleteUser = menu.getByRole("menuitem", { name: "Delete user" });
+    for (const width of [1440, 1024, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 640 });
+      expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(width);
+      for (const row of await page.getByRole("list", { name: "Users" }).getByRole("listitem").all()) {
+        expect(await row.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(await row.evaluate(el => el.clientWidth));
+      }
+      const reset = page.getByRole("button", { name: "Reset password for Tae" });
+      await expect(reset).toBeVisible();
+      const resetBounds = await reset.boundingBox();
+      expect(resetBounds.x + resetBounds.width).toBeLessThanOrEqual(width);
+      await kebab.click();
+      await expect(deleteUser).toBeFocused();
+      await expect(deleteUser).toHaveCSS("color", scheme === "light" ? "rgb(201, 48, 44)" : "rgb(242, 139, 130)");
+      const bounds = await menu.boundingBox();
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      await page.keyboard.press("Escape");
+      await expect(kebab).toBeFocused();
+    }
   });
 }
 
@@ -501,7 +535,7 @@ test("the routed screen renders the directory from stubbed API reads", async ({ 
   await expect(rowOf(page, "Tae")).toBeVisible();
   await expect(rowOf(page, "Mai")).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "1–2 of 2 · Page 1" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Actions for / })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /Edit account for / })).toHaveCount(2);
   expect(state.rows).toHaveLength(2);
   // The route ships in the static export next to the rest of the MVP 1 pages.
   const html = await readFile(new URL("../../out/admin/users/index.html", import.meta.url), "utf8");
@@ -509,10 +543,36 @@ test("the routed screen renders the directory from stubbed API reads", async ({ 
   expect(html).toContain('<h1 tabindex="-1">Users</h1>');
 });
 
+test("opening and cancelling each user dialog sends no mutation", async ({ page }) => {
+  const { state } = await openRoutedUsers(page, { rows: [
+    userFixture("01", { username: "tae", display_name: "Tae" }),
+    userFixture("04", { username: "guest", display_name: "Guest", disabled: true }),
+  ] });
+  const button = name => page.getByRole("button", { name, exact: true });
+  const cases = [
+    [button("Create local user"), "alertdialog", "Create local user"],
+    [button("Edit Tae"), "alertdialog", "Edit Tae"],
+    [button("Edit account for Tae"), "dialog", "Edit Tae"],
+    [button("Reset password for Tae"), "alertdialog", "Reset password · Tae"],
+    [button("Disable Tae"), "alertdialog", "Disable Tae?"],
+    [button("Enable Guest"), "alertdialog", "Enable Guest?"],
+    [button("Actions for Guest"), "alertdialog", "Delete Guest?", page.getByRole("menuitem", { name: "Delete user" })],
+  ];
+  for (const [opener, role, name, menuItem] of cases) {
+    await opener.click();
+    if (menuItem) await menuItem.click();
+    const dialog = page.getByRole(role, { name, exact: true });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+    expect([state.posts, state.patches, state.resets, state.deletes]).toEqual([[], [], [], []]);
+  }
+});
+
 test("routed edits and creates round-trip through the owner to the API and back", async ({ page }) => {
   const { state } = await openRoutedUsers(page, { rows: [userFixture("01", { username: "tae", display_name: "Tae" })] });
-  await page.getByRole("button", { name: "Actions for Tae" }).click();
-  await page.getByRole("menu", { name: "Actions for Tae" }).getByRole("menuitem", { name: "Edit user…" }).click();
+  await page.getByRole("button", { name: "Edit account for Tae" }).click();
   const drawer = page.getByRole("dialog", { name: "Edit Tae" });
   await drawer.getByLabel("Project limit").fill("3");
   await drawer.getByRole("button", { name: "Save" }).click();
@@ -538,8 +598,7 @@ test("routed edits and creates round-trip through the owner to the API and back"
 test("a rejected routed mutation keeps the dialog open with mapped violations", async ({ page }) => {
   const { state, control } = await openRoutedUsers(page, { rows: [userFixture("01", { username: "tae", display_name: "Tae" })] });
   control.failPatch = { title: "Conflict", status: 409, violations: [{ code: "limit_rejected", field: "max_projects", message: "That project limit was rejected." }] };
-  await page.getByRole("button", { name: "Actions for Tae" }).click();
-  await page.getByRole("menu", { name: "Actions for Tae" }).getByRole("menuitem", { name: "Edit user…" }).click();
+  await page.getByRole("button", { name: "Edit account for Tae" }).click();
   const drawer = page.getByRole("dialog", { name: "Edit Tae" });
   await drawer.getByLabel("Project limit").fill("3");
   await drawer.getByRole("button", { name: "Save" }).click();

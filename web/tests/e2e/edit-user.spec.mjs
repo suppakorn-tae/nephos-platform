@@ -85,16 +85,13 @@ function problem(route, status, message) {
 }
 
 async function openEditor(page, name, keyboard = false) {
-  const actions = page.getByRole("button", { name: "Actions for " + name });
-  const edit = page.getByRole("menuitem", { name: "Edit user…" });
+  // A49 moved Edit inline, so the row button is both the entry action and the focus return.
+  const actions = page.getByRole("button", { name: "Edit account for " + name });
   if (keyboard) {
     await actions.focus();
     await actions.press("Enter");
-    await expect(edit).toBeFocused();
-    await edit.press("Enter");
   } else {
     await actions.click();
-    await edit.click();
   }
   const drawer = page.getByRole("dialog", { name: "Edit " + name });
   await expect(drawer.getByLabel("Project limit")).toBeVisible();

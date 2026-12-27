@@ -1,4 +1,4 @@
-// Exercises the A11 Users screen rendering with typed fixtures and inert callbacks.
+// Exercises the A11 directory and A49 row actions with typed fixtures and inert callbacks.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -39,6 +39,7 @@ function user(id, overrides = {}) {
     username: "tae",
     display_name: "Tae",
     is_admin: true,
+    sign_in: { has_password: true, has_sso: false, sso_only: false },
     created_at: "2026-10-02T09:00:00Z",
     projects_created: 4,
     max_projects: 5,
@@ -52,6 +53,7 @@ const page = {
     user("0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b01", { last_sign_in_at: "2026-12-26T07:02:00Z" }),
     user("0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b02", {
       kind: "sso", username: "mai@homelab", display_name: "Mai", is_admin: false,
+      sign_in: { has_password: true, has_sso: true, sso_only: true },
       projects_created: 2, last_sign_in_at: "2026-12-25T06:40:00Z",
     }),
     user("0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b05", {
@@ -91,10 +93,21 @@ test("the admin list shows every column, the create action and the pagination ra
   assert.match(markup, /placeholder="Filter by name or account"/);
   assert.match(markup, /Create local user/);
   assert.match(markup, /1–3 of 3/);
-  // One row action menu per row, opened by its kebab trigger.
-  assert.equal(markup.match(/aria-haspopup="menu"/g)?.length, 3);
   // First page without a cursor: both paging buttons stay unavailable.
   assert.equal((footerOf(markup).match(/aria-disabled="true"/g) ?? []).length, 2);
+});
+
+test("A49 keeps common actions inline and reserves the overflow for deletion", () => {
+  const [tae, mai, guest] = render().match(/<li>.*?<\/li>/g);
+  assert.match(tae, /aria-label="Edit Tae".*aria-label="Edit account for Tae".*aria-label="Disable Tae".*aria-label="Reset password for Tae"/);
+  assert.match(mai, /aria-label="Disable Mai"/);
+  assert.doesNotMatch(mai, /aria-label="Reset password/);
+  assert.doesNotMatch(tae + mai, /aria-haspopup="menu"/);
+  assert.match(guest, /aria-label="Enable Guest"/);
+  assert.doesNotMatch(guest, /aria-label="(?:Disable|Reset password)/);
+  assert.match(guest, /aria-label="Actions for Guest" aria-haspopup="menu"/);
+  assert.match(guest, /role="menuitem".*Delete user/);
+  assert.equal(guest.match(/role="menuitem"/g)?.length, 1);
 });
 
 test("a non-admin loses the collection and every mutation control", () => {
