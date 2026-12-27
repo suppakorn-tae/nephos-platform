@@ -51,6 +51,7 @@ export function useNotifications() {
   const filter = useRef<NotificationFilter>(firstView);
   const request = useRef<{ controller: AbortController; events: Notification[] } | null>(null);
   const mutation = useRef<AbortController | null>(null);
+  const session = useRef<ReturnType<typeof api.getSession> | null>(null);
   const lastSeen = useRef(0);
   const markedThrough = useRef(0);
 
@@ -182,6 +183,10 @@ export function useNotifications() {
     setPending(true);
     setMarkFailed(false);
     try {
+      // The session read seeds the client's CSRF header for this panel's writes.
+      session.current ??= api.getSession(AbortSignal.any([controller.signal, AbortSignal.timeout(deadline)]));
+      await session.current.catch(() => { /* Let the write report its own failure. */ });
+      controller.signal.throwIfAborted();
       await api.markNotificationsRead({ through_id: throughId },
         AbortSignal.any([controller.signal, AbortSignal.timeout(deadline)]));
       controller.signal.throwIfAborted();
