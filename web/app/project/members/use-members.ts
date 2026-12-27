@@ -91,6 +91,7 @@ export function useMembers(projectId: string) {
   const [projectName, setProjectName] = useState<string | undefined>(undefined);
   const [canManage, setCanManage] = useState(false);
   const [draft, setDraft] = useState<MemberDraft>();
+  const [lastOwner, setLastOwner] = useState<{ owner?: Member; role: Role }>();
   const [pending, setPending] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
   const current = useRef<MembersNavigation>(firstNavigation);
@@ -232,6 +233,17 @@ export function useMembers(projectId: string) {
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof ApiError && error.status === 403) setCanManage(false);
+      if (kind === "role" && error instanceof ApiError && error.status === 422) {
+        const refreshed = await load(current.current, true);
+        if (controller.signal.aborted) return;
+        let owner = refreshed?.items.find(item => item.account.id === account);
+        if (refreshed && !owner) owner = await findMember(projectId, account, signal()).catch(() => undefined);
+        if (controller.signal.aborted) return;
+        setDraft(undefined);
+        setMessages([]);
+        setLastOwner({ owner: owner?.role === "owner" ? owner : undefined, role });
+        return;
+      }
       let message = writeFailure(error, kind);
       if (kind === "role" && error instanceof ApiError && error.status === 412) {
         const refreshed = await load(current.current, true);
@@ -267,7 +279,8 @@ export function useMembers(projectId: string) {
   }
 
   const actions: MembersActions = {
-    canManage, draft, pending, canSubmit, messages,
+    canManage, draft, pending, canSubmit, messages, lastOwner,
+    onCloseLastOwner: () => setLastOwner(undefined),
     onOpenRemove: openRemove, onClose: closeAction, onChangeRole: changeRole, onConfirm: confirmAction,
   };
 

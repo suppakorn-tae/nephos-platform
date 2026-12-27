@@ -166,3 +166,12 @@
 @media (pointer: coarse) {
   .members-main .members-role-trigger { min-height: var(--target-size); }
 }
+/* The refusal reuses the member drawer shell and dashboard feedback tokens. */
+.last-owner-summary { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1.5rem .5rem; margin: 0; }
+.last-owner-summary dt { color: var(--text-secondary); }
+.last-owner-summary dd { margin: 0; }
+.last-owner-alert { border-inline-start: 3px solid var(--danger-text); color: var(--text) !important; }
+.last-owner-alert p { margin: .5rem 0 0; }
+@media (max-width: 28rem) {
+  .last-owner-summary { grid-template-columns: 7rem minmax(0, 1fr); }
+}

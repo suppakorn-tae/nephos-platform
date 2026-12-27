@@ -1,8 +1,9 @@
 // Renders the member directory, role management menus and confirmation dialogs.
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
+import { Alert } from "../../../components/feedback/alert.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
 import { ValidationMessage } from "../../../components/forms/validation-message.tsx";
 import { RouteShell } from "../../../components/route-shell.tsx";
@@ -32,6 +33,8 @@ export type MembersActions = {
   pending: boolean;
   canSubmit: boolean;
   messages: readonly string[];
+  lastOwner?: { owner?: Member; role: Role };
+  onCloseLastOwner: () => void;
   onOpenRemove: (member: Member) => void;
   onClose: () => void;
   onChangeRole: (member: Member, role: Role) => void;
@@ -307,6 +310,47 @@ function RemoveMemberDialog({ member, actions, projectName, onRestoreFocus }: {
   </AlertDialog.Root>;
 }
 
+function LastOwnerDrawer({ refusal, projectName, onClose }: {
+  refusal: NonNullable<MembersActions["lastOwner"]>;
+  projectName: string;
+  onClose: (viewMembers: boolean) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const drawer = dialog.current!;
+    drawer.showModal();
+    return () => drawer.close();
+  }, []);
+  return <dialog ref={dialog} className="add-member-drawer last-owner-drawer"
+    aria-labelledby="last-owner-title" aria-describedby="last-owner-subtitle"
+    onCancel={event => { event.preventDefault(); onClose(false); }}>
+    <form onSubmit={event => event.preventDefault()}>
+      <header className="add-member-header">
+        <div><h2 id="last-owner-title">Last owner</h2>
+          <p id="last-owner-subtitle">Project {projectName}</p></div>
+        <Button className="add-member-close" aria-label="Close" onClick={() => onClose(false)}>
+          <span aria-hidden="true">×</span>
+        </Button>
+      </header>
+      <div className="add-member-body">
+        <dl className="last-owner-summary">
+          <dt>Project</dt><dd><strong>{projectName}</strong></dd>
+          <dt>Current owner</dt><dd>{refusal.owner?.account.display_name ?? "Unavailable"}</dd>
+          <dt>Requested role</dt><dd>{roleLabels[refusal.role]}</dd>
+        </dl>
+        <Alert tone="error" className="feedback-alert last-owner-alert">
+          <strong>An owner is required</strong>
+          <p>Promote another member to owner before changing the role of the last owner.</p>
+        </Alert>
+      </div>
+      <div className="add-member-actions">
+        <Button onClick={() => onClose(false)}>Close</Button>
+        <Button variant="primary" onClick={() => onClose(true)}>View project members</Button>
+      </div>
+    </form>
+  </dialog>;
+}
+
 export function MembersView({
   selection, projectName, page, navigation, loading, failure = null, actions,
   onFilter, onRoleChange, onSortChange, onPageSize, onRefresh, onPreviousPage, onNextPage,
@@ -434,6 +478,10 @@ export function MembersView({
       </section>
       {draft?.kind === "remove" && actions && <RemoveMemberDialog member={draft.member} actions={actions}
         projectName={name} onRestoreFocus={restoreFocus} />}
+      {actions?.lastOwner && <LastOwnerDrawer refusal={actions.lastOwner} projectName={name} onClose={viewMembers => {
+        actions.onCloseLastOwner();
+        requestAnimationFrame(() => { if (viewMembers) filter.current?.focus(); else restoreFocus(); });
+      }} />}
       <section className="members-legend" aria-label="Roles">
         {legendEntries(name).map(entry => <div className="members-legend-card" key={entry.role}>
           <h2>{entry.role}</h2>

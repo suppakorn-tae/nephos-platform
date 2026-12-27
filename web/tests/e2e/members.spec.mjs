@@ -577,21 +577,63 @@ test("a stale role refreshes the member and retains the choice for an explicit r
   await expect(roleControl(page, "Nok", "Member")).toBeVisible();
 });
 
-test("a last-owner rejection shows recovery next to the unchanged role", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const { state } = await openRoutedMembers(page, { rows: MEMBERS, myRole: "owner" });
-  const trigger = roleControl(page, "Tae", "Owner");
-  await trigger.click();
+for (const { scheme, width, height, file } of [
+  { scheme: "light", width: 1440, height: 900, file: "light-1440.png" },
+  { scheme: "dark", width: 1440, height: 900, file: "dark-1440.png" },
+  { scheme: "light", width: 320, height: 640, file: "narrow-320.png" },
+]) {
+  test(`last-owner refusal and exits in ${scheme} at ${width}px`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height });
+    const { state } = await openRoutedMembers(page, { rows: MEMBERS, myRole: "owner" });
+    const trigger = roleControl(page, "Tae", "Owner");
+    const reads = state.reads;
+    await trigger.click();
+    await roleOption(page, "Viewer").click();
+    const drawer = page.getByRole("dialog", { name: "Last owner" });
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText("Project ml");
+    await expect(drawer.locator("dl")).toContainText("Current ownerTae");
+    await expect(drawer.locator("dl")).toContainText("Requested roleViewer");
+    await expect(drawer.getByRole("alert")).toContainText("Promote another member to owner before changing the role of the last owner.");
+    expect(state.reads).toBeGreaterThan(reads);
+    expect(state.writes).toHaveLength(1);
+    expect(state.rows[0].role).toBe("owner");
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    mkdirSync("/tmp/dex-forge/runs/U06-O29", { recursive: true });
+    await page.evaluate(() => globalThis.document.fonts.ready.then(() => undefined));
+    await page.screenshot({ path: `/tmp/dex-forge/runs/U06-O29/${file}`, animations: "disabled" });
+    await drawer.getByRole("button", { name: "Close", exact: true }).last().click();
+    await expect(drawer).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    if (width === 1440 && scheme === "light") {
+      await page.screenshot({ path: "/tmp/dex-forge/runs/U06-O29/after-close.png", animations: "disabled" });
+    }
+    await trigger.click();
+    await roleOption(page, "Member").click();
+    await drawer.getByRole("button", { name: "View project members" }).click();
+    await expect(page.getByPlaceholder("Filter members")).toBeFocused();
+    expect(state.writes).toHaveLength(2);
+  });
+}
+
+test("the refusal uses the refreshed owner identity and handles an unavailable refresh", async ({ page }) => {
+  const { state, control } = await openRoutedMembers(page, { rows: ALTERNATE, myRole: "owner", projectName: "scratch" });
+  let release;
+  control.waitForWrite = new Promise(resolve => { release = resolve; });
+  await roleControl(page, "Orchid", "Owner").click();
+  await roleOption(page, "Member").click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  state.rows.find(row => row.account.display_name === "Orchid").account.display_name = "Renamed owner";
+  release();
+  const drawer = page.getByRole("dialog", { name: "Last owner" });
+  await expect(drawer.locator("dl")).toContainText("Current ownerRenamed owner");
+  await drawer.getByRole("button", { name: "View project members" }).click();
+  control.readStatus = 503;
+  await roleControl(page, "Renamed owner", "Owner").click();
   await roleOption(page, "Viewer").click();
-  const row = rowOf(page, "Tae");
-  await expect(row.getByRole("alert")).toContainText("Promote another member to owner before changing the role of the last owner.");
-  await expect(row.getByRole("alert")).toContainText("member-422");
-  await expect(row.getByText("Current role: Owner · Requested role: Viewer", { exact: false })).toBeVisible();
-  await expect(trigger).toBeFocused();
-  expect(state.writes).toHaveLength(1);
-  expect(state.rows[0].role).toBe("owner");
-  await capture(page, "O12-last-owner-422.png", ".members-role-feedback p");
+  await expect(drawer.locator("dl")).toContainText("Current ownerUnavailable");
+  expect(state.writes).toHaveLength(2);
 });
 
 test("a failed session read leaves the removal failure beside its confirmation", async ({ page }) => {
