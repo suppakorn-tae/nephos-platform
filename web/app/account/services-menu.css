@@ -1,0 +1,195 @@
+/* Styles the G7 trigger, section index and responsive service catalogue. */
+[data-slot="services"] { flex: none; }
+.services-menu { display: inline-flex; }
+.services-menu-trigger {
+  --focus: var(--header-focus);
+  padding-inline: .625rem;
+  color: var(--header-text);
+  background: var(--header-control);
+  border-color: transparent;
+}
+.services-menu-trigger > .button-label { display: flex; align-items: center; gap: .375rem; white-space: nowrap; }
+.services-menu-trigger:enabled:not([aria-disabled="true"]):hover,
+.services-menu-trigger[aria-expanded="true"] { background: var(--header-hover); }
+
+.services-menu-panel {
+  --services-target: var(--target-size);
+  --services-width: min(60rem, calc(100% - 2 * var(--gutter)));
+  position: fixed;
+  inset: calc(var(--top-bar-height) + .25rem) auto auto
+    clamp(var(--gutter), var(--services-anchor, var(--gutter)), calc(100% - var(--gutter) - var(--services-width)));
+  margin: 0;
+  box-sizing: border-box;
+  width: var(--services-width);
+  max-height: calc(100dvh - var(--top-bar-height) - var(--gutter));
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+.services-menu-panel::backdrop { inset-block-start: var(--top-bar-height); background: var(--overlay); }
+.services-menu-panel:popover-open {
+  display: grid;
+  grid-template: "index search" auto "index content" 1fr / 11rem minmax(0, 1fr);
+}
+.services-menu-search {
+  grid-area: search;
+  position: relative;
+  display: block;
+  margin: var(--panel-padding) var(--panel-padding) 0;
+}
+.services-menu-search > svg {
+  position: absolute;
+  inset: 50% auto auto .625rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.services-menu-search input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--services-target);
+  padding: .5rem .625rem .5rem 2rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.services-menu-search input::placeholder { color: var(--muted); }
+.services-menu-index {
+  grid-area: index;
+  display: flex;
+  flex-direction: column;
+  padding: .5rem;
+  border-inline-end: 1px solid var(--line);
+  background: var(--surface-muted);
+}
+.services-menu-index .dashboard-button {
+  justify-items: start;
+  width: 100%;
+  min-height: var(--services-target);
+  padding: .25rem .625rem;
+  border-color: transparent;
+  background: transparent;
+  text-align: start;
+  font-weight: inherit;
+}
+.services-menu-index .button-label { display: flex; align-items: center; gap: .5rem; }
+.services-menu-index .services-menu-index-all {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  font-weight: var(--weight-semibold);
+}
+.services-menu-index-groups { border-top: 1px solid var(--line); margin-top: .5rem; padding-top: .5rem; }
+.services-menu-content { grid-area: content; padding: var(--panel-padding); }
+.services-menu-content > section + section { margin-top: var(--panel-padding); }
+.services-menu-all:not(:first-child) { padding-top: var(--panel-padding); border-top: 1px solid var(--line); }
+.services-menu-panel :is(h2, h3) {
+  margin: 0 0 .375rem;
+  color: var(--muted);
+  font-size: var(--type-body);
+  font-weight: var(--weight-semibold);
+}
+.services-menu-panel h3 { font-size: var(--type-helper); }
+.services-menu-panel ul { padding: 0; margin: 0; list-style: none; }
+.services-menu-shortcuts { display: flex; flex-wrap: wrap; gap: .5rem; }
+.services-menu-shortcuts a {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-height: var(--services-target);
+  padding-inline: .625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  text-decoration: none;
+}
+.services-menu-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem 1rem; }
+.services-menu-row { display: flex; align-items: center; }
+.services-menu-entry {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: .5rem;
+  min-height: var(--target-size);
+  min-width: 0;
+  padding: .25rem;
+  box-sizing: border-box;
+  border-radius: var(--control-radius);
+  color: var(--text);
+  text-decoration: none;
+}
+.services-menu-entry > .button-label { display: flex; align-items: center; gap: .5rem; }
+.services-menu-entry[aria-disabled="true"] { border-color: transparent; text-align: start; }
+.services-menu-details { display: block; min-width: 0; overflow-wrap: anywhere; }
+.services-menu-details strong { display: block; font-weight: var(--weight-semibold); }
+.services-menu-description {
+  display: block;
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+  font-weight: normal;
+}
+.services-menu-unavailable { display: block; color: var(--warning-text); }
+.services-menu-shortcuts a:hover, a.services-menu-entry:hover { background: var(--surface-hover); }
+.services-menu-star {
+  min-width: var(--services-target);
+  min-height: var(--services-target);
+  padding: 0;
+  border-color: transparent;
+  color: var(--muted);
+}
+.services-menu-star[aria-pressed="true"] { color: var(--warning-text); }
+.services-menu-star[aria-pressed="true"] svg { fill: currentColor; }
+.services-menu-empty { margin: 0; color: var(--muted); }
+
+.services-menu-icon {
+  display: inline-block;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--service-icon) center / contain no-repeat;
+}
+.services-menu-shortcuts .services-menu-icon { width: 1rem; height: 1rem; }
+/* Inline the artwork from brand/services so the web-rooted export can serve it. */
+.services-menu-icon[data-service="orbs"] { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rorbl%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233B9CF6%22/%3E%3Cstop offset=%221%22 stop-color=%22%235A60F0%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22sorbl%22 cx=%22.68%22 cy=%22.3%22 r=%22.85%22%3E%3Cstop offset=%220%22 stop-color=%22%23B8D2F5%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%233B9CF6%22/%3E%3Cstop offset=%22.8%22 stop-color=%22%235A60F0%22/%3E%3Cstop offset=%221%22 stop-color=%22%231B2440%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx=%2224%22 cy=%2224%22 r=%2217%22 fill=%22url(%23sorbl)%22/%3E%3CclipPath id=%22korbl%22%3E%3Ccircle cx=%2224%22 cy=%2224%22 r=%2217%22/%3E%3C/clipPath%3E%3Cpath clip-path=%22url(%23korbl)%22 d=%22M5 25 A19 9.5 0 0 0 43 25%22 fill=%22none%22 stroke=%22%230D1324%22 stroke-width=%222.4%22 opacity=%22.85%22/%3E%3C/svg%3E"); }
+.services-menu-icon[data-service="sparks"] { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rsparkl%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233B9CF6%22/%3E%3Cstop offset=%221%22 stop-color=%22%235A60F0%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22spsparkl%22 cx=%22.66%22 cy=%22.3%22 r=%22.85%22%3E%3Cstop offset=%220%22 stop-color=%22%23B8D2F5%22/%3E%3Cstop offset=%22.42%22 stop-color=%22%233B9CF6%22/%3E%3Cstop offset=%22.82%22 stop-color=%22%235A60F0%22/%3E%3Cstop offset=%221%22 stop-color=%22%231B2440%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform=%22translate(24 24) scale(1) translate(-24.00 -24.00)%22%3E%3Ccircle cx=%2224%22 cy=%2224%22 r=%2216%22 fill=%22url(%23spsparkl)%22/%3E%3CclipPath id=%22kcsparkl%22%3E%3Ccircle cx=%2224%22 cy=%2224%22 r=%2216%22/%3E%3C/clipPath%3E%3Cpath clip-path=%22url(%23kcsparkl)%22 d=%22M5 26 A20 10 0 0 0 43 26%22 fill=%22none%22 stroke=%22%230D1324%22 stroke-width=%222.2%22 opacity=%22.8%22/%3E%3Cpath d=%22M26.50 12.00 L18.50 26.00 L23.50 26.00 L21.00 36.00 L30.00 21.50 L25.00 21.50 L28.50 12.00 Z%22 fill=%22%23F7F9FD%22/%3E%3C/g%3E%3C/svg%3E"); }
+.services-menu-icon[data-service="cubes"] { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rcubel%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233B9CF6%22/%3E%3Cstop offset=%221%22 stop-color=%22%235A60F0%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d=%22M7.00 13.50 L24.00 22.00 L24.00 41.00 L7.00 32.50 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M24.00 22.00 L41.00 13.50 L41.00 32.50 L24.00 41.00 Z%22 fill=%22url(%23rcubel)%22/%3E%3Cpath d=%22M24.00 5.00 L41.00 13.50 L24.00 22.00 L7.00 13.50 Z%22 fill=%22%23B8D2F5%22/%3E%3C/svg%3E"); }
+.services-menu-icon[data-service="volumes"] { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rvolumel%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2322C3B0%22/%3E%3Cstop offset=%221%22 stop-color=%22%230E8C8A%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d=%22M7 32 A17 8.5 0 0 0 24 40.5 V45.5 A17 8.5 0 0 1 7 37 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M24 40.5 A17 8.5 0 0 0 41 32 V37 A17 8.5 0 0 1 24 45.5 Z%22 fill=%22url(%23rvolumel)%22/%3E%3Cellipse cx=%2224%22 cy=%2232%22 rx=%2217%22 ry=%228.5%22 fill=%22%23BCE0E5%22/%3E%3Cpath d=%22M7 21 A17 8.5 0 0 0 24 29.5 V34.5 A17 8.5 0 0 1 7 26 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M24 29.5 A17 8.5 0 0 0 41 21 V26 A17 8.5 0 0 1 24 34.5 Z%22 fill=%22url(%23rvolumel)%22/%3E%3Cellipse cx=%2224%22 cy=%2221%22 rx=%2217%22 ry=%228.5%22 fill=%22%23BCE0E5%22/%3E%3Cpath d=%22M7 10 A17 8.5 0 0 0 24 18.5 V23.5 A17 8.5 0 0 1 7 15 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M24 18.5 A17 8.5 0 0 0 41 10 V15 A17 8.5 0 0 1 24 23.5 Z%22 fill=%22url(%23rvolumel)%22/%3E%3Cellipse cx=%2224%22 cy=%2210%22 rx=%2217%22 ry=%228.5%22 fill=%22%23BCE0E5%22/%3E%3C/svg%3E"); }
+.services-menu-icon[data-service="backups"] { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rbackupl%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2322C3B0%22/%3E%3Cstop offset=%221%22 stop-color=%22%230E8C8A%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform=%22translate(24 24) scale(1) translate(-24.00 -28.00)%22%3E%3Cpath d=%22M7 31 A17 8.5 0 0 0 24 39.5 V44.5 A17 8.5 0 0 1 7 36 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M24 39.5 A17 8.5 0 0 0 41 31 V36 A17 8.5 0 0 1 24 44.5 Z%22 fill=%22url(%23rbackupl)%22/%3E%3Cellipse cx=%2224%22 cy=%2231%22 rx=%2217%22 ry=%228.5%22 fill=%22%23BCE0E5%22/%3E%3Cpath d=%22M7 20 A17 8.5 0 0 0 24 28.5 V33.5 A17 8.5 0 0 1 7 25 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M24 28.5 A17 8.5 0 0 0 41 20 V25 A17 8.5 0 0 1 24 33.5 Z%22 fill=%22url(%23rbackupl)%22/%3E%3Cellipse cx=%2224%22 cy=%2220%22 rx=%2217%22 ry=%228.5%22 fill=%22%23BCE0E5%22/%3E%3Cpath d=%22M14.60 18.29 L15.25 17.58 L16.12 16.92 L17.18 16.34 L18.41 15.85 L19.77 15.47 L21.24 15.19 L22.78 15.04 L24.35 15.00 L25.91 15.09 L27.42 15.30 L28.85 15.63 L30.16 16.06 L31.31 16.59 L32.29 17.20 L33.06 17.89 L33.61 18.62 L33.93 19.39 L33.99 20.17 L33.82 20.95 L33.40 21.71 L32.75 22.42 L31.88 23.08 L30.82 23.66 L29.59 24.15 L28.23 24.53 L26.76 24.81 L25.22 24.96 L23.65 25.00 L22.09 24.91 L20.58 24.70%22 fill=%22none%22 stroke=%22%230D1324%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M17.39 24.39 L20.83 22.11 L20.33 27.29 Z%22 fill=%22%230D1324%22/%3E%3C/g%3E%3C/svg%3E"); }
+.services-menu-icon:is([data-service="vpc"], [data-service="peering"]) { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rvpcl%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23A07CFB%22/%3E%3Cstop offset=%221%22 stop-color=%22%236A3DE0%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22mvpcl%22 cx=%22.66%22 cy=%22.3%22 r=%22.85%22%3E%3Cstop offset=%220%22 stop-color=%22%23FFFFFF%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23A07CFB%22/%3E%3Cstop offset=%22.85%22 stop-color=%22%236A3DE0%22/%3E%3Cstop offset=%221%22 stop-color=%22%231B2440%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d=%22M4.00 21.00 L24.00 31.00 L24.00 37.00 L4.00 27.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M24.00 31.00 L44.00 21.00 L44.00 27.00 L24.00 37.00 Z%22 fill=%22url(%23rvpcl)%22/%3E%3Cpath d=%22M24.00 11.00 L44.00 21.00 L24.00 31.00 L4.00 21.00 Z%22 fill=%22%23D3CEF6%22/%3E%3Cpath d=%22M24.00 14.00 L38.00 21.00 L24.00 28.00 L10.00 21.00 Z%22 fill=%22none%22 stroke=%22%230D1324%22 stroke-width=%221.5%22 stroke-dasharray=%222.6 2%22 opacity=%22.8%22/%3E%3Cg opacity=%22.18%22%3E%3Cpath d=%22M24 16.0 L34.5 21.25 L13.5 21.25 Z%22 fill=%22none%22 stroke=%22%230D1324%22 stroke-width=%222.4%22 stroke-linejoin=%22round%22/%3E%3Cellipse cx=%2224%22 cy=%2216.0%22 rx=%223.2550000000000003%22 ry=%221.7050000000000003%22 fill=%22%230D1324%22/%3E%3Cellipse cx=%2234.5%22 cy=%2221.25%22 rx=%223.2550000000000003%22 ry=%221.7050000000000003%22 fill=%22%230D1324%22/%3E%3Cellipse cx=%2213.5%22 cy=%2221.25%22 rx=%223.2550000000000003%22 ry=%221.7050000000000003%22 fill=%22%230D1324%22/%3E%3C/g%3E%3Cline x1=%2224%22 y1=%2211.0%22 x2=%2234.5%22 y2=%2216.25%22 stroke=%22%236A3DE0%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3Cline x1=%2224%22 y1=%2210.328%22 x2=%2234.5%22 y2=%2215.578%22 stroke=%22%23C7B2FC%22 stroke-width=%220.84%22 stroke-linecap=%22round%22/%3E%3Cline x1=%2234.5%22 y1=%2216.25%22 x2=%2213.5%22 y2=%2216.25%22 stroke=%22%236A3DE0%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3Cline x1=%2234.5%22 y1=%2215.578%22 x2=%2213.5%22 y2=%2215.578%22 stroke=%22%23C7B2FC%22 stroke-width=%220.84%22 stroke-linecap=%22round%22/%3E%3Cline x1=%2213.5%22 y1=%2216.25%22 x2=%2224%22 y2=%2211.0%22 stroke=%22%236A3DE0%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3Cline x1=%2213.5%22 y1=%2215.578%22 x2=%2224%22 y2=%2210.328%22 stroke=%22%23C7B2FC%22 stroke-width=%220.84%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2224%22 cy=%2211.0%22 r=%223.1%22 fill=%22url(%23mvpcl)%22/%3E%3Ccircle cx=%2234.5%22 cy=%2216.25%22 r=%223.1%22 fill=%22url(%23mvpcl)%22/%3E%3Ccircle cx=%2213.5%22 cy=%2216.25%22 r=%223.1%22 fill=%22url(%23mvpcl)%22/%3E%3C/svg%3E"); }
+.services-menu-icon[data-service="dns"] { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rdns-dark%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23A07CFB%22/%3E%3Cstop offset=%221%22 stop-color=%22%236A3DE0%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform=%22translate(24 24) scale(1.0) translate(-24.00 -22.25)%22%3E%3Cpath d=%22M13 30.0 A11 5.5 0 0 0 24 35.5 V39.5 A11 5.5 0 0 1 13 34.0 Z%22 fill=%22%233A466E%22/%3E%3Cpath d=%22M24 35.5 A11 5.5 0 0 0 35 30.0 V34.0 A11 5.5 0 0 1 24 39.5 Z%22 fill=%22url(%23rdns-dark)%22/%3E%3Cellipse cx=%2224%22 cy=%2230.0%22 rx=%2211%22 ry=%225.5%22 fill=%22%23D3CEF6%22/%3E%3Cpath d=%22M22.00 6.00 L24.00 7.00 L24.00 31.00 L22.00 30.00 Z%22 fill=%22%233A466E%22/%3E%3Cpath d=%22M26.00 6.00 L24.00 7.00 L24.00 31.00 L26.00 30.00 Z%22 fill=%22url(%23rdns-dark)%22/%3E%3Cpath d=%22M24.00 5.00 L26.00 6.00 L24.00 7.00 L22.00 6.00 Z%22 fill=%22%23D3CEF6%22/%3E%3Cpath d=%22M25.20 8.90 L33.20 12.90 L33.20 19.40 L25.20 15.40 Z%22 fill=%22%233A466E%22/%3E%3Cpath d=%22M34.60 12.20 L33.20 12.90 L33.20 19.40 L34.60 18.70 Z%22 fill=%22url(%23rdns-dark)%22/%3E%3Cpath d=%22M26.60 8.20 L34.60 12.20 L33.20 12.90 L25.20 8.90 Z%22 fill=%22%23D3CEF6%22/%3E%3Cpath d=%22M34.60 12.20 L37.60 16.95 L36.20 17.65 L33.20 12.90 Z%22 fill=%22%23C7B2FC%22/%3E%3Cpath d=%22M33.20 12.90 L36.20 17.65 L33.20 19.40 Z%22 fill=%22%233A466E%22/%3E%3Cpath d=%22M34.60 18.70 L37.60 16.95 L36.20 17.65 L33.20 19.40 Z%22 fill=%22url(%23rdns-dark)%22/%3E%3Cpath d=%22M13.40 19.20 L14.80 19.90 L14.80 26.40 L13.40 25.70 Z%22 fill=%22%233A466E%22/%3E%3Cpath d=%22M22.80 15.90 L14.80 19.90 L14.80 26.40 L22.80 22.40 Z%22 fill=%22url(%23rdns-dark)%22/%3E%3Cpath d=%22M21.40 15.20 L22.80 15.90 L14.80 19.90 L13.40 19.20 Z%22 fill=%22%23D3CEF6%22/%3E%3Cpath d=%22M13.40 19.20 L10.40 23.95 L11.80 24.65 L14.80 19.90 Z%22 fill=%22%23D3CEF6%22/%3E%3Cpath d=%22M14.80 19.90 L11.80 24.65 L14.80 26.40 Z%22 fill=%22url(%23rdns-dark)%22/%3E%3Cpath d=%22M13.40 25.70 L10.40 23.95 L11.80 24.65 L14.80 26.40 Z%22 fill=%22%233A466E%22/%3E%3C/g%3E%3C/svg%3E"); }
+.services-menu-icon[data-service="monitoring"] { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rmonitoringl%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23EA5A0C%22/%3E%3Cstop offset=%221%22 stop-color=%22%23F59C0B%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform=%22translate(24 24) scale(1) translate(-24.00 -26.00)%22%3E%3Cpath d=%22M4.00 26.00 L24.00 36.00 L24.00 40.00 L4.00 30.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M44.00 26.00 L24.00 36.00 L24.00 40.00 L44.00 30.00 Z%22 fill=%22url(%23rmonitoringl)%22/%3E%3Cpath d=%22M24.00 16.00 L44.00 26.00 L24.00 36.00 L4.00 26.00 Z%22 fill=%22%23E7CFB7%22/%3E%3Cpath d=%22M12.00 19.00 L17.00 21.50 L17.00 26.50 L12.00 24.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M25.00 17.50 L17.00 21.50 L17.00 26.50 L25.00 22.50 Z%22 fill=%22url(%23rmonitoringl)%22/%3E%3Cpath d=%22M20.00 15.00 L25.00 17.50 L17.00 21.50 L12.00 19.00 Z%22 fill=%22%23E7CFB7%22/%3E%3Cpath d=%22M18.00 17.50 L23.00 20.00 L23.00 29.50 L18.00 27.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M31.00 16.00 L23.00 20.00 L23.00 29.50 L31.00 25.50 Z%22 fill=%22url(%23rmonitoringl)%22/%3E%3Cpath d=%22M26.00 13.50 L31.00 16.00 L23.00 20.00 L18.00 17.50 Z%22 fill=%22%23E7CFB7%22/%3E%3Cpath d=%22M24.00 16.00 L29.00 18.50 L29.00 32.50 L24.00 30.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M37.00 14.50 L29.00 18.50 L29.00 32.50 L37.00 28.50 Z%22 fill=%22url(%23rmonitoringl)%22/%3E%3Cpath d=%22M32.00 12.00 L37.00 14.50 L29.00 18.50 L24.00 16.00 Z%22 fill=%22%23E7CFB7%22/%3E%3C/g%3E%3C/svg%3E"); }
+.services-menu-icon[data-service="audit-log"] { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rauditlogl%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23EA5A0C%22/%3E%3Cstop offset=%221%22 stop-color=%22%23F59C0B%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform=%22translate(24 24) scale(1) translate(-24.00 -26.88)%22%3E%3Cpath d=%22M8.00 29.00 L26.00 38.00 L26.00 39.60 L8.00 30.60 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M40.00 31.00 L26.00 38.00 L26.00 39.60 L40.00 32.60 Z%22 fill=%22url(%23rauditlogl)%22/%3E%3Cpath d=%22M22.00 22.00 L40.00 31.00 L26.00 38.00 L8.00 29.00 Z%22 fill=%22%23E7CFB7%22/%3E%3Cpath d=%22M8.00 25.00 L26.00 34.00 L26.00 35.60 L8.00 26.60 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M40.00 27.00 L26.00 34.00 L26.00 35.60 L40.00 28.60 Z%22 fill=%22url(%23rauditlogl)%22/%3E%3Cpath d=%22M22.00 18.00 L40.00 27.00 L26.00 34.00 L8.00 25.00 Z%22 fill=%22%23E7CFB7%22/%3E%3Cpath d=%22M8.00 21.00 L26.00 30.00 L26.00 31.60 L8.00 22.60 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M40.00 23.00 L26.00 30.00 L26.00 31.60 L40.00 24.60 Z%22 fill=%22url(%23rauditlogl)%22/%3E%3Cpath d=%22M22.00 14.00 L40.00 23.00 L26.00 30.00 L8.00 21.00 Z%22 fill=%22%23F7F9FD%22/%3E%3Cpath d=%22M22.00 17.00 L25.00 18.50%22 fill=%22none%22 stroke=%22%23F59C0B%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26.80 19.40 L34.00 23.00%22 fill=%22none%22 stroke=%22%230D1324%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 opacity=%22.55%22/%3E%3Cpath d=%22M18.50 18.75 L21.50 20.25%22 fill=%22none%22 stroke=%22%23F59C0B%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M23.30 21.15 L30.50 24.75%22 fill=%22none%22 stroke=%22%230D1324%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 opacity=%22.55%22/%3E%3Cpath d=%22M15.00 20.50 L18.00 22.00%22 fill=%22none%22 stroke=%22%23F59C0B%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M19.80 22.90 L27.00 26.50%22 fill=%22none%22 stroke=%22%230D1324%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 opacity=%22.55%22/%3E%3C/g%3E%3C/svg%3E"); }
+.services-menu-icon[data-service="project"] { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rprojectquotal%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23F66B8E%22/%3E%3Cstop offset=%221%22 stop-color=%22%23D23266%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform=%22translate(24 24) scale(1) translate(-24.00 -21.00)%22%3E%3Cpath d=%22M8.00 14.00 L24.00 22.00 L24.00 36.00 L8.00 28.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M40.00 14.00 L24.00 22.00 L24.00 36.00 L40.00 28.00 Z%22 fill=%22url(%23rprojectquotal)%22/%3E%3Cpath d=%22M24.00 6.00 L40.00 14.00 L24.00 22.00 L8.00 14.00 Z%22 fill=%22%23E8CDDE%22/%3E%3Cpath d=%22M38.00 23.00 L26.00 29.00 L26.00 26.00 L38.00 20.00 Z%22 fill=%22%230D1324%22 opacity=%22.55%22/%3E%3Cpath d=%22M38.00 23.00 L31.00 26.50 L31.00 23.50 L38.00 20.00 Z%22 fill=%22%23F7F9FD%22/%3E%3C/g%3E%3C/svg%3E"); }
+.services-menu-icon[data-service="identity"] { --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rmembersrolesl%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23F66B8E%22/%3E%3Cstop offset=%221%22 stop-color=%22%23D23266%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22mamembersrolesl%22 cx=%22.66%22 cy=%22.3%22 r=%22.85%22%3E%3Cstop offset=%220%22 stop-color=%22%23E8CDDE%22/%3E%3Cstop offset=%22.42%22 stop-color=%22%23F66B8E%22/%3E%3Cstop offset=%22.82%22 stop-color=%22%23D23266%22/%3E%3Cstop offset=%221%22 stop-color=%22%231B2440%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22mbmembersrolesl%22 cx=%22.66%22 cy=%22.3%22 r=%22.85%22%3E%3Cstop offset=%220%22 stop-color=%22%23E8CDDE%22/%3E%3Cstop offset=%22.42%22 stop-color=%22%23F66B8E%22/%3E%3Cstop offset=%22.82%22 stop-color=%22%23D23266%22/%3E%3Cstop offset=%221%22 stop-color=%22%231B2440%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform=%22translate(24 24) scale(1.25) translate(-24.12 -25.50)%22%3E%3Cpath d=%22M24.475 20 A5.5249999999999995 2.7624999999999997 0 0 0 30 22.7625 V29.5625 A5.5249999999999995 2.7624999999999997 0 0 1 24.475 26.8 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M30 22.7625 A5.5249999999999995 2.7624999999999997 0 0 0 35.525 20 V26.8 A5.5249999999999995 2.7624999999999997 0 0 1 30 29.5625 Z%22 fill=%22url(%23rmembersrolesl)%22/%3E%3Cellipse cx=%2230%22 cy=%2220%22 rx=%225.5249999999999995%22 ry=%222.7624999999999997%22 fill=%22%23E8CDDE%22/%3E%3Ccircle cx=%2230%22 cy=%2215.75%22 r=%223.9099999999999997%22 fill=%22url(%23mamembersrolesl)%22/%3E%3Cpath d=%22M12.5 28 A6.5 3.25 0 0 0 19 31.25 V39.25 A6.5 3.25 0 0 1 12.5 36.0 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M19 31.25 A6.5 3.25 0 0 0 25.5 28 V36.0 A6.5 3.25 0 0 1 19 39.25 Z%22 fill=%22url(%23rmembersrolesl)%22/%3E%3Cellipse cx=%2219%22 cy=%2228%22 rx=%226.5%22 ry=%223.25%22 fill=%22%23E8CDDE%22/%3E%3Ccircle cx=%2219%22 cy=%2223.0%22 r=%224.6%22 fill=%22url(%23mbmembersrolesl)%22/%3E%3C/g%3E%3C/svg%3E"); }
+.services-menu-icon:is([data-service="cluster"], [data-service="tailscale"], [data-service="cloudflare"]) {
+  --service-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 48 48%22%3E%3Cdefs%3E%3ClinearGradient id=%22rclusterl%22 x1=%220%22 y1=%220%22 x2=%220.4%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23EA5A0C%22/%3E%3Cstop offset=%221%22 stop-color=%22%23F59C0B%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform=%22translate(24 24) scale(1) translate(-24.00 -23.50)%22%3E%3Cpath d=%22M4.00 24.00 L24.00 34.00 L24.00 38.00 L4.00 28.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M44.00 24.00 L24.00 34.00 L24.00 38.00 L44.00 28.00 Z%22 fill=%22url(%23rclusterl)%22/%3E%3Cpath d=%22M24.00 14.00 L44.00 24.00 L24.00 34.00 L4.00 24.00 Z%22 fill=%22%23E7CFB7%22/%3E%3Cpath d=%22M18.00 12.00 L24.00 15.00 L24.00 22.00 L18.00 19.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M30.00 12.00 L24.00 15.00 L24.00 22.00 L30.00 19.00 Z%22 fill=%22url(%23rclusterl)%22/%3E%3Cpath d=%22M24.00 9.00 L30.00 12.00 L24.00 15.00 L18.00 12.00 Z%22 fill=%22%23E7CFB7%22/%3E%3Cellipse cx=%2226.2%22 cy=%2217.5%22 rx=%221%22 ry=%221%22 fill=%22%23fff%22/%3E%3Cpath d=%22M28.00 17.00 L34.00 20.00 L34.00 27.00 L28.00 24.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M40.00 17.00 L34.00 20.00 L34.00 27.00 L40.00 24.00 Z%22 fill=%22url(%23rclusterl)%22/%3E%3Cpath d=%22M34.00 14.00 L40.00 17.00 L34.00 20.00 L28.00 17.00 Z%22 fill=%22%23E7CFB7%22/%3E%3Cellipse cx=%2236.199999999999996%22 cy=%2222.5%22 rx=%221%22 ry=%221%22 fill=%22%23fff%22/%3E%3Cpath d=%22M8.00 17.00 L14.00 20.00 L14.00 27.00 L8.00 24.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M20.00 17.00 L14.00 20.00 L14.00 27.00 L20.00 24.00 Z%22 fill=%22url(%23rclusterl)%22/%3E%3Cpath d=%22M14.00 14.00 L20.00 17.00 L14.00 20.00 L8.00 17.00 Z%22 fill=%22%23E7CFB7%22/%3E%3Cellipse cx=%2216.2%22 cy=%2222.5%22 rx=%221%22 ry=%221%22 fill=%22%23fff%22/%3E%3Cpath d=%22M18.00 22.00 L24.00 25.00 L24.00 32.00 L18.00 29.00 Z%22 fill=%22%230D1324%22/%3E%3Cpath d=%22M30.00 22.00 L24.00 25.00 L24.00 32.00 L30.00 29.00 Z%22 fill=%22url(%23rclusterl)%22/%3E%3Cpath d=%22M24.00 19.00 L30.00 22.00 L24.00 25.00 L18.00 22.00 Z%22 fill=%22%23E7CFB7%22/%3E%3Cellipse cx=%2226.2%22 cy=%2227.5%22 rx=%221%22 ry=%221%22 fill=%22%23fff%22/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@media (min-width: 54rem) and (pointer: fine) {
+  .services-menu-panel { --services-target: var(--control-height); }
+}
+@media (max-width: 54rem) {
+  .services-menu-panel:popover-open { grid-template: "search" auto "content" 1fr / minmax(0, 1fr); }
+  .services-menu-index { display: none; }
+}
+@media (max-width: 42rem) {
+  .services-menu-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 30rem) {
+  .services-menu-trigger { padding-inline: .375rem; }
+  .services-menu-trigger-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .services-menu-groups { grid-template-columns: minmax(0, 1fr); }
+}

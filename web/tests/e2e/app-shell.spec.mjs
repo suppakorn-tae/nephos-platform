@@ -76,6 +76,7 @@ function bannerFor(page) {
 function chromeControls(banner) {
   return [
     banner.getByRole("link", { name: "Nephos home" }),
+    banner.getByRole("button", { name: "Services" }),
     banner.getByRole("button", { name: /Switch project, observatory/ }),
     banner.getByRole("button", { name: "Notifications" }),
     banner.getByRole("button", { name: "Account, Demo User" }),
@@ -124,7 +125,7 @@ for (const { width, colorScheme, background, field, text, filename } of [
     }
     expect(right).toBeLessThanOrEqual(width);
     await expectNoOverflow(page, banner, width);
-    await expect(banner.locator('[data-slot="menu"], [data-slot="services"], [data-slot="search"], [data-slot="cluster"]')).toHaveCount(0);
+    await expect(banner.locator('[data-slot="menu"], [data-slot="search"], [data-slot="cluster"]')).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(primary.name);
     await controls.at(-1).blur();
     await screenshot(page, filename);
@@ -132,7 +133,8 @@ for (const { width, colorScheme, background, field, text, filename } of [
     const panels = [page.locator("#project-picker"), banner.getByRole("region", { name: "Notifications" }),
       banner.getByRole("group", { name: "Account menu" })];
     for (const [index, panel] of panels.entries()) {
-      const trigger = controls[index + 1];
+      // The bar opens with the logo and the Services trigger, so the panels start one stop later.
+      const trigger = controls[index + 2];
       await trigger.focus();
       await page.keyboard.press("Enter");
       await expect(panel).toBeVisible();
