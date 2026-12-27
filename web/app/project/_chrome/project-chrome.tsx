@@ -9,6 +9,7 @@ import { ApiError, createClient } from "../../../data/client";
 import type { Account, Project } from "../../../data/contract";
 import { AccountMenu, type AccountMenuDestination, type AccountMenuTheme } from "../../account/account-menu";
 import { ProjectServicesMenu } from "../../account/services-menu";
+import { ProjectClusterMenu } from "../../admin/cluster-menu";
 import { ProjectSwitcher } from "../../projects/project-switcher";
 
 const api = createClient();
@@ -104,6 +105,7 @@ export function ProjectChrome({ children, notifications }: { children: ReactNode
     logoHref="/projects/"
     services={<ProjectServicesMenu projectId={params.get("project")} isAdmin={account?.is_admin === true} />}
     project={projects && <ProjectSwitcher projects={projects} accountId={account?.id ?? ""} active={active} select={select} />}
+    cluster={<ProjectClusterMenu isAdmin={account?.is_admin === true} />}
     notifications={notifications}
     account={account && <AccountMenu account={account} theme={theme} onThemeChange={changeTheme}
       signOutPending={signOutPending} signOutError={signOutError} onSignOut={signOut}

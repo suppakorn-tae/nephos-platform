@@ -266,11 +266,13 @@ test("the routed dashboard reads its three sources once and never mutates on rel
   await expect(page.getByText("12 of 32")).toBeVisible();
   await expect(page.getByText("The cluster is read-only.")).toBeVisible();
   await expect(page.getByText("8 h ago")).toBeVisible();
-  expect(state.reads).toEqual({ summary: 1, cluster: 1, stream: 1 });
+  // The page reads each source once; the shared bar's cluster pill reads the same status
+  // once per mount, so the cluster count carries one extra read per load.
+  expect(state.reads).toEqual({ summary: 1, cluster: 2, stream: 1 });
   expect(state.writes).toEqual([]);
   await page.reload();
   await expect(page.getByText("The cluster is read-only.")).toBeVisible();
-  expect(state.reads).toEqual({ summary: 2, cluster: 2, stream: 2 });
+  expect(state.reads).toEqual({ summary: 2, cluster: 4, stream: 2 });
   expect(state.writes).toEqual([]);
 });
 

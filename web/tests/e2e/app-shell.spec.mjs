@@ -78,6 +78,7 @@ function chromeControls(banner) {
     banner.getByRole("link", { name: "Nephos home" }),
     banner.getByRole("button", { name: "Services" }),
     banner.getByRole("button", { name: /Switch project, observatory/ }),
+    banner.getByRole("button", { name: /^Cluster/ }),
     banner.getByRole("button", { name: "Notifications" }),
     banner.getByRole("button", { name: "Account, Demo User" }),
   ];
@@ -125,13 +126,13 @@ for (const { width, colorScheme, background, field, text, filename } of [
     }
     expect(right).toBeLessThanOrEqual(width);
     await expectNoOverflow(page, banner, width);
-    await expect(banner.locator('[data-slot="menu"], [data-slot="search"], [data-slot="cluster"]')).toHaveCount(0);
+    await expect(banner.locator('[data-slot="menu"], [data-slot="search"]')).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(primary.name);
     await controls.at(-1).blur();
     await screenshot(page, filename);
 
-    const panels = [page.locator("#project-picker"), banner.getByRole("region", { name: "Notifications" }),
-      banner.getByRole("group", { name: "Account menu" })];
+    const panels = [page.locator("#project-picker"), banner.getByRole("group", { name: "Cluster menu" }),
+      banner.getByRole("region", { name: "Notifications" }), banner.getByRole("group", { name: "Account menu" })];
     for (const [index, panel] of panels.entries()) {
       // The bar opens with the logo and the Services trigger, so the panels start one stop later.
       const trigger = controls[index + 2];
@@ -140,7 +141,7 @@ for (const { width, colorScheme, background, field, text, filename } of [
       await expect(panel).toBeVisible();
       await expect(page.getByRole("banner")).toHaveCount(1);
       await expectNoOverflow(page, banner, width);
-      if (index === 2 && width === 1440 && colorScheme === "light") {
+      if (index === 3 && width === 1440 && colorScheme === "light") {
         await expect(panel.getByRole("button", { name: "Administration" })).toBeVisible();
         await screenshot(page, "account-open-1440.png");
       }
