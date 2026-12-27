@@ -29,7 +29,9 @@ const jsx = registerHooks({
     return { format: "module", source: code, shortCircuit: true };
   },
 });
-const { UsersView, createPasswordHint, createUserHelper } = await import("../app/admin/users/users-view.tsx");
+const {
+  UsersView, createPasswordHint, createUserHelper, resetAccountSummary, resetPasswordGuidance,
+} = await import("../app/admin/users/users-view.tsx");
 jsx.deregister();
 
 function user(id, overrides = {}) {
@@ -152,5 +154,30 @@ test("A50 pins the create dialog's password hint and closing helper copy", () =>
   assert.equal(createUserHelper(""), "This user can link SSO later in Profile.");
   // A whitespace-only username is still empty: the helper stays neutral.
   assert.equal(createUserHelper("   "), "This user can link SSO later in Profile.");
+});
+
+test("A51 pins the reset drawer's account row and guidance copy", () => {
+  const withSso = user("0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b09", {
+    sign_in: { has_password: true, has_sso: true, sso_only: false },
+  });
+  const ssoOnly = user("0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b10", {
+    kind: "sso", sign_in: { has_password: true, has_sso: true, sso_only: true },
+  });
+  const noLocal = user("0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b11", {
+    sign_in: { has_password: false, has_sso: false, sso_only: false },
+  });
+  assert.equal(resetAccountSummary(user("0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b01")), "tae · Local password");
+  assert.equal(resetAccountSummary(withSso), "tae · Local password and Homelab SSO");
+  // Accounts that cannot take a local password keep the SSO-required wording.
+  assert.equal(resetAccountSummary(ssoOnly), "tae · SSO required");
+  assert.equal(resetAccountSummary(noLocal), "tae · SSO required");
+  assert.equal(
+    resetPasswordGuidance(true),
+    "Use at least 12 characters. Resetting the password ends other sessions. Homelab SSO stays connected.",
+  );
+  assert.equal(
+    resetPasswordGuidance(false),
+    "Use at least 12 characters. Resetting the password ends other sessions. This account has no SSO link.",
+  );
 });
 

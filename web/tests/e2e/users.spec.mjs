@@ -302,22 +302,65 @@ test("a coalesced pending settle still closes the confirmation", async ({ page }
   await expect(dialog).toBeHidden({ timeout: 10000 });
 });
 
-test("reset password validates length and submits the new password", async ({ page }) => {
+test("A51 reset drawer validates both fields, submits and keeps values on rejection", async ({ page }) => {
   await openUsers(page, { users: USERS, isAdmin: true });
   const reset = page.getByRole("button", { name: "Reset password for Tae" });
   await reset.click();
-  const dialog = page.getByRole("alertdialog");
-  await expect(dialog.getByRole("heading", { name: "Reset password · Tae" })).toBeVisible();
-  await dialog.getByLabel("New password").fill("short");
-  await dialog.getByRole("button", { name: "Set password" }).click();
-  await expect(dialog.getByText("Use at least 12 characters.")).toBeVisible();
+  const drawer = page.getByRole("dialog", { name: "Reset local password" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Reset local password" })).toBeVisible();
+  await expect(drawer.getByText("Administration / Set password")).toBeVisible();
+  await expect(drawer.getByText("tae · Local password and Homelab SSO")).toBeVisible();
+  await expect(drawer.getByText(
+    "Use at least 12 characters. Resetting the password ends other sessions. Homelab SSO stays connected.",
+  )).toBeVisible();
+
+  // Local confirmation runs before any write: short and mismatched values stay in the drawer.
+  await drawer.getByLabel("New password").fill("short");
+  await drawer.getByLabel("Confirm password").fill("mismatch");
+  await drawer.getByRole("button", { name: "Set password" }).click();
+  // exact keeps the field error distinct from the guidance sentence that starts the same.
+  await expect(drawer.getByText("Use at least 12 characters.", { exact: true })).toBeVisible();
+  await expect(drawer.getByText("The passwords do not match.")).toBeVisible();
   await expect.poll(() => focusedLabel(page)).toBe("users-reset-password");
-  await dialog.getByLabel("New password").fill("synthetic-password-2");
-  await dialog.getByRole("button", { name: "Set password" }).click();
+  expect(await eventsOf(page)).toEqual([]);
+
+  // A valid pair submits once and shows its pending state while the request runs.
+  await drawer.getByLabel("New password").fill("synthetic-password-2");
+  await drawer.getByLabel("Confirm password").fill("synthetic-password-2");
+  await drawer.getByRole("button", { name: "Set password" }).click();
   expect(await eventsOf(page)).toEqual([{ event: "reset", userId: USERS[0].id, password: "synthetic-password-2" }]);
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+  await setMutation(page, { pending: { action: "reset", userId: USERS[0].id } });
+  await expect(drawer.getByRole("button", { name: "Setting…" })).toHaveAttribute("aria-busy", "true");
+  await setMutation(page, { pending: null });
+  await expect(drawer).toBeHidden();
   await expect(reset).toBeFocused();
+
+  // Escape cancels without a write and hands focus back to the row action.
+  await reset.click();
+  await expect(drawer).toBeVisible();
+  await drawer.getByLabel("New password").fill("synthetic-password-3");
+  await drawer.getByLabel("Confirm password").fill("synthetic-password-3");
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden({ timeout: 10000 });
+  await expect(reset).toBeFocused();
+  expect(await eventsOf(page)).toHaveLength(1);
+
+  // A policy rejection surfaces in the drawer with the typed values preserved.
+  await reset.click();
+  await drawer.getByLabel("New password").fill("synthetic-password-4");
+  await drawer.getByLabel("Confirm password").fill("synthetic-password-4");
+  await drawer.getByRole("button", { name: "Set password" }).click();
+  const failure = { action: "reset", userId: USERS[0].id, messages: ["That password violates the sign-in policy."] };
+  await setMutation(page, { pending: { action: "reset", userId: USERS[0].id }, failure });
+  await setMutation(page, { pending: null, failure });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("alert")).toContainText("That password violates the sign-in policy.");
+  await expect(drawer.getByLabel("New password")).toHaveValue("synthetic-password-4");
+  await expect(drawer.getByLabel("Confirm password")).toHaveValue("synthetic-password-4");
+  await drawer.getByRole("button", { name: "Cancel" }).click();
+  await expect(drawer).toBeHidden();
+  expect(await eventsOf(page)).toHaveLength(2);
 });
 
 test("disable and delete confirm with impact and emit their callbacks", async ({ page }) => {
@@ -457,6 +500,17 @@ for (const scheme of ["light", "dark"]) {
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
       await page.keyboard.press("Escape");
       await expect(kebab).toBeFocused();
+      // The A51 drawer stays inside the viewport in both themes, down to 320 px.
+      await reset.click();
+      const drawer = page.getByRole("dialog", { name: "Reset local password" });
+      await expect(drawer).toBeVisible();
+      expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(width);
+      const drawerBounds = await drawer.boundingBox();
+      expect(drawerBounds.x).toBeGreaterThanOrEqual(0);
+      expect(drawerBounds.x + drawerBounds.width).toBeLessThanOrEqual(width);
+      await page.keyboard.press("Escape");
+      await expect(drawer).toBeHidden();
+      await expect(reset).toBeFocused();
     }
   });
 }
@@ -567,7 +621,7 @@ test("opening and cancelling each user dialog sends no mutation", async ({ page 
     [button("Create local user"), "alertdialog", "Create local user"],
     [button("Edit Tae"), "alertdialog", "Edit Tae"],
     [button("Edit account for Tae"), "dialog", "Edit Tae"],
-    [button("Reset password for Tae"), "alertdialog", "Reset password · Tae"],
+    [button("Reset password for Tae"), "dialog", "Reset local password"],
     [button("Disable Tae"), "alertdialog", "Disable Tae?"],
     [button("Enable Guest"), "alertdialog", "Enable Guest?"],
     [button("Actions for Guest"), "alertdialog", "Delete Guest?", page.getByRole("menuitem", { name: "Delete user" })],
