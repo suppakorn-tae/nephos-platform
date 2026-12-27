@@ -1,6 +1,5 @@
-// Exercises the exported G23 entry, scoped requests, permission changes and drawer layout.
+// Exercises the exported operations entry, scoped requests, permissions and drawer states.
 import { URL } from "node:url";
-import { mkdir } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 const project = "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07";
@@ -32,7 +31,10 @@ const jobs = [
   ], { error: { type: "about:blank", title: "Backup failed", detail: "Folder full",
     code: "POOL_FULL", status: 409, request_id: "req-backup-full" } }),
   job("14", "orb.create", "orb", "dev-2", "succeeded", 100, [
-    { seq: 1, name: "Start Orb", state: "done" },
+    { seq: 1, name: "Check project quota", state: "done" },
+    { seq: 4, name: "Start the Orb", state: "done" },
+    { seq: 2, name: "Reserve space on forge-1", state: "done" },
+    { seq: 3, name: "Clone Ubuntu 24.04", state: "done" },
   ]),
 ];
 
@@ -308,7 +310,6 @@ test("G25 refusal returns focus to its originating row and captures evidence", a
   await panel.getByRole("button", { name: "Cancel", exact: true }).click();
   await panel.getByRole("button", { name: "Cancel operation", exact: true }).click();
   await expect(panel).toHaveAccessibleName("Cancellation refused");
-  await mkdir("/tmp/dex-forge/runs/U08-G25", { recursive: true });
   await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G25/light-1440.png" });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G25/dark-1440.png" });
@@ -338,4 +339,71 @@ test("terminal refusals show the refreshed state and Close keeps the detail", as
   await expect(panel).toHaveAccessibleName("Project operations");
   await expect(panel.getByRole("button", { name: "Back to operations" })).toBeFocused();
   await expect(panel.getByText("Succeeded", { exact: true })).toBeVisible();
+});
+
+test("G26 renders observed completion, returns focus, and captures the adjacent failure", async ({ page }) => {
+  const { lists, reads, writes } = await stubApi(page, { idleStream: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(overview(project));
+  const entry = page.getByRole("link", { name: "Project operations" });
+  await entry.click();
+  const list = drawer(page);
+  const row = list.getByRole("button", { name: "Create orb · dev-2" });
+  await row.press("Enter");
+  const completion = page.getByRole("dialog", { name: "Operation complete" });
+  const close = completion.getByRole("button", { name: "Close", exact: true });
+  const view = completion.getByRole("button", { name: "View operation" });
+  await expect(view).toBeFocused();
+  await expect(completion.getByText("Operation summary")).toBeVisible();
+  await expect(completion.getByText("Create dev-2")).toBeVisible();
+  await expect(completion.getByText("Succeeded", { exact: true })).toBeVisible();
+  await expect(completion.getByText("4 of 4", { exact: true })).toBeVisible();
+  await expect(completion.getByText(jobs[3].id)).toBeVisible();
+  await expect(completion.getByRole("listitem")).toHaveText([
+    /1\s*Check project quota\s*Done/, /2\s*Reserve space on forge-1\s*Done/,
+    /3\s*Clone Ubuntu 24.04\s*Done/, /4\s*Start the Orb\s*Done/,
+  ]);
+  await expect(completion.getByRole("status")).toContainText("dev-2 was created successfully.");
+  await expect(completion.getByRole("status")).toContainText("Finished");
+  const light = await completion.evaluate(el => globalThis.getComputedStyle(el).backgroundColor);
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G26/light-1440.png" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(completion).not.toHaveCSS("background-color", light);
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G26/dark-1440.png" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(completion).toHaveCSS("width", "320px");
+  await expect.poll(() => completion.evaluate(el => {
+    const body = el.querySelector(".operations-body");
+    return body.scrollWidth - body.clientWidth;
+  })).toBe(0);
+  await expect(close).toBeInViewport();
+  await expect(view).toBeInViewport();
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G26/narrow-320.png" });
+  await view.press("Enter");
+  await expect(row).toBeFocused();
+  expect(lists).toEqual([null]);
+  expect(reads).toEqual([jobs[3].id]);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await list.getByRole("button", { name: "Create backup · web-1" }).click();
+  await expect(list.getByRole("listitem")).toHaveText(/Write backup.*Failed.*Folder full/);
+  await expect(list.getByText("req-backup-full")).toBeVisible();
+  await expect(list.getByText("Finished", { exact: true })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: "View operation" })).toHaveCount(0);
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G26/failed-step-1440.png" });
+  await list.getByRole("button", { name: "Back to operations" }).click();
+
+  await row.click();
+  await close.click();
+  await expect(completion).toBeHidden();
+  await expect(entry).toBeFocused();
+  await entry.click();
+  await row.click();
+  await expect(completion).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(completion).toBeHidden();
+  await expect(entry).toBeFocused();
+  expect(writes).toEqual([]);
 });

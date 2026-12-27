@@ -1,4 +1,4 @@
-// Renders the G23 operation drawer and its selected record from typed inputs.
+// Renders the project operations drawer, selected record and completion summary.
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { Button } from "../../../components/ui/button.tsx";
@@ -21,9 +21,10 @@ const stepStates: Record<OperationStep["state"], string> = {
 
 const utcDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
-function operationName(operation: Operation) {
+function operationName(operation: Operation, target?: string) {
   const [resource, ...verb] = operation.kind.split(".");
-  const label = [verb.join(" "), resource].filter(Boolean).join(" ").replaceAll("_", " ");
+  const action = verb.join(" ").replaceAll("_", " ");
+  const label = [action, target ?? resource.replaceAll("_", " ")].filter(Boolean).join(" ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -31,12 +32,15 @@ function targetName(operation: Operation) {
   return operation.target.name || operation.target.id;
 }
 
+function completedSteps(steps: Operation["steps"]) {
+  return steps.filter(step => step.state === "done").length;
+}
+
 function stepSummary(steps: Operation["steps"]) {
   const current = steps.find(step => step.state === "failed") ?? steps.find(step => step.state === "running");
   if (current) return current.name;
   if (!steps.length) return "No steps recorded";
-  const done = steps.filter(step => step.state === "done").length;
-  return `${done} of ${steps.length} ${steps.length === 1 ? "step" : "steps"} complete`;
+  return `${completedSteps(steps)} of ${steps.length} ${steps.length === 1 ? "step" : "steps"} complete`;
 }
 
 function OperationState({ operation }: { operation: Operation }) {
@@ -57,6 +61,19 @@ function ReadError({ failure, retry }: { failure: OperationsFailure; retry?: () 
   return <ErrorState {...failure} action={retry && <Button onClick={retry}>Retry</Button>} />;
 }
 
+function OperationSteps({ steps, timeline = false }: { steps: Operation["steps"]; timeline?: boolean }) {
+  if (!steps.length) return <EmptyState message="No steps recorded for this operation." />;
+  return <ol className={timeline ? "operation-steps operation-timeline" : "operation-steps"}
+    role={timeline ? "list" : undefined}>
+    {[...steps].sort((a, b) => a.seq - b.seq).map(step => <li key={step.seq} data-state={step.state}>
+      {timeline && <span className="operation-step-number">{step.seq}</span>}
+      {timeline ? <span>{step.name}</span> : <><strong>{step.name}</strong>{" "}</>}
+      <span className="operation-step-state">{!timeline && "· "}{stepStates[step.state]}</span>
+      {step.error && <p className="operation-reason">{step.error}</p>}
+    </li>)}
+  </ol>;
+}
+
 function OperationRecord({ operation }: { operation: Operation }) {
   return <>
     <h3 className="operation-name">{operationName(operation)} · {targetName(operation)}</h3>
@@ -68,12 +85,27 @@ function OperationRecord({ operation }: { operation: Operation }) {
       {operation.error?.request_id && <div><dt>Request ID</dt><dd><code>{operation.error.request_id}</code></dd></div>}
     </dl>
     <h3>Steps</h3>
-    {operation.steps.length ? <ol className="operation-steps">
-      {[...operation.steps].sort((a, b) => a.seq - b.seq).map(step => <li key={step.seq}>
-        <strong>{step.name}</strong> <span>· {stepStates[step.state]}</span>
-        {step.error && <p className="operation-reason">{step.error}</p>}
-      </li>)}
-    </ol> : <EmptyState message="No steps recorded for this operation." />}
+    <OperationSteps steps={operation.steps} />
+  </>;
+}
+
+function OperationCompletion({ operation }: { operation: Operation }) {
+  const target = targetName(operation);
+  const state = states[operation.state];
+  return <>
+    <dl className="operation-summary">
+      <div><dt>Target</dt><dd><strong>{operationName(operation, target)}</strong></dd></div>
+      <div><dt>Status</dt><dd><StatusBadge variant={state.variant}>{state.label}</StatusBadge></dd></div>
+      <div><dt>Steps completed</dt><dd>{completedSteps(operation.steps)} of {operation.steps.length}</dd></div>
+      <div><dt>Operation ID</dt><dd><code>{operation.id}</code></dd></div>
+    </dl>
+    <h3>Operation steps</h3>
+    <OperationSteps steps={operation.steps} timeline />
+    <div className="operation-finished" role="status">
+      <strong><span aria-hidden="true">✓</span>Finished</strong>
+      <p>{operation.kind === "orb.create" ? `${target} was created successfully.`
+        : `${operationName(operation)} for ${target} completed successfully.`}</p>
+    </div>
   </>;
 }
 
@@ -92,11 +124,15 @@ export function OperationsView({
   const keep = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const refusalClose = useRef<HTMLButtonElement>(null);
+  const viewOperation = useRef<HTMLButtonElement>(null);
   const openerId = useRef<string | null>(null);
   const [reviewCancel, setReviewCancel] = useState(false);
+  const [refusalDismissed, setRefusalDismissed] = useState(false);
   const selectedId = detail?.id;
   const operation = detail?.read.kind === "ready" ? detail.read.value : undefined;
   const canCancelOperation = canCancel && operation?.state === "queued";
+  const completedOperation = operation?.state === "succeeded"
+    && !cancelPending && !cancelRefused && !cancelFailure && !refusalDismissed ? operation : undefined;
 
   useLayoutEffect(() => {
     const drawer = dialog.current!;
@@ -111,6 +147,10 @@ export function OperationsView({
   }, [selectedId]);
 
   useLayoutEffect(() => {
+    if (completedOperation && document.activeElement === document.body) viewOperation.current?.focus();
+  }, [completedOperation]);
+
+  useLayoutEffect(() => {
     if (reviewCancel) keep.current?.focus();
   }, [reviewCancel]);
 
@@ -123,6 +163,7 @@ export function OperationsView({
   }, [cancelRefused]);
 
   function dismissRefusal() {
+    setRefusalDismissed(true);
     onDismissRefusal();
     setReviewCancel(false);
     requestAnimationFrame(() => back.current?.focus());
@@ -168,15 +209,16 @@ export function OperationsView({
     </div> : <div className="operations-layout">
       <header className="operations-header">
         <div>
-          <h2 id={titleId}>Project operations</h2>
-          {projectName && <p>Project {projectName}</p>}
+          <h2 id={titleId}>{completedOperation ? "Operation complete" : "Project operations"}</h2>
+          {completedOperation ? <p>Operation summary</p> : projectName && <p>Project {projectName}</p>}
         </div>
-        <Button ref={close} className="operations-close" aria-label="Close project operations"
+        <Button ref={close} className="operations-close"
+          aria-label={completedOperation ? "Close operation summary" : "Close project operations"}
           aria-disabled={cancelPending} onClick={closeDrawer}><span aria-hidden="true">×</span></Button>
       </header>
       <div className="operations-body">
         {!hasProject ? <EmptyState message="Select a project to view its operations." />
-          : detail ? <>
+          : completedOperation ? <OperationCompletion operation={completedOperation} /> : detail ? <>
             <Button ref={back} aria-disabled={cancelPending} onClick={() => {
               setReviewCancel(false);
               onBack();
@@ -206,6 +248,7 @@ export function OperationsView({
                   {list.value.items.map(row => <li key={row.id}>
                     <Button id={titleId + "-" + row.id} className="operation-link" onClick={event => {
                       openerId.current = event.currentTarget.id;
+                      setRefusalDismissed(false);
                       onOpen(row.id);
                     }}>
                       {operationName(row)} · {targetName(row)}
@@ -229,6 +272,7 @@ export function OperationsView({
       </div>
       <footer className="operations-footer">
         <Button aria-disabled={cancelPending} onClick={closeDrawer}>Close</Button>
+        {completedOperation && <Button ref={viewOperation} variant="primary" onClick={onBack}>View operation</Button>}
       </footer>
     </div>}
   </dialog>;
