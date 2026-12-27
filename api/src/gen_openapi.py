@@ -678,10 +678,18 @@ SC['StoragePool'] = obj({'id': UUID, 'node': ref('Ref'), 'name': s(), 'size_byte
 SC['StoragePoolUpdate'] = obj({'disk_overcommit': nullable(n(minimum=1)),
                                'warn_pct': nullable(i(minimum=1, maximum=100)), 'block_pct': nullable(i(minimum=1, maximum=100))},
                               desc='Null restores the cluster default. Omitted fields stay unchanged (H-34, H-36).', extra={'additionalProperties': False})
+SC['NephosVip'] = obj({
+    'address': s(format='ipv4', examples=['192.168.20.100']),
+    'prefix_len': i(minimum=1, maximum=32),
+    'vlan_id': i(minimum=1, maximum=4094, examples=[20]),
+}, ['address', 'prefix_len', 'vlan_id'], desc='Dedicated Nephos endpoint selected at activation.')
 SC['ClusterConfig'] = obj({
     'voter_target': i(minimum=1, default=3), 'promotion_wait_s': i(minimum=1, default=300),
     'lease_ms': i(default=4000), 'election_timeout_ms': i(default=6000), 'drift_margin_ms': i(default=500),
-    'underlay_mtu': i(enum=[1500, 9000], default=1500), 'vip_address': s(readOnly=True), 'etag': ETAG},
+    'underlay_mtu': i(enum=[1500, 9000], default=1500), 'vip_address': s(readOnly=True),
+    'nephos_vip': {**nullable(ref('NephosVip')), 'readOnly': True,
+                   'description': 'Dedicated Nephos VIP. Null means shared. An omitted value is unknown.'},
+    'etag': ETAG},
     desc='Strata\'s cluster settings (strata-cluster.sql cluster). lease_ms + drift_margin_ms < election_timeout_ms, else 422 UNSAFE_LEASE_TIMING (D-104).')
 SC['Settings'] = obj({
     'placement': obj({'cpu_overcommit': n('Default for nodes.', minimum=1, default=1.5),

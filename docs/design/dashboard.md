@@ -14,6 +14,8 @@ Use [G3 Projects](screens/account/G3-projects.png) and the [read-only directory]
 
 [A9 saved configuration](screens/admin/README.md#a9) · [A48 rejected timing](screens/admin/README.md#a48)
 
+Show the Strata VIP and Nephos endpoint as read-only in A9. Use `getClusterConfig.vip_address` for Strata. For `nephos_vip`, show “Shared with Strata” only for explicit null. For an object, show its address, prefix and VLAN. If omitted, show “Unavailable”. Never send either endpoint in a settings patch. A4 always identifies the Strata destination for enrollment, even when the browser connects through the separate Nephos VLAN.
+
 Load cluster configuration, per-node preferences and metric retention from their respective operations. The initial A9 example illustrates contract defaults. Never overwrite saved values with them. Save changes becomes available only for a valid, changed draft. Keep the rank table 16 px inside its card, including below the last row. Allow the panel to grow with node count. Align network options and their descriptions at the top and stack them at narrow widths.
 
 Validate `lease_ms + drift_margin_ms < election_timeout_ms` using integer milliseconds, including the equality boundary. Display the calculated sum and remaining time in seconds. Explain violations inline and retain edits. On a server rejection for unsafe timing, A48 shows the rejected values. Edit timing returns focus to the lease field without resubmitting. Reconcile each operation independently and report partial success if only some writes complete.

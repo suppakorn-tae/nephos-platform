@@ -17299,6 +17299,29 @@ components:
           maximum: 100
       description: Null restores the cluster default. Omitted fields stay unchanged (H-34, H-36).
       additionalProperties: false
+    NephosVip:
+      type: object
+      properties:
+        address:
+          type: string
+          format: ipv4
+          examples:
+          - 192.168.20.100
+        prefix_len:
+          type: integer
+          minimum: 1
+          maximum: 32
+        vlan_id:
+          type: integer
+          minimum: 1
+          maximum: 4094
+          examples:
+          - 20
+      required:
+      - address
+      - prefix_len
+      - vlan_id
+      description: Dedicated Nephos endpoint selected at activation.
     ClusterConfig:
       type: object
       properties:
@@ -17328,6 +17351,12 @@ components:
         vip_address:
           type: string
           readOnly: true
+        nephos_vip:
+          oneOf:
+          - $ref: '#/components/schemas/NephosVip'
+          - type: 'null'
+          readOnly: true
+          description: Dedicated Nephos VIP. Null means shared. An omitted value is unknown.
         etag:
           type: string
           description: Strong entity tag of this representation; send it back in If-Match.

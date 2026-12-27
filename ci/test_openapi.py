@@ -28,6 +28,16 @@ class ComponentSchemas(unittest.TestCase):
         schema = {'components': self.components, '$ref': f'#/components/schemas/{name}'}
         return Draft202012Validator(schema).is_valid(value)
 
+    def test_nephos_endpoint(self):
+        endpoint = {'address': '192.168.20.100', 'prefix_len': 24, 'vlan_id': 20}
+        for config in [{}, {'nephos_vip': None}, {'nephos_vip': endpoint}]:
+            self.assertTrue(self.accepts('ClusterConfig', config))
+        for invalid in [{}, {'address': endpoint['address']}, dict(endpoint, vlan_id=0),
+                        dict(endpoint, vlan_id=4095), dict(endpoint, prefix_len=33)]:
+            self.assertFalse(self.accepts('ClusterConfig', {'nephos_vip': invalid}))
+        field = self.components['schemas']['ClusterConfig']['properties']['nephos_vip']
+        self.assertTrue(field['readOnly'])
+
     def test_join_storage(self):
         for payload in [{}, {'node_name': 'boreas'}, {'disk_device': '/dev/sdb'},
                         {'disk_device': '/dev/sdb', 'additional_disk_devices': ['/dev/sdc']}]:
