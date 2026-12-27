@@ -13,7 +13,7 @@ const sections: Record<string, Record<string, string>> = {
     // project/members has its own route (app/project/members/page.tsx).
     operations: "Operations",
     quotas: "Quotas",
-    settings: "Project settings",
+    // project/settings has its own route (app/project/settings/page.tsx).
     orbs: "Orbs",
     images: "Images",
     devices: "Devices",

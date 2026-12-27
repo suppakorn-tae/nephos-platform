@@ -7,7 +7,8 @@ import type {
   GetQuotaDefaultsOutput, GetSessionOutput, GetSettingsOutput, GetSshKeyInput, GetSshKeyOutput, GetSsoConfigOutput,
   ListAllProjectsInput, ListAllProjectsOutput, ListMembersInput, ListMembersOutput, ListSshKeysInput,
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
-  ListProjectsOutput, LogoutOutput, Me, Member, ProjectSummary, Quotas, QuotaDefaults,
+  ListProjectsOutput, LogoutOutput, Me, Member, Project, ProjectSummary, Quotas, QuotaDefaults,
+  GetProjectInput, GetProjectOutput,
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
   UpdateProjectInput, UpdateProjectOutput, DeleteProjectInput, DeleteProjectOutput,
   ChangeMemberRoleInput, ChangeMemberRoleOutput, RemoveMemberInput, RemoveMemberOutput,
@@ -653,6 +654,14 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       });
       if (!isProject(saved)) throw new ApiError(0, requestId);
       return saved;
+    },
+    // O15 reads one project with its concurrency tag; the tag lives only in the ETag header.
+    async getProject(input: GetProjectInput, signal?: AbortSignal): Promise<GetProjectOutput & { etag?: string }> {
+      const { url, method } = operations.getProject;
+      const { body, requestId, etag } = await request(url.replace("{project}", encodeURIComponent(input.project)),
+        { method, signal });
+      if (!isProject(body)) throw new ApiError(0, requestId);
+      return etag === undefined ? body : { ...body, etag };
     },
     // O15 renames or describes a project. The ETag rides along as If-Match for 412 handling.
     async updateProject(input: UpdateProjectInput, signal?: AbortSignal): Promise<UpdateProjectOutput & { etag?: string }> {

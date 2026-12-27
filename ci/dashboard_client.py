@@ -123,7 +123,9 @@ def generate(doc):
         ("/me/ssh-keys", "post", "201"),
         ("/admin/users/{user}", "get", "200"),
         ("/projects", "post", "201"),
-        # O15 project settings: the owner's rename and the final, guarded delete.
+        # O15 project settings: the owner's read with its tag, the rename and the final,
+        # guarded delete.
+        ("/projects/{project}", "get", "200"),
         ("/projects/{project}", "patch", "200"),
         ("/projects/{project}", "delete", "204"),
         ("/accounts", "get", "200"),
