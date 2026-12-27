@@ -281,7 +281,8 @@ for (const [scheme, background] of [["light", "rgb(255, 255, 255)"], ["dark", "r
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(width);
-      await page.getByRole("link", { name: "Project", exact: true }).focus();
+      // The rail also carries a service named "Project"; scope to the breadcrumb.
+      await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Project", exact: true }).focus();
       await page.keyboard.press("Tab");
       await expect(editLink(page)).toBeFocused();
       await expect(editLink(page)).toHaveCSS("outline-style", "solid");
