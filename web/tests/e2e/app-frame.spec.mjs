@@ -1,4 +1,5 @@
 // Exercises both shared frames on exported routes with synthetic identity data.
+import process from "node:process";
 import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { loginFixture } from "../contract.ts";
