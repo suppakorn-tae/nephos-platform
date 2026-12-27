@@ -1,10 +1,10 @@
 // Owns the A11 users read, cursor lifetime and every account mutation.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, createClient } from "../../../data/client";
-import type { AdminUser, ListUsersOutput } from "../../../data/contract";
+import type { AdminUser } from "../../../data/contract";
 import type {
   UserCreateDraft, UserDraftField, UserEditDraft, UsersKindFilter, UsersMutationAction, UsersMutationFailure,
-  UsersNavigation, UsersPending, UsersReadFailure, UsersSort,
+  UsersNavigation, UsersPage, UsersPending, UsersReadFailure, UsersSort,
 } from "./users-view";
 
 const api = createClient();
@@ -12,7 +12,7 @@ const readDeadline = 20_000;
 const firstNavigation: UsersNavigation = { filter: "", kind: "all", number: 1, pageSize: 25, sort: "name-asc" };
 
 type State = { kind: "loading" } | { kind: "error"; error: unknown }
-  | { kind: "ready"; isAdmin: boolean; page: ListUsersOutput; navigation: UsersNavigation;
+  | { kind: "ready"; isAdmin: boolean; page: UsersPage; navigation: UsersNavigation;
       pending: UsersPending; mutationFailure: UsersMutationFailure };
 
 // Mirrors the directory copy: timeouts and refusals each get their own retry guidance.
@@ -55,7 +55,7 @@ const violationFields: Record<string, UserDraftField> = {
 };
 
 // Problem violations become dialog messages; field violations stay attached to their input.
-function mutationFailureOf(error: unknown, action: UsersMutationAction, userId?: string): UsersMutationFailure {
+function mutationFailureOf(error: unknown, action: UsersMutationAction, userId?: string): NonNullable<UsersMutationFailure> {
   const violations = error instanceof ApiError ? error.violations : [];
   const fields: Partial<Record<UserDraftField, readonly string[]>> = {};
   for (const violation of violations) {
@@ -75,6 +75,18 @@ function numberOf(value: string): number | null {
   const parsed = Number(value);
   return value.trim() !== "" && Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
+
+// Older list responses may omit the row tag. Require an exact tag before writing.
+function disableEtag(user: AdminUser) {
+  return "etag" in user && typeof user.etag === "string" && /^"[\x21\x23-\x7e]+"$/.test(user.etag)
+    ? user.etag : undefined;
+}
+
+const disableRefusals: Record<number, string> = {
+  403: "You don’t have permission to disable this account.",
+  404: "This account is no longer available.",
+  409: "Nephos refused to disable this account because of an account policy or state conflict.",
+};
 
 export function useUsers() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -103,7 +115,8 @@ export function useUsers() {
       signal.throwIfAborted();
       current.current = target;
       setNavigation(target);
-      setState({ kind: "ready", isAdmin: session.is_admin, page, navigation: target, pending: null, mutationFailure: null });
+      setState({ kind: "ready", isAdmin: session.is_admin, page: { ...page, currentAccountId: session.account.id },
+        navigation: target, pending: null, mutationFailure: null });
     } catch (error) {
       if (signal.aborted) return;
       setState({ kind: "error", error });
@@ -163,8 +176,50 @@ export function useUsers() {
   const resetPassword = useCallback((user: AdminUser, newPassword: string) => mutate("reset", user.id,
     () => api.resetUserPassword({ user: user.id, new_password: newPassword })), [mutate]);
 
-  const setDisabled = useCallback((user: AdminUser, disabled: boolean) => mutate("disable", user.id,
-    () => api.updateUser({ user: user.id, disabled })), [mutate]);
+  const setDisabled = useCallback(async (user: AdminUser, disabled: boolean) => {
+    if (!disabled) return mutate("disable", user.id, () => api.updateUser({ user: user.id, disabled }));
+    if (state.kind !== "ready" || !state.isAdmin || state.pending || user.disabled
+      || user.id === state.page.currentAccountId) return false;
+
+    function settle(updated?: AdminUser, failure: UsersMutationFailure = null) {
+      setState(previous => previous.kind === "ready" ? {
+        ...previous, pending: null, mutationFailure: failure,
+        page: updated ? { ...previous.page,
+          items: previous.page.items.map(item => item.id === user.id ? updated : item) } : previous.page,
+      } : previous);
+    }
+
+    async function refreshForReview(recovery: "stale" | "review") {
+      try {
+        const updated = await api.getUser({ user: user.id }, AbortSignal.timeout(readDeadline));
+        if (updated.id !== user.id || !disableEtag(updated)) throw new ApiError(0);
+        settle(updated, { action: "disable", userId: user.id, disableRecovery: recovery });
+      } catch {
+        settle(undefined, { action: "disable", userId: user.id, disableRecovery: "refresh-failed",
+          messages: ["Couldn’t refresh this account. Close this drawer and reload the users list before trying again."] });
+      }
+      return false;
+    }
+
+    setState({ ...state, pending: { action: "disable", userId: user.id }, mutationFailure: null });
+    const etag = disableEtag(user);
+    if (!etag) return refreshForReview("review");
+
+    try {
+      const updated = await api.updateUser({ user: user.id, etag, disabled: true });
+      if (updated.id !== user.id) throw new ApiError(0);
+      settle(updated);
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 412) return refreshForReview("stale");
+      const failure = mutationFailureOf(error, "disable", user.id);
+      if (error instanceof ApiError && !error.violations.length && disableRefusals[error.status]) {
+        failure.messages = [disableRefusals[error.status]];
+      }
+      settle(undefined, failure);
+      return false;
+    }
+  }, [mutate, state]);
 
   const remove = useCallback((user: AdminUser) => mutate("delete", user.id,
     () => api.deleteUser({ user: user.id })), [mutate]);
