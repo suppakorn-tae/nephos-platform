@@ -1,12 +1,21 @@
 // Mounts the project dashboard and its in-place G23 drawer.
 "use client";
 
-import { Suspense, useLayoutEffect, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { OperationsView } from "../operations/operations-view";
 import { useOperations } from "../operations/use-operations";
-import { DashboardView } from "./dashboard-view";
-import { useProjectDashboard } from "./use-project-dashboard";
+import { DashboardOperationsView, DashboardView } from "./dashboard-view";
+import { useDashboardOperations, useProjectDashboard } from "./use-project-dashboard";
+
+function OperationDetail({ projectId, projectName, canCancel, id, onBack, onClose }: {
+  projectId: string; projectName?: string; canCancel: boolean; id: string;
+  onBack: () => void; onClose: () => void;
+}) {
+  const operations = useOperations(projectId, canCancel);
+  useEffect(() => { operations.onOpen(id); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <OperationsView {...operations} hasProject projectName={projectName} onClose={onClose} onBack={onBack} />;
+}
 
 function OperationsDrawer({ projectId, projectName, canCancel, onClose }: {
   projectId: string;
@@ -14,8 +23,13 @@ function OperationsDrawer({ projectId, projectName, canCancel, onClose }: {
   canCancel: boolean;
   onClose: () => void;
 }) {
-  const operations = useOperations(projectId, canCancel);
-  return <OperationsView {...operations} hasProject projectName={projectName} onClose={onClose} />;
+  const history = useDashboardOperations(projectId);
+  const [selected, setSelected] = useState<string>();
+  const [lastSelected, setLastSelected] = useState<string>();
+  if (selected) return <OperationDetail projectId={projectId} projectName={projectName} canCancel={canCancel}
+    id={selected} onBack={() => setSelected(undefined)} onClose={onClose} />;
+  return <DashboardOperationsView {...history} projectName={projectName} focusOperation={lastSelected}
+    onOpen={id => { setLastSelected(id); setSelected(id); }} onClose={onClose} />;
 }
 
 function Dashboard() {

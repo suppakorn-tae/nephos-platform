@@ -131,3 +131,15 @@
 .dashboard-cluster-row { display: flex; gap: 1rem; justify-content: space-between; font-size: var(--type-body); line-height: var(--leading-body); }
 .dashboard-cluster dt { color: var(--muted); }
 .dashboard-cluster dd { margin: 0; text-align: end; }
+
+/* G28 keeps the filter and count aligned within the shared operation drawer. */
+.dashboard-operations-summary { display: grid; gap: 1rem; width: 100%; margin: 0; }
+.dashboard-operations-summary > div { display: grid; grid-template-columns: minmax(7rem, 30%) minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
+.dashboard-operations-summary dt { color: var(--text-secondary); }
+.dashboard-operations-summary dd { margin: 0; }
+.dashboard-operation-history { width: 100%; border-block-start: 1px solid var(--line); padding-block-start: var(--panel-padding); }
+.dashboard-operation-history p { margin: .75rem 0 0; }
+@media (max-width: 28rem) {
+  .dashboard-operations-summary > div { grid-template-columns: minmax(6rem, 1fr) minmax(0, 1fr); }
+  .dashboard-operations-summary button { grid-column: 2; justify-self: start; }
+}

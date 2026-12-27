@@ -40,6 +40,35 @@ export function readFailure(error: unknown, subject: string): DashboardPanelFail
   };
 }
 
+// Owns the dashboard's filtered operation history and discards obsolete reads.
+export function useDashboardOperations(projectId: string) {
+  const [filter, setFilter] = useState<string | undefined>("running");
+  const [read, setRead] = useState<Loaded<import("../../../data/contract").OperationList>>({ kind: "loading" });
+  const [revision, setRevision] = useState(0);
+  const [token, setToken] = useState<string | undefined>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(readDeadline)]);
+    if (!token) setRead({ kind: "loading" });
+    api.listOperations({ project: projectId, state: filter, page_token: token }, signal).then(page => {
+      signal.throwIfAborted();
+      if (!page.items.every(item => item.project_id == null || item.project_id === projectId)) throw new ApiError(0);
+      setRead(previous => token && previous.kind === "value"
+        ? { kind: "value", value: { ...page, items: [...previous.value.items, ...page.items] } }
+        : { kind: "value", value: page });
+    }).catch(error => {
+      if (!controller.signal.aborted) setRead({ kind: "failed", failure: readFailure(error, "project operations") });
+    });
+    return () => controller.abort();
+  }, [projectId, filter, token, revision]);
+  return {
+    filter, read: panelOf(read),
+    clearFilter: () => { setRead({ kind: "loading" }); setToken(undefined); setFilter(undefined); },
+    retry: () => setRevision(value => value + 1),
+    more: (next: string) => setToken(next),
+  };
+}
+
 type Loaded<T> = { kind: "loading" } | { kind: "value"; value: T; notice?: string }
   | { kind: "failed"; failure: DashboardPanelFailure };
 

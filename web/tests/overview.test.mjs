@@ -28,6 +28,7 @@ const jsx = registerHooks({
   },
 });
 const { OverviewView } = await import("../app/admin/overview/overview-view.tsx");
+const { DashboardOperationsView } = await import("../app/project/overview/dashboard-view.tsx");
 jsx.deregister();
 
 const leader = { id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b22", name: "juniper" };
@@ -98,4 +99,17 @@ test("loading and rejected reads present shared feedback and the retry control",
   assert.match(markup, /Request ID <code>req-1<\/code>/);
   assert.match(markup, />Retry<\/span>/);
   assert.doesNotMatch(markup, /<table/);
+});
+
+
+test("filtered operation history renders the count and recovery without fabricated rows", () => {
+  const markup = renderToStaticMarkup(createElement(DashboardOperationsView, {
+    projectName: "research", filter: "running", read: { kind: "ready", value: { items: [], total_size: 0 } },
+    clearFilter() {}, retry() {}, more() {}, onOpen() {}, onClose() {},
+  }));
+  assert.match(markup, /No active operations/);
+  assert.match(markup, /research/);
+  assert.match(markup, /Matching jobs/);
+  assert.match(markup, /Clear the state filter to review completed and failed operations/);
+  assert.match(markup, /Clear filter/);
 });

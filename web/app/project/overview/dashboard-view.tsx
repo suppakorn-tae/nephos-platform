@@ -1,12 +1,12 @@
 // Renders G17: the project dashboard in read-only mode. The owner supplies panel state and
 // callbacks; this screen only renders typed props and emits them on interaction.
-import type { ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { RouteShell } from "../../../components/route-shell.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { StatusBadge } from "../../../components/ui/status-badge.tsx";
-import type { AuditEvent, ClusterStatus, ProjectSummary, QuotaLine } from "../../../data/contract.ts";
+import type { AuditEvent, ClusterStatus, OperationList, ProjectSummary, QuotaLine } from "../../../data/contract.ts";
 import "./dashboard.css";
 
 export type DashboardRole = "owner" | "member" | "viewer";
@@ -40,6 +40,58 @@ export type DashboardViewProps = {
   onCreateOrb: () => void;
   onOpenOperations?: () => void;
 };
+
+// The list belongs to the dashboard; selected records use the existing operations drawer.
+export function DashboardOperationsView({ projectName, filter, read, clearFilter, retry, more, onOpen, onClose, focusOperation }: {
+  projectName?: string; filter?: string; read: DashboardPanel<OperationList>;
+  focusOperation?: string;
+  clearFilter: () => void; retry: () => void; more: (token: string) => void;
+  onOpen: (id: string) => void; onClose: () => void;
+}) {
+  const titleId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const drawer = dialog.current!;
+    drawer.showModal();
+    const row = focusOperation && document.getElementById(titleId + "-" + focusOperation);
+    (row || close.current)?.focus();
+    return () => drawer.close();
+  }, [focusOperation, titleId]);
+  const page = hasValue(read) ? read.value : undefined;
+  return <dialog ref={dialog} className="operations-drawer" aria-labelledby={titleId}
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <div className="operations-layout">
+      <header className="operations-header">
+        <div><h2 id={titleId}>{filter && page?.total_size === 0 ? "No active operations" : "Project operations"}</h2>
+          <p>Project operations</p></div>
+        <Button ref={close} className="operations-close" aria-label="Close project operations" onClick={onClose}>×</Button>
+      </header>
+      <div className="operations-body">
+        <dl className="dashboard-operations-summary">
+          <div><dt>Project</dt><dd><strong>{projectName ?? "—"}</strong></dd></div>
+          <div><dt>State filter</dt><dd>{filter ? "Running" : "All states"}</dd>
+            {filter && <Button variant="primary" onClick={() => { close.current?.focus(); clearFilter(); }}>Clear filter</Button>}</div>
+          <div><dt>Matching jobs</dt><dd>{page ? page.total_size : "—"}</dd></div>
+        </dl>
+        <section className="dashboard-operation-history" aria-label="Operation history">
+          <h3>Operation history</h3>
+          <PanelState panel={read} label="project operations" onRetry={retry} />
+          {page && (page.items.length ? <ul className="operation-list" aria-label="Operations">
+            {page.items.map(row => <li key={row.id}>
+              <Button id={titleId + "-" + row.id} className="operation-link" onClick={() => onOpen(row.id)}>
+                {row.kind.replaceAll(".", " ").replaceAll("_", " ")} · {row.target.name || row.target.id}
+              </Button><span className="operation-state">{row.state}</span>
+            </li>)}
+          </ul> : <p>{filter ? "Clear the state filter to review completed and failed operations."
+            : "No operations for this project."}</p>)}
+          {page?.next_page_token && <Button onClick={() => more(page.next_page_token!)}>Load more</Button>}
+        </section>
+      </div>
+      <footer className="operations-footer"><Button onClick={onClose}>Close</Button></footer>
+    </div>
+  </dialog>;
+}
 
 // Card sublines read states in the design's order so fixtures stay comparable.
 const orbStates = ["running", "unknown", "stopped", "failed"] as const;
