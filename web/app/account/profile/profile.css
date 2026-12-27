@@ -44,10 +44,13 @@
 .profile-optional { color: var(--muted); font-weight: 400; font-size: var(--type-helper); }
 .profile-note { margin: 0; color: var(--muted); font-size: var(--type-helper); line-height: var(--leading-helper); }
 .profile-alert { margin: 0; }
-/* The footer pins to the card bottom so both cards keep their divider aligned. */
+/* The footer pins to the card bottom so both cards keep their divider aligned.
+   The password card pairs its submit with Cancel, so the row wraps and spaces. */
 .profile-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: .75rem;
   margin-block-start: auto;
   border-block-start: 1px solid var(--line);
   padding-block-start: var(--panel-gap);

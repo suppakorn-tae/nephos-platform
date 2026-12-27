@@ -66,7 +66,7 @@ test("the profile view renders the G14 identity, details and password cards", ()
   assert.match(markup, /<h1>Profile<\/h1>/);
   assert.match(markup, /How others see you in Nephos\./);
   assert.match(markup, /<h2 id="profile-details-heading">Details<\/h2>/);
-  assert.match(markup, /<h2 id="profile-password-heading">Password<\/h2>/);
+  assert.match(markup, /<h2 id="profile-password-heading">Change local password<\/h2>/);
   // initials("Tae") is a single letter, as the shared avatar helper computes it.
   assert.match(markup, /profile-avatar" aria-hidden="true">T</);
   const displayName = inputOf(markup, "profile-display-name");
@@ -86,6 +86,9 @@ test("the profile view renders the G14 identity, details and password cards", ()
   assert.match(markup, /Change picture/);
   assert.match(buttonOf(markup, ">Save<"), /data-variant="primary"/);
   assert.match(buttonOf(markup, ">Change password<"), /data-variant="default"/);
+  // G18: Cancel sits beside the submit and stays inert while the draft is empty.
+  assert.match(buttonOf(markup, ">Cancel<"), /aria-disabled="true"/);
+  assert.ok(markup.indexOf(">Change password<") < markup.indexOf(">Cancel<"));
   // The confirmation only opens once a new password exists.
   assert.equal(inputOf(markup, "profile-confirm-password"), "");
 });
@@ -93,7 +96,8 @@ test("the profile view renders the G14 identity, details and password cards", ()
 test("the confirmation and its mismatch copy follow the password draft", () => {
   const opened = render({ passwordDraft: passwordDraft({ next: "synthetic-password-1" }) });
   assert.notEqual(inputOf(opened, "profile-confirm-password"), "");
-  assert.match(opened, /Use at least 12 characters\./);
+  assert.match(opened, /Use at least 12 characters\. Changing your password ends other sessions\./);
+  assert.doesNotMatch(buttonOf(opened, ">Cancel<"), /aria-disabled="true"/);
   const mismatch = render({
     passwordDraft: passwordDraft({ next: "synthetic-password-1", confirm: "synthetic-password-2" }),
     passwordErrors: { confirm: ["The confirmation does not match. Enter the new password again."] },
