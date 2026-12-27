@@ -221,6 +221,8 @@ A74 Interface unavailable · Refresh inventory and select again. | refresh | A73
 
 Open a node from A1 or A3. Switching tabs keeps the node selected. Workloads and storage span projects and are read-only. A5 and A6 share one Overview tab. On loss of contact, preserve the selected node, range, refresh controls, allocations and all six charts. Stop lines at the last sample. Show unavailable live values and a banner with the last contact, quorum and conditional stand-in time when known. On recovery remove the banner and resume plotting without bridging the gap. Show unknown workload states in Workloads.
 
+A9 and A48 retain the read-only service addresses. The segmented example has separate Strata and Nephos VIPs. A4 always uses the management address. A6 names a stand-in only when eligibility and timing are known. Without a candidate, show the unchanged voter set and reduced redundancy.
+
 A80 defaults to a token-only command. A81 and A82 are optional for unattended joins. The token carries the cluster virtual IP and CA fingerprint. The joining host verifies the cluster and asks the operator to confirm eligible local storage before initialization.
 
 [Overview](../screens/admin/README.md#a5) · [Workloads](../screens/admin/README.md#a75) · [Storage](../screens/admin/README.md#a76) · [Activity](../screens/admin/README.md#a77)
@@ -235,8 +237,8 @@ A82 Selected devices | Done | A80 Select node disks
 A81 Choose by model and size | Done | A80 Select node disks
 A80 Select node disks | Generate with optional devices | A4 Join command ready
 A4 Join command ready | — | Run the join command · one-time token
-Run the join command · one-time token | Confirm local storage or verify bound devices | Node joins · certificate renews itself; thin pool made
-Node joins · certificate renews itself; thin pool made | — | boreas is up · as a compute node
+Run the join command · one-time token | Confirm local storage or verify bound devices | Node joins · certificate and storage pools ready
+Node joins · certificate and storage pools ready | — | boreas is up · as a compute node
 boreas is up · as a compute node | — | A5 Node Overview
 A5 Node Overview | stops answering | A6 Same Overview with outage banner and history
 A6 Same Overview with outage banner and history | Contact restored | A5 Node Overview
@@ -247,13 +249,15 @@ A7 Remove node · type its name to confirm | — | Node removed · certificate r
 A21 Backups · test target, set cap and schedule | — | A78 Add destination · test connection and save
 Control node down | — | Wait 5 minutes · configurable (D-59)
 Wait 5 minutes · configurable (D-59) | — | Back in time?
-Back in time? | no | Promote a stand-in · learner first, then voter
-Promote a stand-in · learner first, then voter | — | Preferred node returns · stand-in steps down (D-60)
+Back in time? | no | Check all VIP paths
+Check all VIP paths | Eligible and quorum holds | Catch up learner, then promote
+Check all VIP paths | No eligible replacement | Keep voter set and report reduced redundancy
+Catch up learner, then promote | Preferred node returns | Recheck all VIP paths and catch up before restoring the vote (D-60)
 Back in time? | yes | Nothing changes
 Wait 5 minutes · configurable (D-59) | meanwhile | Quorum lost?
 Quorum lost? | yes | Read-only · Orbs keep running; risky changes refused (D-97)
-Leader’s node down | — | New leader elected · Nephos and the virtual IP follow (D-55)
-New leader elected · Nephos and the virtual IP follow (D-55) | — | Higher rank returns · it takes leadership back (D-58)
+Leader’s node down | — | New leader elected · Configured VIPs follow the same leader (D-55)
+New leader elected · Configured VIPs follow the same leader (D-55) | — | Higher rank returns · Transfer only after eligibility and catch-up checks (D-58)
 Thin pool fills | — | A8 80%: warning · alert in the bell; shown on Storage pools
 A8 80%: warning · alert in the bell; shown on Storage pools | — | 90%: blocked · no new Orbs or snapshots there (H-36)
 A78 Add destination · test connection and save | — | A21 Backups · select an external destination
