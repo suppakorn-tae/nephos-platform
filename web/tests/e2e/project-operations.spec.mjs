@@ -1,5 +1,6 @@
 // Exercises the exported G23 entry, scoped requests, permission changes and drawer layout.
 import { URL } from "node:url";
+import { mkdir } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 const project = "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07";
@@ -64,7 +65,7 @@ async function stubApi(page, options = {}) {
   const id = options.id ?? project;
   const name = options.name ?? "ml";
   const control = { listStatus: 200, role: options.role ?? "owner", items: options.items ?? jobs,
-    more: options.more, rejectCancel: false, idleStream: options.idleStream ?? false };
+    more: options.more, rejectCancel: false, cancelNetworkFailure: false, cancelStatus: 0, rejectedState: "running", idleStream: options.idleStream ?? false };
   const writes = [];
   const lists = [];
   const reads = [];
@@ -79,8 +80,10 @@ async function stubApi(page, options = {}) {
       const row = control.items.find(item => pathname === "/api/v1/operations/" + item.id + "/cancel");
       if (!row || control.role !== "owner" || request.headers()["x-csrf-token"] !== "fixture-csrf")
         return problem(403, "req-denied");
+      if (control.cancelNetworkFailure) return route.abort("failed");
+      if (control.cancelStatus) return problem(control.cancelStatus, "req-cancel-failed");
       if (control.rejectCancel) {
-        control.items = control.items.map(item => item.id === row.id ? { ...item, state: "running" } : item);
+        control.items = control.items.map(item => item.id === row.id ? { ...item, state: control.rejectedState } : item);
         return problem(409, "req-claimed");
       }
       const cancelled = { ...row, state: "cancelled" };
@@ -260,9 +263,79 @@ test("a project role change blocks the write and a claimed job is reconciled by 
   await queued.click();
   await panel.getByRole("button", { name: "Cancel", exact: true }).click();
   await panel.getByRole("button", { name: "Cancel operation", exact: true }).click();
-  await expect(panel.getByRole("alert")).toContainText("req-claimed");
+  const refusal = page.getByRole("dialog", { name: "Cancellation refused" });
+  await expect(refusal.getByRole("button", { name: "Close refusal" })).toBeFocused();
+  await expect(refusal.getByText("Job already running")).toBeVisible();
+  await expect(refusal.getByText("Running", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveAccessibleName("Project operations");
   await expect(panel.getByText("Running", { exact: true })).toBeVisible();
-  await expect(panel.getByRole("button", { name: /Cancel/ })).toHaveCount(0);
   expect(writes).toHaveLength(1);
   expect(reads).toEqual([jobs[1].id, jobs[1].id, jobs[1].id]);
+});
+
+
+test("a failed cancellation stays retryable without a refusal", async ({ page }) => {
+  const { control } = await stubApi(page);
+  await page.goto(operations(project));
+  const panel = drawer(page);
+  await panel.getByRole("button", { name: "Snapshot volume · train-data" }).click();
+  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  control.cancelNetworkFailure = true;
+  await panel.getByRole("button", { name: "Cancel operation", exact: true }).click();
+  await expect(panel.getByRole("alert")).toContainText("Couldn’t cancel the operation.");
+  await expect(panel.getByText("Queued", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Cancellation refused")).toHaveCount(0);
+  control.cancelNetworkFailure = false;
+  control.cancelStatus = 503;
+  await panel.getByRole("button", { name: "Cancel operation", exact: true }).click();
+  await expect(panel.getByRole("alert")).toContainText("req-cancel-failed");
+  await expect(panel.getByText("Cancellation refused")).toHaveCount(0);
+  control.cancelStatus = 0;
+  await panel.getByRole("button", { name: "Cancel operation", exact: true }).click();
+  await expect(panel.getByText("Cancelled", { exact: true })).toBeVisible();
+});
+
+test("G25 refusal returns focus to its originating row and captures evidence", async ({ page }) => {
+  const { control } = await stubApi(page, { idleStream: true });
+  control.rejectCancel = true;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(operations(project));
+  const panel = page.locator(".operations-drawer");
+  const row = panel.getByRole("button", { name: "Snapshot volume · train-data" });
+  await row.click();
+  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await panel.getByRole("button", { name: "Cancel operation", exact: true }).click();
+  await expect(panel).toHaveAccessibleName("Cancellation refused");
+  await mkdir("/tmp/dex-forge/runs/U08-G25", { recursive: true });
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G25/light-1440.png" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G25/dark-1440.png" });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(() => panel.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G25/narrow-320.png" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await panel.getByRole("button", { name: "Back to operations" }).click();
+  await expect(row).toBeFocused();
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G25/list-after-return.png" });
+});
+
+
+test("terminal refusals show the refreshed state and Close keeps the detail", async ({ page }) => {
+  const { control } = await stubApi(page);
+  control.rejectCancel = true;
+  control.rejectedState = "succeeded";
+  await page.goto(operations(project));
+  const panel = page.locator(".operations-drawer");
+  await panel.getByRole("button", { name: "Snapshot volume · train-data" }).click();
+  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await panel.getByRole("button", { name: "Cancel operation", exact: true }).click();
+  await expect(panel).toHaveAccessibleName("Cancellation refused");
+  await expect(panel.getByText("Succeeded", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(panel).toHaveAccessibleName("Project operations");
+  await expect(panel.getByRole("button", { name: "Back to operations" })).toBeFocused();
+  await expect(panel.getByText("Succeeded", { exact: true })).toBeVisible();
 });
