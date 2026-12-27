@@ -12,6 +12,7 @@ import { ConfirmDialog } from "../../../components/ui/confirm-dialog.tsx";
 import { StatusBadge } from "../../../components/ui/status-badge.tsx";
 import type { AdminUser, AdminUserList } from "../../../data/contract.ts";
 import { EditUserPage } from "./_edit-user/page.tsx";
+import { DisableAccount, type DisableRecovery } from "./disable-account.tsx";
 import "./users.css";
 
 export type UsersKindFilter = "all" | "local" | "sso" | "iam";
@@ -24,6 +25,7 @@ export type UsersNavigation = {
   sort: UsersSort;
 };
 export type UsersReadFailure = { title: string; instruction: string; requestId?: string };
+export type UsersPage = AdminUserList & { currentAccountId?: string };
 export type UsersMutationAction = "create" | "edit" | "reset" | "disable" | "delete";
 /** Set by the owner while a mutation is in flight so controls show their pending state. */
 export type UsersPending = { action: UsersMutationAction; userId?: string } | null;
@@ -34,6 +36,7 @@ export type UsersMutationFailure = {
   userId?: string;
   messages?: readonly string[];
   fields?: Partial<Record<UserDraftField, readonly string[]>>;
+  disableRecovery?: DisableRecovery;
 } | null;
 export type UserCreateDraft = {
   username: string;
@@ -47,7 +50,7 @@ export type UserEditDraft = { displayName: string; email: string; maxProjects: s
 
 export type UsersViewProps = {
   /** The owner's current listUsers page; undefined while the first read runs or failed. */
-  page?: AdminUserList;
+  page?: UsersPage;
   navigation: UsersNavigation;
   /** Admin-role gate: hides the collection and every mutation control when false. */
   isAdmin: boolean;
@@ -58,7 +61,7 @@ export type UsersViewProps = {
   onCreate: (draft: UserCreateDraft) => void;
   onEdit: (user: AdminUser, draft: UserEditDraft) => void;
   onResetPassword: (user: AdminUser, newPassword: string) => void;
-  onSetDisabled: (user: AdminUser, disabled: boolean) => void;
+  onSetDisabled: (user: AdminUser, disabled: boolean) => void | Promise<boolean | void>;
   onDelete: (user: AdminUser) => void;
   onFilter: (value: string) => void;
   onKindChange: (kind: UsersKindFilter) => void;
@@ -606,6 +609,10 @@ export function UsersView({
   const createPending = pending?.action === "create";
   const editPending = pending?.action === "edit";
   const resetPending = pending?.action === "reset";
+  const disableTarget = isAdmin && dialog?.kind === "disable" && !dialog.user.disabled
+    ? items.find(item => item.id === dialog.user.id) ?? dialog.user : undefined;
+  const disableFailure = mutationFailure?.action === "disable" && mutationFailure.userId === disableTarget?.id
+    ? mutationFailure : null;
 
   return <RouteShell scope="public" className="users-main">
     <header className="users-header">
@@ -785,22 +792,28 @@ export function UsersView({
       passwordRef={resetRef} confirmRef={confirmRef} />}
 
 
-    {dialog?.kind === "disable" && <ConfirmDialog trigger={<ConfirmAnchor
+    {disableTarget && <DisableAccount user={disableTarget} kindLabel={kindLabels[disableTarget.kind]}
+      pending={pending?.action === "disable" && pending.userId === disableTarget.id} messages={disableFailure?.messages}
+      recovery={disableFailure?.disableRecovery}
+      onCancel={() => openDialog(null)} onSubmit={() => {
+        void submit(async () => {
+          if (await onSetDisabled(disableTarget, true)) openDialog(null);
+        });
+      }} />}
+
+    {dialog?.kind === "disable" && dialog.user.disabled && <ConfirmDialog trigger={<ConfirmAnchor
       label={"Disable confirmation for " + dialog.user.display_name} />} open
       onOpenChange={open => { if (!open) openDialog(null); }}
-      title={dialog.user.disabled ? "Enable " + dialog.user.display_name + "?" : "Disable " + dialog.user.display_name + "?"}
-      description={dialog.user.disabled
-        ? dialog.user.display_name + " can sign in again with their existing account."
-        : dialog.user.display_name + " loses access immediately. Their sessions end and their API tokens are revoked."}
-      confirmLabel={dialog.user.disabled ? "Enable" : "Disable"}
-      pendingLabel={dialog.user.disabled ? "Enabling…" : "Disabling…"}
-      destructive={!dialog.user.disabled}
+      title={"Enable " + dialog.user.display_name + "?"}
+      description={dialog.user.display_name + " can sign in again with their existing account."}
+      confirmLabel="Enable"
+      pendingLabel="Enabling…"
       messages={mutationFailure?.action === "disable" && mutationFailure.userId === dialog.user.id
         ? mutationFailure.messages ?? [] : []}
       onConfirm={() => new Promise<void>(resolve => {
         watchSettled("disable", dialog.user.id);
         confirmSettled.current["disable:" + dialog.user.id] = resolve;
-        onSetDisabled(dialog.user, !dialog.user.disabled);
+        onSetDisabled(dialog.user, false);
       })}
       onConfirmError={() => openDialog(null)} />}
 

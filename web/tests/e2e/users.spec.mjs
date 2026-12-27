@@ -369,14 +369,14 @@ test("disable and delete confirm with impact and emit their callbacks", async ({
   await disable.click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByRole("heading", { name: "Disable Mai?" })).toBeVisible();
-  await expect(dialog).toContainText("Their sessions end and their API tokens are revoked.");
+  await expect(dialog).toContainText("Disabling this account blocks both password and SSO sign-in and ends every current session.");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(disable).toBeFocused();
   expect(await eventsOf(page)).toEqual([]);
 
   await disable.click();
-  await dialog.getByRole("button", { name: "Disable" }).click();
+  await dialog.getByRole("button", { name: "Disable account" }).click();
   expect(await eventsOf(page)).toEqual([{ event: "disable", userId: USERS[1].id, disabled: true }]);
   await setMutation(page, { pending: { action: "disable", userId: USERS[1].id } });
   await expect(dialog.getByRole("button", { name: "Disabling…" })).toHaveAttribute("aria-busy", "true");

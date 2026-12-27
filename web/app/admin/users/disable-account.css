@@ -1,0 +1,10 @@
+/* Lays out the A52 identity in the shared account drawer. */
+.disable-account-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: .5rem 1rem;
+  margin: 0;
+}
+.disable-account-identity dt { color: var(--muted); }
+.disable-account-identity dd { margin: 0; }
+.disable-account-body #disable-account-impact { margin-block-start: 1.25rem; }
