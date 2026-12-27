@@ -7,3 +7,6 @@ __pycache__/
 web/node_modules/
 web/.next/
 web/out/
+
+# Local pnpm store created by a frozen install with an explicit store dir.
+.pnpm-store/

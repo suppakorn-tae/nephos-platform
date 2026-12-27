@@ -3,23 +3,14 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { AppShell } from "../../../components/app-shell";
-import { createSubmitGuard } from "../../../components/forms/submit-guard";
 import { NavRail, type NavRailItem } from "../../../components/nav-rail";
 import { ApiError, createClient } from "../../../data/client";
 import type { Account, Project } from "../../../data/contract";
-import { AccountMenu, type AccountMenuDestination, type AccountMenuTheme } from "../../account/account-menu";
-import { ProjectServicesMenu, serviceCatalogue } from "../../account/services-menu";
-import { ProjectClusterMenu } from "../../admin/cluster-menu";
+import { serviceCatalogue } from "../../account/services-menu";
+import { SharedChrome } from "../../_chrome/app-frame";
 import { ProjectSwitcher } from "../../projects/project-switcher";
 
 const api = createClient();
-const accountPaths: Record<AccountMenuDestination, string> = {
-  profile: "/account/profile/",
-  "ssh-keys": "/account/ssh-keys/",
-  administration: "/admin/overview/",
-};
-
 // I1 defines the twelve service marks used by the rail.
 const railServiceIds = new Set([
   "orbs", "sparks", "cubes", "volumes", "backups", "vpc", "dns", "monitoring", "audit-log", "project", "identity", "cluster",
@@ -64,39 +55,11 @@ function optionalReadFailure(error: unknown) {
   return undefined;
 }
 
-function useTheme() {
-  const [theme, setTheme] = useState<AccountMenuTheme>("auto");
-
-  useEffect(() => {
-    // The document bootstrap has already applied any persisted light or dark override.
-    const preference = document.documentElement.dataset.theme;
-    if (preference === "light" || preference === "dark") setTheme(preference);
-  }, []);
-
-  function changeTheme(preference: AccountMenuTheme) {
-    const root = document.documentElement;
-    if (preference === "auto") delete root.dataset.theme;
-    else root.dataset.theme = preference;
-    setTheme(preference);
-    try {
-      localStorage.setItem("nephos.theme", preference);
-    } catch {
-      // The current document can still use the preference with storage blocked.
-    }
-  }
-
-  return { theme, changeTheme };
-}
-
 export function ProjectChrome({ children, notifications }: { children: ReactNode; notifications: ReactNode }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const router = useRouter();
-  const { theme, changeTheme } = useTheme();
   const [chrome, setChrome] = useState<{ account: Account; projects?: Project[] }>();
-  const [signOutPending, setSignOutPending] = useState(false);
-  const [signOutError, setSignOutError] = useState<string>();
-  const [submitSignOut] = useState(() => createSubmitGuard(setSignOutPending));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -126,38 +89,17 @@ export function ProjectChrome({ children, notifications }: { children: ReactNode
     router.push(`${pathname || "/project/overview/"}?${next}`);
   }
 
-  function signOut() {
-    void submitSignOut(async () => {
-      setSignOutError(undefined);
-      try {
-        // The session read seeds the client's CSRF token before the unsafe logout.
-        await api.getSession();
-        await api.logout();
-        window.location.assign("/sign-in/");
-      } catch {
-        setSignOutError("Couldn't sign out. Try again.");
-      }
-    });
-  }
-
-  return <AppShell
-    logoHref="/projects/"
-    menuPlacement="rail"
+  return <SharedChrome
+    account={account}
+    projectId={params.get("project")}
     menu={<NavRail label="Project navigation" items={railItems(pathname, params.get("project"), account?.is_admin === true)}
       onActivate={(item, event) => {
         event.preventDefault();
         router.push(item.href);
       }} />}
-    services={<ProjectServicesMenu projectId={params.get("project")} isAdmin={account?.is_admin === true} />}
     project={projects && <ProjectSwitcher projects={projects} accountId={account?.id ?? ""} active={active} select={select} />}
-    cluster={<ProjectClusterMenu isAdmin={account?.is_admin === true} />}
     notifications={notifications}
-    account={account && <AccountMenu account={account} theme={theme} onThemeChange={changeTheme}
-      signOutPending={signOutPending} signOutError={signOutError} onSignOut={signOut}
-      onNavigate={destination => {
-        if (destination !== "administration" || account.is_admin) router.push(accountPaths[destination]);
-      }} />}
   >
     {children}
-  </AppShell>;
+  </SharedChrome>;
 }

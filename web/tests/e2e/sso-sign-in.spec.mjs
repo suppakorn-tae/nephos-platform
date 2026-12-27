@@ -73,7 +73,10 @@ test("A13 renders the current SSO configuration with keyboard-focusable controls
   await expect(page.getByText("Stored encrypted. Leave as is to keep it.")).toBeVisible();
   await expect(label).toHaveValue(ssoConfigFixture.button_label);
 
-  for (const target of [save, toggle, issuer, clientId, secret, label]) {
+  // The shared bar precedes the form, so anchor the walk on the form's own first control.
+  await save.focus();
+  await expect(save).toBeFocused();
+  for (const target of [toggle, issuer, clientId, secret, label]) {
     await page.keyboard.press("Tab");
     await expect(target).toBeFocused();
     await expect(target).toHaveCSS("outline-style", "solid");
@@ -202,7 +205,8 @@ test("A13 fits narrow widths in both themes", async ({ page }, testInfo) => {
       await expect(page.locator("body")).toHaveCSS("background-color",
         theme === "dark" ? "rgb(19, 20, 22)" : "rgb(244, 245, 247)");
       expect(await page.locator("html").evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(width);
-      for (const target of await page.locator("button:visible, input:visible").all()) {
+      // Touch targets inside the page; the bar's own controls are sized by the shell.
+      for (const target of await page.locator("main button:visible, main input:visible").all()) {
         expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(44);
       }
       if (width === 1440 || width === 320) {

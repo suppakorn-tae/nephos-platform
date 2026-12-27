@@ -99,11 +99,13 @@ test("Administration opens degraded health on desktop with keyboard controls and
   await expect(page).toHaveURL(/\/admin\/overview\/$/);
 
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
-  await expect(page.getByText("3 of 4 up")).toBeVisible();
-  await expect(page.getByText("Degraded", { exact: true })).toBeVisible();
+  // The bar's cluster menu repeats some of these figures; assert the page content.
+  const main = page.locator("main");
+  await expect(main.getByText("3 of 4 up")).toBeVisible();
+  await expect(main.getByText("Degraded", { exact: true })).toBeVisible();
   await expect(page.locator("time")).toHaveAttribute("datetime", downSince);
-  await expect(page.getByText("ssd-thin at 84%")).toBeVisible();
-  await expect(page.getByText("37 of 93 · sum of node limits")).toBeVisible();
+  await expect(main.getByText("ssd-thin at 84%")).toBeVisible();
+  await expect(main.getByText("37 of 93 · sum of node limits")).toBeVisible();
   await expect(poolTable(page).getByRole("row", { name: /ssd-thin/ })).toContainText("84%Warning");
   const downRow = nodeTable(page).getByRole("row", { name: /forge-2/ });
   await expect(downRow.getByText("Down", { exact: true })).toBeVisible();
@@ -116,7 +118,8 @@ test("Administration opens degraded health on desktop with keyboard controls and
   const manageNodes = page.getByRole("link", { name: "Manage nodes" });
   await expect(allPools).toHaveAttribute("href", "/admin/pools/");
   await expect(manageNodes).toHaveAttribute("href", "/admin/nodes/");
-  await page.keyboard.press("Tab");
+  // The page now carries the shared bar; assert the order between the page's own controls.
+  await refresh(page).focus();
   await expect(refresh(page)).toBeFocused();
   await expect(refresh(page)).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Tab");
@@ -151,10 +154,10 @@ test("reload and keyboard refresh only read and render new capacity, pools and n
     open_incidents: [],
   };
   await page.reload();
-  await expect(page.getByText("Healthy", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("4 of 4 up")).toBeVisible();
-  await expect(page.getByText("33.5 of 93.75 · sum of node limits")).toBeVisible();
-  await expect(page.getByText("9 of 150")).toBeVisible();
+  await expect(page.locator("main").getByText("Healthy", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("main").getByText("4 of 4 up")).toBeVisible();
+  await expect(page.locator("main").getByText("33.5 of 93.75 · sum of node limits")).toBeVisible();
+  await expect(page.locator("main").getByText("9 of 150")).toBeVisible();
   await expect(poolTable(page).getByRole("row", { name: /archive-thin/ })).toContainText("27%");
   const recoveredRow = nodeTable(page).getByRole("row", { name: /forge-2/ });
   await expect(recoveredRow.getByText("Up", { exact: true })).toBeVisible();
