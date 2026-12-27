@@ -144,6 +144,28 @@ struct Counts {
     backups: Option<ResourceCount>,
     #[serde(skip_serializing_if = "Option::is_none")]
     alerts: Option<ResourceCount>,
+    #[serde(
+        default,
+        deserialize_with = "present_vpc_count",
+        skip_serializing_if = "Option::is_none"
+    )]
+    vpcs: Option<ResourceCount>,
+}
+
+// VPC counts have no state breakdown and reject other properties.
+fn present_vpc_count<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<ResourceCount>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct VpcCount {
+        total: i64,
+    }
+    let count = VpcCount::deserialize(deserializer)?;
+    Ok(Some(ResourceCount {
+        total: count.total,
+        by_state: None,
+    }))
 }
 
 // A present counts group requires total; by_state is an optional non-nullable
@@ -365,6 +387,10 @@ fn synthetic_summary() -> ProjectSummary {
                 total: 0,
                 by_state: None,
             }),
+            vpcs: Some(ResourceCount {
+                total: 2,
+                by_state: None,
+            }),
         },
         quotas: Quotas {
             project_id: PROJECT_EXAMPLE.into(),
@@ -513,6 +539,22 @@ fn get_project_summary_path_parameter_matches_contract() {
 }
 
 #[test]
+fn get_project_summary_vpc_count_has_only_total() {
+    let encoded = serde_json::to_value(synthetic_summary()).unwrap();
+    assert_eq!(encoded["counts"]["vpcs"], json!({"total": 2}));
+    for invalid in [
+        json!({}),
+        json!({"total": "2"}),
+        json!({"total": 2, "by_state": {}}),
+        json!(null),
+    ] {
+        let mut value = encoded.clone();
+        value["counts"]["vpcs"] = invalid;
+        assert!(serde_json::from_value::<ProjectSummary>(value).is_err());
+    }
+}
+
+#[test]
 fn get_project_summary_success_response_matches_contract() {
     // 200 returns everything the project dashboard shows (G6, M2.7) in one read.
     let fixture = synthetic_summary();
@@ -538,7 +580,8 @@ fn get_project_summary_success_response_matches_contract() {
                 "cubes": {"total": 0},
                 "volumes": {"total": 2, "by_state": {"attached": 2}},
                 "backups": {"total": 1, "by_state": {"ready": 1}},
-                "alerts": {"total": 0}
+                "alerts": {"total": 0},
+                "vpcs": {"total": 2}
             },
             "quotas": {
                 "project_id": PROJECT_EXAMPLE,
@@ -820,6 +863,7 @@ fn get_project_summary_success_response_matches_contract() {
             volumes: None,
             backups: None,
             alerts: None,
+            vpcs: None,
         },
         quotas: Quotas {
             project_id: PROJECT_EXAMPLE.into(),

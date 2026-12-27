@@ -634,7 +634,8 @@ SC['ClusterStatus'] = obj({
     'status': enum(['healthy', 'degraded', 'read_only']), 'nephos_version': s(), 'term': i('Raft term of the current leader.')},
     ['quorum', 'voters_up', 'voters', 'nodes_up', 'nodes', 'status'], 'One Strata status call (D-97), as the top-bar pill shows it (T17, G6).')
 SC['ProjectSummary'] = obj({'project': ref('Project'), 'counts': obj({k: obj({'total': i(), 'by_state': obj({}, extra={'additionalProperties': i()})}, ['total'])
-                                                                         for k in ['orbs', 'sparks', 'cubes', 'volumes', 'backups', 'alerts']}),
+                                                                         for k in ['orbs', 'sparks', 'cubes', 'volumes', 'backups', 'alerts']} |
+                                                                        {'vpcs': obj({'total': i()}, ['total'], 'VPCs this project owns. VPCs shared into the project are excluded.', extra={'additionalProperties': False})}),
                             'quotas': ref('Quotas'), 'recent_activity': arr(ref('AuditEvent')), 'cluster': ref('ClusterStatus')},
                            ['project', 'counts', 'quotas'], 'Everything the project dashboard needs in one read (G6, M2.7).')
 
