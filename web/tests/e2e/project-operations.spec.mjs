@@ -144,11 +144,13 @@ test("enters and exits with the keyboard, reads observed steps, and cancels only
   await expect(panel.getByText("Project ml")).toBeVisible();
   await expect(panel.getByText("Open an operation to see each step.", { exact: false })).toBeVisible();
   for (const label of ["Running", "Queued", "Failed", "Succeeded", "62%", "Folder full", "Copy root disk"])
-    await expect(panel.getByText(label, { exact: true })).toBeVisible();
+    await expect(panel.getByRole("list", { name: "Operations" }).getByText(label, { exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
 
   await page.keyboard.press("Tab");
   const running = panel.getByRole("button", { name: "Move orb · dev-1" });
+  await expect(panel.getByRole("combobox", { name: "State filter" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(running).toBeFocused();
   await page.keyboard.press("Enter");
   const back = panel.getByRole("button", { name: "Back to operations" });
@@ -179,7 +181,7 @@ test("enters and exits with the keyboard, reads observed steps, and cancels only
   await expect(back).toBeFocused();
   await expect.poll(() => writes).toEqual([{ path: "/api/v1/operations/" + jobs[1].id + "/cancel", csrf: "fixture-csrf" }]);
   await back.click();
-  await expect(panel.getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("list", { name: "Operations" }).getByText("Cancelled", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(entry).toBeFocused();
@@ -192,7 +194,7 @@ test("direct load and reload are read-only, then Close returns to the project en
   const panel = drawer(page);
   await expect(panel.getByRole("button", { name: "Snapshot volume · train-data" })).toBeVisible();
   await page.reload();
-  await expect(panel.getByText("Queued", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("list", { name: "Operations" }).getByText("Queued", { exact: true })).toBeVisible();
   await expect.poll(() => lists).toEqual([null, null]);
   expect(writes).toEqual([]);
   await panel.getByRole("button", { name: "Close", exact: true }).click();
