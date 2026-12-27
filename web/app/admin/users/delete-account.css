@@ -1,0 +1,10 @@
+/* Lays out the A53 identity in the shared account drawer. */
+.delete-account-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: .5rem 1rem;
+  margin: 0;
+}
+.delete-account-identity dt { color: var(--muted); }
+.delete-account-identity dd { margin: 0; }
+.delete-account-body #delete-account-impact { margin-block-start: 1.25rem; }
