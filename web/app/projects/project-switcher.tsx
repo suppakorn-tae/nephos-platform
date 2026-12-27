@@ -1,5 +1,5 @@
 // Project identity is independent of the current membership role.
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { StatusBadge } from "../../components/ui/status-badge";
 import type { Project } from "../../data/contract";
@@ -32,6 +32,11 @@ type Props = {
 export function ProjectSwitcher({ projects, accountId, active, select, pageNumber }: Props) {
   const current = active && identity(active, accountId);
   const trigger = useRef<HTMLButtonElement>(null);
+  const [query, setQuery] = useState("");
+  const [canCreate, setCanCreate] = useState(false);
+  const matches = projects.filter(project => [project.name, project.created_by?.name, project.description]
+    .some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
+  const createButton = () => document.querySelector<HTMLButtonElement>(".projects .panel-actions > button:last-child[data-variant=primary]");
   return <div className="switcher">
     <Button ref={trigger} type="button" popoverTarget="project-picker" aria-disabled={!projects.length} aria-label={active && current
       ? `Switch project, ${active.name}, ${headings[current.group]}, ${current.label}`
@@ -44,12 +49,22 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
     </Button>
     <div id="project-picker" popover="auto" onToggle={event => {
       if (event.newState !== "open") return;
+      const create = createButton();
+      setCanCreate(!!create && create.getAttribute("aria-disabled") !== "true");
       const picker = event.currentTarget;
       (picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? picker.querySelector("button"))?.focus();
     }}>
+      <label className="switcher-search">
+        <span className="switcher-visually-hidden">Find a project</span>
+        <input className="form-field-control" type="text" placeholder="Find a project" value={query} onChange={event => setQuery(event.target.value)} />
+      </label>
+      <span className="switcher-visually-hidden" role="status" aria-live="polite">
+        {`${matches.length} ${matches.length === 1 ? "project" : "projects"} found on this page`}
+      </span>
       {pageNumber && <p>Projects on page {pageNumber}</p>}
+      {!matches.length && <p>No projects match your search.</p>}
       {Object.entries(headings).map(([group, heading]) => {
-        const entries = projects.filter(p => identity(p, accountId).group === group);
+        const entries = matches.filter(p => identity(p, accountId).group === group);
         if (!entries.length) return null;
         return <div key={group} role="group" aria-label={heading}>
           <h2>{heading}</h2>
@@ -60,9 +75,19 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
             }}>
             <span><strong>{p.name}</strong>{group === "shared" && <> · {p.created_by?.name}</>}</span>
             {p.my_role && <StatusBadge>{p.my_role}</StatusBadge>}
+            {p.description && <small>{p.description}</small>}
           </Button>)}
         </div>;
       })}
+      <footer className="switcher-footer">
+        <a href="/projects/" onClick={event => {
+          event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+        }}>All projects</a>
+        <Button aria-disabled={!canCreate} onClick={event => {
+          event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+          createButton()?.click();
+        }}>Create project</Button>
+      </footer>
     </div>
   </div>;
 }

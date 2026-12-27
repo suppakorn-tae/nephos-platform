@@ -1,5 +1,6 @@
 // Exercise G3 layout, motion preferences and recovery on the exported dashboard.
 import { URL } from "node:url";
+import { mkdir } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { authConfigFixture, loginFixture } from "../contract.ts";
 
@@ -24,6 +25,57 @@ test.beforeEach(async ({ page }) => {
     account, is_admin: false, auth: "session", expires_at: "2030-01-01T00:00:00Z",
   } }));
   await page.route("**/api/v1/me", route => route.fulfill({ json: policy }));
+});
+
+test("G9 filters the current page and exposes directory and creation actions", async ({ page }) => {
+  const own = { ...item, name: "observatory", description: "Sensor data", created_by: { id: account.id, name: "Bob" } };
+  const shared = { ...item, id: "00000000-0000-4000-8000-000000000003", name: "archive",
+    description: "Historical records", my_role: "viewer", created_by: { id: "00000000-0000-4000-8000-000000000004", name: "Alice" } };
+  await page.route(endpoint, route => route.fulfill({ json: { items: [own, shared], total_size: 2 } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/projects/");
+  const trigger = page.getByRole("button", { name: "Switch project" });
+  await trigger.click();
+  const panel = page.locator("#project-picker");
+  await expect(panel.getByRole("button", { name: /observatory/ })).toBeFocused();
+  await expect(panel).toContainText("Sensor data");
+  await expect(panel).toContainText("Historical records");
+  const search = panel.getByLabel("Find a project");
+  await search.fill("sensor");
+  await expect(panel.getByRole("group", { name: "Your projects" })).toContainText("observatory");
+  await expect(panel.getByRole("group", { name: "Shared with you" })).toHaveCount(0);
+  await search.fill("archive");
+  await expect(panel.getByRole("group", { name: "Shared with you" })).toContainText("archive");
+  await search.fill("alice");
+  await expect(panel.getByRole("status")).toHaveText("1 project found on this page");
+  await expect(panel.getByRole("group", { name: "Your projects" })).toHaveCount(0);
+  await expect(panel.getByRole("group", { name: "Shared with you" })).toContainText("archive");
+  await mkdir("/tmp/dex-forge/runs/U05-G9", { recursive: true });
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U05-G9/light-1440.png" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U05-G9/dark-1440.png" });
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U05-G9/narrow-320.png" });
+  await search.fill("no matching project");
+  await expect(panel.getByRole("status")).toHaveText("0 projects found on this page");
+  await expect(panel.getByText("No projects match your search.")).toBeVisible();
+  await page.screenshot({ path: "/tmp/dex-forge/runs/U05-G9/empty-result.png" });
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await panel.getByRole("button", { name: "Create project" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Create project" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await trigger.click();
+  const all = panel.getByRole("link", { name: "All projects" });
+  await expect(all).toHaveAttribute("href", "/projects/");
+  await all.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/projects\/$/);
+  await expect(panel).toBeHidden();
 });
 
 test("an administrator can leave an empty G3 directory for Administration", async ({ page }) => {
