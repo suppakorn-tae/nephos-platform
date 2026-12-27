@@ -27,6 +27,12 @@ test("the delete guard requires observed zeroes for all four resources", () => {
     { allowed: false, message: "scratch still has 1 Orb." });
 });
 
+test("the empty guard includes a known project limit with correct grammar", () => {
+  assert.equal(projectDeleteState("scratch", counts, 5).message, "scratch is empty. Deleting it frees one of your 5 projects.");
+  assert.equal(projectDeleteState("scratch", counts, 1).message, "scratch is empty. Deleting it frees one of your 1 project.");
+  assert.equal(projectDeleteState("scratch", counts, null).message, "scratch is empty.");
+});
+
 test("the patch omits untouched fields and clears a description with null", () => {
   const saved = { name: "scratch", description: "Run experiments" };
   assert.deepEqual(projectPatch(saved, { name: saved.name, description: saved.description }), {});
