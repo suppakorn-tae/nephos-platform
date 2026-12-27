@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import "./app-shell.css";
 
 export type AppShellProps = {
-  /** Side-menu trigger (no rail exists on these routes yet). */
+  /** Side-menu trigger or collapsed navigation. */
   menu?: ReactNode;
+  menuPlacement?: "bar" | "rail";
   /** Services trigger; G7 fills it. */
   services?: ReactNode;
   /** Project switcher (G9). */
@@ -34,14 +35,15 @@ function hasSlot(content: ReactNode) {
 }
 
 export function AppShell({
-  menu, services, project, search, cluster, notifications, help, account, extra, logoHref, children,
+  menu, menuPlacement = "bar", services, project, search, cluster, notifications, help, account, extra, logoHref, children,
 }: AppShellProps) {
   const hasEnd = [cluster, notifications, help, account, extra].some(hasSlot);
+  const hasRail = menuPlacement === "rail" && hasSlot(menu);
   const mark = <img src="/nephos.svg" width="88" height="20" alt={logoHref ? "" : "Nephos"} />;
 
   return <>
     <header className="app-shell-bar" aria-label="Console">
-      {hasSlot(menu) && <div className="app-shell-slot" data-slot="menu">{menu}</div>}
+      {menuPlacement === "bar" && hasSlot(menu) && <div className="app-shell-slot" data-slot="menu">{menu}</div>}
       {logoHref
         ? <a className="app-shell-logo" href={logoHref} aria-label="Nephos home">{mark}</a>
         : <span className="app-shell-logo">{mark}</span>}
@@ -57,6 +59,9 @@ export function AppShell({
         {hasSlot(extra) && <div className="app-shell-slot" data-slot="extra">{extra}</div>}
       </div>}
     </header>
-    {children}
+    {hasRail ? <div className="app-shell-with-rail">
+      {menu}
+      <div className="app-shell-page">{children}</div>
+    </div> : children}
   </>;
 }

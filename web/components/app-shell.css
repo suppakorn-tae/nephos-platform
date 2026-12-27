@@ -1,4 +1,4 @@
-/* Applies the F6 height, theme tokens and responsive slot layout to the shared banner. */
+/* Applies the F6 banner layout and reserves space beside the page for the rail. */
 .app-shell-bar {
   display: flex;
   align-items: center;
@@ -34,6 +34,12 @@
   gap: .375rem;
 }
 .app-shell-bar :is(.notifications-trigger, .help-menu-trigger) svg { display: block; }
+
+.app-shell-with-rail {
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  min-block-size: calc(100dvh - var(--top-bar-height));
+}
 
 /* G9's trigger and top-layer picker are shared by the directory and project pages. */
 .app-shell-project .switcher { min-width: 0; max-width: 100%; }
