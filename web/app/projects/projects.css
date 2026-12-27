@@ -109,8 +109,17 @@
   box-shadow: 0 12px 32px var(--shadow);
 }
 .projects #project-picker :is(h2, p) { font-size: .8125rem; color: var(--muted); margin: .75rem .875rem .25rem; }
+/* The reference sets the group headings in caps; the accessible name keeps its sentence case. */
+.projects #project-picker h2 { text-transform: uppercase; letter-spacing: .04em; }
 .projects #project-picker button { width: 100%; justify-items: stretch; text-align: left; border-color: transparent; }
-.projects #project-picker .button-label { justify-content: space-between; }
+.projects #project-picker .button-label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .125rem .5rem; width: 100%; }
+.projects #project-picker .button-label small { grid-column: 1 / -1; text-align: start; }
+.projects #project-picker .switcher-search input { width: 100%; min-height: var(--target-size); }
+.projects #project-picker .switcher-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.projects #project-picker .switcher-footer { display: flex; justify-content: space-between; flex-wrap: nowrap; gap: .5rem; padding: .5rem 0 0; margin-top: .5rem; }
+.projects #project-picker .switcher-footer a { display: inline-flex; align-items: center; min-height: var(--target-size); color: var(--accent-text); }
+.projects #project-picker .switcher-footer button { width: auto; color: var(--accent-text); }
+.projects #project-picker .switcher-footer .button-label { display: block; }
 .projects #project-picker [aria-pressed="true"] { background: var(--accent-tint); box-shadow: inset 3px 0 var(--accent); }
 @media (min-width: 48rem) {
   .projects-rail { display: block; }
