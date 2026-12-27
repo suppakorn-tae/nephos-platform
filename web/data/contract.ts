@@ -34,6 +34,8 @@ export const operations = {
   createProject: { method: "POST", url: "/api/v1/projects" },
   searchAccounts: { method: "GET", url: "/api/v1/accounts" },
   addMember: { method: "POST", url: "/api/v1/projects/{project}/members" },
+  changeMemberRole: { method: "PATCH", url: "/api/v1/projects/{project}/members/{account}" },
+  removeMember: { method: "DELETE", url: "/api/v1/projects/{project}/members/{account}" },
   getQuotas: { method: "GET", url: "/api/v1/projects/{project}/quotas" },
   setQuotas: { method: "PATCH", url: "/api/v1/projects/{project}/quotas" },
   listOperations: { method: "GET", url: "/api/v1/projects/{project}/operations" },
@@ -595,6 +597,20 @@ export type AddMemberInput = {
   idempotency_key?: string;
 } & MemberCreate;
 export type AddMemberOutput = Member;
+export type MemberUpdate = {
+  role: Role;
+};
+export type ChangeMemberRoleInput = {
+  project: string;
+  account: string;
+  etag?: string;
+} & MemberUpdate;
+export type ChangeMemberRoleOutput = Member;
+export type RemoveMemberInput = {
+  project: string;
+  account: string;
+};
+export type RemoveMemberOutput = void;
 export type GetQuotasInput = {
   project: string;
 };

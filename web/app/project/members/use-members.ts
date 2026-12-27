@@ -1,11 +1,11 @@
-// Owns the O10 member list read, its cursor lifetime and the optional project identity
-// copy. The screen stays viewer-only: no member mutation lives here.
+// Owns scoped member reads, cursor navigation and O12 writes.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useToasts } from "../../../components/feedback/toast";
 import { ApiError, createClient, validId } from "../../../data/client";
-import type { MemberList } from "../../../data/contract";
+import type { Member, MemberList, Role } from "../../../data/contract";
 import type {
-  MembersNavigation, MembersReadFailure, MembersRoleFilter, MembersSelection, MembersSort,
+  MemberAction, MemberDraft, MembersActions, MembersNavigation, MembersReadFailure,
+  MembersRoleFilter, MembersSelection, MembersSort,
 } from "./members-view";
 
 const api = createClient();
@@ -60,26 +60,54 @@ function applyFilter(page: MemberList, filter: string): MemberList {
   return { ...page, items, total_size: items.length };
 }
 
-export function useMembers() {
-  const projectId = useSearchParams().get("project") ?? "";
+function writeFailure(error: unknown, action: MemberAction) {
+  const status = error instanceof ApiError ? error.status : undefined;
+  if (status === 422) return action === "role"
+    ? "Promote another member to owner before changing the role of the last owner."
+    : "Promote another member to owner before removing the last owner.";
+  if (status === 401) return "Your session ended. Sign in again, then retry.";
+  if (status === 403) return "Only project owners can change roles or remove members.";
+  if (status === 404) return "This membership is unavailable. Refresh the member list.";
+  return action === "role" ? "Couldn’t change the role. Try again shortly."
+    : "Couldn’t remove the member. Try again shortly.";
+}
+
+async function findMember(project: string, account: string, signal: AbortSignal) {
+  let token: string | undefined;
+  do {
+    const page = await api.listMembers({ project, page_size: 100, page_token: token }, signal);
+    const member = page.items.find(item => item.account.id === account);
+    if (member) return member;
+    token = page.next_page_token ?? undefined;
+  } while (token);
+}
+
+export function useMembers(projectId: string) {
   const selection: MembersSelection = validId(projectId)
     ? { kind: "selected", projectId } : { kind: "missing" };
+  const { show } = useToasts();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [navigation, setNavigation] = useState<MembersNavigation>(firstNavigation);
   const [projectName, setProjectName] = useState<string | undefined>(undefined);
+  const [canManage, setCanManage] = useState(false);
+  const [draft, setDraft] = useState<MemberDraft>();
+  const [pending, setPending] = useState(false);
+  const [messages, setMessages] = useState<string[]>([]);
   const current = useRef<MembersNavigation>(firstNavigation);
   // Opaque cursors live in memory: tokens[i] opens page i + 2.
   const tokens = useRef<string[]>([]);
   const request = useRef<AbortController | null>(null);
   const identityRequest = useRef<AbortController | null>(null);
+  const mutation = useRef<AbortController | null>(null);
+  const session = useRef<ReturnType<typeof api.getSession> | null>(null);
 
-  const load = useCallback(async (target: MembersNavigation) => {
+  const load = useCallback(async (target: MembersNavigation, keepPage = false) => {
     if (!validId(projectId)) return;
     request.current?.abort();
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(readDeadline)]);
     request.current = controller;
-    setState({ kind: "loading" });
+    if (!keepPage) setState({ kind: "loading" });
     try {
       const page = await api.listMembers({
         project: projectId,
@@ -91,14 +119,14 @@ export function useMembers() {
       signal.throwIfAborted();
       current.current = target;
       setNavigation(target);
-      setState({ kind: "ready", page: applyFilter(page, target.filter), navigation: target });
+      setState({ kind: "ready", page, navigation: target });
+      return page;
     } catch (error) {
-      if (signal.aborted) return;
-      setState({ kind: "error", error });
+      if (!controller.signal.aborted && !keepPage) setState({ kind: "error", error });
     }
   }, [projectId]);
 
-  // The project name is copy only: a failed identity read leaves the table independent.
+  // The summary supplies both the project name and the current user's role.
   const loadIdentity = useCallback(async () => {
     if (!validId(projectId)) return;
     identityRequest.current?.abort();
@@ -109,20 +137,22 @@ export function useMembers() {
       const summary = await api.getProjectSummary({ project: projectId }, signal);
       signal.throwIfAborted();
       setProjectName(summary.project.name);
+      setCanManage(summary.project.id === projectId && summary.project.my_role === "owner");
     } catch {
-      if (!signal.aborted) setProjectName(undefined);
+      if (!controller.signal.aborted) setCanManage(false);
     }
   }, [projectId]);
 
   useEffect(() => {
-    setProjectName(undefined);
-    tokens.current = [];
-    setState({ kind: "loading" });
     if (validId(projectId)) {
       void load(firstNavigation);
       void loadIdentity();
     }
-    return () => { request.current?.abort(); identityRequest.current?.abort(); };
+    return () => {
+      request.current?.abort();
+      identityRequest.current?.abort();
+      mutation.current?.abort();
+    };
   }, [projectId, load, loadIdentity]);
 
   const changeQuery = useCallback((patch: Partial<MembersNavigation>) => {
@@ -142,11 +172,111 @@ export function useMembers() {
     void load({ ...state.navigation, number: state.navigation.number + 1 });
   }, [state, load]);
 
+  function openRemove(member: Member) {
+    if (!canManage || mutation.current) return;
+    setMessages([]);
+    setDraft({ kind: "remove", member, role: member.role });
+  }
+
+  function closeAction() {
+    if (!mutation.current) setDraft(undefined);
+  }
+
+  const canSubmit = canManage && !!draft && (draft.kind === "remove"
+    || (!!draft.member.etag && draft.role !== draft.member.role));
+
+  async function submitAction(draft: MemberDraft) {
+    if (!canManage || state.kind !== "ready" || mutation.current) return;
+    const { kind, member, role } = draft;
+    const account = member.account.id;
+    const controller = new AbortController();
+    const signal = () => AbortSignal.any([controller.signal, AbortSignal.timeout(readDeadline)]);
+    request.current?.abort();
+    mutation.current = controller;
+    setPending(true);
+    if (kind === "remove") setMessages([]);
+    try {
+      // The session read seeds the client's CSRF header for this mount's writes.
+      session.current ??= api.getSession(signal());
+      const signedIn = await session.current.catch(() => undefined);
+      controller.signal.throwIfAborted();
+      let saved: Member | undefined;
+      if (kind === "role" && member.etag) {
+        saved = await api.changeMemberRole({ project: projectId, account, role, etag: member.etag }, signal());
+      } else if (kind === "remove") {
+        await api.removeMember({ project: projectId, account }, signal());
+      }
+      controller.signal.throwIfAborted();
+
+      const replacement = saved && (state.navigation.role === "all" || saved.role === state.navigation.role)
+        ? [saved] : [];
+      const items = state.page.items.flatMap(item => item.account.id === account ? replacement : [item]);
+      setState({ ...state, page: { ...state.page, items,
+        total_size: state.page.total_size - (state.page.items.length - items.length) } });
+      setDraft(undefined);
+      show({ tone: "success", message: saved ? `Role changed for ${saved.account.display_name}.`
+        : `${member.account.display_name} was removed from ${projectName ?? "the project"}.` });
+
+      if (!signedIn || signedIn.account.id === account) {
+        setCanManage(false);
+        void loadIdentity();
+      }
+      if (!saved && signedIn?.account.id === account) {
+        void load(firstNavigation);
+      } else if (items.length < state.page.items.length && state.page.next_page_token) {
+        // A row leaving this page can change the next cursor and free room for another row.
+        void load(state.navigation, true);
+      } else if (!items.length && state.navigation.number > 1) {
+        previousPage();
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof ApiError && error.status === 403) setCanManage(false);
+      let message = writeFailure(error, kind);
+      if (kind === "role" && error instanceof ApiError && error.status === 412) {
+        const refreshed = await load(current.current, true);
+        if (controller.signal.aborted) return;
+        let latest = refreshed?.items.find(item => item.account.id === account);
+        if (refreshed && !latest) {
+          // A concurrent role change can move the member out of the current filtered page.
+          latest = await findMember(projectId, account, signal()).catch(() => undefined);
+          if (controller.signal.aborted) return;
+        }
+        setDraft({ ...draft, member: latest ?? { ...member, etag: undefined } });
+        message = latest?.etag
+          ? "This membership changed. Review the current role before trying again."
+          : "Couldn’t refresh this membership. Refresh the member list.";
+      }
+      setMessages(error instanceof ApiError && error.requestId ? [message, `Request ID ${error.requestId}`] : [message]);
+    } finally {
+      mutation.current = null;
+      if (!controller.signal.aborted) setPending(false);
+    }
+  }
+
+  function changeRole(member: Member, role: Role) {
+    if (!canManage || state.kind !== "ready" || mutation.current || !member.etag || role === member.role) return;
+    const change: MemberDraft = { kind: "role", member, role };
+    setMessages([]);
+    setDraft(change);
+    void submitAction(change);
+  }
+
+  async function confirmAction() {
+    if (canSubmit && draft) await submitAction(draft);
+  }
+
+  const actions: MembersActions = {
+    canManage, draft, pending, canSubmit, messages,
+    onOpenRemove: openRemove, onClose: closeAction, onChangeRole: changeRole, onConfirm: confirmAction,
+  };
+
   const ready = state.kind === "ready" ? state : undefined;
   return {
     selection,
     projectName,
-    page: ready?.page,
+    page: ready && applyFilter(ready.page, ready.navigation.filter),
+    actions,
     navigation: ready?.navigation ?? navigation,
     loading: state.kind === "loading" && selection.kind === "selected",
     failure: state.kind === "error" ? readFailure(state.error) : null,

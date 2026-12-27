@@ -9,6 +9,7 @@ import type {
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
   ListProjectsOutput, LogoutOutput, Me, Member, ProjectSummary, Quotas, QuotaDefaults,
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
+  ChangeMemberRoleInput, ChangeMemberRoleOutput, RemoveMemberInput, RemoveMemberOutput,
   CreateSshKeyInput, CreateSshKeyOutput, GetQuotasInput, GetQuotasOutput, GetUserInput, GetUserOutput,
   SearchAccountsInput, SearchAccountsOutput, SetQuotasInput, SetQuotasOutput,
   CancelOperationInput, CancelOperationOutput, GetClusterOverviewOutput, GetOperationInput,
@@ -662,6 +663,24 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       );
       if (!isMember(saved)) throw new ApiError(0, requestId);
       return saved;
+    },
+    async changeMemberRole(input: ChangeMemberRoleInput & { etag: string },
+      signal?: AbortSignal): Promise<ChangeMemberRoleOutput> {
+      const { url, method } = operations.changeMemberRole;
+      const { project, account, etag, role } = input;
+      const headers = { "Content-Type": "application/merge-patch+json", "If-Match": etag };
+      const path = url.replace("{project}", encodeURIComponent(project)).replace("{account}", encodeURIComponent(account));
+      const { body: saved, requestId, etag: savedEtag } = await request(path, {
+        method, signal, headers, body: JSON.stringify({ role }),
+      });
+      if (!isMember(saved) || saved.account.id !== account) throw new ApiError(0, requestId);
+      return saved.etag === undefined && savedEtag !== undefined ? { ...saved, etag: savedEtag } : saved;
+    },
+    async removeMember(input: RemoveMemberInput, signal?: AbortSignal): Promise<RemoveMemberOutput> {
+      const { url, method } = operations.removeMember;
+      const { project, account } = input;
+      const path = url.replace("{project}", encodeURIComponent(project)).replace("{account}", encodeURIComponent(account));
+      await checked(path, { method, signal });
     },
     async getQuotas(input: GetQuotasInput, signal?: AbortSignal): Promise<GetQuotasOutput & { etag?: string }> {
       const { url, method } = operations.getQuotas;
