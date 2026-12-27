@@ -1,6 +1,7 @@
 // Renders the project operations drawer, selected record and completion summary.
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
+import { FormField } from "../../../components/forms/form-field.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { StatusBadge } from "../../../components/ui/status-badge.tsx";
 import type { Operation, OperationStep } from "../../../data/contract";
@@ -111,7 +112,7 @@ function OperationCompletion({ operation }: { operation: Operation }) {
 
 export function OperationsView({
   projectName, hasProject, list, loadingMore, moreFailure, detail, canCancel, cancelPending,
-  cancelFailure, cancelRefused, onDismissRefusal, onRetryList, onMore, onOpen, onBack, onCancelOperation, onClose,
+  cancelFailure, cancelRefused, stateFilter, onStateFilter, onDismissRefusal, onRetryList, onMore, onOpen, onBack, onCancelOperation, onClose,
 }: ReturnType<typeof useOperations> & {
   projectName?: string;
   hasProject: boolean;
@@ -125,11 +126,13 @@ export function OperationsView({
   const cancel = useRef<HTMLButtonElement>(null);
   const refusalClose = useRef<HTMLButtonElement>(null);
   const viewOperation = useRef<HTMLButtonElement>(null);
+  const clearFilter = useRef<HTMLButtonElement>(null);
   const openerId = useRef<string | null>(null);
   const [reviewCancel, setReviewCancel] = useState(false);
   const [refusalDismissed, setRefusalDismissed] = useState(false);
   const selectedId = detail?.id;
   const operation = detail?.read.kind === "ready" ? detail.read.value : undefined;
+  const filteredEmpty = !!stateFilter && list.kind === "ready" && list.value.items.length === 0 && !detail;
   const canCancelOperation = canCancel && operation?.state === "queued";
   const completedOperation = operation?.state === "succeeded"
     && !cancelPending && !cancelRefused && !cancelFailure && !refusalDismissed ? operation : undefined;
@@ -161,6 +164,10 @@ export function OperationsView({
   useLayoutEffect(() => {
     if (cancelRefused) refusalClose.current?.focus();
   }, [cancelRefused]);
+
+  useLayoutEffect(() => {
+    if (filteredEmpty) clearFilter.current?.focus();
+  }, [filteredEmpty]);
 
   function dismissRefusal() {
     setRefusalDismissed(true);
@@ -240,6 +247,17 @@ export function OperationsView({
               </div>
               : <Button ref={cancel} onClick={() => setReviewCancel(true)}>Cancel</Button>)}
           </> : <>
+            <div className="operations-filter">
+              <FormField id={titleId + "-state"} label="State filter">
+                {control => <select {...control} value={stateFilter}
+                  onChange={event => onStateFilter(event.target.value as Operation["state"] | "")}>
+                  <option value="">All states</option>
+                  {Object.entries(states).map(([value, state]) => <option key={value} value={value}>{state.label}</option>)}
+                </select>}
+              </FormField>
+              {filteredEmpty && <Button ref={clearFilter} variant="primary" onClick={() => onStateFilter("")}>Clear filter</Button>}
+            </div>
+            {stateFilter && list.kind === "ready" && <p className="operations-count">Matching jobs <strong>{list.value.total_size}</strong></p>}
             {list.kind === "loading" && <Skeleton label="Loading project operations…" />}
             {list.kind === "failed" && <ReadError failure={list.failure} retry={onRetryList} />}
             {list.kind === "ready" && <>
@@ -262,7 +280,11 @@ export function OperationsView({
                     ? "Only queued operations can be cancelled."
                     : "Cancellation is available to project owners when writes are enabled."}</p>
                 </div>
-              </> : <EmptyState message="No operations for this project." />}
+              </> : stateFilter ? <div className="operations-empty" role="status">
+                <h3>No active operations</h3>
+                <h3>Operation history</h3>
+                <p>Clear the state filter to review completed and failed operations.</p>
+              </div> : <EmptyState message="No operations for this project." />}
               {onMore && <Button onClick={onMore} pending={loadingMore} pendingLabel="Loading…">
                 {moreFailure ? "Retry loading more" : "Load more"}
               </Button>}

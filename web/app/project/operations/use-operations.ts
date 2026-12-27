@@ -33,6 +33,7 @@ function inProject(operation: Operation, projectId: string) {
 export function useOperations(projectId: string | undefined, ownerMayCancel: boolean) {
   const [ownerRevoked, setOwnerRevoked] = useState(false);
   const canCancel = ownerMayCancel && !ownerRevoked;
+  const [stateFilter, setStateFilter] = useState<Operation["state"] | "">("");
   const [list, setList] = useState<OperationRead<OperationList>>({ kind: "loading" });
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailure, setMoreFailure] = useState<OperationsFailure>();
@@ -56,7 +57,7 @@ export function useOperations(projectId: string | undefined, ownerMayCancel: boo
     }
     const signal = requestSignal(controller);
     try {
-      const page = await api.listOperations({ project: projectId, page_token: token }, signal);
+      const page = await api.listOperations({ project: projectId, page_token: token, state: stateFilter || undefined }, signal);
       signal.throwIfAborted();
       if (!page.items.every(operation => inProject(operation, projectId))) throw new ApiError(0);
       setList(previous => {
@@ -76,17 +77,20 @@ export function useOperations(projectId: string | undefined, ownerMayCancel: boo
         setLoadingMore(false);
       }
     }
-  }, [projectId]);
+  }, [projectId, stateFilter]);
 
   useEffect(() => {
     void loadList();
     return () => {
       listRequest.current?.abort();
       listRequest.current = null;
-      detailRequest.current?.abort();
-      cancelRequest.current?.abort();
     };
   }, [loadList]);
+
+  useEffect(() => () => {
+    detailRequest.current?.abort();
+    cancelRequest.current?.abort();
+  }, []);
 
   function updateRow(operation: Operation) {
     setList(previous => previous.kind === "ready" ? {
@@ -162,7 +166,16 @@ export function useOperations(projectId: string | undefined, ownerMayCancel: boo
 
   const nextToken = list.kind === "ready" ? list.value.next_page_token : undefined;
   return {
-    list, loadingMore, moreFailure, detail, canCancel, cancelPending, cancelFailure, cancelRefused,
+    list, loadingMore, moreFailure, detail, canCancel, cancelPending, cancelFailure, cancelRefused, stateFilter,
+    onStateFilter: (state: Operation["state"] | "") => {
+      if (state === stateFilter) return;
+      listRequest.current?.abort();
+      listRequest.current = null;
+      setLoadingMore(false);
+      setMoreFailure(undefined);
+      setList({ kind: "loading" });
+      setStateFilter(state);
+    },
     onDismissRefusal: () => setCancelRefused(false),
     onRetryList: () => void loadList(),
     onMore: nextToken ? () => void loadList(nextToken) : undefined,
