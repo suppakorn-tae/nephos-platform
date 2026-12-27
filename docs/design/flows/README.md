@@ -219,7 +219,9 @@ A74 Interface unavailable · Refresh inventory and select again. | refresh | A73
 
 [7 · Admin and Strata](07-admin-and-strata.png)
 
-Open a node from A1 or A3. Switching tabs keeps the node selected. Workloads and storage span projects and are read-only. For an offline node (A6), keep allocations visible and mark live data unavailable.
+Open a node from A1 or A3. Switching tabs keeps the node selected. Workloads and storage span projects and are read-only. A5 and A6 share one Overview tab. On loss of contact, preserve the selected node, range, refresh controls, allocations and all six charts. Stop lines at the last sample. Show unavailable live values and a banner with the last contact, quorum and conditional stand-in time when known. On recovery remove the banner and resume plotting without bridging the gap. Show unknown workload states in Workloads.
+
+A80 defaults to a token-only command. A81 and A82 are optional for unattended joins. The token carries the cluster virtual IP and CA fingerprint. The joining host verifies the cluster and asks the operator to confirm eligible local storage before initialization.
 
 [Overview](../screens/admin/README.md#a5) · [Workloads](../screens/admin/README.md#a75) · [Storage](../screens/admin/README.md#a76) · [Activity](../screens/admin/README.md#a77)
 
@@ -231,12 +233,13 @@ A81 Choose by model and size | Check a device | A82 Selected devices
 A82 Selected devices | Uncheck the last device | A81 Choose by model and size
 A82 Selected devices | Done | A80 Select node disks
 A81 Choose by model and size | Done | A80 Select node disks
-A80 Select node disks | Generate with valid devices | A4 Join command ready
+A80 Select node disks | Generate with optional devices | A4 Join command ready
 A4 Join command ready | — | Run the join command · one-time token
-Run the join command · one-time token | — | Node joins · certificate renews itself; thin pool made
+Run the join command · one-time token | Confirm local storage or verify bound devices | Node joins · certificate renews itself; thin pool made
 Node joins · certificate renews itself; thin pool made | — | boreas is up · as a compute node
-boreas is up · as a compute node | — | A5 Node details · CPU, RAM, disk charts; its Orbs
-A5 Node details · CPU, RAM, disk charts; its Orbs | stops answering | A6 Node down · its Orbs show Unknown (H-5)
+boreas is up · as a compute node | — | A5 Node Overview
+A5 Node Overview | stops answering | A6 Same Overview with outage banner and history
+A6 Same Overview with outage banner and history | Contact restored | A5 Node Overview
 A9 Cluster settings · control nodes, rank, lease, MTU | — | L + drift below E?
 L + drift below E? | yes | Saved · sent to every node
 L + drift below E? | no | Can’t save · two leaders could exist (D-104)
