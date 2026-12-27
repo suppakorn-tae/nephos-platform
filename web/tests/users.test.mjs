@@ -29,7 +29,7 @@ const jsx = registerHooks({
     return { format: "module", source: code, shortCircuit: true };
   },
 });
-const { UsersView } = await import("../app/admin/users/users-view.tsx");
+const { UsersView, createPasswordHint, createUserHelper } = await import("../app/admin/users/users-view.tsx");
 jsx.deregister();
 
 function user(id, overrides = {}) {
@@ -140,5 +140,17 @@ test("loading, failure and later pages keep their visible state", () => {
   assert.match(later, /26–42 of 42/);
   // A later page with a cursor enables both paging buttons.
   assert.equal((footerOf(later).match(/aria-disabled="true"/g) ?? []).length, 0);
+});
+
+test("A50 pins the create dialog's password hint and closing helper copy", () => {
+  // The dialog's copy is exported so these strings stay pinned without a live dialog.
+  assert.equal(createPasswordHint, "Use at least 12 characters.");
+  assert.equal(
+    createUserHelper("pim"),
+    "pim can link SSO later in Profile. Add pim to a project to grant access.",
+  );
+  assert.equal(createUserHelper(""), "This user can link SSO later in Profile.");
+  // A whitespace-only username is still empty: the helper stays neutral.
+  assert.equal(createUserHelper("   "), "This user can link SSO later in Profile.");
 });
 

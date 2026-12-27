@@ -81,6 +81,15 @@ const kindVariants: Record<AdminUser["kind"], "neutral" | "info" | "shared"> = {
 };
 const pageSizes: readonly number[] = [10, 25, 50, 100];
 const passwordMinimum = 12;
+// A50 copy: the create dialog's password hint and the closing helper under its form.
+export const createPasswordHint = "Use at least " + passwordMinimum + " characters.";
+/** Names the account being typed; falls back to neutral wording while the username is empty. */
+export function createUserHelper(username: string): string {
+  const name = username.trim();
+  return name
+    ? name + " can link SSO later in Profile. Add " + name + " to a project to grant access."
+    : "This user can link SSO later in Profile.";
+}
 
 function sameLocalDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -576,7 +585,7 @@ export function UsersView({
           onChange={event => setCreateDraft({ ...createDraft, email: event.target.value })}
           onBlur={() => blurField("email", createDraft)} />}
       </FormField>
-      <FormField id="users-create-password" label="Password" hint={"At least " + passwordMinimum + " characters."}
+      <FormField id="users-create-password" label="Password" hint={createPasswordHint}
         messages={fieldMessages("password")}>
         {control => <input {...control} ref={node => { createRefs.current.password = node; }} type="password"
           value={createDraft.password} autoComplete="new-password"
@@ -595,6 +604,7 @@ export function UsersView({
           onChange={event => setCreateDraft({ ...createDraft, isAdmin: event.target.checked })} />
         Administrator
       </label>
+      <p className="users-dialog-helper">{createUserHelper(createDraft.username)}</p>
     </FormDialog>
 
     {isAdmin && dialog?.kind === "edit-account" && <EditUserPage

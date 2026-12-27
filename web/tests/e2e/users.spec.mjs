@@ -242,6 +242,20 @@ test("create validates, submits once, shows pending and closes only on success",
   expect(await eventsOf(page)).toHaveLength(2);
 });
 
+test("A50 copy: the password hint and the closing helper follow the typed username", async ({ page }) => {
+  await openUsers(page, { users: USERS, isAdmin: true });
+  await page.getByRole("button", { name: "Create local user" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByText("Use at least 12 characters.")).toBeVisible();
+  // The helper starts neutral while the username is empty and stays plain text, not an alert.
+  const helper = dialog.locator("p.users-dialog-helper");
+  await expect(helper).toHaveText("This user can link SSO later in Profile.");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await dialog.getByLabel("Username", { exact: true }).fill("pim");
+  await expect(helper).toHaveText("pim can link SSO later in Profile. Add pim to a project to grant access.");
+  await expect(dialog.getByText("This user can link SSO later in Profile.")).toHaveCount(0);
+});
+
 test("the row name editor prefills the row draft and Escape hands focus back", async ({ page }) => {
   await openUsers(page, { users: USERS, isAdmin: true });
   const editName = rowOf(page, "Tae").getByRole("button", { name: "Edit Tae" });
