@@ -304,8 +304,8 @@ test("keyboard walks the controls and the row menu restores focus", async ({ pag
   await openRoutedSshKeys(page, { rows: KEYS });
   // The row controls only exist once the first read lands; tabbing earlier skips them.
   await expect(page.getByRole("heading", { name: /SSH keys \(3\)/ })).toBeVisible();
-  // The first Tab from the document start reaches the header entry control.
-  await page.keyboard.press("Tab");
+  // The shared bar now precedes the page, so start the walk on the page's own entry control.
+  await page.getByRole("button", { name: "+ Add SSH key" }).focus();
   // Rows sort by name, so ci-bot leads the row order after the header controls.
   const order = ["+ Add SSH key", "ssh-keys-filter", "Sort by name, ascending", "Actions for ci-bot"];
   for (const stop of order) {

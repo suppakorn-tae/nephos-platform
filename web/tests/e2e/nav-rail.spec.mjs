@@ -191,9 +191,10 @@ test("the project layout keeps a current rail on direct loads", async ({ page })
       expect(await page.locator("html").evaluate(root => root.scrollWidth)).toBe(320);
     });
   }
-  for (const path of ["/account/profile/", "/admin/overview/"]) {
+  // Admin and account routes carry their own frame and rail now, not the project one.
+  for (const [path, label] of [["/account/profile/", "Account navigation"], ["/admin/overview/", "Administration navigation"]]) {
     await page.goto(path);
-    await expect(railFor(page)).toHaveCount(0);
-    await expect(page.getByRole("banner", { name: "Console" })).toHaveCount(0);
+    await expect(page.locator(`nav[aria-label="${label}"]`)).toHaveCSS("width", "56px");
+    await expect(page.getByRole("banner", { name: "Console" })).toHaveCount(1);
   }
 });
