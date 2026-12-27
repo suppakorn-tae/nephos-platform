@@ -262,7 +262,10 @@ test("a missing project does not read quotas", async ({ page }) => {
   const { reads, writes } = await stubProject(page);
   await page.goto("/project/quotas/");
   await expect(page.getByRole("status")).toHaveText("Select a project to open its quotas.");
-  expect(reads).toEqual([]);
+  // Identity and the project list belong to the shared chrome, not to this screen's reads.
+  const chromeReads = ["/api/v1/me", "/api/v1/projects"];
+  expect(reads.filter(path => !chromeReads.includes(path))).toEqual([]);
+  expect(reads.every(path => chromeReads.includes(path))).toBe(true);
   expect(writes).toEqual([]);
 });
 

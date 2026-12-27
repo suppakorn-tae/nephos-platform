@@ -1,15 +1,13 @@
-// Provides the notification bell above project routes without replacing their page landmarks.
+// Mounts the shared chrome around each project page.
 import { Suspense, type ReactNode } from "react";
+import { AppShell } from "../../components/app-shell";
 import { NotificationsBell } from "../account/_notifications/page";
+import { ProjectChrome } from "./_chrome/project-chrome";
 
 export default function ProjectLayout({ children }: { children: ReactNode }) {
-  return <>
-    <header className="notifications-top-bar">
-      <a href="/projects/" aria-label="Nephos home">
-        <img src="/nephos.svg" width="88" height="20" alt="" />
-      </a>
-      <Suspense><NotificationsBell /></Suspense>
-    </header>
-    {children}
-  </>;
+  return <Suspense fallback={<AppShell>{children}</AppShell>}>
+    <ProjectChrome notifications={<Suspense><NotificationsBell /></Suspense>}>
+      {children}
+    </ProjectChrome>
+  </Suspense>;
 }
