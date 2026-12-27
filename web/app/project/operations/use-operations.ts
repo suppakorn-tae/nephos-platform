@@ -39,6 +39,7 @@ export function useOperations(projectId: string | undefined, ownerMayCancel: boo
   const [detail, setDetail] = useState<{ id: string; read: OperationRead<Operation> }>();
   const [cancelPending, setCancelPending] = useState(false);
   const [cancelFailure, setCancelFailure] = useState<OperationsFailure>();
+  const [cancelRefused, setCancelRefused] = useState(false);
   const listRequest = useRef<AbortController | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
   const cancelRequest = useRef<AbortController | null>(null);
@@ -107,8 +108,9 @@ export function useOperations(projectId: string | undefined, ownerMayCancel: boo
       if (operation.id !== id || !inProject(operation, projectId)) throw new ApiError(404);
       updateRow(operation);
       setDetail({ id, read: { kind: "ready", value: operation } });
+      return true;
     } catch (error) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       setDetail({ id, read: { kind: "failed", failure: failure(error, "Couldn’t load this operation.") } });
     }
   }
@@ -144,12 +146,12 @@ export function useOperations(projectId: string | undefined, ownerMayCancel: boo
       setDetail({ id, read: { kind: "ready", value: operation } });
     } catch (error) {
       if (controller.signal.aborted) return;
-      const changed = error instanceof ApiError && error.status === 409;
-      setCancelFailure(changed
-        ? { title: "The operation changed before it could be cancelled.",
-          instruction: "Review its current state.", requestId: error.requestId }
-        : failure(error, "Couldn’t cancel the operation."));
-      if (submitted) await loadDetail(id);
+      const refused = submitted && error instanceof ApiError && error.status === 409;
+      if (!refused) setCancelFailure(failure(error, "Couldn’t cancel the operation."));
+      if (submitted) {
+        const refreshed = await loadDetail(id);
+        if (refused && refreshed && !controller.signal.aborted) setCancelRefused(true);
+      }
     } finally {
       if (!controller.signal.aborted) {
         cancelRequest.current = null;
@@ -160,16 +162,19 @@ export function useOperations(projectId: string | undefined, ownerMayCancel: boo
 
   const nextToken = list.kind === "ready" ? list.value.next_page_token : undefined;
   return {
-    list, loadingMore, moreFailure, detail, canCancel, cancelPending, cancelFailure,
+    list, loadingMore, moreFailure, detail, canCancel, cancelPending, cancelFailure, cancelRefused,
+    onDismissRefusal: () => setCancelRefused(false),
     onRetryList: () => void loadList(),
     onMore: nextToken ? () => void loadList(nextToken) : undefined,
     onOpen: (id: string) => {
       setCancelFailure(undefined);
+      setCancelRefused(false);
       void loadDetail(id);
     },
     onBack: () => {
       if (cancelRequest.current) return;
       detailRequest.current?.abort();
+      setCancelRefused(false);
       setDetail(undefined);
     },
     onCancelOperation: cancelOperation,

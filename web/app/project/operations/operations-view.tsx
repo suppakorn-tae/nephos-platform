@@ -79,7 +79,7 @@ function OperationRecord({ operation }: { operation: Operation }) {
 
 export function OperationsView({
   projectName, hasProject, list, loadingMore, moreFailure, detail, canCancel, cancelPending,
-  cancelFailure, onRetryList, onMore, onOpen, onBack, onCancelOperation, onClose,
+  cancelFailure, cancelRefused, onDismissRefusal, onRetryList, onMore, onOpen, onBack, onCancelOperation, onClose,
 }: ReturnType<typeof useOperations> & {
   projectName?: string;
   hasProject: boolean;
@@ -91,6 +91,7 @@ export function OperationsView({
   const back = useRef<HTMLButtonElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const refusalClose = useRef<HTMLButtonElement>(null);
   const openerId = useRef<string | null>(null);
   const [reviewCancel, setReviewCancel] = useState(false);
   const selectedId = detail?.id;
@@ -117,6 +118,16 @@ export function OperationsView({
     if (operation?.state === "cancelled") back.current?.focus();
   }, [operation?.state]);
 
+  useLayoutEffect(() => {
+    if (cancelRefused) refusalClose.current?.focus();
+  }, [cancelRefused]);
+
+  function dismissRefusal() {
+    onDismissRefusal();
+    setReviewCancel(false);
+    requestAnimationFrame(() => back.current?.focus());
+  }
+
   function keepOperation() {
     setReviewCancel(false);
     requestAnimationFrame(() => cancel.current?.focus());
@@ -130,10 +141,31 @@ export function OperationsView({
     onCancel={event => {
       event.preventDefault();
       if (cancelPending) return;
-      if (reviewCancel && canCancelOperation) keepOperation();
+      if (cancelRefused) dismissRefusal();
+      else if (reviewCancel && canCancelOperation) keepOperation();
       else closeDrawer();
     }}>
-    <div className="operations-layout">
+    {cancelRefused && operation ? <div className="operations-layout">
+      <header className="operations-header">
+        <div><h2 id={titleId}>Cancellation refused</h2><p>{operationName(operation)} · {targetName(operation)}</p></div>
+        <Button ref={refusalClose} className="operations-close" aria-label="Close refusal" onClick={dismissRefusal}><span aria-hidden="true">×</span></Button>
+      </header>
+      <div className="operations-body">
+        <dl className="operation-refusal-metadata">
+          <div><dt>Target</dt><dd><strong>{targetName(operation)}</strong></dd></div>
+          <div><dt>Operation</dt><dd>{operationName(operation)}</dd></div>
+          <div><dt>Current state</dt><dd>{states[operation.state].label}</dd></div>
+        </dl>
+        <div className="operation-refusal-message" role="alert">
+          <strong>Job already running</strong>
+          <p>The job started before the cancellation arrived. Follow its progress in Operations.</p>
+        </div>
+      </div>
+      <footer className="operations-footer">
+        <Button onClick={dismissRefusal}>Close</Button>
+        <Button variant="primary" onClick={() => { setReviewCancel(false); onBack(); }}>Back to operations</Button>
+      </footer>
+    </div> : <div className="operations-layout">
       <header className="operations-header">
         <div>
           <h2 id={titleId}>Project operations</h2>
@@ -198,6 +230,6 @@ export function OperationsView({
       <footer className="operations-footer">
         <Button aria-disabled={cancelPending} onClick={closeDrawer}>Close</Button>
       </footer>
-    </div>
+    </div>}
   </dialog>;
 }

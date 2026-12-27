@@ -76,3 +76,10 @@ body:has(.operations-drawer[open]) { overflow: hidden; }
   .operation-list .operation-link { justify-self: start; }
   .operation-list .operation-state { padding-block-start: 0; }
 }
+
+.operation-refusal-metadata { display: grid; gap: 1.25rem; width: 100%; margin: 0; }
+.operation-refusal-metadata > div { display: grid; grid-template-columns: minmax(7rem, 30%) minmax(0, 1fr); gap: .5rem; }
+.operation-refusal-metadata dt { color: var(--text-secondary); }
+.operation-refusal-metadata dd { margin: 0; }
+.operation-refusal-message { width: 100%; padding: .75rem; border-inline-start: 3px solid var(--danger-text); background: var(--danger-tint); }
+.operation-refusal-message p { margin: .5rem 0 0; }
