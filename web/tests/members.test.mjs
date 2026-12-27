@@ -1,4 +1,4 @@
-// Exercises the O10 Members screen rendering with typed fixtures and inert callbacks.
+// Exercises member directory rendering and the O12 client bindings.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -7,6 +7,7 @@ import { URL } from "node:url";
 import swc from "next/dist/build/swc/index.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { ApiError, createClient } from "../data/client.ts";
 
 // Node loads the data modules directly. Compile JSX for screen tests using the web toolchain.
 await swc.loadBindings();
@@ -103,6 +104,56 @@ test("the read-only screen carries no member mutation control", () => {
   assert.ok(!markup.includes("Change role") && !markup.includes("Remove"), "no mutation labels");
   // The add-member entry stays visible but unavailable: O11 owns addMember.
   assert.match(markup, /<button[^>]*aria-disabled="true"[^>]*>[\s\S]*?Add member/);
+});
+
+test("owners see the role control and both inline actions, with the current role marked", () => {
+  const actions = {
+    canManage: true, canSubmit: false, pending: false, messages: [],
+    onOpenRemove: inert, onClose: inert, onChangeRole: inert, onConfirm: inert,
+  };
+  const update = { ...page, items: [{ ...page.items[0], etag: '"role-1"' }] };
+  const owner = render({ page: update, actions });
+  assert.match(owner, /<button[^>]*aria-label="Role for Tae: Owner"/);
+  assert.match(owner, /<button[^>]*aria-label="Change role for Tae"/);
+  assert.match(owner, /<button[^>]*aria-label="Remove Tae"/);
+  assert.match(owner, /role="menuitemradio"[^>]*aria-label="Owner"[^>]*aria-checked="true"/);
+  assert.equal((owner.match(/role="menuitemradio"/g) ?? []).length, 3);
+  assert.match(owner, /role="separator"[\s\S]*Remove from ml/);
+  assert.doesNotMatch(owner, /role="menuitemradio"[^>]*aria-disabled/);
+
+  const member = render({ page: update, actions: { ...actions, canManage: false } });
+  assert.match(member, /<span class="members-label" aria-hidden="true">Role<\/span><span>Owner<\/span>/);
+  assert.doesNotMatch(member, /aria-haspopup="menu"|Change role for Tae|Remove Tae/);
+
+  const noTag = render({ page: { ...update, items: [page.items[0]] }, actions });
+  assert.match(noTag, /title="Refresh the member list to get the current role version\."/);
+  assert.equal((noTag.match(/role="menuitemradio"[^>]*aria-disabled="true"/g) ?? []).length, 2);
+  assert.doesNotMatch(noTag, /role="menuitem"[^>]*aria-disabled/);
+});
+
+test("member writes use the scoped URL, a merge patch with If-Match and a bodyless delete", async () => {
+  const paths = { project: selection.projectId, account: page.items[0].account.id };
+  const expectedUrl = `/api/v1/projects/${paths.project}/members/${paths.account}`;
+  const saved = { ...page.items[0], role: "viewer" };
+  const signal = new globalThis.AbortController().signal;
+  const calls = [];
+  const client = createClient(async (url, options) => {
+    calls.push({ url, ...options });
+    return options.method === "PATCH" ? globalThis.Response.json(saved, { headers: { ETag: '"role-2"' } })
+      : new globalThis.Response(null, { status: 204 });
+  });
+  const updated = await client.changeMemberRole({ ...paths, etag: '"role-1"', role: "viewer" }, signal);
+  assert.deepEqual(updated, { ...saved, etag: '"role-2"' });
+  assert.equal(await client.removeMember(paths, signal), undefined);
+  assert.deepEqual(calls.map(({ url, method, body, signal, headers }) => ({ url, method, body, signal, headers })), [
+    { url: expectedUrl, method: "PATCH", body: '{"role":"viewer"}', signal,
+      headers: { "Content-Type": "application/merge-patch+json", "If-Match": '"role-1"' } },
+    { url: expectedUrl, method: "DELETE", body: undefined, signal, headers: {} },
+  ]);
+
+  const wrongMember = createClient(async () => globalThis.Response.json(page.items[1]));
+  await assert.rejects(wrongMember.changeMemberRole({ ...paths, etag: '"role-1"', role: "viewer" }),
+    error => error instanceof ApiError && error.status === 0);
 });
 
 test("a missing project scope stays an explicit empty state", () => {

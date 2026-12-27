@@ -125,6 +125,9 @@ def generate(doc):
         ("/projects", "post", "201"),
         ("/accounts", "get", "200"),
         ("/projects/{project}/members", "post", "201"),
+        # O12 change role and remove member keep one member's conditional writes beside the list.
+        ("/projects/{project}/members/{account}", "patch", "200"),
+        ("/projects/{project}/members/{account}", "delete", "204"),
         ("/projects/{project}/quotas", "get", "200"),
         ("/projects/{project}/quotas", "patch", "200"),
         # G23 operations, G11 notifications and A1 cluster overview.

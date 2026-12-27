@@ -1,4 +1,4 @@
-/* Composes the O10 member directory and its role legend on the shared dashboard tokens. */
+/* Composes the member directory and role controls on the shared dashboard tokens. */
 .members-main { max-width: 100rem; padding: 2rem var(--gutter); }
 .members-main * { box-sizing: border-box; }
 .members-main h1 { margin: 0; }
@@ -22,7 +22,7 @@
 .members-main .panel-heading, .members-main .tools, .members-main footer { padding: .5rem var(--panel-padding); }
 .members-main .panel-heading h2 { margin: 0; font-size: var(--type-panel-title); }
 .members-main .panel-heading h2 span { color: var(--muted); font-weight: 400; }
-.members-main .panel-heading .dashboard-button { margin-inline-start: auto; }
+.members-add-entry { margin: 0; margin-inline-start: auto; padding: 0; border: 0; min-width: 0; }
 .members-main .tools .filter { flex: 1 1 16rem; min-width: 0; max-width: 26.25rem; }
 .members-main .tools .role { flex: 0 1 10rem; min-width: 0; }
 .members-main .tools :is(.form-field-label, .form-field-hint) {
@@ -33,9 +33,9 @@
   overflow: hidden;
 }
 .members-main input::placeholder { color: var(--muted); opacity: 1; }
-.members-main :where(.columns, li) {
+.members-main :where(.columns, .members-list > li) {
   display: grid;
-  grid-template-columns: minmax(0, 12rem) minmax(0, 6rem) minmax(0, 6rem) minmax(0, 7rem) minmax(0, 8rem);
+  grid-template-columns: minmax(0, 15rem) minmax(0, 7rem) minmax(0, 10.25rem) minmax(0, 9.5rem) minmax(0, 8rem) minmax(11.5rem, 1fr);
   gap: .5rem;
   align-items: center;
   min-height: var(--row-height-detail);
@@ -43,11 +43,73 @@
   border-block-start: 1px solid var(--line);
 }
 .members-main .columns { background: var(--surface-muted); font-weight: 600; min-height: var(--control-height); }
-.members-main ul { list-style: none; padding: 0; margin: 0; }
+.members-main .members-list { list-style: none; padding: 0; margin: 0; }
 /* Column labels stay out of the wide layout and label each stacked cell at narrow widths. */
 .members-label { display: none; }
 .members-name { color: var(--accent-text); font-weight: 600; }
 .members-name small { display: block; color: var(--muted); font-weight: 400; font-size: var(--type-helper); }
+.members-main .members-role-trigger {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: .25rem .625rem;
+  font-weight: 400;
+  text-align: start;
+}
+.members-role-trigger .button-label,
+.members-inline-action .button-label { display: flex; align-items: center; gap: .375rem; }
+.members-role-trigger .button-label { width: 100%; justify-content: space-between; }
+.members-role-trigger svg { flex: none; color: var(--muted); }
+.members-row-actions { display: flex; gap: .375rem; justify-self: end; }
+.members-main .members-inline-action {
+  border-color: transparent;
+  padding-inline: .375rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+.members-row-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(16.25rem, calc(100vw - 1rem));
+  padding: .25rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 4px 10px var(--shadow);
+}
+.members-row-menu .dashboard-button {
+  width: 100%;
+  justify-items: start;
+  text-align: start;
+  border-color: transparent;
+  font-weight: 400;
+  padding: .25rem .5rem;
+}
+.members-row-menu [role="menuitemradio"] .button-label {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  align-items: center;
+  gap: .5rem;
+}
+.members-row-menu small { display: block; color: var(--muted); font-size: var(--type-helper); }
+.members-row-menu svg { color: var(--accent-text); }
+.members-menu-separator { border-block-start: 1px solid var(--line); margin: .25rem 0; }
+.members-row-menu .members-menu-remove { padding-inline-start: 1.875rem; }
+.members-main .members-menu-remove:not([aria-disabled="true"]) { color: var(--danger-text); }
+.members-role-feedback {
+  grid-column: 1 / -1;
+  margin: .25rem 0;
+  padding: .5rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--surface-muted);
+}
+.members-main section > .members-role-feedback { margin-inline: var(--panel-padding); }
+.members-role-feedback p { margin: 0 0 .25rem; }
+.members-role-feedback .dashboard-button { margin: .5rem .5rem 0 0; }
+.members-dialog-identification { display: grid; gap: .125rem; color: var(--muted); }
+.members-dialog-identification strong { color: var(--text); }
 .members-sort {
   border: 0;
   background: transparent;
@@ -86,11 +148,21 @@
 
 @media (max-width: 47.999rem) {
   .members-main .columns { display: none; }
-  .members-main li { grid-template-columns: 1fr; gap: .375rem; padding-block: .625rem; }
-  .members-main li > div { display: grid; grid-template-columns: 7rem 1fr; justify-items: start; align-items: center; }
+  .members-main .members-list > li { grid-template-columns: 1fr; gap: .375rem; padding-block: .625rem; }
+  .members-main .members-list > li > div:where(:not(.members-row-actions, .members-role-feedback)) {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    justify-items: start;
+    align-items: center;
+  }
+  .members-main .members-role-trigger { min-height: var(--target-size); max-width: 10.25rem; }
   .members-label { display: block; color: var(--muted); font-size: var(--type-helper); }
   .members-main footer > span, .members-main .tools .filter { flex-basis: 100%; }
   .members-main footer button { flex: 1; }
   /* The legend stacks once three columns cannot hold readable copy. */
   .members-main .members-legend { grid-template-columns: 1fr; }
+}
+
+@media (pointer: coarse) {
+  .members-main .members-role-trigger { min-height: var(--target-size); }
 }

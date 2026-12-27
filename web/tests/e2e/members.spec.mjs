@@ -1,4 +1,4 @@
-// Exercises the O10 Members screen in a real browser with the exported dashboard styles.
+// Exercises the member directory and O12 actions using the exported dashboard in Chromium.
 import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const PROJECT = "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07";
-const EVIDENCE = "/tmp/dex-forge/evidence/U06-O10";
+const EVIDENCE = "/tmp/dex-forge/runs/U06-O12/retry1";
 
 const MEMBERS = [
   {
@@ -226,7 +226,6 @@ test("reloading never runs a mutation and the screen starts closed", async ({ pa
 
 for (const scheme of ["light", "dark"]) {
   test(`the screen renders in the ${scheme} theme without overflow`, async ({ page }) => {
-    mkdirSync(EVIDENCE, { recursive: true });
     await page.emulateMedia({ colorScheme: scheme });
     await openMembers(page, { members: MEMBERS, projectName: "ml" });
     const section = page.getByRole("region", { name: "Members" });
@@ -241,7 +240,6 @@ for (const scheme of ["light", "dark"]) {
     const wide = await legendCards();
     expect(wide[1].x).toBeGreaterThan(wide[0].x + wide[0].width - 1);
     await expect(rowOf(page, "Tae").getByText("Added", { exact: true })).toBeHidden();
-    await page.screenshot({ path: EVIDENCE + "/O10-" + scheme + "-1440.png", fullPage: true });
     await page.setViewportSize({ width: 320, height: 640 });
     expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
     // At 320 the legend stacks full width and every stacked cell keeps its label.
@@ -249,31 +247,60 @@ for (const scheme of ["light", "dark"]) {
     expect(narrow[1].y).toBeGreaterThan(narrow[0].y + narrow[0].height - 1);
     expect(narrow[0].width).toBeGreaterThan(250);
     await expect(rowOf(page, "Tae").getByText("Added", { exact: true })).toBeVisible();
-    await page.screenshot({ path: EVIDENCE + "/O10-" + scheme + "-320.png", fullPage: true });
   });
 }
 
 // --- Routed screen: the export mounts the owner layer against stubbed API reads. ---
 
-const summaryFixture = name => ({
-  project: { id: PROJECT, name, created_at: "2026-10-02T09:00:00Z", my_role: "viewer" },
+const summaryFixture = (name, role) => ({
+  project: { id: PROJECT, name, created_at: "2026-10-02T09:00:00Z", my_role: role },
   counts: {},
   quotas: { project_id: PROJECT, lines: [] },
 });
 
-// Stubs the reads the O10 owner layer calls and records every query and mutation.
-async function openRoutedMembers(page, { rows, readStatus = 200, projectName = "ml" } = {}) {
-  const control = { readStatus };
-  const state = { rows: rows.map(row => ({ ...row })), queries: [], writes: [], reads: 0 };
-  await page.route("**/api/**", route => {
+// Stubs the scoped API and records exact mutation requests, including those it rejects.
+async function openRoutedMembers(page, { rows, readStatus = 200, projectName = "ml", myRole = "viewer" }) {
+  const control = { readStatus, sessionStatus: 200, writeStatus: undefined, waitForWrite: undefined };
+  const state = { rows: rows.map(row => ({ etag: '"role-1"', ...row })), queries: [], writes: [], reads: 0, sessions: 0 };
+  const membersPath = `/api/v1/projects/${PROJECT}/members`;
+  await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
     const { pathname } = url;
-    if (request.method() !== "GET") {
-      state.writes.push({ method: request.method(), pathname });
-      return route.fulfill({ status: 405, contentType: "application/json", body: "{}" });
+    const method = request.method();
+    if (method !== "GET") {
+      const headers = request.headers();
+      const body = request.postDataJSON();
+      const ifMatch = headers["if-match"];
+      const csrf = headers["x-csrf-token"];
+      state.writes.push({ method, pathname, body, ifMatch, csrf, contentType: headers["content-type"] });
+      await control.waitForWrite;
+      const reject = (status, code) => route.fulfill({ status, json: { code, request_id: `member-${status}` } });
+      if (control.writeStatus) return reject(control.writeStatus, "UNAVAILABLE");
+      if (pathname.slice(0, pathname.lastIndexOf("/")) !== membersPath) return reject(405, "METHOD_NOT_ALLOWED");
+      if (myRole !== "owner" || csrf !== "member-session-token") return reject(403, "PERMISSION_DENIED");
+      const member = state.rows.find(row => row.account.id === pathname.split("/").at(-1));
+      if (!member) return reject(404, "NOT_FOUND");
+      if (method === "PATCH" && ifMatch !== member.etag) return reject(412, "PRECONDITION_FAILED");
+      if (member.role === "owner" && (method === "DELETE" || body?.role !== "owner")
+        && state.rows.filter(row => row.role === "owner").length === 1) return reject(422, "FAILED_PRECONDITION");
+      if (method === "DELETE") {
+        state.rows = state.rows.filter(row => row !== member);
+        return route.fulfill({ status: 204 });
+      }
+      if (method !== "PATCH") return reject(405, "METHOD_NOT_ALLOWED");
+      member.role = body.role;
+      member.etag = `"role-${state.writes.length + 1}"`;
+      return route.fulfill({ json: member });
     }
-    if (pathname === `/api/v1/projects/${PROJECT}/members`) {
+    if (pathname === "/api/v1/auth/session") {
+      state.sessions++;
+      return route.fulfill({ status: control.sessionStatus, json: {
+        account: MEMBERS[0].account, auth: "session", is_admin: false,
+        expires_at: "2026-12-27T09:00:00Z", csrf_token: "member-session-token",
+      } });
+    }
+    if (pathname === membersPath) {
       state.reads++;
       state.queries.push(url.searchParams);
       if (control.readStatus !== 200) {
@@ -294,7 +321,7 @@ async function openRoutedMembers(page, { rows, readStatus = 200, projectName = "
       });
     }
     if (pathname === `/api/v1/projects/${PROJECT}/summary`) {
-      return route.fulfill({ contentType: "application/json", body: JSON.stringify(summaryFixture(projectName)) });
+      return route.fulfill({ json: summaryFixture(projectName, myRole) });
     }
     return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
   });
@@ -367,3 +394,265 @@ test("a missing project scope stays explicit and reads nothing", async ({ page }
   expect(queries).toEqual([]);
   expect(writes).toEqual([]);
 });
+
+const roleControl = (page, name, role) => page.getByRole("button", { name: `Role for ${name}: ${role}` });
+const changeRole = (page, name) => rowOf(page, name).getByRole("button", { name: `Change role for ${name}` });
+const removeMember = (page, name) => page.getByRole("button", { name: `Remove ${name}`, exact: true });
+const roleMenu = page => page.getByRole("menu");
+const roleOption = (page, name) => roleMenu(page).getByRole("menuitemradio", { name });
+const memberDialog = page => page.getByRole("alertdialog");
+
+async function capture(page, file, selector) {
+  mkdirSync(EVIDENCE, { recursive: true });
+  await page.evaluate(() => globalThis.document.fonts.ready.then(() => undefined));
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send("DOM.enable");
+    await cdp.send("CSS.enable");
+    const { root } = await cdp.send("DOM.getDocument");
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+    expect(fonts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ familyName: "Inter Variable", isCustomFont: true }),
+    ]));
+  } finally {
+    await cdp.detach();
+  }
+  await page.screenshot({ path: EVIDENCE + "/" + file, animations: "disabled" });
+}
+
+for (const myRole of ["viewer", "member"]) {
+  test(`a project ${myRole} sees plain roles and no row mutation controls`, async ({ page }) => {
+    const { state } = await openRoutedMembers(page, { rows: MEMBERS, myRole });
+    const nok = rowOf(page, "Nok");
+    await expect(nok.getByText("Viewer", { exact: true })).toBeVisible();
+    await expect(nok.getByRole("button")).toHaveCount(0);
+    await expect(page.getByText("People in ml and their roles. Only owners add people or change roles.")).toBeVisible();
+    expect(state.writes).toEqual([]);
+    expect(state.sessions).toBe(0);
+  });
+}
+
+test("either role trigger opens the same menu and keyboard exit restores focus", async ({ page }) => {
+  const { state } = await openRoutedMembers(page, { rows: MEMBERS, myRole: "owner" });
+  const trigger = roleControl(page, "Nok", "Viewer");
+  const change = changeRole(page, "Nok");
+  await expect(page.getByRole("button", { name: "Add member" })).toBeEnabled();
+  await trigger.press("Enter");
+  const viewer = roleOption(page, "Viewer");
+  await expect(viewer).toBeFocused();
+  await expect(viewer).toBeChecked();
+  await expect(viewer).toHaveAccessibleDescription("Read only");
+  await page.keyboard.press("Home");
+  await expect(roleOption(page, "Owner")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(roleOption(page, "Member")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(roleMenu(page)).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  await change.press("Space");
+  await expect(viewer).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(change).toBeFocused();
+
+  await trigger.click();
+  await expect(viewer).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(roleMenu(page)).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await expect(roleMenu(page)).toBeVisible();
+  await page.getByPlaceholder("Filter members").click();
+  await expect(roleMenu(page)).toHaveCount(0);
+  await expect(page.getByPlaceholder("Filter members")).toBeFocused();
+
+  await change.click();
+  await expect(viewer).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(roleMenu(page).getByRole("menuitem", { name: "Remove from ml" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const dialog = memberDialog(page);
+  await expect(dialog.getByRole("heading", { name: "Remove from ml" })).toBeVisible();
+  await expect(dialog.getByText("nok@homelab")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(change).toBeFocused();
+
+  await removeMember(page, "Nok").click();
+  await expect(dialog).toBeVisible();
+  await page.reload();
+  await expect(trigger).toBeVisible();
+  await expect(roleMenu(page)).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+  expect(state.sessions).toBe(0);
+});
+
+test("role selection seeds CSRF, guards duplicate submits and updates the row from the response", async ({ page }) => {
+  const { state, control } = await openRoutedMembers(page, { rows: MEMBERS, myRole: "owner" });
+  const { promise, resolve } = Promise.withResolvers();
+  control.waitForWrite = promise;
+  await roleControl(page, "Nok", "Viewer").click();
+  await roleOption(page, "Member").click();
+  const dialog = memberDialog(page);
+  try {
+    const pending = page.getByRole("button", { name: "Changing role for Nok" });
+    await expect(pending).toHaveAttribute("aria-busy", "true");
+    await expect(pending).toBeFocused();
+    await expect(page.getByLabel("Role", { exact: true })).toBeDisabled();
+    await expect(page.getByPlaceholder("Filter members")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Add member" })).toBeDisabled();
+    await expect(dialog).toHaveCount(0);
+    await expect(roleMenu(page)).toHaveCount(0);
+    await pending.press("Enter");
+    await changeRole(page, "Nok").press("Enter");
+    await removeMember(page, "Nok").press("Enter");
+    await expect(roleMenu(page)).toHaveCount(0);
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => state.writes.length).toBe(1);
+    expect(state.writes).toEqual([{
+      method: "PATCH", pathname: `/api/v1/projects/${PROJECT}/members/${MEMBERS[3].account.id}`,
+      body: { role: "member" }, ifMatch: '"role-1"', csrf: "member-session-token", contentType: "application/merge-patch+json",
+    }]);
+    expect(state.sessions).toBe(1);
+  } finally {
+    resolve();
+  }
+  await expect(roleControl(page, "Nok", "Member")).toBeVisible();
+  await expect(page.getByLabel("Role", { exact: true })).toBeEnabled();
+
+  await removeMember(page, "Nok").click();
+  await expect(dialog.getByRole("heading", { name: "Remove from ml" })).toBeVisible();
+  expect(state.writes).toHaveLength(1);
+  const removal = Promise.withResolvers();
+  control.waitForWrite = removal.promise;
+  await dialog.getByRole("button", { name: "Remove member" }).click();
+  try {
+    await expect(dialog.getByRole("button", { name: "Removing…" })).toHaveAttribute("aria-busy", "true");
+    await dialog.locator("form").evaluate(form => form.requestSubmit());
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => state.writes.length).toBe(2);
+  } finally {
+    removal.resolve();
+  }
+  await expect(dialog).toHaveCount(0);
+  await expect(rowOf(page, "Nok")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Members (3)" })).toBeVisible();
+  await expect(page.getByPlaceholder("Filter members")).toBeFocused();
+  expect(state.writes.slice(1)).toEqual([{
+    method: "DELETE", pathname: `/api/v1/projects/${PROJECT}/members/${MEMBERS[3].account.id}`,
+    body: null, ifMatch: undefined, csrf: "member-session-token", contentType: undefined,
+  }]);
+  expect(state.sessions).toBe(1);
+});
+
+test("a stale role refreshes the member and retains the choice for an explicit retry", async ({ page }) => {
+  const { state } = await openRoutedMembers(page, { rows: MEMBERS, myRole: "owner" });
+  await page.getByLabel("Role", { exact: true }).selectOption("viewer");
+  await expect(page.getByRole("list", { name: "Members" }).getByRole("listitem")).toHaveCount(1);
+  await changeRole(page, "Nok").click();
+  // The concurrent edit moves this member out of the Viewer filter.
+  Object.assign(state.rows[3], { etag: '"concurrent-role"', role: "owner" });
+  const reads = state.reads;
+  await roleOption(page, "Member").click();
+  const alert = page.getByRole("region", { name: "Members" }).getByRole("alert");
+  await expect(alert).toContainText("Review the current role before trying again.");
+  await expect(page.getByText("Current role: Owner · Requested role: Member", { exact: false })).toBeVisible();
+  await expect(rowOf(page, "Nok")).toHaveCount(0);
+  expect(state.reads).toBeGreaterThan(reads);
+  expect(state.writes.map(write => write.ifMatch)).toEqual(['"role-1"']);
+  const retry = page.getByRole("button", { name: "Retry role change" });
+  await expect(retry).toBeFocused();
+  await retry.press("Enter");
+  await expect(alert).toHaveCount(0);
+  expect(state.writes.map(write => write.ifMatch)).toEqual(['"role-1"', '"concurrent-role"']);
+  expect(state.writes.map(write => write.body)).toEqual([{ role: "member" }, { role: "member" }]);
+  expect(state.sessions).toBe(1);
+  await expect(page.getByPlaceholder("Filter members")).toBeFocused();
+  await page.getByLabel("Role", { exact: true }).selectOption("all");
+  await expect(roleControl(page, "Nok", "Member")).toBeVisible();
+});
+
+test("a last-owner rejection shows recovery next to the unchanged role", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { state } = await openRoutedMembers(page, { rows: MEMBERS, myRole: "owner" });
+  const trigger = roleControl(page, "Tae", "Owner");
+  await trigger.click();
+  await roleOption(page, "Viewer").click();
+  const row = rowOf(page, "Tae");
+  await expect(row.getByRole("alert")).toContainText("Promote another member to owner before changing the role of the last owner.");
+  await expect(row.getByRole("alert")).toContainText("member-422");
+  await expect(row.getByText("Current role: Owner · Requested role: Viewer", { exact: false })).toBeVisible();
+  await expect(trigger).toBeFocused();
+  expect(state.writes).toHaveLength(1);
+  expect(state.rows[0].role).toBe("owner");
+  await capture(page, "O12-last-owner-422.png", ".members-role-feedback p");
+});
+
+test("a failed session read leaves the removal failure beside its confirmation", async ({ page }) => {
+  const { state, control } = await openRoutedMembers(page, { rows: ALTERNATE, myRole: "owner", projectName: "scratch" });
+  control.sessionStatus = 503;
+  control.writeStatus = 503;
+  const trigger = removeMember(page, "Nok");
+  await changeRole(page, "Nok").click();
+  const remove = roleMenu(page).getByRole("menuitem", { name: "Remove from scratch" });
+  await remove.click();
+  const dialog = memberDialog(page);
+  await expect(dialog.getByRole("heading", { name: "Remove from scratch" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove member" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Couldn’t remove the member. Try again shortly.");
+  await expect(dialog.getByRole("alert")).toContainText("member-503");
+  expect(state.sessions).toBe(1);
+  expect(state.writes).toHaveLength(1);
+  expect(state.writes[0].csrf).toBeUndefined();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(changeRole(page, "Nok")).toBeFocused();
+  await expect(trigger).toBeVisible();
+});
+
+for (const { scheme, width, height, file } of [
+  { scheme: "light", width: 1440, height: 900, file: "O12-light-1440.png" },
+  { scheme: "dark", width: 1440, height: 900, file: "O12-dark-1440.png" },
+  { scheme: "light", width: 320, height: 640, file: "O12-light-320.png" },
+  { scheme: "dark", width: 320, height: 640 },
+]) {
+  test(`O12 fits the ${scheme} theme at ${width}px`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height });
+    const rows = width === 320 ? ALTERNATE : MEMBERS;
+    const { state } = await openRoutedMembers(page, { rows, myRole: "owner" });
+    const trigger = roleControl(page, "Nok", "Viewer");
+    await (scheme === "light" ? trigger : changeRole(page, "Nok")).click();
+    const menu = roleMenu(page);
+    await expect(roleOption(page, "Viewer")).toBeFocused();
+    const rect = await menu.boundingBox();
+    const anchor = await trigger.boundingBox();
+    expect(rect.x).toBeGreaterThanOrEqual(0);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(width);
+    expect(rect.y).toBeGreaterThanOrEqual(0);
+    expect(rect.y + rect.height).toBeLessThanOrEqual(height);
+    if (width === 1440) {
+      expect(rect.x).toBeCloseTo(anchor.x, 0);
+      expect(rect.y).toBeCloseTo(anchor.y + anchor.height + 4, 0);
+    }
+    for (const copy of ["People, roles, quotas", "Creates and uses resources", "Read only", "Remove from ml"]) {
+      await expect(menu.getByText(copy, { exact: true })).toBeVisible();
+    }
+    const metrics = await menu.evaluate(el => ({
+      documentWidth: globalThis.document.documentElement.scrollWidth,
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      background: globalThis.getComputedStyle(el).backgroundColor,
+    }));
+    expect(metrics.documentWidth).toBeLessThanOrEqual(width);
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
+    expect(metrics.background).toBe(scheme === "light" ? "rgb(255, 255, 255)" : "rgb(28, 30, 33)");
+    expect(state.writes).toEqual([]);
+    if (file) await capture(page, file, ".members-row-menu:popover-open small");
+  });
+}
