@@ -92,6 +92,14 @@ export function ProfileView({
   // The password card owns a local credential; other kinds change it with their provider.
   const localAccount = account?.kind === "local";
   const passwordActive = passwordDraft.current !== "" || passwordDraft.next !== "" || passwordDraft.confirm !== "";
+  // Cancel discards the draft through the owner's edit callbacks: every field loses its value,
+  // field errors and section messages clear, and no request is ever submitted.
+  const cancelPassword = () => {
+    if (!passwordActive) return;
+    onEditPassword("current", "");
+    onEditPassword("next", "");
+    onEditPassword("confirm", "");
+  };
 
   return <RouteShell scope="public" className="profile-main">
     <header className="profile-header">
@@ -148,7 +156,7 @@ export function ProfileView({
         </div>
       </section>
       <section className="profile-panel" aria-labelledby="profile-password-heading">
-        <h2 id="profile-password-heading">Password</h2>
+        <h2 id="profile-password-heading">Change local password</h2>
         {passwordMessages.length > 0 && <Alert tone="error" className="profile-alert">
           {passwordMessages.length === 1 ? passwordMessages[0] : <ul>
             {passwordMessages.map((message, index) => <li key={index}>{message}</li>)}
@@ -160,7 +168,8 @@ export function ProfileView({
             onChange={event => onEditPassword("current", event.target.value)} />}
         </FormField>
         <FormField id="profile-new-password" label="New password"
-          hint={passwordDraft.next === "" ? undefined : "Use at least 12 characters."}
+          hint={passwordDraft.next === "" ? undefined
+            : "Use at least 12 characters. Changing your password ends other sessions."}
           messages={passwordErrors.next}>
           {control => <input {...control} type="password" autoComplete="new-password"
             placeholder="At least 12 characters" disabled={!localAccount} value={passwordDraft.next}
@@ -177,6 +186,8 @@ export function ProfileView({
           <Button pending={passwordPending} pendingLabel="Changing…"
             variant={passwordActive ? "primary" : "default"} aria-disabled={!localAccount}
             onClick={onChangePassword}>Change password</Button>
+          {/* Cancel sits beside the submit as the reference shows: it clears the draft, never submits. */}
+          <Button aria-disabled={!passwordActive} onClick={cancelPassword}>Cancel</Button>
         </div>
       </section>
     </div>}

@@ -79,7 +79,7 @@ const eventsOf = page => page.evaluate(() => globalThis.profileEvents);
 const focusedId = page => page.evaluate(() => globalThis.document.activeElement?.id ?? "");
 
 const detailsRegion = page => page.getByRole("region", { name: "Details" });
-const passwordRegion = page => page.getByRole("region", { name: "Password" });
+const passwordRegion = page => page.getByRole("region", { name: "Change local password" });
 
 test("the profile view renders the G14 layout from typed inputs", async ({ page }) => {
   await openProfile(page, { me: ME });
@@ -100,12 +100,15 @@ test("the profile view renders the G14 layout from typed inputs", async ({ page 
   await expect(details.getByRole("button", { name: "Change picture" })).toBeVisible();
   await expect(details.getByRole("button", { name: "Save" })).toHaveAttribute("data-variant", "primary");
   const password = passwordRegion(page);
+  await expect(page.getByRole("heading", { name: "Change local password", level: 2 })).toBeVisible();
   await expect(password.getByLabel("Current password")).toBeVisible();
   await expect(password.getByLabel("New password")).toBeVisible();
   await expect(password.getByLabel("New password")).toHaveAttribute("placeholder", "At least 12 characters");
   await expect(password.getByLabel("Confirm password")).toHaveCount(0);
   await expect(password.getByText("SSO accounts change their password with the provider.")).toBeVisible();
   await expect(password.getByRole("button", { name: "Change password" })).toHaveAttribute("data-variant", "default");
+  // G18: Cancel sits beside the submit and is inert while the draft is empty.
+  await expect(password.getByRole("button", { name: "Cancel" })).toHaveAttribute("aria-disabled", "true");
   expect(await eventsOf(page)).toEqual([]);
 });
 
@@ -121,6 +124,7 @@ test("changed fixtures follow the inputs and SSO accounts lose the password card
   await expect(password.getByLabel("Current password")).toBeDisabled();
   await expect(password.getByLabel("New password")).toBeDisabled();
   await expect(password.getByRole("button", { name: "Change password" })).toHaveAttribute("aria-disabled", "true");
+  await expect(password.getByRole("button", { name: "Cancel" })).toHaveAttribute("aria-disabled", "true");
 });
 
 test("the confirmation opens with the new password and rejection returns focus", async ({ page }) => {
@@ -128,7 +132,7 @@ test("the confirmation opens with the new password and rejection returns focus",
   const password = passwordRegion(page);
   await password.getByLabel("New password").fill("synthetic-password-1");
   await expect(password.getByLabel("Confirm password")).toBeVisible();
-  await expect(password.getByText("Use at least 12 characters.")).toBeVisible();
+  await expect(password.getByText("Use at least 12 characters. Changing your password ends other sessions.")).toBeVisible();
   await password.getByLabel("Confirm password").fill("synthetic-password-2");
   await password.getByRole("button", { name: "Change password" }).click();
   await expect(password.getByRole("button", { name: "Change password" })).toHaveAttribute("data-variant", "primary");
@@ -334,6 +338,29 @@ test("a mismatched confirmation is rejected client-side and the change settles o
   await expect(password.getByLabel("Current password")).toHaveValue("");
   await expect(password.getByLabel("Confirm password")).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Password changed." })).toBeVisible();
+});
+
+test("Cancel clears the password draft and its messages without a request", async ({ page }) => {
+  const { state } = await openRoutedProfile(page, {});
+  const password = passwordRegion(page);
+  const cancel = password.getByRole("button", { name: "Cancel" });
+  // The action stays inert while the draft is empty.
+  await expect(cancel).toHaveAttribute("aria-disabled", "true");
+  await password.getByLabel("Current password").fill("synthetic-current");
+  await password.getByLabel("New password").fill("synthetic-password-1");
+  await password.getByLabel("Confirm password").fill("synthetic-password-2");
+  // A rejected submit leaves field messages behind for Cancel to clear.
+  await password.getByRole("button", { name: "Change password" }).click();
+  await expect(password.getByText("The confirmation does not match. Enter the new password again.")).toBeVisible();
+  expect(state.passwordChanges).toEqual([]);
+  await cancel.click();
+  await expect(password.getByLabel("Current password")).toHaveValue("");
+  await expect(password.getByLabel("New password")).toHaveValue("");
+  await expect(password.getByLabel("Confirm password")).toHaveCount(0);
+  await expect(password.getByText("The confirmation does not match. Enter the new password again.")).toHaveCount(0);
+  await expect(password.getByText("Use at least 12 characters. Changing your password ends other sessions.")).toHaveCount(0);
+  await expect(cancel).toHaveAttribute("aria-disabled", "true");
+  expect(state.passwordChanges).toEqual([]);
 });
 
 test("a routed read failure shows the error state and Retry reads again", async ({ page }) => {
