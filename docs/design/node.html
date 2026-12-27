@@ -58,6 +58,7 @@ section[role="tabpanel"] { scroll-margin-block-start: 100vh; }
 </nav>
 <section id="overview" aria-labelledby="tab-overview">
   <div class="links">
+    <label><input type="checkbox" id="offline"> Preview offline state (forge-2)</label>
     <a href="screens/admin/A5-node-details.png">Full-size overview</a>
     <a href="screens/admin/README.md#a5">Overview design notes</a>
   </div>
@@ -94,6 +95,21 @@ section[role="tabpanel"] { scroll-margin-block-start: 100vh; }
 </section>
 </main>
 <script>
+const offline = document.querySelector('#offline')
+const overview = document.querySelector('#overview img')
+const onlineDescription = overview.alt
+function updateOverview() {
+  const down = offline.checked
+  const [fullSize, notes] = document.querySelectorAll('#overview a')
+  overview.src = fullSize.href = 'screens/admin/' + (down ? 'A6-node-down.png' : 'A5-node-details.png')
+  notes.href = 'screens/admin/README.md#' + (down ? 'a6' : 'a5')
+  overview.alt = down
+    ? 'forge-2 stopped answering at 14:08. Two of three control nodes retain quorum. At 14:13 atlas becomes a stand-in if needed. Allocations and history remain visible. Live readings are unavailable.'
+    : onlineDescription
+  document.querySelector('h1').textContent = down ? 'forge-2' : 'forge-1'
+}
+offline.addEventListener('change', updateOverview)
+updateOverview()
 const tablist = document.querySelector('nav')
 const tabs = [...tablist.querySelectorAll('a')]
 const panels = tabs.map(tab => document.querySelector(tab.hash))
@@ -124,6 +140,10 @@ tabs.forEach((tab, index) => {
 
 function render() {
   const selected = tabs.find(tab => tab.hash === location.hash) || tabs[0]
+  if (selected !== tabs[0]) {
+    offline.checked = false
+    updateOverview()
+  }
   const focused = document.activeElement
   const restoreFocus = tabs.includes(focused) || panels.some(panel => panel.contains(focused))
   tabs.forEach((tab, index) => {

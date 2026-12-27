@@ -24,7 +24,7 @@ def flows(source, flow_draft=None):
         if number == 7:
             lines.extend(['Open a node from A1 or A3. Switching tabs keeps the node selected. '
                           'Workloads and storage span projects and are read-only. '
-                          'For an offline node (A6), keep allocations visible and mark live data unavailable.', '',
+                          'A6 keeps the A5 Overview, range, allocations and six charts. Show an outage banner and leave gaps for missing samples.', '',
                           ' · '.join(f'[{name}](../screens/admin/README.md#{code.lower()})'
                                      for code, name in NODE_TABS.items()), ''])
             for code in NODE_TABS:

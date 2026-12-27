@@ -110,10 +110,10 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [A1 overview](../screens/admin/A1-overview.png) | Monitor | 1, 8 | queryClusterMetrics, listClusterIncidents, getClusterOverview, listNodes, listStoragePools | — | 3 | —
 [A2 cluster menu](../screens/admin/A2-cluster-menu.png) | Navigate | [A1 Cluster overview](../flows/../screens/admin/README.md#a1) | — | — | 3 15 | —
 [A3 nodes](../screens/admin/A3-nodes.png) | Collection | 1, 7 | queryClusterMetrics, listNodes, updateNode | 412 | 3 4 5 8 10 17 | —
-[A4 add node](../screens/admin/A4-add-node.png) | Secret | 7 | createJoinToken | — | 3 4 5 8 10 17 | —
+[A4 add node](../screens/admin/A4-add-node.png) | Secret | 7 | createJoinToken | — | 3 4 5 8 10 11 17 | —
 [A5 node details](../screens/admin/A5-node-details.png) | Detail | 7 | queryClusterMetrics, getNode | — | 3 6 8 9 15 | —
-[A6 node down](../screens/admin/A6-node-down.png) | Recover | 7 | getNode, listNodeWorkloads | — | 5 15 | —
-[A7 remove node](../screens/admin/A7-remove-node.png) | Confirm | 7 | removeNode | 202, 412, DELETE | 5 11 15 | —
+[A6 node down](../screens/admin/A6-node-down.png) | Recover | 7 | queryClusterMetrics, getNode | — | 3 4 5 6 8 9 15 | —
+[A7 remove node](../screens/admin/A7-remove-node.png) | Confirm | 7 | removeNode | 202, 412, DELETE | 3 4 5 6 8 9 11 15 | —
 [A8 storage pools](../screens/admin/A8-storage-pools.png) | Collection | 7 | getSettings, updateSettings, listStoragePools, updateStoragePool | 412 | 3 5 9 10 17 | —
 [A9 cluster settings](../screens/admin/A9-cluster-settings.png) | Edit | 7 | getClusterConfig, updateClusterConfig, getSettings, updateSettings, updateNode | 412 | 12 15 | —
 [A10 placement](../screens/admin/A10-placement.png) | Edit | 1, 4 | getSettings, updateSettings | 412 | 5 8 9 | —
@@ -146,7 +146,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [A37 custom image](../screens/admin/A37-custom-image.png) | Edit | 11 | listAdminImages, updateImage | 412 | 2 3 5 10 17 | —
 [A38 shared storage](../screens/admin/A38-shared-storage.png) | Edit | 11 | enableImageRelease, listImageDestinations | 202 | 5 9 10 17 | —
 [A81 add disk or partition](../screens/admin/A81-add-disk-or-partition.png) | Edit | 7 | createJoinToken | — | 3 4 5 8 10 17 | —
-[A80 select node disks](../screens/admin/A80-select-node-disks.png) | Edit | 7 | createJoinToken | — | 3 4 5 8 10 17 | —
+[A80 select node disks](../screens/admin/A80-select-node-disks.png) | Edit | 7 | createJoinToken | — | 3 4 5 8 10 11 17 | —
 [A82 selected devices](../screens/admin/A82-duplicate-device.png) | Edit | 7 | createJoinToken | — | 3 4 5 8 10 17 | —
 [T1 side menu rail default](../screens/shared/T1-side-menu-rail-default.png) | Navigate | 1, 8 | — | — | 2 5 8 10 17 | —
 [T2 side menu hover](../screens/shared/T2-side-menu-hover.png) | Navigate | 8 | — | — | 2 5 8 10 17 | —
@@ -274,8 +274,8 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [A40 control preferences](../screens/admin/A40-control-preferences.png) | Edit | [Node details](../flows/README.md#flow-7) | updateNode | 412 | 3 4 5 8 9 10 17 | —
 [A41 node certificate](../screens/admin/A41-node-certificate.png) | Detail | [Node details](../flows/README.md#flow-7) | getNode | — | 3 4 5 8 9 10 17 | —
 [A42 join token expired](../screens/admin/A42-join-token-expired.png) | Recover | [A4 Add node](../flows/../screens/admin/README.md#a4) | createJoinToken | — | 3 4 5 8 10 17 | —
-[A43 removal progress](../screens/admin/A43-removal-progress.png) | Operation | [Node details](../flows/README.md#flow-7) | getOperation, removeNode | 202, 412, DELETE | 2 3 5 6 15 | —
-[A44 removal blocked](../screens/admin/A44-removal-blocked.png) | Recover | [Node details](../flows/README.md#flow-7) | removeNode | 202, 412, DELETE | 2 3 5 15 | —
+[A43 removal progress](../screens/admin/A43-removal-progress.png) | Operation | [Node details](../flows/README.md#flow-7) | getOperation, removeNode | 202, 412, DELETE | 2 3 4 5 6 8 9 15 | —
+[A44 removal blocked](../screens/admin/A44-removal-blocked.png) | Recover | [Node details](../flows/README.md#flow-7) | removeNode | 202, 412, DELETE | 2 3 4 5 6 8 9 15 | —
 [A45 pool actions](../screens/admin/A45-pool-actions.png) | Navigate | [A8 Storage pools](../flows/../screens/admin/README.md#a8) | — | — | 3 5 9 10 17 | —
 [A46 pool thresholds](../screens/admin/A46-pool-thresholds.png) | Edit | [A8 Storage pools](../flows/../screens/admin/README.md#a8) | updateStoragePool | 412 | 3 5 9 10 17 | —
 [A47 invalid pool limits](../screens/admin/A47-invalid-pool-limits.png) | Recover | [A8 Storage pools](../flows/../screens/admin/README.md#a8) | updateStoragePool | 412 | 3 5 9 10 17 | —

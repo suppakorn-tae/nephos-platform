@@ -16,7 +16,7 @@ class OpenAPI(unittest.TestCase):
                               "components": {"schemas": {"Example": {"type": "bad"}}}})
 
 
-class CpuSizing(unittest.TestCase):
+class ComponentSchemas(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import yaml
@@ -27,6 +27,14 @@ class CpuSizing(unittest.TestCase):
         from jsonschema import Draft202012Validator
         schema = {'components': self.components, '$ref': f'#/components/schemas/{name}'}
         return Draft202012Validator(schema).is_valid(value)
+
+    def test_join_storage(self):
+        for payload in [{}, {'node_name': 'boreas'}, {'disk_device': '/dev/sdb'},
+                        {'disk_device': '/dev/sdb', 'additional_disk_devices': ['/dev/sdc']}]:
+            self.assertTrue(self.accepts('JoinTokenCreate', payload), payload)
+        for payload in [{'disk_device': ''}, {'additional_disk_devices': ['/dev/sdc']},
+                        {'disk_device': '/dev/sdb', 'additional_disk_devices': ['/dev/sdc', '/dev/sdc']}]:
+            self.assertFalse(self.accepts('JoinTokenCreate', payload), payload)
 
     def test_overcommit_overrides(self):
         for schema, field in [('NodeUpdate', 'cpu_overcommit'), ('StoragePoolUpdate', 'disk_overcommit')]:

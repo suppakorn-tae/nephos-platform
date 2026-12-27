@@ -663,10 +663,10 @@ SC['NodeUpdate'] = obj({'preferred_control': b(), 'leader_rank': i(minimum=0), '
                        desc='Send CPU separately from control preferences. Null restores inheritance. Omitted fields stay unchanged.',
                        extra={'additionalProperties': False, 'not': {'required': ['cpu_overcommit'],
                               'anyOf': [{'required': ['preferred_control']}, {'required': ['leader_rank']}]}})
-SC['JoinTokenCreate'] = obj({'node_name': NAME, 'disk_device': s(minLength=1, examples=['/dev/nvme0n1p3']), 'additional_disk_devices': {'type': 'array', 'items': s(minLength=1), 'uniqueItems': True, 'examples': [['/dev/nvme1n1']]}, 'ttl_s': i(default=3600, minimum=60)}, ['disk_device'])
-SC['JoinToken'] = obj({'id': UUID, 'token': s('Shown once; only its hash is kept (H-26).', examples=['njt_4fQ9...k2Lx']),
-                       'command': s(examples=['sudo stratad join --token njt_... --disk /dev/nvme0n1p3 --disk /dev/nvme1n1']), 'ca_sha256': s('Pins the CA during join.'),
-                       'expires_at': TS}, ['id', 'token', 'command', 'expires_at'])
+SC['JoinTokenCreate'] = obj({'node_name': NAME, 'disk_device': s(minLength=1, examples=['/dev/nvme0n1p3']), 'additional_disk_devices': {'type': 'array', 'items': s(minLength=1), 'uniqueItems': True, 'examples': [['/dev/nvme1n1']]}, 'ttl_s': i(default=3600, minimum=60)}, desc='Omit devices for local discovery and confirmation during join.', extra={'dependentRequired': {'additional_disk_devices': ['disk_device']}})
+SC['JoinToken'] = obj({'id': UUID, 'cluster_name': s(examples=['homelab']), 'vip_address': s(examples=['192.168.1.100']), 'token': s('Shown once; only its hash is kept (H-26).', examples=['njt_4fQ9...k2Lx']),
+                       'command': s(examples=['sudo stratad join --token njt_...']), 'ca_sha256': s('Pins the CA during join.'),
+                       'expires_at': TS}, ['id', 'token', 'command', 'expires_at', 'cluster_name', 'vip_address'])
 SC['StoragePool'] = obj({'id': UUID, 'node': ref('Ref'), 'name': s(), 'size_bytes': i(), 'used_bytes': i(), 'promised_bytes': i(),
                          'usage': n('u = used / size.'), 'warn_pct': nullable(i()), 'block_pct': nullable(i()),
                          'disk_overcommit': nullable(n('Pool override. Null inherits the cluster disk ratio.', minimum=1)),
@@ -1311,7 +1311,7 @@ op('post', '/projects/{project}/metrics/query', 'queryMetrics', 'Query a metric 
    db=['metric_series', 'metric_point', 'metric_hourly'], ui=['O1', 'O3', 'O4', 'C12', 'C15', 'C17', 'C18', 'S3', 'G6'],
    desc='POST because a query has nested filters; it changes nothing. Ranges inside the full-detail window read metric_point; longer ones read metric_hourly. Points are capped at 2 000 per series; alignment_period_s grows to fit.')
 op('post', '/admin/metrics/query', 'queryClusterMetrics', 'Query node and pool metrics', ['Admin: cluster'], role='admin', body=json_body(ref('MetricQuery')), ok=ref('MetricResult'), write=False,
-   db=['metric_series', 'metric_point', 'metric_hourly'], ui=['A1', 'A3', 'A5', 'M2.16'],
+   db=['metric_series', 'metric_point', 'metric_hourly'], ui=['A1', 'A3', 'A5', 'A6', 'M2.16'],
    desc='Filter by node_ids. Node load_1m, load_5m and load_15m are gauges in tasks. Compare with physical CPU threads. For disk_read_ops and disk_write_ops use the rate aligner for IOPS. Skip resets and gaps. Missing live data stays unknown.')
 crud('/projects/{project}/dashboards', '/projects/{project}/dashboards/{dashboard}', 'Dashboard', 'Monitoring',
      schema='Dashboard', create_schema='DashboardCreate', update_schema='DashboardUpdate', role_write='member',
@@ -1386,7 +1386,7 @@ op('patch', '/admin/settings', 'updateSettings', 'Change Nephos cluster settings
 op('get', '/admin/nodes', 'listNodes', 'List nodes', ['Admin: cluster'], role='admin', list_of='Node', db=['node', 'v_node_commitment'], strata=['ClusterService.GetStatus'], ui=['A3', 'A1'])
 op('get', '/admin/nodes/{node}', 'getNode', 'Get a node', ['Admin: cluster'], role='admin', ok=ref('Node'), etag_read=True, db=['node', 'v_node_commitment'], ui=['A5', 'A6', 'A75', 'A76', 'A77'])
 op('get', '/admin/nodes/{node}/workloads', 'listNodeWorkloads', 'List workloads on a node across projects', ['Admin: cluster'],
-   role='admin', list_of='NodeWorkload', db=['node', 'workload', 'workload_status', 'project'], ui=['A75', 'A6'],
+   role='admin', list_of='NodeWorkload', db=['node', 'workload', 'workload_status', 'project'], ui=['A75'],
    desc='Filter by home node and exclude deleted workloads. Include stopped allocations. Report unknown when unreachable. MVP 1 returns Orbs only.')
 op('get', '/admin/nodes/{node}/volumes', 'listNodeVolumes', 'List volumes on a node across projects', ['Admin: cluster'],
    role='admin', list_of='NodeVolume', db=['node', 'storage_pool', 'volume', 'v_volume_attachment', 'workload', 'project'], ui=['A76'],
@@ -1396,7 +1396,7 @@ op('patch', '/admin/nodes/{node}', 'updateNode', 'Set node CPU overcommit or con
 op('delete', '/admin/nodes/{node}', 'removeNode', 'Remove a node', ['Admin: cluster'], role='admin', lro=True, etag_write=True, db=['node'],
    strata=['ClusterService.RemoveMember'], ui=['A7'], desc='Revokes its certificate (H-27); its workloads and disks are lost unless backed up. Refused without quorum.')
 op('post', '/admin/join-tokens', 'createJoinToken', 'Make a one-time join token', ['Admin: cluster'], role='admin', body=json_body(ref('JoinTokenCreate')), ok=ref('JoinToken'), ok_code='201',
-   create=True, strata=['ClusterService.CreateJoinToken'], ui=['A4', 'A80', 'A81', 'A82'], desc='Bind every disk or partition to the token in order. Repeat --disk for each independent pool. Reject overlap, aliases and occupied devices before initialization. The token and command are shown once (H-26). For keyed requests commit a 409 CONFLICT replay marker before issuing the RPC once. A matching retry returns that marker even if delivery was uncertain. Explicitly request a new token with a fresh key after a lost response.')
+   create=True, strata=['ClusterService.CreateJoinToken'], ui=['A4', 'A80', 'A81', 'A82'], desc='By default issue a token-only command. The host discovers storage and requires confirmation. For unattended joins bind the ordered selection and repeat --disk for each pool. Reject overlap, aliases and occupied devices before initialization. The token and command are shown once (H-26). For keyed requests commit a 409 CONFLICT replay marker before issuing the RPC once. A matching retry returns that marker even if delivery was uncertain. Explicitly request a new token with a fresh key after a lost response.')
 op('get', '/admin/storage-pools', 'listStoragePools', 'List thin pools', ['Admin: cluster'], role='admin', list_of='StoragePool', params=[pref('NodeFilter')], db=['storage_pool'], ui=['A8', 'A1', 'A76'])
 op('patch', '/admin/storage-pools/{pool}', 'updateStoragePool', 'Set pool disk overcommit and thresholds', ['Admin: cluster'], role='admin', body=json_body(ref('StoragePoolUpdate'), merge=True),
    ok=ref('StoragePool'), etag_write=True, db=['storage_pool'], ui=['A8'], strata=['OrderService.Apply'],

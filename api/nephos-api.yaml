@@ -6912,6 +6912,7 @@ paths:
       - A1
       - A3
       - A5
+      - A6
       - M2.16
       requestBody:
         required: true
@@ -8615,7 +8616,6 @@ paths:
       - project
       x-ui:
       - A75
-      - A6
       parameters:
       - $ref: '#/components/parameters/NodeId'
       - $ref: '#/components/parameters/PageSize'
@@ -8691,9 +8691,9 @@ paths:
       - 'Admin: cluster'
       x-mvp: 1
       x-min-role: admin
-      description: Bind every disk or partition to the token in order. Repeat --disk for each independent pool. Reject overlap, aliases and occupied devices before initialization. The token and command
-        are shown once (H-26). For keyed requests commit a 409 CONFLICT replay marker before issuing the RPC once. A matching retry returns that marker even if delivery was uncertain. Explicitly request
-        a new token with a fresh key after a lost response.
+      description: By default issue a token-only command. The host discovers storage and requires confirmation. For unattended joins bind the ordered selection and repeat --disk for each pool. Reject overlap,
+        aliases and occupied devices before initialization. The token and command are shown once (H-26). For keyed requests commit a 409 CONFLICT replay marker before issuing the RPC once. A matching retry
+        returns that marker even if delivery was uncertain. Explicitly request a new token with a fresh key after a lost response.
       x-write: true
       x-ui:
       - A4
@@ -17159,8 +17159,10 @@ components:
           type: integer
           default: 3600
           minimum: 60
-      required:
-      - disk_device
+      description: Omit devices for local discovery and confirmation during join.
+      dependentRequired:
+        additional_disk_devices:
+        - disk_device
     JoinToken:
       type: object
       properties:
@@ -17169,6 +17171,14 @@ components:
           format: uuid
           examples:
           - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+        cluster_name:
+          type: string
+          examples:
+          - homelab
+        vip_address:
+          type: string
+          examples:
+          - 192.168.1.100
         token:
           type: string
           description: Shown once; only its hash is kept (H-26).
@@ -17177,7 +17187,7 @@ components:
         command:
           type: string
           examples:
-          - sudo stratad join --token njt_... --disk /dev/nvme0n1p3 --disk /dev/nvme1n1
+          - sudo stratad join --token njt_...
         ca_sha256:
           type: string
           description: Pins the CA during join.
@@ -17190,6 +17200,8 @@ components:
       - token
       - command
       - expires_at
+      - cluster_name
+      - vip_address
     StoragePool:
       type: object
       properties:

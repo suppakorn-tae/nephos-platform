@@ -129,6 +129,8 @@ legend, h3, label, dt { font-size:.8125rem; font-weight:600; color:var(--ink); }
 #disk-rows { gap:0; color:var(--muted); font-size:.8125rem; }
 .disk-line { color:var(--ink); padding:8px 0; }
 #picker-done { justify-self:start; }
+.command-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+#destination { overflow-wrap:anywhere; margin:4px 0 0; }
 #result-disks { list-style:none; padding:0; }
 #result-disks li, dd { margin-top:8px; }
 #result-disks code, .hint { color:var(--muted); }
@@ -164,13 +166,14 @@ textarea { display:block; width:100%; border:1px solid var(--control); border-ra
     <div>
 
       <h2 id="drawer-title" tabindex="-1">Add node</h2>
+      <p id="destination" hidden></p>
     </div>
     <button id="close" type="button" aria-label="Close drawer">×</button>
   </div>
 
   <form class="drawer-view" id="editor" novalidate>
     <div class="drawer-content" id="edit-content">
-      <p>Choose storage for the new compute node.</p>
+      <p>Generate a one-time command to run on the new compute node.</p>
       <div>
         <label for="name">Name (optional)</label>
         <input id="name" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="name-hint name-error">
@@ -206,7 +209,7 @@ textarea { display:block; width:100%; border:1px solid var(--control); border-ra
           <p id="load-error" class="error" role="alert"></p>
         </details>
 
-      <p class="hint">Each selection creates one pool. Verify the devices on the new node before joining.</p>
+      <p class="hint">For automation, import the host inventory and select one device per pool.</p>
       <details>
         <summary>Preview settings</summary>
         <label for="scenario">Simulated response</label>
@@ -230,19 +233,19 @@ textarea { display:block; width:100%; border:1px solid var(--control); border-ra
 
   <section class="drawer-view" id="result" hidden>
     <div class="drawer-content">
-      <dl>
-        <dt>Node name</dt><dd id="result-name"></dd>
-        <dt>Node storage</dt><dd><ol id="result-disks"></ol></dd>
-        <dt>Token</dt><dd id="result-token"></dd>
-      </dl>
       <div id="example">
-        <h3>Join command · the token works once</h3>
+        <div class="command-heading">
+          <h3>One-time command</h3>
+          <span class="hint" id="result-token"></span>
+        </div>
         <div class="terminal">
             <pre><code id="command"></code></pre>
             <button type="button" id="copy" aria-label="Copy example join command" title="Copy example join command">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></svg>
             </button>
           </div>
+        <p id="detect">Choose and confirm storage in the terminal before Strata initializes it.</p>
+        <ol id="result-disks"></ol>
         <p class="hint">Preview only. This token is invalid.</p>
         <p id="copy-status" role="status"></p>
       </div>
@@ -363,7 +366,7 @@ function renderSelection() {
     line.append(deviceLabel(device), remove)
     rows.append(line)
   }
-  if (!selected.length) rows.textContent = 'No devices selected'
+  if (!selected.length) rows.textContent = 'Detect on the new node. Choose and confirm in the terminal.'
   pick(false)
 }
 $('load').onclick = () => {
@@ -390,7 +393,7 @@ function displayError(input, message) {
 function validate() {
   const invalidName = nameField.value !== '' && !/^[a-z][a-z0-9-]{0,62}$/.test(nameField.value)
   displayError(nameField, invalidName ? 'Enter a name that follows the rule above.' : '')
-  generate.disabled = busy || responseLost || invalidName || !selected.length || !$('picker').hidden
+  generate.disabled = busy || responseLost || invalidName || !$('picker').hidden
   return !generate.disabled
 }
 
@@ -404,6 +407,7 @@ function resetEditor(values = [], name = '') {
   editor.hidden = false
   result.hidden = true
   heading.textContent = 'Add node'
+  $('destination').hidden = true
   $('response').textContent = ''
   $('pending').textContent = ''
   $('fresh').hidden = true
@@ -424,7 +428,7 @@ function setBusy(value) {
 }
 
 function buildExample(payload) {
-  const paths = [payload.disk_device, ...(payload.additional_disk_devices ?? [])]
+  const paths = payload.disk_device ? [payload.disk_device, ...(payload.additional_disk_devices ?? [])] : []
   const lines = [
     'sudo stratad join',
     '  --token PREVIEW_INVALID_TOKEN',
@@ -437,7 +441,7 @@ function expireExample() {
   clearTimeout(expiryTimer)
   resultVersion++
   heading.textContent = 'Join token expired'
-  $('result-token').textContent = 'Expired'
+  $('destination').hidden = true
   $('example').hidden = true
   $('inventory-status').textContent = ''
   $('command').textContent = ''
@@ -449,13 +453,17 @@ function expireExample() {
 }
 
 function showResult(payload) {
-  const paths = [payload.disk_device, ...(payload.additional_disk_devices ?? [])]
+  const paths = payload.disk_device ? [payload.disk_device, ...(payload.additional_disk_devices ?? [])] : []
   const issuedAt = new Date()
   const expiresAt = new Date(issuedAt.getTime() + 3600_000)
   editor.hidden = true
   result.hidden = false
   heading.textContent = 'Join command ready'
-  $('result-name').textContent = payload.node_name ?? 'Assigned when joining'
+  const host = payload.node_name ?? 'the new node'
+  $('destination').textContent = `Run on ${host} to join homelab (192.168.1.100).`
+  $('destination').hidden = false
+  $('detect').hidden = paths.length > 0
+  $('result-disks').hidden = !paths.length
   $('result-disks').replaceChildren(...paths.map(path => {
     const row = document.createElement('li')
     const code = document.createElement('code')
@@ -463,7 +471,7 @@ function showResult(payload) {
     row.append(selected.find(device => device.path === path).title, document.createElement("br"), code)
     return row
   }))
-  $('result-token').textContent = 'One time · Expires ' + expiresAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
+  $('result-token').textContent = 'Expires ' + expiresAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
   $('command').textContent = buildExample(payload)
   $('copy-status').textContent = ''
   $('example').hidden = false
@@ -484,7 +492,7 @@ editor.addEventListener('submit', async event => {
   if (!validate()) return
 
   const [disk_device, ...additional] = selected.map(device => device.path)
-  const payload = { disk_device }
+  const payload = disk_device ? { disk_device } : {}
   if (additional.length) payload.additional_disk_devices = additional
   if (nameField.value) payload.node_name = nameField.value
 
