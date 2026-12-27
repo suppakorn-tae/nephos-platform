@@ -242,7 +242,7 @@ Node joins · certificate and storage pools ready | — | boreas is up · as a c
 boreas is up · as a compute node | — | A5 Node Overview
 A5 Node Overview | stops answering | A6 Same Overview with outage banner and history
 A6 Same Overview with outage banner and history | Contact restored | A5 Node Overview
-A9 Cluster settings · control nodes, rank, lease, MTU | — | L + drift below E?
+A9 Cluster settings · service addresses, control nodes, rank, lease, MTU | — | L + drift below E?
 L + drift below E? | yes | Saved · sent to every node
 L + drift below E? | no | Can’t save · two leaders could exist (D-104)
 A7 Remove node · type its name to confirm | — | Node removed · certificate revoked (H-27)
