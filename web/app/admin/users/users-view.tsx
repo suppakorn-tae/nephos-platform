@@ -1,6 +1,6 @@
-// Renders A11: the admin user directory with search, paging and typed action callbacks.
+// Renders the A11 admin user directory and A49 row actions with typed callbacks.
 // The owner supplies reads, pending and failure state; this screen only renders and emits.
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
@@ -160,13 +160,20 @@ function createDraftOfEdit(draft: UserEditDraft): UserCreateDraft {
   return { ...emptyCreate, ...draft, password: "" };
 }
 
-function kebabIcon() {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
+const actionPaths = {
+  edit: "m13.5 6.5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z",
+  power: "M12 2v10m5-7a8 8 0 1 1-10 0",
+  reset: "m14 10 7-7m-4 4 3 3m-6 0a5 5 0 1 1-7 7 5 5 0 0 1 7-7Z",
+  delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7",
+};
+
+function ActionIcon({ action }: { action: keyof typeof actionPaths }) {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={actionPaths[action]} />
   </svg>;
 }
 
-type MenuTarget = { user: AdminUser; trigger: HTMLButtonElement; panel: HTMLDivElement } | null;
 type OpenDialog =
   | { kind: "create" }
   | { kind: "edit"; user: AdminUser }
@@ -176,32 +183,25 @@ type OpenDialog =
   | { kind: "delete"; user: AdminUser }
   | null;
 
-// One row of the directory: identity, counters, status and its action menu.
-function UserRow({ user, now, pending, rowTriggers, onOpenDialog, onMenuOpen }: {
+function UserRow({ user, now, pending, onOpenDialog }: {
   user: AdminUser;
   now: Date;
   pending: UsersPending;
-  rowTriggers: RefObject<Record<string, HTMLButtonElement | null>>;
-  onOpenDialog: (dialog: OpenDialog) => void;
-  onMenuOpen: (menu: MenuTarget) => void;
+  onOpenDialog: (dialog: OpenDialog, opener: HTMLButtonElement | null) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const projects = projectsCreated(user);
+  const unavailable = pending?.userId === user.id;
+  const canReset = user.kind !== "iam" && !user.disabled && user.sign_in?.has_password && !user.sign_in.sso_only;
+  const toggleLabel = user.disabled ? "Enable" : "Disable";
+  const actionsLabel = "Actions for " + user.display_name;
   const menuId = "users-row-menu-" + user.id;
-
-  // Opening a dialog hands focus over to it; the row trigger stays the restore target.
-  function act(open: () => void) {
-    trigger.current?.focus();
-    panel.current?.hidePopover();
-    setMenuOpen(false);
-    open();
-  }
 
   return <li>
     <div>
-      <Button className="users-row-name" onClick={() => onOpenDialog({ kind: "edit", user })}
+      <Button className="users-row-name" onClick={event => onOpenDialog({ kind: "edit", user }, event.currentTarget)}
         aria-label={"Edit " + user.display_name}>
         <span>{user.display_name}</span>
         <small>{user.username}</small>
@@ -222,38 +222,47 @@ function UserRow({ user, now, pending, rowTriggers, onOpenDialog, onMenuOpen }: 
         : <StatusBadge variant="success">Active</StatusBadge>}
     </div>
     <div className="users-row-actions">
-      <Button ref={node => { trigger.current = node; rowTriggers.current[user.id] = node; }}
-        className="users-row-menu-trigger" aria-label={"Actions for " + user.display_name}
-        aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} popoverTarget={menuId}
-        disabled={pending?.userId === user.id && !!pending}
-        onClick={() => onMenuOpen({ user, trigger: trigger.current!, panel: panel.current! })}>
-        {kebabIcon()}
+      <Button aria-label={"Edit account for " + user.display_name} disabled={unavailable}
+        onClick={event => onOpenDialog({ kind: "edit-account", user }, event.currentTarget)}>
+        <ActionIcon action="edit" /> <span>Edit</span>
       </Button>
-      <div id={menuId} ref={panel} className="users-row-menu" popover="auto" role="menu"
-        aria-label={"Actions for " + user.display_name}
-        onToggle={event => {
-          const opened = event.newState === "open";
-          setMenuOpen(opened);
-          if (opened) {
-            const rect = trigger.current?.getBoundingClientRect();
-            if (rect) {
-              panel.current?.style.setProperty("--menu-top", (rect.bottom + 4) + "px");
-              panel.current?.style.setProperty("--menu-left", Math.max(8, rect.right - 200) + "px");
-            }
-            panel.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
-          } else {
-            trigger.current?.focus();
-          }
-        }}>
-        <Button role="menuitem" onClick={() => act(() => onOpenDialog({ kind: "edit-account", user }))}>Edit user…</Button>
-        {!user.disabled && <Button role="menuitem"
-          onClick={() => act(() => onOpenDialog({ kind: "reset", user }))}>Reset password…</Button>}
-        <Button role="menuitem" onClick={() => act(() => onOpenDialog({ kind: "disable", user }))}>
-          {user.disabled ? "Enable account" : "Disable account"}
+      <Button aria-label={toggleLabel + " " + user.display_name} disabled={unavailable}
+        onClick={event => onOpenDialog({ kind: "disable", user }, event.currentTarget)}>
+        <ActionIcon action="power" /> <span>{toggleLabel}</span>
+      </Button>
+      {canReset && <Button className="users-row-reset" aria-label={"Reset password for " + user.display_name}
+        disabled={unavailable} onClick={event => onOpenDialog({ kind: "reset", user }, event.currentTarget)}>
+        <ActionIcon action="reset" /> <span>Reset password</span>
+      </Button>}
+      {user.disabled && <>
+        <Button ref={trigger} className="users-row-menu-trigger" aria-label={actionsLabel}
+          aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} popoverTarget={menuId}
+          disabled={unavailable}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
+          </svg>
         </Button>
-        <Button role="menuitem" className="users-menu-danger"
-          onClick={() => act(() => onOpenDialog({ kind: "delete", user }))}>Delete user…</Button>
-      </div>
+        <div id={menuId} ref={panel} className="users-row-menu" popover="auto" role="menu" aria-label={actionsLabel}
+          onToggle={event => {
+            const opened = event.newState === "open";
+            setMenuOpen(opened);
+            const rect = trigger.current?.getBoundingClientRect();
+            const menu = event.currentTarget;
+            if (!opened || !rect) return;
+            const below = rect.bottom + 4;
+            menu.style.setProperty("--menu-top", (below + menu.offsetHeight <= window.innerHeight
+              ? below : Math.max(8, rect.top - menu.offsetHeight - 4)) + "px");
+            menu.style.setProperty("--menu-left", Math.max(8, rect.right - menu.offsetWidth) + "px");
+            menu.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
+          }}>
+          <Button role="menuitem" onClick={() => {
+            panel.current?.hidePopover();
+            onOpenDialog({ kind: "delete", user }, trigger.current);
+          }}>
+            <ActionIcon action="delete" /> <span>Delete user</span>
+          </Button>
+        </div>
+      </>}
     </div>
   </li>;
 }
@@ -321,12 +330,10 @@ export function UsersView({
   const [resetPassword, setResetPassword] = useState("");
   const [touched, setTouched] = useState<ReadonlySet<UserDraftField>>(new Set());
   const [localErrors, setLocalErrors] = useState<DraftErrors>({});
-  const [menu, setMenu] = useState<MenuTarget>(null);
   const createRefs = useRef<Partial<Record<UserDraftField, HTMLInputElement | null>>>({});
   const resetRef = useRef<HTMLInputElement>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const rowTriggers = useRef<Record<string, HTMLButtonElement | null>>({});
   const restoreFocus = useRef<(() => void) | null>(null);
   const confirmSettled = useRef<Record<string, () => void>>({});
   const [submit] = useState(() => createSubmitGuard(() => {}));
@@ -387,26 +394,13 @@ export function UsersView({
     }
   }, [pending, mutationFailure]);
 
-  // Outside pointerdown dismisses the row menu without stealing item clicks.
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (menu.panel.contains(target) || menu.trigger.contains(target)) return;
-      menu.panel.hidePopover();
-      setMenu(null);
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [menu]);
-
-  function openDialog(next: OpenDialog) {
+  function openDialog(next: OpenDialog, opener: HTMLButtonElement | null = null) {
     if (next === null) {
       scheduleRestore();
     } else {
       restoreFocus.current = next.kind === "create"
         ? () => focusElement(createButton.current)
-        : () => focusElement(rowTriggers.current[next.user.id] ?? null);
+        : () => focusElement(opener?.isConnected ? opener : heading.current);
     }
     setDialog(next);
     setTouched(new Set());
@@ -535,7 +529,7 @@ export function UsersView({
         </div>
         <ul role="list" aria-label="Users">
           {items.map(user => <UserRow key={user.id} user={user} now={now} pending={pending}
-            rowTriggers={rowTriggers} onOpenDialog={openDialog} onMenuOpen={setMenu} />)}
+            onOpenDialog={openDialog} />)}
         </ul>
       </> : <EmptyState
         message={navigation.filter || navigation.kind !== "all" ? "No users match this filter." : "No users yet."}
