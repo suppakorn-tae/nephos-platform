@@ -204,7 +204,7 @@ function isClusterOverview(value: unknown): value is GetClusterOverviewOutput {
     && (value.open_incidents === undefined || Array.isArray(value.open_incidents));
 }
 
-// Cluster settings and default quotas carry a nullable cap per field plus their etag.
+// Project settings and default quotas carry nullable caps.
 function isCap(value: unknown) {
   return value === undefined || value === null
     || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
@@ -212,13 +212,26 @@ function isCap(value: unknown) {
 
 function isSettings(value: unknown): value is Settings {
   if (!object(value)) return false;
-  const { projects, etag } = value as Record<string, unknown>;
+  const { placement, projects, etag } = value;
   if (etag !== undefined && typeof etag !== "string") return false;
+  if (placement !== undefined && !isPlacementSettings(placement)) return false;
   if (projects === undefined) return true;
   if (!object(projects)) return false;
   const { allow_project_creation, default_max_projects } = projects as Record<string, unknown>;
   return (allow_project_creation === undefined || typeof allow_project_creation === "boolean")
     && isCap(default_max_projects);
+}
+
+function isPlacementSettings(value: unknown): value is NonNullable<Settings["placement"]> {
+  if (!object(value)) return false;
+  const ratios = [value.cpu_overcommit, value.disk_overcommit, value.live_growth_factor];
+  const weights = [value.control_plane_cpu_weight, value.system_cpu_weight, value.workload_cpu_weight];
+  const ramReserves = [value.host_reserve_base_mib, value.host_reserve_per_vm_mib];
+  return ratios.every(ratio => ratio === undefined || (typeof ratio === "number" && Number.isFinite(ratio) && ratio >= 1))
+    && weights.every(weight => weight === undefined
+      || (typeof weight === "number" && Number.isInteger(weight) && weight >= 1 && weight <= 10_000))
+    && ramReserves.every(reserve => reserve === undefined || Number.isSafeInteger(reserve))
+    && isCap(value.host_reserve_millivcpu) && value.host_reserve_millivcpu !== null;
 }
 
 function isQuotaDefaults(value: unknown): value is QuotaDefaults {
@@ -544,7 +557,7 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const { url, method } = operations.getSettings;
       const { body, requestId, etag } = await request(url, { method, signal });
       if (!isSettings(body)) throw new ApiError(0, requestId);
-      return body.etag === undefined && etag !== undefined ? { ...body, etag } : body;
+      return etag === undefined ? body : { ...body, etag };
     },
     async updateSettings(input: UpdateSettingsInput, signal?: AbortSignal): Promise<UpdateSettingsOutput> {
       const { url, method } = operations.updateSettings;
@@ -556,7 +569,7 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         method, signal, headers, body: JSON.stringify(body),
       });
       if (!isSettings(saved)) throw new ApiError(0, requestId);
-      return saved.etag === undefined && savedEtag !== undefined ? { ...saved, etag: savedEtag } : saved;
+      return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
     },
     async listAllProjects(input: ListAllProjectsInput = {}, signal?: AbortSignal): Promise<ListAllProjectsOutput> {
       const { url, method } = operations.listAllProjects;
