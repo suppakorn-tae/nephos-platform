@@ -9,6 +9,7 @@ import type {
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
   ListProjectsOutput, LogoutOutput, Me, Member, ProjectSummary, Quotas, QuotaDefaults,
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
+  UpdateProjectInput, UpdateProjectOutput, DeleteProjectInput, DeleteProjectOutput,
   ChangeMemberRoleInput, ChangeMemberRoleOutput, RemoveMemberInput, RemoveMemberOutput,
   CreateSshKeyInput, CreateSshKeyOutput, GetQuotasInput, GetQuotasOutput, GetUserInput, GetUserOutput,
   SearchAccountsInput, SearchAccountsOutput, SetQuotasInput, SetQuotasOutput,
@@ -652,6 +653,26 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       });
       if (!isProject(saved)) throw new ApiError(0, requestId);
       return saved;
+    },
+    // O15 renames or describes a project. The ETag rides along as If-Match for 412 handling.
+    async updateProject(input: UpdateProjectInput, signal?: AbortSignal): Promise<UpdateProjectOutput & { etag?: string }> {
+      const { url, method } = operations.updateProject;
+      const { project, etag, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(
+        url.replace("{project}", encodeURIComponent(project)),
+        { method, signal, headers, body: JSON.stringify(body) },
+      );
+      if (!isProject(saved)) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
+    },
+    // O15 deletes an empty project; the API refuses with 409 while it still holds resources.
+    async deleteProject(input: DeleteProjectInput, signal?: AbortSignal): Promise<DeleteProjectOutput> {
+      const { url, method } = operations.deleteProject;
+      const headers: Record<string, string> = {};
+      if (input.etag !== undefined) headers["If-Match"] = input.etag;
+      await checked(url.replace("{project}", encodeURIComponent(input.project)), { method, signal, headers });
     },
     // O11 picks a member from the account directory; the query carries paging and the term.
     async searchAccounts(input: SearchAccountsInput = {},

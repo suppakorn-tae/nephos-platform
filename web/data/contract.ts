@@ -32,6 +32,8 @@ export const operations = {
   createSshKey: { method: "POST", url: "/api/v1/me/ssh-keys" },
   getUser: { method: "GET", url: "/api/v1/admin/users/{user}" },
   createProject: { method: "POST", url: "/api/v1/projects" },
+  updateProject: { method: "PATCH", url: "/api/v1/projects/{project}" },
+  deleteProject: { method: "DELETE", url: "/api/v1/projects/{project}" },
   searchAccounts: { method: "GET", url: "/api/v1/accounts" },
   addMember: { method: "POST", url: "/api/v1/projects/{project}/members" },
   changeMemberRole: { method: "PATCH", url: "/api/v1/projects/{project}/members/{account}" },
@@ -578,6 +580,20 @@ export type CreateProjectInput = {
   idempotency_key?: string;
 } & ProjectCreate;
 export type CreateProjectOutput = Project;
+export type ProjectUpdate = {
+  name?: string;
+  description?: string | null;
+};
+export type UpdateProjectInput = {
+  project: string;
+  etag?: string;
+} & ProjectUpdate;
+export type UpdateProjectOutput = Project;
+export type DeleteProjectInput = {
+  project: string;
+  etag?: string;
+};
+export type DeleteProjectOutput = void;
 export type AccountSummaryList = Page & {
   items: Array<AccountSummary>;
 };

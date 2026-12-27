@@ -123,6 +123,9 @@ def generate(doc):
         ("/me/ssh-keys", "post", "201"),
         ("/admin/users/{user}", "get", "200"),
         ("/projects", "post", "201"),
+        # O15 project settings: the owner's rename and the final, guarded delete.
+        ("/projects/{project}", "patch", "200"),
+        ("/projects/{project}", "delete", "204"),
         ("/accounts", "get", "200"),
         ("/projects/{project}/members", "post", "201"),
         # O12 change role and remove member keep one member's conditional writes beside the list.
