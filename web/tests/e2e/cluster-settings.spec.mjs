@@ -1,13 +1,13 @@
-// Exercises A9's static route and previews cluster configuration using a fixture binding.
-import { mkdir, readFile } from "node:fs/promises";
+// Exercises the exported A9 cluster settings route and its A48 timing states.
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
-import { fileURLToPath, URL } from "node:url";
+import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
-import { build } from "esbuild";
 
 const path = "/admin/settings/";
 const settingsURL = "/api/v1/admin/settings";
+const clusterConfigURL = "/api/v1/admin/cluster/config";
 const csrf = "cluster-settings-test-token";
 const node = {
   id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07", name: "atlas-1", role: "voter", is_leader: true,
@@ -27,14 +27,18 @@ const field = (page, name) => page.getByRole("spinbutton", { name, exact: true }
 const clusterSave = page => page.getByRole("button", { name: "Save cluster configuration" });
 const metricsSave = page => page.getByRole("button", { name: "Save monitoring history" });
 const serviceAddresses = page => page.getByRole("region", { name: "Service addresses" });
+const leaseGroup = page => page.getByRole("region", { name: "Leader lease", exact: true });
+const scale = page => leaseGroup(page).getByRole("figure", { name: "Leader lease timing scale" });
+const refusal = page => leaseGroup(page).getByRole("region", { name: "Changes were not saved" });
 
-async function screenshot(page, name, fullPage = false) {
-  const dir = process.env.CLUSTER_SETTINGS_SCREENSHOT_DIR;
+async function screenshot(page, name, fullPage = false, dir = process.env.CLUSTER_SETTINGS_SCREENSHOT_DIR) {
   if (!dir) return;
   await mkdir(dir, { recursive: true });
   await page.evaluate(() => globalThis.document.fonts.ready);
   await page.screenshot({ path: join(dir, name + ".png"), fullPage });
 }
+
+const a48Screenshot = (page, name) => screenshot(page, "a48-" + name, true, process.env.A48_SCREENSHOT_DIR ?? "");
 
 async function mockDashboard(page, isAdmin = true) {
   const state = { reads: 0, patches: [], metrics: {}, tag: '"metrics-1"' };
@@ -69,78 +73,34 @@ async function mockDashboard(page, isAdmin = true) {
   return state;
 }
 
-let bundle;
-
-const stubNextNavigation = {
-  name: "stub-next-navigation",
-  setup(build) {
-    // A9 uses a public RouteShell, so project routing never runs in the preview.
-    build.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "next-navigation", namespace: "preview" }));
-    build.onLoad({ filter: /.*/, namespace: "preview" }, () => ({
-      contents: "export function useSearchParams() { throw new Error('Unexpected project routing in A9'); }",
-    }));
-  },
-};
-
 async function openClusterFixture(page, config = addresses) {
-  // The checked-in client lacks getClusterConfig and updateClusterConfig. Exercise the same
-  // feature owner and view using an in-browser fixture binding until the contract is generated.
-  bundle ??= build({
-    stdin: { loader: "tsx", resolveDir: fileURLToPath(new URL("../..", import.meta.url)), contents: `
-      import { createRoot } from "react-dom/client";
-      import { ToastProvider } from "./components/feedback/toast";
-      import { ApiError } from "./data/client";
-      import { SettingsView } from "./app/admin/settings/settings-view";
-      import { useClusterSettings } from "./app/admin/settings/use-cluster-settings";
-      const binding = {
-        getClusterConfig: () => globalThis.readClusterFixture(),
-        async updateClusterConfig(input) {
-          const { status, violations, data } = await globalThis.writeClusterFixture(input);
-          if (status) throw new ApiError(status, "a9-preview", violations);
-          return data;
-        },
-      };
-      function Preview() { return <SettingsView {...useClusterSettings(binding)} />; }
-      createRoot(document.getElementById("preview")).render(<ToastProvider><Preview /></ToastProvider>);
-    ` },
-    bundle: true, write: false, jsx: "automatic", loader: { ".css": "empty" }, plugins: [stubNextNavigation],
-    define: { "process.env.NODE_ENV": '"production"' },
-  });
-  const [html, script] = await Promise.all([
-    readFile(new URL("../../out/admin/settings/index.html", import.meta.url), "utf8"), bundle,
-  ]);
-  const styles = html.match(/<link\b(?=[^>]*\brel="stylesheet")[^>]*>/g);
-  expect(styles?.length).toBeGreaterThan(0);
   const state = { reads: 0, patches: [], config, tag: '"cluster-1"', reject: undefined };
   await mockDashboard(page);
-  await page.exposeFunction("readClusterFixture", () => {
-    state.reads++;
-    return { ...state.config, etag: state.tag };
+  await page.route(`**${clusterConfigURL}`, route => {
+    const request = route.request();
+    if (request.method() === "GET") state.reads++;
+    if (request.method() === "PATCH") {
+      const etag = request.headers()["if-match"];
+      const patch = request.postDataJSON();
+      state.patches.push({ etag, patch });
+      if (etag !== state.tag) return route.fulfill({ status: 412 });
+      if (state.reject) return route.fulfill({
+        status: state.reject, contentType: "application/problem+json", json: {
+          request_id: "a48-test-request",
+          violations: state.reject === 422 ? [
+            { field: "/election_timeout_ms", code: "invalid", message: "Choose another election timeout." },
+            { field: "/lease_ms", code: "invalid", message: "Choose another lease duration." },
+          ] : [],
+        },
+      });
+      state.config = { ...state.config, ...patch };
+      state.tag = '"cluster-saved"';
+    }
+    return route.fulfill({ json: state.config, headers: { ETag: state.tag } });
   });
-  await page.exposeFunction("writeClusterFixture", ({ etag, ...patch }) => {
-    state.patches.push({ etag, patch });
-    if (etag !== state.tag) return { status: 412 };
-    if (state.reject) return { status: state.reject, violations: state.reject === 422 ? [
-      { field: "/election_timeout_ms", message: "Choose another election timeout." },
-      { field: "/lease_ms", message: "Choose another lease duration." },
-    ] : [] };
-    state.config = { ...state.config, ...patch };
-    state.tag = '"cluster-saved"';
-    return { data: { ...state.config, etag: state.tag } };
-  });
-  await page.route("**/a9-preview.js", route => route.fulfill({
-    contentType: "text/javascript", body: script.outputFiles[0].text,
-  }));
-  await page.route("**/a9-preview/", route => route.fulfill({
-    contentType: "text/html",
-    body: `<!doctype html><html lang="en"><head><meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>A9 cluster settings preview</title>${styles.join("")}
-      <script defer src="/a9-preview.js"></script></head><body><div id="preview"></div></body></html>`,
-  }));
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.goto("/a9-preview/");
+  await page.goto(path);
   await expect.poll(async () => (await field(page, "Lease duration (s)").count()) > 0 || errors.length > 0).toBe(true);
   expect(errors).toEqual([]);
   await expect(field(page, "Lease duration (s)")).toBeVisible();
@@ -167,7 +127,7 @@ async function expectRenderedFonts(page) {
   await cdp.detach();
 }
 
-test("the A9 preview shows schema defaults, identity and dedicated read-only addresses in both themes and at 320px", async ({ page }) => {
+test("A9 shows safe defaults, identity and dedicated read-only addresses in both themes and at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   const state = await openClusterFixture(page);
@@ -182,6 +142,9 @@ test("the A9 preview shows schema defaults, identity and dedicated read-only add
   await expect(serviceAddresses(page)).toContainText("203.0.113.12/27");
   await expect(serviceAddresses(page)).toContainText("VLAN 32");
   await expect(serviceAddresses(page).locator("input")).toHaveCount(0);
+  await expect(scale(page).getByRole("definition")).toHaveText(["4 s", "0.5 s", "6 s", "4.5 s"]);
+  await expect(scale(page)).toHaveAccessibleDescription("Lease and drift are 1.5 s below the timeout.");
+  await expect(leaseGroup(page).getByRole("status")).toHaveCount(0);
   await expect(clusterSave(page)).toBeDisabled();
   await expect(metricsSave(page)).toBeDisabled();
   await expectRenderedFonts(page);
@@ -213,67 +176,158 @@ test("explicit shared and omitted VIPs produce different read-only values", asyn
   expect(state.patches).toEqual([]);
 });
 
-test("422 focuses the first inline field and an explicit retry patches only changed fields", async ({ page }) => {
+test("A48 blocks an unsafe draft, shows overflow in both themes and at 320px, and saves after correction", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  const state = await openClusterFixture(page);
+  const lease = field(page, "Lease duration (s)");
+  const election = field(page, "Election timeout (s)");
+  const drift = field(page, "Clock drift margin (s)");
+  await lease.fill("5.6");
+  const warning = leaseGroup(page).getByRole("status");
+  const diagnosis = "Lease plus drift is 6.1 s, above the 6 s timeout.";
+  const correction = "Reduce the lease to less than 5.5 s or increase the timeout above 6.1 s.";
+  await expect(warning.getByText(diagnosis, { exact: true })).toBeVisible();
+  await expect(warning.getByText(correction, { exact: true })).toBeVisible();
+  await expect(clusterSave(page)).toBeDisabled();
+  await expect(clusterSave(page)).toHaveAccessibleDescription(`${diagnosis} ${correction}`);
+  await expect(scale(page)).toHaveAccessibleDescription("Lease and drift exceed the timeout by 0.1 s.");
+  await expect(scale(page).locator(".cluster-settings-overflow-bar")).toBeVisible();
+  await expect(serviceAddresses(page)).toContainText("203.0.113.12/27");
+  await page.getByRole("form", { name: "Cluster configuration" }).dispatchEvent("submit");
+  await expect(lease).toHaveValue("5.6");
+  await expect(lease).toBeEditable();
+  await expect(election).toBeEditable();
+  await expect(drift).toBeEditable();
+  await expectNoOverflow(page);
+  await a48Screenshot(page, "unsafe-light-1440");
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(19, 20, 22)");
+  await expectNoOverflow(page);
+  await a48Screenshot(page, "unsafe-dark-1440");
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expectNoOverflow(page);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expectNoOverflow(page);
+  await a48Screenshot(page, "unsafe-narrow-320");
+  expect(state.patches).toEqual([]);
+
+  await election.fill("6.101");
+  await expect(warning).toHaveCount(0);
+  await expect(scale(page)).toHaveAccessibleDescription("Lease and drift are 0.001 s below the timeout.");
+  await clusterSave(page).click();
+  await expect(page.getByText("Cluster configuration saved.", { exact: true })).toBeVisible();
+  expect(state.patches).toEqual([{ etag: '"cluster-1"', patch: { lease_ms: 5600, election_timeout_ms: 6101 } }]);
+});
+
+test("A48 treats equality as unsafe and enables an explicit save one millisecond below it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  const state = await openClusterFixture(page);
+  const lease = field(page, "Lease duration (s)");
+  await lease.fill("5.5");
+  await expect(leaseGroup(page).getByRole("status")).toContainText("Lease plus drift is 6 s, equal to the 6 s timeout.");
+  await expect(leaseGroup(page).getByRole("status")).toContainText("Reduce the lease to less than 5.5 s or increase the timeout above 6 s.");
+  await expect(scale(page)).toHaveAccessibleDescription("Lease and drift meet the timeout. Equality is unsafe.");
+  await expect(scale(page).locator(".cluster-settings-overflow-bar")).toHaveCount(0);
+  await expect(clusterSave(page)).toBeDisabled();
+  await lease.press("Enter");
+  await expect(lease).toHaveValue("5.5");
+  await a48Screenshot(page, "equality-1440");
+  await lease.fill("5.499");
+  await expect(clusterSave(page)).toBeEnabled();
+  await expect(clusterSave(page)).not.toHaveAttribute("aria-describedby");
+  expect(state.patches).toEqual([]);
+});
+
+test("a timing 422 focuses the refusal panel, keeps the timing editable and waits for an explicit retry", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   const state = await openClusterFixture(page);
   state.reject = 422;
   const lease = field(page, "Lease duration (s)");
   const election = field(page, "Election timeout (s)");
-  await lease.fill("4.25");
-  await election.fill("7");
+  const drift = field(page, "Clock drift margin (s)");
+  await lease.fill("5.6");
+  await election.fill("6.2");
   await clusterSave(page).click();
-  await expect(lease).toBeFocused();
+  await expect(refusal(page)).toBeFocused();
+  await expect(refusal(page)).toContainText("Cluster settings / Leader lease");
+  await expect(refusal(page)).toContainText("Your draft is still available.");
+  await expect(refusal(page).getByRole("definition")).toHaveText(["5.6 s", "0.5 s", "6.2 s", "6.1 s"]);
+  await expect(refusal(page)).toContainText("Lease and drift are 0.1 s below the timeout.");
+  await expect(refusal(page)).toContainText("Request ID a48-test-request");
   await expect(lease).toHaveAccessibleDescription("Choose another lease duration.");
   await expect(election).toHaveAccessibleDescription("Choose another election timeout.");
-  await expect(lease).toHaveValue("4.25");
-  await expect(election).toHaveValue("7");
+  await expect(lease).toHaveValue("5.6");
+  await expect(election).toHaveValue("6.2");
+  await expect(drift).toHaveValue("0.5");
+  await expect(lease).toBeEditable();
+  await expect(election).toBeEditable();
+  await expect(drift).toBeEditable();
   await expect(serviceAddresses(page)).toContainText("203.0.113.12/27");
-  await screenshot(page, "rejected-save-1440", true);
-  expect(state.patches).toEqual([{ etag: '"cluster-1"', patch: { lease_ms: 4250, election_timeout_ms: 7000 } }]);
+  await page.keyboard.press("Shift+Tab");
+  await expect(drift).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(refusal(page)).toBeFocused();
+  await a48Screenshot(page, "server-refusal-1440");
+  expect(state.patches).toEqual([{ etag: '"cluster-1"', patch: { lease_ms: 5600, election_timeout_ms: 6200 } }]);
   await lease.fill("4.5");
-  await expect(lease).toBeFocused();
   await expect(lease).not.toHaveAttribute("aria-invalid", "true");
   await expect(election).toHaveAttribute("aria-invalid", "true");
+  await expect(refusal(page)).toContainText("5.6 s");
+  expect(state.patches).toHaveLength(1);
   state.reject = undefined;
   await clusterSave(page).click();
   await expect(page.getByText("Cluster configuration saved.", { exact: true })).toBeVisible();
   expect(state.patches).toHaveLength(2);
-  expect(state.patches[1]).toEqual({ etag: '"cluster-1"', patch: { lease_ms: 4500, election_timeout_ms: 7000 } });
+  expect(state.patches[1]).toEqual({ etag: '"cluster-1"', patch: { lease_ms: 4500, election_timeout_ms: 6200 } });
 });
 
 test("412 refreshes the cluster tag, read-only addresses and untouched values while keeping the draft", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   const state = await openClusterFixture(page);
-  state.config = { vip_address: "198.51.100.19", nephos_vip: null, lease_ms: 4700, election_timeout_ms: 8000 };
+  state.config = { vip_address: "198.51.100.19", nephos_vip: null, lease_ms: 4200, election_timeout_ms: 5000 };
   state.tag = '"cluster-new"';
-  await field(page, "Lease duration (s)").fill("4.5");
+  const lease = field(page, "Lease duration (s)");
+  await lease.fill("4.5");
   await clusterSave(page).click();
   await expect(page.getByText(/Cluster configuration changed since you opened/)).toBeVisible();
-  await expect(field(page, "Lease duration (s)")).toHaveValue("4.5");
-  await expect(field(page, "Election timeout (s)")).toHaveValue("8");
+  await expect(lease).toHaveValue("4.5");
+  await expect(field(page, "Election timeout (s)")).toHaveValue("5");
+  await expect(clusterSave(page)).toBeDisabled();
+  await expect(scale(page)).toHaveAccessibleDescription("Lease and drift meet the timeout. Equality is unsafe.");
   await expect(serviceAddresses(page)).toContainText("198.51.100.19");
   await expect(serviceAddresses(page)).toContainText("Shared with Strata");
   await screenshot(page, "stale-412-1440", true);
   expect(state.reads).toBe(2);
   expect(state.patches).toHaveLength(1);
+  await lease.fill("4.499");
   await clusterSave(page).click();
   await expect(page.getByText("Cluster configuration saved.", { exact: true })).toBeVisible();
-  expect(state.patches[1]).toEqual({ etag: '"cluster-new"', patch: { lease_ms: 4500 } });
+  expect(state.patches[1]).toEqual({ etag: '"cluster-new"', patch: { lease_ms: 4499 } });
 });
 
 test("403 and 409 leave the cluster draft editable", async ({ page }) => {
   const state = await openClusterFixture(page);
   const lease = field(page, "Lease duration (s)");
   await lease.fill("4.25");
-  for (const [status, message] of [[403, /no longer have permission/], [409, /current state conflicts/]]) {
-    state.reject = status;
-    await clusterSave(page).click();
-    await expect(page.getByRole("main").getByRole("alert")).toContainText(message);
-    await expect(lease).toHaveValue("4.25");
-    await expect(lease).toBeEditable();
-  }
+  state.reject = 403;
+  await clusterSave(page).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(/no longer have permission/);
+  await expect(lease).toHaveValue("4.25");
+  await expect(lease).toBeEditable();
+  state.reject = 409;
+  await clusterSave(page).click();
+  await expect(refusal(page)).toBeFocused();
+  await expect(refusal(page)).toContainText(/current state conflicts/);
+  await expect(refusal(page)).toContainText("Your draft is still available.");
+  await expect(refusal(page)).toContainText("4.25 s");
+  await expect(lease).toHaveValue("4.25");
+  await expect(lease).toBeEditable();
   expect(state.patches).toHaveLength(2);
 });
 

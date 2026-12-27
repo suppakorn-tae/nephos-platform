@@ -6,10 +6,11 @@ import { FormField } from "../../../components/forms/form-field";
 import { ValidationMessage } from "../../../components/forms/validation-message";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
-import { fieldRules, type ServiceAddresses, type SettingsField, type useClusterSettings } from "./use-cluster-settings";
+import { fieldRules, type LeaseTiming, type ServiceAddresses, type SettingsField, type useClusterSettings } from "./use-cluster-settings";
 import "./settings.css";
 
 const unavailable = "Unavailable";
+const leaseWarningId = "cluster-settings-lease-warning";
 const fields: Record<Exclude<SettingsField, "underlay_mtu">, { label: string; unit?: string; hint?: string }> = {
   voter_target: { label: "Number of control nodes", hint: "Only nodes that can serve every configured VIP are eligible to vote." },
   promotion_wait_s: { label: "Promote a stand-in after", unit: "min", hint: "If no eligible replacement is available, the voter set stays unchanged." },
@@ -42,19 +43,24 @@ function NumberField({ field, value, pending, messages, edit }: {
   </FormField>;
 }
 
-function SettingsForm({ label, state, className, children }: {
-  label: string; state: FormState; className?: string; children: ReactNode;
+function SettingsForm({ label, state, className, blockedBy, children }: {
+  label: string; state: FormState; className?: string; blockedBy?: string; children: ReactNode;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const { pending, dirty, conflict, rejection, focus } = state;
+  const submittedTiming = rejection?.submittedTiming;
   useEffect(() => {
-    if (!pending && focus) form.current?.querySelector<HTMLInputElement>("#cluster-settings-" + focus.field)?.focus();
-  }, [focus, pending]);
+    if (pending) return;
+    if (submittedTiming) form.current?.querySelector<HTMLElement>("#cluster-settings-lease-refusal")?.focus();
+    else if (focus) form.current?.querySelector<HTMLInputElement>("#cluster-settings-" + focus.field)?.focus();
+  }, [focus, pending, submittedTiming]);
+
+  const notice = !submittedTiming && rejection && (rejection.messages.length > 0 || rejection.requestId) ? rejection : undefined;
 
   return <form ref={form} className={className ? `cluster-settings-form ${className}` : "cluster-settings-form"}
     aria-label={label} noValidate
     onSubmit={event => { event.preventDefault(); state.save(); }}>
-    {(conflict || rejection?.messages.length || rejection?.requestId) ? <div className="cluster-settings-notices">
+    {(conflict || notice) && <div className="cluster-settings-notices">
       {conflict === "refreshing" && <Alert>Refreshing {label.toLowerCase()}…</Alert>}
       {conflict === "review" && <Alert tone="warning">
         {label} changed since you opened this page. We refreshed the saved values and kept your edits.
@@ -65,16 +71,17 @@ function SettingsForm({ label, state, className, children }: {
       </Button>}>
         Couldn’t refresh {label.toLowerCase()}. Your edits are still here. Refresh before saving again.
       </Alert>}
-      {rejection && (rejection.messages.length > 0 || rejection.requestId) && <Alert tone="error">
-        {rejection.messages.map((message, index) => <p key={index}>{message}</p>)}
-        {!rejection.messages.length && <p>Review the highlighted fields and try again.</p>}
-        {rejection.requestId && <p>Request ID {rejection.requestId}</p>}
+      {notice && <Alert tone="error">
+        {notice.messages.map((message, index) => <p key={index}>{message}</p>)}
+        {!notice.messages.length && <p>Review the highlighted fields and try again.</p>}
+        {notice.requestId && <p>Request ID {notice.requestId}</p>}
       </Alert>}
-    </div> : null}
+    </div>}
     {children}
     <div className="cluster-settings-actions">
       <Button type="submit" variant="primary" pending={pending} pendingLabel="Saving…"
-        aria-disabled={!dirty || conflict === "refreshing" || conflict === "refreshFailed"}
+        aria-disabled={!dirty || !!blockedBy || conflict === "refreshing" || conflict === "refreshFailed"}
+        aria-describedby={blockedBy}
         aria-label={"Save " + label.toLowerCase()}>Save</Button>
     </div>
   </form>;
@@ -129,6 +136,85 @@ function Network({ form }: { form: Props["cluster"] }) {
   </fieldset>;
 }
 
+function seconds(ms: number | bigint) {
+  const value = BigInt(ms);
+  const digits = (value < 0 ? -value : value).toString().padStart(4, "0");
+  const fractional = digits.slice(-3).replace(/0+$/, "");
+  return `${value < 0 ? "−" : ""}${digits.slice(0, -3)}${fractional ? "." + fractional : ""}\u00a0s`;
+}
+
+function TimingReadings({ timing, showTotal = false }: { timing: LeaseTiming; showTotal?: boolean }) {
+  return <dl className="cluster-settings-timing-readings">
+    <div><dt className="cluster-settings-lease-key">Lease</dt><dd>{seconds(timing.lease_ms)}</dd></div>
+    <div><dt className="cluster-settings-drift-key">Drift margin</dt><dd>{seconds(timing.drift_margin_ms)}</dd></div>
+    <div><dt className="cluster-settings-timeout-key">Election timeout</dt><dd>{seconds(timing.timeoutMs)}</dd></div>
+    {showTotal && <div><dt>Lease + drift</dt><dd>{seconds(timing.sumMs)}</dd></div>}
+  </dl>;
+}
+
+function timingComparison({ deltaMs }: LeaseTiming) {
+  if (deltaMs > 0) return `Lease and drift exceed the timeout by ${seconds(deltaMs)}.`;
+  if (deltaMs < 0) return `Lease and drift are ${seconds(-deltaMs)} below the timeout.`;
+  return "Lease and drift meet the timeout. Equality is unsafe.";
+}
+
+function TimingScale({ timing }: { timing: LeaseTiming }) {
+  const { sumMs, timeoutMs, deltaMs } = timing;
+  const zero = BigInt(0);
+  const lease = BigInt(timing.lease_ms);
+  const ends = [zero, lease, sumMs, timeoutMs].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const start = ends[0];
+  const span = Number(ends[ends.length - 1] - start) || 1;
+  const percent = (ms: bigint) => `${Number(ms) / span * 100}%`;
+  const segment = (from: bigint, to: bigint) => ({
+    insetInlineStart: percent((from < to ? from : to) - start),
+    width: percent(from < to ? to - from : from - to),
+  });
+
+  return <figure className="cluster-settings-timing-scale" aria-label="Leader lease timing scale"
+    aria-describedby="cluster-settings-timing-comparison">
+    <figcaption><TimingReadings timing={timing} showTotal /></figcaption>
+    <div className="cluster-settings-timing-plot" aria-hidden="true" data-outside={deltaMs >= 0}
+      data-folded={(lease < 0 && sumMs > lease) || (lease > 0 && sumMs < lease)}>
+      <span className="cluster-settings-lease-bar" style={segment(zero, lease)} />
+      <span className="cluster-settings-drift-bar" style={segment(lease, sumMs)} />
+      {deltaMs > 0 && <span className="cluster-settings-overflow-bar" style={segment(timeoutMs, sumMs)} />}
+      <span className="cluster-settings-timeout-marker" style={{ insetInlineStart: percent(timeoutMs - start) }} />
+    </div>
+    <p id="cluster-settings-timing-comparison">{timingComparison(timing)}</p>
+  </figure>;
+}
+
+function TimingWarning({ timing }: { timing: LeaseTiming }) {
+  const { sumMs, timeoutMs, deltaMs, leaseLimitMs } = timing;
+  const relation = deltaMs > 0 ? "above" : "equal to";
+  return <div className="cluster-settings-timing-warning" id={leaseWarningId}>
+    <Alert tone="warning">
+      <p><strong>Lease plus drift is {seconds(sumMs)}, {relation} the {seconds(timeoutMs)} timeout.</strong></p>
+      <p>Reduce the lease to less than {seconds(leaseLimitMs)} or increase the timeout above {seconds(sumMs)}.</p>
+    </Alert>
+  </div>;
+}
+
+function TimingRefusal({ rejection, timing }: {
+  rejection: NonNullable<Props["cluster"]["rejection"]>; timing: LeaseTiming;
+}) {
+  return <section id="cluster-settings-lease-refusal" className="cluster-settings-lease-refusal" tabIndex={0}
+    aria-labelledby="cluster-settings-lease-refusal-title" aria-describedby="cluster-settings-lease-refusal-summary">
+    <h3 id="cluster-settings-lease-refusal-title">Changes were not saved</h3>
+    <p>Cluster settings / Leader lease</p>
+    <div id="cluster-settings-lease-refusal-summary">
+      {rejection.messages.map((message, index) => <p key={index}>{message}</p>)}
+      {!rejection.messages.length && <p>Review the highlighted fields and try again.</p>}
+      <p>Your draft is still available.</p>
+    </div>
+    <h4>Submitted timing</h4>
+    <TimingReadings timing={timing} showTotal />
+    <p>{timingComparison(timing)}</p>
+    {rejection.requestId && <p>Request ID {rejection.requestId}</p>}
+  </section>;
+}
+
 function ClusterForm({ form, nodes }: { form: Props["cluster"]; nodes: Props["nodes"] }) {
   if (!form.available) return <Alert tone="error">Cluster configuration is unavailable.</Alert>;
   if (form.failure) return <ErrorState title="Couldn’t load cluster configuration." {...form.failure}
@@ -140,7 +226,10 @@ function ClusterForm({ form, nodes }: { form: Props["cluster"]; nodes: Props["no
       messages={form.messages(field)} edit={value => form.edit(field, value)} />;
   }
 
-  return <SettingsForm label="Cluster configuration" state={form} className="cluster-settings-config">
+  const { timing, rejection } = form;
+  const unsafe = timing?.safe === false;
+  return <SettingsForm label="Cluster configuration" state={form} className="cluster-settings-config"
+    blockedBy={unsafe ? leaseWarningId : undefined}>
     <section className="cluster-settings-panel cluster-settings-control" aria-labelledby="cluster-settings-control">
       <h2 id="cluster-settings-control">Control nodes</h2>
       <div className="cluster-settings-single">{number("voter_target")}</div>
@@ -153,6 +242,9 @@ function ClusterForm({ form, nodes }: { form: Props["cluster"]; nodes: Props["no
       <div className="cluster-settings-fields cluster-settings-timing">
         {number("lease_ms")}{number("election_timeout_ms")}{number("drift_margin_ms")}
       </div>
+      {unsafe && <TimingWarning timing={timing} />}
+      {timing && <TimingScale timing={timing} />}
+      {rejection?.submittedTiming && <TimingRefusal rejection={rejection} timing={rejection.submittedTiming} />}
     </section>
     <section className="cluster-settings-panel cluster-settings-network" aria-labelledby="cluster-settings-network">
       <h2 id="cluster-settings-network">Network</h2>
