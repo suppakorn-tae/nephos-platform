@@ -1,0 +1,99 @@
+// Checks the A2 view with synthetic snapshots and the self-only variant.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+import { URL } from "node:url";
+import swc from "next/dist/build/swc/index.js";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+await swc.loadBindings();
+const jsx = registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith(".css")) return { format: "module", source: "", shortCircuit: true };
+    if (!url.endsWith(".tsx")) return nextLoad(url, context);
+    const { code } = swc.transformSync(readFileSync(new URL(url), "utf8"), {
+      jsc: { parser: { syntax: "typescript", tsx: true }, transform: { react: { runtime: "automatic" } } },
+    });
+    return { format: "module", source: code, shortCircuit: true };
+  },
+});
+const { ClusterMenu } = await import("../app/admin/cluster-menu.tsx");
+jsx.deregister();
+
+const leader = { id: "node-a", name: "larch" };
+const down = { id: "node-b", name: "beech" };
+const standIn = { id: "node-c", name: "cedar" };
+const status = {
+  status: "degraded", quorum: "holds", voters_up: 2, voters: 2, nodes_up: 2, nodes: 3,
+  leader, down: [{ node: down, since: "2026-12-19T08:22:00Z" }], stand_ins: [standIn],
+};
+
+function render(inputs) {
+  return renderToStaticMarkup(createElement(ClusterMenu, {
+    status: { kind: "ready", value: status }, retryStatus() {}, retryOverview() {}, ...inputs,
+  }));
+}
+
+test("the admin summary names reported members and alerts and derives usage in display units", () => {
+  const markup = render({
+    status: { kind: "ready", value: { ...status, leader: undefined, stand_ins: undefined } },
+    overview: { kind: "ready", value: {
+      status,
+      capacity: { millivcpu_allocated: 6250, millivcpu_limit: 12000,
+        ram_allocated_mib: 3072, ram_limit_mib: 8192, disk_promised_gib: 3840, disk_limit_gib: 5120,
+        public_ips_used: 0, public_ips_total: 16 },
+      pools: [
+        { id: "p1", node: leader, name: "ssd", size_bytes: 800, used_bytes: 420 },
+        { id: "p2", node: down, name: "hdd", size_bytes: 0, used_bytes: 0, usage: 0.85 },
+      ],
+      open_incidents: [
+        { id: "i1", status: "acknowledged", policy: { name: "Disk pressure" }, message: "Replace failing disk" },
+        { id: "i2", status: "resolved", message: "Old incident" },
+      ],
+    } },
+  });
+
+  assert.match(markup, /aria-expanded="false" aria-controls="([^"]+)" popoverTarget="\1"/);
+  assert.match(markup, /popover="auto"/);
+  for (const text of [
+    "1 node down", "Degraded", "Holds", "2 of 2 voters up", "Stand-ins · cedar",
+    "larch", "beech down", "Disk pressure · Replace failing disk", "6.25 of 12",
+    "3 of 8 GiB", "3.75 of 5 TiB", "0 of 16", "52.5% used", "85% used",
+  ]) assert.ok(markup.includes(text), text);
+  assert.doesNotMatch(markup, /Old incident/);
+});
+
+test("missing measurements stay unavailable while zero remains a measurement", () => {
+  const readOnly = { ...status, status: "read_only", quorum: "lost", leader: null, down: undefined };
+  const markup = render({
+    status: { kind: "ready", value: readOnly },
+    overview: { kind: "ready", value: {
+      status: readOnly, capacity: { millivcpu_allocated: 0, ram_limit_mib: 16384 },
+      nodes: [{ ...down, health: "unreachable" }],
+      pools: [{ id: "unknown", node: down, name: "Sparse", size_bytes: 0, used_bytes: 0 }],
+    } },
+  });
+  assert.match(markup, /Cluster status, Read-only/);
+  assert.match(markup, /Lost/);
+  assert.match(markup, /No leader/);
+  assert.match(markup, /beech down/);
+  assert.match(markup, /<dt>vCPU allocated<\/dt><dd>0<\/dd>/);
+  assert.match(markup, /<dt>RAM allocated<\/dt><dd>Limit 16 GiB<\/dd>/);
+  assert.match(markup, /<dt>Open alerts<\/dt><dd><strong>Unavailable<\/strong>/);
+  assert.doesNotMatch(markup, /0% used|NaN|Infinity/);
+});
+
+test("a self-only view exposes health and the return to projects", () => {
+  const markup = render();
+  assert.match(markup, /1 node down/);
+  assert.match(markup, /href="\/projects\/"[^>]*>.*Back to projects/);
+  assert.doesNotMatch(markup, /href="\/admin\/|Quorum|beech|Capacity|Unavailable/);
+});
+
+test("a degraded status without down-node observations keeps the health label", () => {
+  const markup = render({ status: { kind: "ready", value: { ...status, down: undefined } } });
+  assert.match(markup, /Cluster status, Degraded/);
+  assert.doesNotMatch(markup, /node down/);
+});
