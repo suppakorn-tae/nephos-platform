@@ -1,0 +1,8 @@
+/* Compare all observed resource totals against the same maximum. */
+.still-in-use-dialog { overflow-wrap: anywhere; }
+.still-in-use-counts { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.still-in-use-counts li { display: grid; grid-template-columns: minmax(4.5rem, 1fr) 3rem minmax(0, 2fr); align-items: center; gap: .5rem; }
+.still-in-use-track { height: .5rem; background: var(--surface-muted); }
+.still-in-use-track > span { display: block; height: 100%; background: var(--accent-text); }
+.still-in-use-explanation { padding: .75rem; border-inline-start: 3px solid var(--accent-text); background: var(--surface-muted); }
+.still-in-use-explanation p { margin: .5rem 0 0; }
