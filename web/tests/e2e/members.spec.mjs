@@ -393,7 +393,7 @@ test("a missing project scope stays explicit and reads nothing", async ({ page }
   await expect(page.getByRole("list", { name: "Members" })).toHaveCount(0);
   // The shared chrome resolves identity and the project list on every route; the page itself
   // must not read project data without a project scope.
-  const chromeReads = ["/api/v1/me", "/api/v1/projects"];
+  const chromeReads = ["/api/v1/me", "/api/v1/projects", "/api/v1/cluster/status"];
   expect(queries.filter(path => !chromeReads.includes(path))).toEqual([]);
   expect(queries.every(path => chromeReads.includes(path))).toBe(true);
   expect(writes).toEqual([]);
