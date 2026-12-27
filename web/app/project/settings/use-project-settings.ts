@@ -17,7 +17,7 @@ const changedNotice = "Project settings changed while you were editing. Review y
 const resources = { orbs: "Orb", volumes: "volume", vpcs: "VPC", backups: "backup" } as const;
 const resourceNames = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 
-export function projectDeleteState(name: string, counts: ProjectSummary["counts"]) {
+export function projectDeleteState(name: string, counts: ProjectSummary["counts"], limit?: number | null) {
   const remaining: string[] = [];
   let complete = true;
   for (const resource of Object.keys(resources) as (keyof typeof resources)[]) {
@@ -27,7 +27,7 @@ export function projectDeleteState(name: string, counts: ProjectSummary["counts"
   }
   if (remaining.length) return { allowed: false, message: `${name} still has ${resourceNames.format(remaining)}.` };
   if (!complete) return { allowed: false, message: "Project resource counts are unavailable." };
-  return { allowed: true, message: `${name} is empty.` };
+  return { allowed: true, message: `${name} is empty.${limit == null ? "" : ` Deleting it frees one of your ${limit} ${limit === 1 ? "project" : "projects"}.`}` };
 }
 
 export function projectPatch(project: Pick<Project, Field>, draft: Draft): ProjectUpdate {
@@ -39,7 +39,7 @@ export function projectPatch(project: Pick<Project, Field>, draft: Draft): Proje
   return patch;
 }
 
-type Ready = { kind: "ready"; project: Project; counts: ProjectSummary["counts"] };
+type Ready = { kind: "ready"; project: Project; counts: ProjectSummary["counts"]; limit?: number | null };
 type State = Ready | { kind: "loading" } | { kind: "error"; error: unknown };
 type Action = "save" | "refresh" | "delete";
 
@@ -55,10 +55,11 @@ function scopedProject(project: Project, projectId: string) {
 async function loadSettings(projectId: string, signal: AbortSignal): Promise<Ready> {
   const input = { project: projectId };
   const request = requestSignal(signal);
-  const [project, summary] = await Promise.all([api.getProject(input, request), api.getProjectSummary(input, request)]);
+  const [project, summary, me] = await Promise.all([api.getProject(input, request), api.getProjectSummary(input, request),
+    api.getMe(request).catch(() => undefined)]);
   request.throwIfAborted();
   scopedProject(summary.project, projectId);
-  return { kind: "ready", project: scopedProject(project, projectId), counts: summary.counts };
+  return { kind: "ready", project: scopedProject(project, projectId), counts: summary.counts, limit: me?.project_limit.max_projects };
 }
 
 function status(error: unknown) {
@@ -156,7 +157,7 @@ export function useProjectSettings(projectId: string | undefined, onDeleted: () 
   // A weak or missing tag cannot satisfy If-Match.
   const etag = !stale && project?.etag?.startsWith('"') && project.etag.endsWith('"') ? project.etag : undefined;
   const patch = project ? projectPatch(project, draft) : {};
-  const deleteState = state.kind === "ready" ? projectDeleteState(state.project.name, state.counts) : undefined;
+  const deleteState = state.kind === "ready" ? projectDeleteState(state.project.name, state.counts, state.limit) : undefined;
   const canDelete = canEdit && !!etag && !!deleteState?.allowed;
 
   function change(field: Field, value: string) {
@@ -217,7 +218,19 @@ export function useProjectSettings(projectId: string | undefined, onDeleted: () 
         await api.deleteProject({ project: projectId, etag }, requestSignal(signal));
         if (!signal.aborted) onDeleted();
       } catch (error) {
-        if (!signal.aborted) throw error;
+        if (signal.aborted) return;
+        if (status(error) === 412) {
+          setStale(true);
+          try {
+            const latest = await loadSettings(projectId, signal);
+            if (signal.aborted) return;
+            setState(latest);
+            setStale(false);
+            setDeleteErrors(["The project changed before it could be deleted. Review the current project and resources before trying again."]);
+          } catch {
+            if (!signal.aborted) setDeleteErrors(["The project changed before it could be deleted. Cancel and refresh project settings."]);
+          }
+        } else throw error;
       }
     });
   }
@@ -226,6 +239,7 @@ export function useProjectSettings(projectId: string | undefined, onDeleted: () 
     const code = status(error);
     if (code === 409 || code === 412) setStale(true);
     const message = code === 403 ? "You don’t have permission to delete this project."
+      : code === 404 ? "This project is no longer available."
       : code === 409 ? "The project can’t be deleted while it still has resources. Cancel and refresh project settings."
       : code === 412 ? "The project changed before it could be deleted. Cancel and refresh project settings."
       : "Couldn’t delete the project. Try again.";

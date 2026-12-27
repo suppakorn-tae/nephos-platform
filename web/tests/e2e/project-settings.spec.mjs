@@ -1,5 +1,7 @@
 // Exercises O15 through the static export with scoped reads and conditional writes.
 import { URL } from "node:url";
+import process from "node:process";
+import { mkdir } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 const projectId = "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07";
@@ -47,6 +49,9 @@ async function stubApi(page, overrides = {}) {
     if (pathname === endpoint + "/summary") return route.fulfill({ json: {
       project: fixture.project, counts: fixture.counts, quotas: { project_id: projectId, lines: [] },
     } });
+    if (pathname === "/api/v1/me" && fixture.meUnavailable) return route.fulfill({ status: 503, json: {} });
+    if (pathname === "/api/v1/me") return route.fulfill({ json: { account: { ...account, is_admin: false, created_at: date },
+      project_limit: { max_projects: 5, created_projects: 1, over_limit: false }, can_create_projects: true } });
     if (pathname === sessionPath) return route.fulfill({ json: { account, is_admin: false, auth: "session",
       expires_at: "2030-01-01T00:00:00Z", csrf_token: "settings-test-token" } });
     if (pathname === "/api/v1/projects") return route.fulfill({ json: { items: [], total_size: 0 } });
@@ -84,6 +89,17 @@ test("the read fills General and the delete guard uses live resource counts", as
   await expect(remove(page)).toBeDisabled();
   await expect(remove(page)).toHaveAccessibleDescription("Project resource counts are unavailable.");
   expect(sessionReads(calls)).toHaveLength(0);
+  expect(writes).toEqual([]);
+});
+
+test("a missing version blocks deletion and an unavailable limit leaves truthful copy", async ({ page }) => {
+  const { writes } = await stubApi(page, { counts: emptyCounts, etag: null, meUnavailable: true });
+  await page.goto(path);
+  await expect(remove(page)).toBeDisabled();
+  await expect(remove(page)).toHaveAccessibleDescription(/Refresh project settings.*ml is empty\./);
+  await remove(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toHaveCount(0);
   expect(writes).toEqual([]);
 });
 
@@ -161,7 +177,7 @@ test("a 412 keeps the edited field and refreshes the other values, counts and If
   await expect(page.getByText(/Project settings changed while you were editing/)).toBeVisible();
   await expect(name(page)).toHaveValue("my-draft");
   await expect(description(page)).toHaveValue("Updated elsewhere");
-  await expect(remove(page)).toHaveAccessibleDescription("other-name is empty.");
+  await expect(remove(page)).toHaveAccessibleDescription("other-name is empty. Deleting it frees one of your 5 projects.");
   expect(calls.filter(([method, pathname]) => method === "GET" && pathname === endpoint)).toHaveLength(2);
   expect(writes).toHaveLength(1);
   await save(page).click();
@@ -175,35 +191,55 @@ test("a 412 keeps the edited field and refreshes the other values, counts and If
 test("only an explicit confirmation deletes an empty project and returns to Projects", async ({ page }) => {
   const { calls, writes } = await stubApi(page, { counts: emptyCounts });
   await page.goto(path);
-  await expect(remove(page)).toHaveAccessibleDescription("ml is empty.");
+  await expect(remove(page)).toHaveAccessibleDescription("ml is empty. Deleting it frees one of your 5 projects.");
   await remove(page).click();
   await expect(dialog(page)).toHaveAccessibleName("Delete ml?");
   await expect(dialog(page).getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.reload();
   await expect(dialog(page)).toHaveCount(0);
   await remove(page).click();
+  await page.keyboard.press("Escape");
+  await expect(remove(page)).toBeFocused();
+  expect(writes).toEqual([]);
+  await remove(page).click();
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(remove(page)).toBeFocused();
   expect(writes).toEqual([]);
   expect(sessionReads(calls)).toHaveLength(0);
   await page.keyboard.press("Enter");
-  await dialog(page).getByRole("button", { name: "Delete ml" }).click();
+  const input = dialog(page).getByLabel("Type ml to confirm");
+  const confirm = dialog(page).getByRole("button", { name: "Delete ml" });
+  await expect(confirm).toBeDisabled();
+  await input.fill("ML");
+  await input.press("Enter");
+  await expect(confirm).toBeDisabled();
+  await input.fill("ml ");
+  await expect(confirm).toBeDisabled();
+  expect(writes).toEqual([]);
+  await input.fill("ml");
+  await expect(confirm).toBeEnabled();
+  await input.press("Enter");
   await expect(page).toHaveURL("/projects/");
   expect(writes).toEqual([{ method: "DELETE", pathname: endpoint, etag: '"project-1"', csrf: "settings-test-token",
     contentType: undefined, body: null }]);
 });
 
-for (const [status, message] of [[403, "You don’t have permission to delete"],
+for (const [status, message] of [[403, "You don’t have permission to delete"], [404, "This project is no longer available"],
   [409, "The project can’t be deleted while it still has resources"], [412, "The project changed before it could be deleted"]]) {
   test(`a ${status} delete refusal stays visible in the dialog`, async ({ page }) => {
-    const { fixture, writes } = await stubApi(page, { counts: emptyCounts, delete: () => problem(status) });
+    const { fixture, calls, writes } = await stubApi(page, { counts: emptyCounts, delete: () => problem(status) });
     await page.goto(path);
     await remove(page).click();
+    await dialog(page).getByLabel("Type ml to confirm").fill("ml");
     await dialog(page).getByRole("button", { name: "Delete ml" }).click();
     await expect(dialog(page).getByRole("alert")).toContainText(message);
     await expect(page).toHaveURL(path);
     expect(writes).toHaveLength(1);
     expect(fixture.projectStatus).toBe(200);
+    if (status === 412) {
+      expect(calls.filter(([method, pathname]) => method === "GET" && pathname === endpoint)).toHaveLength(2);
+      await expect(dialog(page).getByRole("alert")).toContainText("Review the current project and resources");
+    }
     await dialog(page).getByRole("button", { name: "Cancel" }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(name(page)).toHaveValue("ml");
@@ -252,3 +288,28 @@ for (const [scheme, background] of [["light", "rgb(255, 255, 255)"], ["dark", "r
     await expect(remove(page)).toBeFocused();
   });
 }
+
+
+test("capture delete confirmation states and responsive themes", async ({ page }) => {
+  const output = process.env.O16_SCREENSHOT_DIR;
+  if (output) await mkdir(output, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await stubApi(page, { counts: emptyCounts });
+  await page.goto(path);
+  await remove(page).click();
+  const input = dialog(page).getByLabel("Type ml to confirm");
+  const confirm = dialog(page).getByRole("button", { name: "Delete ml" });
+  await expect(confirm).toBeDisabled();
+  if (output) await page.screenshot({ path: `${output}/dialog-empty.png` });
+  await input.fill("wrong");
+  await expect(confirm).toBeDisabled();
+  if (output) await page.screenshot({ path: `${output}/dialog-wrong.png` });
+  await input.fill("ml");
+  await expect(confirm).toBeEnabled();
+  if (output) await page.screenshot({ path: `${output}/dialog-correct.png` });
+  await page.emulateMedia({ colorScheme: "dark" });
+  if (output) await page.screenshot({ path: `${output}/dialog-dark-1440.png` });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect.poll(() => page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
+  if (output) await page.screenshot({ path: `${output}/dialog-narrow-320.png` });
+});

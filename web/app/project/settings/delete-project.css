@@ -1,0 +1,3 @@
+/* Keeps the typed confirmation legible within the shared responsive dialog. */
+.delete-project-dialog { overflow-wrap: anywhere; }
+.delete-project-dialog .form-field-control { max-width: 100%; }
