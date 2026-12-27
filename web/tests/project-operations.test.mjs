@@ -1,4 +1,4 @@
-// Verifies G23's operation data, permission controls and shared read states in rendered markup.
+// Verifies operation data, permission controls and completion in rendered markup.
 import { URL } from "node:url";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -80,4 +80,29 @@ test("renders distinct loading, empty, missing-scope and retry states", () => {
   assert.match(render({ hasProject: false }), /Select a project to view its operations/);
   const failure = { title: "Operations unavailable.", instruction: "Try again.", requestId: "req-g23" };
   assert.match(render({ list: { kind: "failed", failure } }), /Operations unavailable[\s\S]*req-g23[\s\S]*Retry/);
+});
+
+test("completion counts observed Done steps and reports the target outcome", () => {
+  const operation = { ...queued, kind: "orb.create", state: "succeeded",
+    target: { id, type: "orb", name: "worker_4" }, steps: [
+      { seq: 3, name: "Start Orb", state: "done" },
+      { seq: 2, name: "Restore data", state: "skipped" },
+      { seq: 1, name: "Reserve capacity", state: "done" },
+    ] };
+  const markup = render({ detail: selected(operation) });
+  assert.match(markup, /Operation complete[\s\S]*Operation summary[\s\S]*Target[\s\S]*Create worker_4/);
+  assert.match(markup, new RegExp(`Status[\\s\\S]*Succeeded[\\s\\S]*Steps completed</dt><dd>2 of 3[\\s\\S]*Operation ID[\\s\\S]*${id}`));
+  assert.match(markup, /Operation steps[\s\S]*>1<.*Reserve capacity.*Done[\s\S]*>2<.*Restore data.*Skipped[\s\S]*>3<.*Start Orb.*Done/);
+  assert.match(markup, /Finished[\s\S]*worker_4 was created successfully\.[\s\S]*Close[\s\S]*View operation/);
+
+  const empty = render({ detail: selected({ ...queued, state: "succeeded", target: { id, type: "volume" }, steps: [] }) });
+  assert.match(empty, /Steps completed<\/dt><dd>0 of 0/);
+  assert.match(empty, /No steps recorded for this operation/);
+  assert.match(empty, new RegExp(`Snapshot volume for ${id} completed successfully\\.`));
+});
+
+test("failed detail keeps the failed step and omits completion feedback", () => {
+  const markup = render({ detail: selected(failed) });
+  assert.match(markup, /Write backup[\s\S]*Failed[\s\S]*Destination full/);
+  assert.doesNotMatch(markup, /Operation complete|Finished|View operation/);
 });
