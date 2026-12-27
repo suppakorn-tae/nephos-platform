@@ -1,6 +1,7 @@
 // Presents the G3 project directory from the owner's authorized reads and callbacks, and mounts
 // the G22 create-project drawer over it when the owner opens one.
 import { useRef } from "react";
+import { AppShell } from "../../components/app-shell";
 import { Alert } from "../../components/feedback/alert";
 import { EmptyState, ErrorState, Skeleton } from "../../components/feedback/read-state";
 import { FormField } from "../../components/forms/form-field";
@@ -96,12 +97,11 @@ export function ProjectsView({
   return (
     <>
       <div className="projects">
-        <header className="projects-header">
-        <img src="/nephos.svg" width="88" height="20" alt="Nephos" />
-        <ProjectSwitcher projects={page?.items ?? []} accountId={accountId}
-          active={active} select={onSelect} pageNumber={page && page.total_size > page.items.length ? number : undefined} />
-        {isAdmin && <a className="administration" href={administrationHref}>Administration</a>}
-      </header>
+        <AppShell
+          project={<ProjectSwitcher projects={page?.items ?? []} accountId={accountId}
+            active={active} select={onSelect} pageNumber={page && page.total_size > page.items.length ? number : undefined} />}
+          extra={isAdmin && <a href={administrationHref}>Administration</a>}
+        />
       <div className="projects-rail" aria-hidden="true">
         <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor">
           <path d="M3 6h7l2 2h9v12H3z" />
