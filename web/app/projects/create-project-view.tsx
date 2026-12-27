@@ -1,7 +1,6 @@
-// Renders the G22 create-project drawer over the G3 directory: the draft fields, the create
-// limit copy, the duplicate-name conflict beside the field and the footer actions. Typed props
-// and callbacks only; the owner hook owns the createProject write and the next action.
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+// Renders the G4 create-project drawer and its G22 conflict state over the Projects directory.
+// The owner hook handles the createProject write and its outcome.
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Alert } from "../../components/feedback/alert.tsx";
 import { FormField } from "../../components/forms/form-field.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -31,6 +30,7 @@ export type CreateProjectViewProps = {
 };
 
 const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+const quotaLabels = ["vCPU", "RAM", "Disk", "Pseudo public IPs"];
 
 // The design copy for a known conflict, kept beside the field it explains.
 function duplicateMessage(name: string) {
@@ -130,7 +130,9 @@ export function CreateProjectView({
           {!!failure?.messages?.length && <Alert tone="error">
             {failure.messages.map((message, index) => <p key={index}>{message}</p>)}
           </Alert>}
-          <FormField id="create-project-name" label="Project name" messages={nameMessages}>
+          <FormField id="create-project-name" label="Project name"
+            hint="Lowercase letters, digits and dashes; starts with a letter. Unique per creator."
+            messages={nameMessages}>
             {control => <input {...control} ref={nameRef} value={draft.name} autoComplete="off"
               onChange={event => setDraft(previous => ({ ...previous, name: event.target.value }))} />}
           </FormField>
@@ -139,6 +141,17 @@ export function CreateProjectView({
             {control => <input {...control} value={draft.description} autoComplete="off"
               onChange={event => setDraft(previous => ({ ...previous, description: event.target.value }))} />}
           </FormField>
+          <section className="create-project-quotas" aria-labelledby={`${id}-quotas`}>
+            <h3 id={`${id}-quotas`}>Quotas</h3>
+            {/* The self-scoped create flow has no read for the numeric cluster defaults. */}
+            <dl>
+              {quotaLabels.map(label => <Fragment key={label}>
+                <dt>{label}</dt>
+                <dd>Cluster default</dd>
+              </Fragment>)}
+            </dl>
+            <p>An owner can change these later on the Quotas page.</p>
+          </section>
         </div>
         <footer className="create-project-drawer-footer">
           <Button aria-disabled={pending || undefined} onClick={onCancel}>Cancel</Button>

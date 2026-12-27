@@ -1,4 +1,4 @@
-/* Composes the G22 create-project drawer over the G3 directory on shared tokens. */
+/* Composes the G4 create-project drawer and its G22 conflict state on shared tokens. */
 /* The scrim dims the directory while the draft stays editable beside it. */
 .create-project-overlay { position: fixed; inset: 0; z-index: 20; background: var(--overlay); }
 .create-project-drawer {
@@ -63,6 +63,25 @@
   padding: var(--panel-padding);
 }
 .create-project-optional { color: var(--muted); font-weight: 400; font-size: var(--type-helper); }
+.create-project-quotas h3 {
+  margin: 0 0 .5rem;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+}
+.create-project-quotas dl {
+  display: grid;
+  grid-template-columns: minmax(0, 9.625rem) minmax(0, 1fr);
+  gap: .5rem 1rem;
+  margin: 0;
+}
+.create-project-quotas dt { color: var(--text-secondary); }
+.create-project-quotas dd { margin: 0; }
+.create-project-quotas p {
+  margin: .75rem 0 0;
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
 .create-project-drawer-footer {
   display: flex;
   flex-wrap: wrap;
