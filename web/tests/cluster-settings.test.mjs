@@ -1,4 +1,4 @@
-// Verifies A9 defaults, writable-field selection, conversions and error projection.
+// Verifies cluster settings conversions, error projection and A48 timing boundaries.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -14,7 +14,7 @@ const hooks = registerHooks({
     return { format: "module", source: code, shortCircuit: true };
   },
 });
-const { changesTo, clusterDefaults, clusterFields, metricsDefaults, saveRejection } =
+const { changesTo, clusterDefaults, clusterFields, leaseTiming, metricsDefaults, saveRejection } =
   await import("../app/admin/settings/use-cluster-settings.ts");
 hooks.deregister();
 
@@ -38,6 +38,29 @@ test("cluster patches allow only changed writable fields and use API units", () 
     voter_target: "0", promotion_wait_s: "0", drift_margin_ms: "0.5001", underlay_mtu: "8000",
   }).errors.keys().toArray(), ["voter_target", "promotion_wait_s", "drift_margin_ms", "underlay_mtu"]);
 });
+
+for (const [name, lease, drift, timeout, safe, sum, delta, maxLease, minTimeout] of [
+  ["default headroom", 4000, 500, 6000, true, 4500n, -1500n, 5499n, 4501n],
+  ["A48 overflow", 5600, 500, 6000, false, 6100n, 100n, 5499n, 6101n],
+  ["equality", 5500, 500, 6000, false, 6000n, 0n, 5499n, 6001n],
+  ["largest safe lease", 5499, 500, 6000, true, 5999n, -1n, 5499n, 6000n],
+  ["smallest safe timeout", 5600, 500, 6101, true, 6100n, -1n, 5600n, 6101n],
+  ["one millisecond over", 5501, 500, 6000, false, 6001n, 1n, 5499n, 6002n],
+  ["zero drift", 5999, 0, 6000, true, 5999n, -1n, 5999n, 6000n],
+  ["all zero", 0, 0, 0, false, 0n, 0n, -1n, 1n],
+  ["drift alone exceeds timeout", 0, 6010, 6000, false, 6010n, 10n, -11n, 6011n],
+  ["signed inputs", -2, -3, -4, true, -5n, -1n, -2n, -4n],
+  ["sum exceeds safe integer range", Number.MAX_SAFE_INTEGER, 2, Number.MAX_SAFE_INTEGER, false,
+    9007199254740993n, 2n, 9007199254740988n, 9007199254740994n],
+]) {
+  test(`lease timing gives exact millisecond verdict and bounds for ${name}`, () => {
+    const values = { lease_ms: lease, drift_margin_ms: drift, election_timeout_ms: timeout };
+    assert.deepEqual(leaseTiming(values), {
+      ...values, safe, sumMs: sum, timeoutMs: BigInt(timeout), deltaMs: delta,
+      leaseLimitMs: maxLease + 1n, maxSafeLeaseMs: maxLease, minSafeTimeoutMs: minTimeout,
+    });
+  });
+}
 
 test("a changed baseline preserves submitted changes while leaving refreshed fields out of the patch", () => {
   const edits = { full_days: "10" };

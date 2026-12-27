@@ -30,6 +30,23 @@ type Values<Field extends SettingsField> = Record<Field, number>;
 type Draft<Field extends SettingsField> = Partial<Record<Field, string>>;
 type Patch<Field extends SettingsField> = Partial<Values<Field>>;
 
+const timingFields = ["lease_ms", "election_timeout_ms", "drift_margin_ms"] as const;
+type TimingValues = Values<typeof timingFields[number]>;
+
+export function leaseTiming(values: TimingValues) {
+  // A sum or a strict bound can exceed the safe integer range of its inputs.
+  const sumMs = BigInt(values.lease_ms) + BigInt(values.drift_margin_ms);
+  const timeoutMs = BigInt(values.election_timeout_ms);
+  const deltaMs = sumMs - timeoutMs;
+  const leaseLimitMs = timeoutMs - BigInt(values.drift_margin_ms);
+  return {
+    ...values, sumMs, timeoutMs, deltaMs, safe: sumMs < timeoutMs, leaseLimitMs,
+    maxSafeLeaseMs: leaseLimitMs - BigInt(1), minSafeTimeoutMs: sumMs + BigInt(1),
+  };
+}
+
+export type LeaseTiming = ReturnType<typeof leaseTiming>;
+
 export type ServiceAddresses = {
   vip_address?: string;
   nephos_vip?: { address: string; prefix_len: number; vlan_id: number } | null;
@@ -118,6 +135,7 @@ type Resource<Field extends SettingsField, Data extends { etag?: string }> = {
   defaults: Values<Field>;
   prefix: string;
   values: (data: Data) => Patch<Field> | undefined;
+  timingValues?: (values: Values<Field>) => TimingValues;
   read: (signal: AbortSignal) => Promise<Data>;
   write: (etag: string, patch: Patch<Field>, signal: AbortSignal) => Promise<Data>;
 };
@@ -135,6 +153,7 @@ function clusterResource(binding?: ClusterConfigBinding): Resource<ClusterField,
   return {
     label: "Cluster configuration", fields: clusterFields, defaults: clusterDefaults, prefix: "/",
     values: config => config,
+    timingValues: ({ lease_ms, election_timeout_ms, drift_margin_ms }) => ({ lease_ms, election_timeout_ms, drift_margin_ms }),
     read: signal => binding.getClusterConfig(signal),
     write: (etag, patch, signal) => binding.updateClusterConfig({ etag, ...patch }, signal),
   };
@@ -157,6 +176,7 @@ function snapshotOf<Field extends SettingsField, Data extends { etag?: string }>
 }
 
 type Conflict = "refreshing" | "refreshFailed" | "review";
+type Rejection = ReturnType<typeof saveRejection> & { submittedTiming?: LeaseTiming };
 
 function useSettingsForm<Field extends SettingsField, Data extends { etag?: string }>(
   enabled: boolean, resource?: Resource<Field, Data>,
@@ -168,7 +188,7 @@ function useSettingsForm<Field extends SettingsField, Data extends { etag?: stri
   const [edits, setEdits] = useState<Draft<Field>>({});
   const [pending, setPending] = useState(false);
   const [conflict, setConflict] = useState<Conflict>();
-  const [rejection, setRejection] = useState<ReturnType<typeof saveRejection>>();
+  const [rejection, setRejection] = useState<Rejection>();
   const [focus, setFocus] = useState<{ field: Field }>();
   const [submit] = useState(() => createSubmitGuard(setPending));
 
@@ -207,11 +227,14 @@ function useSettingsForm<Field extends SettingsField, Data extends { etag?: stri
   }
 
   const changes = resource && snapshot && changesTo(resource.fields, snapshot.saved, edits);
+  const timing = changes && resource.timingValues && !Array.from(changes.errors.keys()).some(
+    field => timingFields.some(timingField => timingField === field),
+  ) ? leaseTiming(resource.timingValues({ ...snapshot.saved, ...changes.patch })) : undefined;
   const dirty = !!changes && (changes.errors.size > 0 || Object.keys(changes.patch).length > 0);
   const fields = resource?.fields ?? [];
   const prefix = resource?.prefix ?? "/";
 
-  function reject(result: ReturnType<typeof saveRejection>) {
+  function reject(result: Rejection) {
     setRejection(result);
     const field = fields.find(field => result.fields.has(prefix + field));
     setFocus(field && { field });
@@ -229,7 +252,7 @@ function useSettingsForm<Field extends SettingsField, Data extends { etag?: stri
 
   function save() {
     const signal = request.current?.signal;
-    if (!resource || !snapshot || !changes || !dirty || !signal || pending
+    if (!resource || !snapshot || !changes || !dirty || !signal || pending || timing?.safe === false
       || conflict === "refreshing" || conflict === "refreshFailed") return;
     if (changes.errors.size) {
       const fields = new Map(Array.from(changes.errors, ([field, message]) => [prefix + field, [message]]));
@@ -255,14 +278,19 @@ function useSettingsForm<Field extends SettingsField, Data extends { etag?: stri
             .filter(([field]) => Object.hasOwn(changes.patch, field))) as Draft<Field>);
           await refresh(signal);
         } else {
-          reject(saveRejection(error, fields.map(field => prefix + field)));
+          const result = saveRejection(error, fields.map(field => prefix + field));
+          const timingRefused = timing && error instanceof ApiError && (
+            (error.status === 422 && timingFields.some(field => result.fields.has(prefix + field)))
+            || (error.status === 409 && timingFields.some(field => Object.hasOwn(changes.patch, field)))
+          );
+          reject({ ...result, submittedTiming: timingRefused ? timing : undefined });
         }
       }
     });
   }
 
   return {
-    data: snapshot?.data, available: !!resource, failure, dirty, pending, conflict, rejection, focus,
+    data: snapshot?.data, available: !!resource, failure, dirty, pending, conflict, rejection, focus, timing,
     value: (field: Field) => edits[field] ?? (snapshot ? display(field, snapshot.saved[field]) : ""),
     messages: (field: Field) => rejection?.fields.get(prefix + field),
     edit, save, retry: load,
