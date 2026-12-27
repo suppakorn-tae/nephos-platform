@@ -8,7 +8,8 @@ import type {
   ListAllProjectsInput, ListAllProjectsOutput, ListMembersInput, ListMembersOutput, ListSshKeysInput,
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
   ListProjectsOutput, LogoutOutput, Me, Member, Project, ProjectSummary, Quotas, QuotaDefaults,
-  GetProjectInput, GetProjectOutput,
+  GetProjectInput, GetProjectOutput, ClusterConfig, GetClusterConfigOutput,
+  UpdateClusterConfigInput, UpdateClusterConfigOutput,
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
   UpdateProjectInput, UpdateProjectOutput, DeleteProjectInput, DeleteProjectOutput,
   ChangeMemberRoleInput, ChangeMemberRoleOutput, RemoveMemberInput, RemoveMemberOutput,
@@ -211,6 +212,22 @@ function isClusterOverview(value: unknown): value is GetClusterOverviewOutput {
 function isCap(value: unknown) {
   return value === undefined || value === null
     || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
+function isClusterConfig(value: unknown): value is ClusterConfig {
+  if (!object(value)) return false;
+  const { voter_target, promotion_wait_s, lease_ms, election_timeout_ms, drift_margin_ms, underlay_mtu,
+    vip_address, nephos_vip, etag } = value as Record<string, unknown>;
+  for (const member of [voter_target, promotion_wait_s, lease_ms, election_timeout_ms, drift_margin_ms, underlay_mtu, etag]) {
+    if (member !== undefined && typeof member !== "number" && typeof member !== "string") return false;
+  }
+  if (vip_address !== undefined && typeof vip_address !== "string") return false;
+  if (nephos_vip !== undefined && nephos_vip !== null) {
+    if (!object(nephos_vip)) return false;
+    const { address, prefix_len, vlan_id } = nephos_vip as Record<string, unknown>;
+    if (typeof address !== "string" || typeof prefix_len !== "number" || typeof vlan_id !== "number") return false;
+  }
+  return true;
 }
 
 function isSettings(value: unknown): value is Settings {
@@ -572,6 +589,26 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         method, signal, headers, body: JSON.stringify(body),
       });
       if (!isSettings(saved)) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
+    },
+    // A9 reads the cluster configuration with its tag; the tag only rides the ETag header.
+    async getClusterConfig(signal?: AbortSignal): Promise<GetClusterConfigOutput & { etag?: string }> {
+      const { url, method } = operations.getClusterConfig;
+      const { body, requestId, etag } = await request(url, { method, signal });
+      if (!isClusterConfig(body)) throw new ApiError(0, requestId);
+      return etag === undefined ? body : { ...body, etag };
+    },
+    // A9 patches the cluster configuration; the read-only addresses and the tag never travel in the body.
+    async updateClusterConfig(input: UpdateClusterConfigInput,
+      signal?: AbortSignal): Promise<UpdateClusterConfigOutput & { etag?: string }> {
+      const { url, method } = operations.updateClusterConfig;
+      const { etag, vip_address: _vip, nephos_vip: _nephosVip, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(url, {
+        method, signal, headers, body: JSON.stringify(body),
+      });
+      if (!isClusterConfig(saved)) throw new ApiError(0, requestId);
       return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
     },
     async listAllProjects(input: ListAllProjectsInput = {}, signal?: AbortSignal): Promise<ListAllProjectsOutput> {

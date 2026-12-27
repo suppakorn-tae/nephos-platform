@@ -47,6 +47,8 @@ export const operations = {
   listNotifications: { method: "GET", url: "/api/v1/notifications" },
   markNotificationsRead: { method: "POST", url: "/api/v1/notifications/read" },
   getClusterOverview: { method: "GET", url: "/api/v1/admin/cluster" },
+  getClusterConfig: { method: "GET", url: "/api/v1/admin/cluster/config" },
+  updateClusterConfig: { method: "PATCH", url: "/api/v1/admin/cluster/config" },
 } as const;
 
 export type LoginRequest = {
@@ -759,3 +761,23 @@ export type ClusterOverview = {
 };
 export type GetClusterOverviewInput = void;
 export type GetClusterOverviewOutput = ClusterOverview;
+export type NephosVip = {
+  address: string;
+  prefix_len: number;
+  vlan_id: number;
+};
+export type ClusterConfig = {
+  voter_target?: number;
+  promotion_wait_s?: number;
+  lease_ms?: number;
+  election_timeout_ms?: number;
+  drift_margin_ms?: number;
+  underlay_mtu?: 1500 | 9000;
+  vip_address?: string;
+  nephos_vip?: NephosVip | null;
+  etag?: string;
+};
+export type GetClusterConfigInput = void;
+export type GetClusterConfigOutput = ClusterConfig;
+export type UpdateClusterConfigInput = ClusterConfig;
+export type UpdateClusterConfigOutput = ClusterConfig;

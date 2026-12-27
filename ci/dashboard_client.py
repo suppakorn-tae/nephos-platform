@@ -142,6 +142,9 @@ def generate(doc):
         ("/notifications", "get", "200"),
         ("/notifications/read", "post", "204"),
         ("/admin/cluster", "get", "200"),
+        # A9 cluster settings: the owner's read with its tag and the conditional patch.
+        ("/admin/cluster/config", "get", "200"),
+        ("/admin/cluster/config", "patch", "200"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
