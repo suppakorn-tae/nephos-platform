@@ -1,4 +1,4 @@
-/* Styles the G7 trigger, section index and responsive service catalogue. */
+/* Styles the responsive Services catalogue, search results and shortcuts. */
 [data-slot="services"] { flex: none; }
 .services-menu { display: inline-flex; }
 .services-menu-trigger {
@@ -146,7 +146,38 @@
 }
 .services-menu-star[aria-pressed="true"] { color: var(--warning-text); }
 .services-menu-star[aria-pressed="true"] svg { fill: currentColor; }
-.services-menu-empty { margin: 0; color: var(--muted); }
+.services-menu-count, .services-menu-more {
+  margin: 0 0 .75rem;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: var(--type-helper);
+}
+.services-menu-more { margin: .75rem 0 0; }
+.services-menu-empty p { margin: 0 0 .75rem; color: var(--muted); }
+.services-menu-results .services-menu-entry { padding-inline: .5rem; }
+.services-menu-results button.services-menu-entry { border-color: transparent; text-align: start; }
+.services-menu-results .services-menu-entry:focus-visible { background: var(--accent-tint); }
+.services-menu-results .services-menu-entry > .button-label { min-width: 0; }
+.services-menu-results .services-menu-context {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.services-menu-results mark {
+  border-radius: var(--badge-radius);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+}
+.services-menu-recent-searches li { max-width: 100%; }
+.services-menu-recent-searches button {
+  max-width: 100%;
+  min-height: var(--services-target);
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
 
 .services-menu-icon {
   display: inline-block;
