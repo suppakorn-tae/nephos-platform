@@ -80,7 +80,7 @@ feedback_checks = {
     'G4': 'After creation refresh G3 and let the user choose a project.',
     'G6': 'Require explicit project selection and revalidated membership before opening the dashboard.',
     'A6': ' Render the same Overview as A5. Keep range, allocations and all six historical charts. Leave gaps after the last sample, mark live values unavailable and add the outage, quorum and conditional stand-in banner.',
-    'A4': ' Show the issuing cluster name and VIP from the response above the node name. Show a token-only command by default. Explain local discovery and confirmation. For automation show one --disk per selected input. Clear the command on close or expiry.',
+    'A4': ' Use one instruction above the command with the host, issuing cluster name and VIP from the response. Keep expiry beside the command heading. Show a token-only command by default. Explain local discovery and confirmation. For automation show one --disk per selected input. Clear the command on close or expiry.',
     'A80': ' Import a read-only lsblk inventory from the new node. Show model, capacity and partition. Default to local discovery without an inventory or selection. Generate only after validation. Lock inputs while pending.',
     'A81': ' Add disk or partition opens a checkbox list. Keep it open while toggling devices. Show the count on Done and derive paths from inventory. Explain unavailable devices.',
     'A82': ' Keep selected devices checked and editable. Allow clearing all selections. Clearing the last device restores interactive discovery. Disable mounted, formatted, read-only and overlapping devices. Check actual devices on the host.',

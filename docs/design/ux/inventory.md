@@ -110,7 +110,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [A1 overview](../screens/admin/A1-overview.png) | Monitor | 1, 8 | queryClusterMetrics, listClusterIncidents, getClusterOverview, listNodes, listStoragePools | — | 3 | —
 [A2 cluster menu](../screens/admin/A2-cluster-menu.png) | Navigate | [A1 Cluster overview](../flows/../screens/admin/README.md#a1) | — | — | 3 15 | —
 [A3 nodes](../screens/admin/A3-nodes.png) | Collection | 1, 7 | queryClusterMetrics, listNodes, updateNode | 412 | 3 4 5 8 10 17 | —
-[A4 add node](../screens/admin/A4-add-node.png) | Secret | 7 | createJoinToken | — | 3 4 5 8 9 10 11 17 | —
+[A4 add node](../screens/admin/A4-add-node.png) | Secret | 7 | createJoinToken | — | 3 4 5 8 10 11 17 | —
 [A5 node details](../screens/admin/A5-node-details.png) | Detail | 7 | queryClusterMetrics, getNode | — | 3 6 8 9 15 | —
 [A6 node down](../screens/admin/A6-node-down.png) | Recover | 7 | queryClusterMetrics, getNode | — | 3 4 5 6 8 9 15 | —
 [A7 remove node](../screens/admin/A7-remove-node.png) | Confirm | 7 | removeNode | 202, 412, DELETE | 3 4 5 6 8 9 11 15 | —

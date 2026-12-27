@@ -129,6 +129,8 @@ legend, h3, label, dt { font-size:.8125rem; font-weight:600; color:var(--ink); }
 #disk-rows { gap:0; color:var(--muted); font-size:.8125rem; }
 .disk-line { color:var(--ink); padding:8px 0; }
 #picker-done { justify-self:start; }
+.command-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+#destination { overflow-wrap:anywhere; margin:4px 0 0; }
 #result-disks { list-style:none; padding:0; }
 #result-disks li, dd { margin-top:8px; }
 #result-disks code, .hint { color:var(--muted); }
@@ -164,6 +166,7 @@ textarea { display:block; width:100%; border:1px solid var(--control); border-ra
     <div>
 
       <h2 id="drawer-title" tabindex="-1">Add node</h2>
+      <p id="destination" hidden></p>
     </div>
     <button id="close" type="button" aria-label="Close drawer">×</button>
   </div>
@@ -230,22 +233,20 @@ textarea { display:block; width:100%; border:1px solid var(--control); border-ra
 
   <section class="drawer-view" id="result" hidden>
     <div class="drawer-content">
-      <dl>
-        <dt>Cluster</dt><dd>homelab</dd>
-        <dt>Cluster address (VIP)</dt><dd><code>192.168.1.100</code></dd>
-        <dt>Node name</dt><dd id="result-name"></dd>
-        <dt>Node storage</dt><dd><span id="detect">Choose and confirm detected disks or partitions in the terminal.</span><ol id="result-disks"></ol></dd>
-        <dt>Token</dt><dd id="result-token"></dd>
-      </dl>
       <div id="example">
-        <h3>Join command · the token works once</h3>
+        <div class="command-heading">
+          <h3>One-time command</h3>
+          <span class="hint" id="result-token"></span>
+        </div>
         <div class="terminal">
             <pre><code id="command"></code></pre>
             <button type="button" id="copy" aria-label="Copy example join command" title="Copy example join command">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></svg>
             </button>
           </div>
-        <p class="hint">The token identifies the cluster and pins its certificate authority. This preview token is invalid.</p>
+        <p id="detect">Choose and confirm storage in the terminal before Strata initializes it.</p>
+        <ol id="result-disks"></ol>
+        <p class="hint">Preview only. This token is invalid.</p>
         <p id="copy-status" role="status"></p>
       </div>
       <p id="expired" class="callout" hidden>The example token expired. Create a fresh command for a node that has yet to join. Existing members stay connected.</p>
@@ -406,6 +407,7 @@ function resetEditor(values = [], name = '') {
   editor.hidden = false
   result.hidden = true
   heading.textContent = 'Add node'
+  $('destination').hidden = true
   $('response').textContent = ''
   $('pending').textContent = ''
   $('fresh').hidden = true
@@ -439,7 +441,7 @@ function expireExample() {
   clearTimeout(expiryTimer)
   resultVersion++
   heading.textContent = 'Join token expired'
-  $('result-token').textContent = 'Expired'
+  $('destination').hidden = true
   $('example').hidden = true
   $('inventory-status').textContent = ''
   $('command').textContent = ''
@@ -457,7 +459,9 @@ function showResult(payload) {
   editor.hidden = true
   result.hidden = false
   heading.textContent = 'Join command ready'
-  $('result-name').textContent = payload.node_name ?? 'Assigned when joining'
+  const host = payload.node_name ?? 'the new node'
+  $('destination').textContent = `Run on ${host} to join homelab (192.168.1.100).`
+  $('destination').hidden = false
   $('detect').hidden = paths.length > 0
   $('result-disks').hidden = !paths.length
   $('result-disks').replaceChildren(...paths.map(path => {
@@ -467,7 +471,7 @@ function showResult(payload) {
     row.append(selected.find(device => device.path === path).title, document.createElement("br"), code)
     return row
   }))
-  $('result-token').textContent = 'One time · Expires ' + expiresAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
+  $('result-token').textContent = 'Expires ' + expiresAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
   $('command').textContent = buildExample(payload)
   $('copy-status').textContent = ''
   $('example').hidden = false
