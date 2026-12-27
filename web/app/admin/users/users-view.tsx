@@ -1,6 +1,6 @@
 // Renders the A11 admin user directory and A49 row actions with typed callbacks.
 // The owner supplies reads, pending and failure state; this screen only renders and emits.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
@@ -90,6 +90,20 @@ export function createUserHelper(username: string): string {
     ? name + " can link SSO later in Profile. Add " + name + " to a project to grant access."
     : "This user can link SSO later in Profile.";
 }
+// A51 copy: the reset drawer's account row and the guidance under its confirm field.
+/** Names the credential the reset touches; accounts without a local password say SSO required. */
+export function resetAccountSummary(user: AdminUser): string {
+  const methods = user.sign_in;
+  const credential = !methods?.has_password || methods.sso_only || user.kind === "iam"
+    ? "SSO required"
+    : methods.has_sso ? "Local password and Homelab SSO" : "Local password";
+  return user.username + " · " + credential;
+}
+/** The SSO sentence only applies while the account links SSO; local-only accounts drop it. */
+export function resetPasswordGuidance(hasSso: boolean): string {
+  return "Use at least " + passwordMinimum + " characters. Resetting the password ends other sessions. "
+    + (hasSso ? "Homelab SSO stays connected." : "This account has no SSO link.");
+}
 
 function sameLocalDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -156,6 +170,18 @@ function validateDraft(fields: readonly UserDraftField[], draft: UserCreateDraft
 }
 
 const emptyCreate: UserCreateDraft = { username: "", displayName: "", email: "", password: "", isAdmin: false, maxProjects: "" };
+
+type ResetDraftErrors = { password?: readonly string[]; confirm?: readonly string[] };
+
+// A51 confirmation runs locally before submit: both fields required, and they must match.
+function validateReset(password: string, confirm: string): ResetDraftErrors {
+  const errors: ResetDraftErrors = {};
+  if (!password) errors.password = ["Enter a password."];
+  else if (password.length < passwordMinimum) errors.password = ["Use at least " + passwordMinimum + " characters."];
+  if (!confirm) errors.confirm = ["Enter the password again."];
+  else if (confirm !== password) errors.confirm = ["The passwords do not match."];
+  return errors;
+}
 
 function editDraftOf(user: AdminUser): UserEditDraft {
   return {
@@ -328,6 +354,84 @@ function ConfirmAnchor({ label }: { label: string }) {
   return <button type="button" tabIndex={-1} className="visually-hidden" aria-label={label} />;
 }
 
+type ResetDrawerProps = {
+  user: AdminUser;
+  pending: boolean;
+  messages?: readonly string[];
+  passwordMessages: readonly string[];
+  confirmMessages: readonly string[];
+  password: string;
+  confirm: string;
+  onPasswordChange: (value: string) => void;
+  onConfirmChange: (value: string) => void;
+  onBlurField: (field: "password" | "confirm") => void;
+  onSubmit: () => void;
+  onCancel: () => void;
+  passwordRef: RefObject<HTMLInputElement | null>;
+  confirmRef: RefObject<HTMLInputElement | null>;
+};
+
+// A51 right drawer: account summary, two password fields, guidance and pinned actions.
+// It reuses the A12 drawer shell (dialog + showModal) so both screens share one drawer.
+function ResetPasswordDrawer({
+  user, pending, messages, passwordMessages, confirmMessages, password, confirm,
+  onPasswordChange, onConfirmChange, onBlurField, onSubmit, onCancel, passwordRef, confirmRef,
+}: ResetDrawerProps) {
+  const drawer = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = drawer.current;
+    element?.showModal();
+    passwordRef.current?.focus();
+    return () => element?.close();
+    // The drawer lives exactly one open, so its mount effect runs once per open.
+  }, [passwordRef]);
+
+  return <dialog ref={drawer} className="edit-user-drawer users-reset-drawer" aria-labelledby="users-reset-title"
+    onCancel={event => {
+      event.preventDefault();
+      if (!pending) onCancel();
+    }}>
+    <header className="edit-user-header">
+      <div>
+        <h2 id="users-reset-title">Reset local password</h2>
+        <p>Administration / Set password</p>
+      </div>
+      <Button aria-label="Close" aria-disabled={pending} onClick={onCancel}>×</Button>
+    </header>
+    <form className="edit-user-form" onSubmit={event => {
+      event.preventDefault();
+      onSubmit();
+    }}>
+      <div className="edit-user-body users-reset-body">
+        <div className="users-reset-account">
+          <span>Account</span>
+          <span>{resetAccountSummary(user)}</span>
+        </div>
+        {messages && messages.length
+          ? <Alert tone="error" className="users-dialog-alert">{messages.map(message => <p key={message}>{message}</p>)}</Alert>
+          : null}
+        <FormField id="users-reset-password" label="New password" messages={passwordMessages}>
+          {control => <input {...control} ref={passwordRef} type="password" value={password}
+            autoComplete="new-password" readOnly={pending}
+            onChange={event => onPasswordChange(event.target.value)}
+            onBlur={() => onBlurField("password")} />}
+        </FormField>
+        <FormField id="users-reset-confirm" label="Confirm password" messages={confirmMessages}>
+          {control => <input {...control} ref={confirmRef} type="password" value={confirm}
+            autoComplete="new-password" readOnly={pending}
+            onChange={event => onConfirmChange(event.target.value)}
+            onBlur={() => onBlurField("confirm")} />}
+        </FormField>
+        <p className="users-reset-guidance">{resetPasswordGuidance(!!user.sign_in?.has_sso)}</p>
+      </div>
+      <footer className="edit-user-footer">
+        <Button aria-disabled={pending} onClick={onCancel}>Cancel</Button>
+        <Button type="submit" variant="primary" pending={pending} pendingLabel="Setting…">Set password</Button>
+      </footer>
+    </form>
+  </dialog>;
+}
+
 export function UsersView({
   page, navigation, isAdmin, loading, failure, pending = null, mutationFailure = null,
   onCreate, onEdit, onResetPassword, onSetDisabled, onDelete,
@@ -337,10 +441,14 @@ export function UsersView({
   const [createDraft, setCreateDraft] = useState<UserCreateDraft>(emptyCreate);
   const [editDraft, setEditDraft] = useState<UserEditDraft>(emptyCreate);
   const [resetPassword, setResetPassword] = useState("");
+  const [resetConfirm, setResetConfirm] = useState("");
+  const [resetTouched, setResetTouched] = useState<ReadonlySet<"password" | "confirm">>(new Set());
+  const [resetErrors, setResetErrors] = useState<ResetDraftErrors>({});
   const [touched, setTouched] = useState<ReadonlySet<UserDraftField>>(new Set());
   const [localErrors, setLocalErrors] = useState<DraftErrors>({});
   const createRefs = useRef<Partial<Record<UserDraftField, HTMLInputElement | null>>>({});
   const resetRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const restoreFocus = useRef<(() => void) | null>(null);
@@ -416,7 +524,12 @@ export function UsersView({
     setLocalErrors({});
     if (next?.kind === "create") setCreateDraft(emptyCreate);
     if (next?.kind === "edit") setEditDraft(editDraftOf(next.user));
-    if (next?.kind === "reset") setResetPassword("");
+    if (next?.kind === "reset") {
+      setResetPassword("");
+      setResetConfirm("");
+      setResetTouched(new Set());
+      setResetErrors({});
+    }
   }
 
   function fieldMessages(field: UserDraftField): readonly string[] {
@@ -466,12 +579,21 @@ export function UsersView({
     })));
   }
 
+  function blurResetField(field: "password" | "confirm") {
+    setResetTouched(previous => new Set([...previous, field]));
+    setResetErrors(validateReset(resetPassword, resetConfirm));
+  }
+
   function submitReset(user: AdminUser) {
-    setTouched(previous => new Set([...previous, "password"]));
-    const messages = validateField("password", { ...emptyCreate, password: resetPassword });
-    setLocalErrors(previous => ({ ...previous, password: messages }));
-    if (messages.length) {
+    const errors = validateReset(resetPassword, resetConfirm);
+    setResetTouched(new Set(["password", "confirm"]));
+    setResetErrors(errors);
+    if (errors.password?.length) {
       resetRef.current?.focus();
+      return;
+    }
+    if (errors.confirm?.length) {
+      confirmRef.current?.focus();
       return;
     }
     watchSettled("reset", user.id);
@@ -647,24 +769,21 @@ export function UsersView({
       </FormField>
     </FormDialog>}
 
-    {dialog?.kind === "reset" && <FormDialog open onOpenChange={open => { if (!open) openDialog(null); }}
-      title={"Reset password · " + dialog.user.display_name}
-      subtitle="The new password works at the next sign-in; existing sessions end."
+    {dialog?.kind === "reset" && <ResetPasswordDrawer user={dialog.user} pending={resetPending}
       messages={mutationFailure?.action === "reset" && mutationFailure.userId === dialog.user.id
         ? mutationFailure.messages : undefined}
-      pending={resetPending} pendingLabel="Setting…" submitLabel="Set password"
-      onSubmit={() => submitReset(dialog.user)}>
-      <FormField id="users-reset-password" label="New password" hint={"At least " + passwordMinimum + " characters."}
-        messages={[
-          ...(mutationFailure?.action === "reset" && mutationFailure.userId === dialog.user.id
-            ? mutationFailure.fields?.password ?? [] : []),
-          ...(touched.has("password") ? localErrors.password ?? [] : []),
-        ]}>
-        {control => <input {...control} ref={resetRef} type="password" value={resetPassword}
-          autoComplete="new-password" onChange={event => setResetPassword(event.target.value)}
-          onBlur={() => setTouched(previous => new Set([...previous, "password"]))} />}
-      </FormField>
-    </FormDialog>}
+      passwordMessages={[
+        ...(mutationFailure?.action === "reset" && mutationFailure.userId === dialog.user.id
+          ? mutationFailure.fields?.password ?? [] : []),
+        ...(resetTouched.has("password") ? resetErrors.password ?? [] : []),
+      ]}
+      confirmMessages={resetTouched.has("confirm") ? resetErrors.confirm ?? [] : []}
+      password={resetPassword} confirm={resetConfirm}
+      onPasswordChange={setResetPassword} onConfirmChange={setResetConfirm}
+      onBlurField={blurResetField}
+      onSubmit={() => submitReset(dialog.user)} onCancel={() => openDialog(null)}
+      passwordRef={resetRef} confirmRef={confirmRef} />}
+
 
     {dialog?.kind === "disable" && <ConfirmDialog trigger={<ConfirmAnchor
       label={"Disable confirmation for " + dialog.user.display_name} />} open
