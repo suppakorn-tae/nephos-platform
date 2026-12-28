@@ -28,6 +28,7 @@ export function useImages() {
   const [notice, setNotice] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const [operations, setOperations] = useState<Record<string, Operation>>({});
+  const [deniedEnable, setDeniedEnable] = useState(false);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const controllers = useRef(new Map<string, AbortController>());
   const read = useRef<AbortController | null>(null);
@@ -62,22 +63,29 @@ export function useImages() {
     let op = operation;
     while (!c.signal.aborted) {
       setOperations(old => ({ ...old, [release]: op }));
-      if (op.state === "succeeded") { delete keys.current[release]; await load(); return; }
-      if (op.state === "failed" || op.state === "cancelled") { delete keys.current[release]; note(release, op.error?.detail || op.error?.title || `Download ${op.state}.`); return; }
+      if (op.state === "succeeded") { Object.keys(keys.current).filter(k => k.startsWith(`${release}:`)).forEach(k => delete keys.current[k]); await load(); return; }
+      if (op.state === "failed" || op.state === "cancelled") { Object.keys(keys.current).filter(k => k.startsWith(`${release}:`)).forEach(k => delete keys.current[k]); note(release, op.error?.detail || op.error?.title || `Download ${op.state}.`); return; }
       await new Promise<void>(resolve => { const timer = setTimeout(resolve, 1000); c.signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true }); });
       if (c.signal.aborted) return;
       try { op = await api.getOperation({ operation: op.id }, c.signal); }
       catch (e) { if (!c.signal.aborted) note(release, `Could not follow operation: ${message(e)}. Refresh to check its status.`); return; }
     }
   };
-  const enable = async (release: string) => {
-    if (inFlight.current.has(release)) return;
+  const enable = async (release: string, nodeId?: string): Promise<string | null> => {
+    if (inFlight.current.has(release)) return "Request already in progress.";
     inFlight.current.add(release); setBusy(old => ({ ...old, [release]: true })); note(release, "");
     const c = new AbortController(); controllers.current.get(release)?.abort(); controllers.current.set(release, c);
-    const key = keys.current[release] ??= crypto.randomUUID();
-    try { const op = await api.enableImageRelease({ release, idempotency_key: key }, c.signal); await track(release, op, c); }
-    catch (e) { if (!c.signal.aborted) note(release, `Could not enable image: ${message(e)}. Retry to use the same request.`); }
-    finally { inFlight.current.delete(release); if (!c.signal.aborted) setBusy(old => ({ ...old, [release]: false })); }
+    const keyId = `${release}:${nodeId ?? "automatic"}`;
+    const key = keys.current[keyId] ??= crypto.randomUUID();
+    try {
+      const op = await api.enableImageRelease({ release, idempotency_key: key, ...(nodeId ? { node_id: nodeId } : {}) }, c.signal);
+      void track(release, op, c).finally(() => { inFlight.current.delete(release); if (!c.signal.aborted) setBusy(old => ({ ...old, [release]: false })); });
+      return null;
+    } catch (e) {
+      inFlight.current.delete(release); if (!c.signal.aborted) setBusy(old => ({ ...old, [release]: false }));
+      if (e instanceof ApiError && e.status === 403) { setDeniedEnable(true); return "Could not enable image: Request failed (HTTP 403)."; }
+      return `Could not enable image: ${e instanceof ApiError && e.violations.length ? e.violations.map(v => v.message).join(" ") : message(e)}. Retry to use the same request.`;
+    }
   };
   const toggle = async (image: AdminImage, enabled: boolean) => {
     if (!image.etag || inFlight.current.has(image.id)) return;
@@ -101,5 +109,5 @@ export function useImages() {
     catch (e) { note("refresh", `Could not refresh catalog: ${message(e)}`); }
     finally { inFlight.current.delete("refresh"); setBusy(old => ({ ...old, refresh: false })); }
   };
-  return { releases, images, loading, error, notice, draft, operations, busy, load, enable, toggle, refresh };
+  return { releases, images, loading, error, notice, draft, operations, busy, deniedEnable, load, enable, toggle, refresh };
 }
