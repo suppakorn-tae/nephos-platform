@@ -2,11 +2,9 @@
 .devices-main * { box-sizing: border-box; }
 .devices-main h1 { margin: .5rem 0; }
 .devices-main > p, .devices-tools small { color: var(--muted); }
-.devices-title, .devices-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.devices-title { justify-content: space-between; }
-.devices-panel, .devices-detail { border: 1px solid var(--line); background: var(--surface); border-radius: var(--panel-radius); margin-block: 1rem; }
-.devices-panel header, .devices-panel footer, .devices-tools, .devices-detail header { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .75rem var(--panel-padding); }
-.devices-panel header h2, .devices-detail h2 { margin: 0; font-size: var(--type-panel-title); }
+.devices-panel { border: 1px solid var(--line); background: var(--surface); border-radius: var(--panel-radius); margin-block: 1rem; }
+.devices-panel header, .devices-panel footer, .devices-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .75rem var(--panel-padding); }
+.devices-panel header h2 { margin: 0; font-size: var(--type-panel-title); }
 .devices-panel header h2 span { color: var(--muted); font-weight: normal; }
 .devices-tools label { display: grid; gap: .25rem; flex: 1 1 16rem; max-width: 26.25rem; min-width: 0; }
 .devices-main :is(input, select, textarea) { max-width: 100%; min-width: 0; min-height: 2.75rem; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: .25rem; padding: .5rem; font: inherit; }
@@ -15,12 +13,6 @@
 .devices-main thead { background: var(--surface-muted); }
 .devices-panel footer span { margin-inline-start: auto; }
 .devices-empty { padding: .5rem var(--panel-padding); }
-.devices-detail { padding: var(--panel-padding); }
-.devices-detail header { padding: 0; justify-content: space-between; }
-.devices-detail form { border-block-start: 1px solid var(--line); padding-block: 1rem; display: grid; gap: .75rem; }
-.devices-detail .form-field { width: min(100%, 45rem); }
-.devices-detail textarea { display: block; width: 100%; font-family: monospace; resize: vertical; }
-.devices-detail pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 75rem) {
   .devices-main table, .devices-main tbody, .devices-main tr, .devices-main td, .devices-main th { display: block; width: 100%; }
   .devices-main thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -32,4 +24,39 @@
   .devices-main td[data-label="Actions"] { display: block; }
   .devices-main td[data-label="Actions"]::before { display: block; margin-bottom: .25rem; }
   .devices-main td[data-label="Actions"] button { width: 100%; }
+}
+
+/* A62 sits below the top bar and shares the existing drawer shell. */
+.device-assignment.edit-user-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+  max-height: calc(100dvh - var(--top-bar-height));
+}
+.device-assignment-body { padding-block-start: 1.5rem; }
+.device-assignment-body > .device-assignment-summary { margin: 0; }
+.device-assignment-body > * + * { margin-block-start: 1.75rem; }
+.device-assignment-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 8.25rem) minmax(0, 1fr);
+  gap: 1.375rem 1rem;
+}
+.device-assignment-summary dt { color: var(--muted); }
+.device-assignment-summary dd { margin: 0; }
+.device-assignment-summary code { display: inline-block; color: var(--muted); }
+.device-assignment-body .form-field-control { min-width: 0; width: 100%; }
+.device-assignment-body .form-field-hint { font-size: var(--type-body); }
+.device-assignment-body .feedback-alert .device-assignment-summary {
+  margin-block-start: .75rem;
+  row-gap: .25rem;
+}
+@media (min-width: 33rem) and (pointer: fine) {
+  .device-assignment .edit-user-header { padding-block: .875rem; }
+  .device-assignment .edit-user-footer { padding-block: .8125rem; }
+  .device-assignment :is(.form-field-control, .dashboard-button) {
+    min-height: var(--control-height);
+    padding-block: .3125rem;
+  }
+}
+@media (max-width: 33rem) {
+  .device-assignment-summary { grid-template-columns: minmax(0, 5rem) minmax(0, 1fr); }
 }
