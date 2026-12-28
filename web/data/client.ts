@@ -8,7 +8,8 @@ import type {
   ListAllProjectsInput, ListAllProjectsOutput, ListMembersInput, ListMembersOutput, ListSshKeysInput,
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
   ListProjectsOutput, LogoutOutput, Me, Member, Project, ProjectSummary, Quotas, QuotaDefaults,
-  GetProjectInput, GetProjectOutput, ClusterConfig, GetClusterConfigOutput,
+  GetProjectInput, GetProjectOutput, ClusterConfig, GetClusterConfigOutput, Node,
+  ListNodesInput, ListNodesOutput, GetNodeInput, GetNodeOutput, UpdateNodeInput, UpdateNodeOutput,
   UpdateClusterConfigInput, UpdateClusterConfigOutput,
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
   UpdateProjectInput, UpdateProjectOutput, DeleteProjectInput, DeleteProjectOutput,
@@ -212,6 +213,17 @@ function isClusterOverview(value: unknown): value is GetClusterOverviewOutput {
 function isCap(value: unknown) {
   return value === undefined || value === null
     || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
+function isNode(value: unknown): value is Node {
+  if (!object(value)) return false;
+  const { id, name, role, is_leader, health, cpu_threads, ram_mib, joined_at, etag } = value as Record<string, unknown>;
+  return typeof id === "string" && typeof name === "string"
+    && (role === "voter" || role === "learner" || role === "compute")
+    && typeof is_leader === "boolean"
+    && (health === "ready" || health === "unreachable" || health === "upgrading" || health === "joining")
+    && typeof cpu_threads === "number" && typeof ram_mib === "number" && typeof joined_at === "string"
+    && (etag === undefined || typeof etag === "string");
 }
 
 function isClusterConfig(value: unknown): value is ClusterConfig {
@@ -589,6 +601,38 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         method, signal, headers, body: JSON.stringify(body),
       });
       if (!isSettings(saved)) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
+    },
+    async listNodes(input: ListNodesInput = {}, signal?: AbortSignal): Promise<ListNodesOutput> {
+      const { url, method } = operations.listNodes;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
+      if (!object(body) || !Array.isArray((body as Record<string, unknown>).items)
+        || !(body as { items: unknown[] }).items.every(isNode)) throw new ApiError(0, requestId);
+      return body as ListNodesOutput;
+    },
+    // A3 reads one node with its tag; the tag only rides the ETag header.
+    async getNode(input: GetNodeInput, signal?: AbortSignal): Promise<GetNodeOutput & { etag?: string }> {
+      const { url, method } = operations.getNode;
+      const { body, requestId, etag } = await request(url.replace("{node}", encodeURIComponent(input.node)),
+        { method, signal });
+      if (!isNode(body)) throw new ApiError(0, requestId);
+      return etag === undefined ? body : { ...body, etag };
+    },
+    // A3 edits control preference and rank; the readOnly tag rides If-Match, never the body.
+    async updateNode(input: UpdateNodeInput,
+      signal?: AbortSignal): Promise<UpdateNodeOutput & { etag?: string }> {
+      const { url, method } = operations.updateNode;
+      const { node, etag, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(
+        url.replace("{node}", encodeURIComponent(node)),
+        { method, signal, headers, body: JSON.stringify(body) });
+      if (!isNode(saved)) throw new ApiError(0, requestId);
       return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
     },
     // A9 reads the cluster configuration with its tag; the tag only rides the ETag header.

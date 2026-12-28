@@ -49,6 +49,9 @@ export const operations = {
   getClusterOverview: { method: "GET", url: "/api/v1/admin/cluster" },
   getClusterConfig: { method: "GET", url: "/api/v1/admin/cluster/config" },
   updateClusterConfig: { method: "PATCH", url: "/api/v1/admin/cluster/config" },
+  listNodes: { method: "GET", url: "/api/v1/admin/nodes" },
+  getNode: { method: "GET", url: "/api/v1/admin/nodes/{node}" },
+  updateNode: { method: "PATCH", url: "/api/v1/admin/nodes/{node}" },
 } as const;
 
 export type LoginRequest = {
@@ -781,3 +784,26 @@ export type GetClusterConfigInput = void;
 export type GetClusterConfigOutput = ClusterConfig;
 export type UpdateClusterConfigInput = ClusterConfig;
 export type UpdateClusterConfigOutput = ClusterConfig;
+export type NodeList = Page & {
+  items: Array<Node>;
+};
+export type ListNodesInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListNodesOutput = NodeList;
+export type GetNodeInput = {
+  node: string;
+};
+export type GetNodeOutput = Node;
+export type NodeUpdate = {
+  preferred_control?: boolean;
+  leader_rank?: number;
+  cpu_overcommit?: number | null;
+};
+export type UpdateNodeInput = {
+  node: string;
+  etag?: string;
+} & NodeUpdate;
+export type UpdateNodeOutput = Node;

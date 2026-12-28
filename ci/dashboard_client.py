@@ -145,6 +145,10 @@ def generate(doc):
         # A9 cluster settings: the owner's read with its tag and the conditional patch.
         ("/admin/cluster/config", "get", "200"),
         ("/admin/cluster/config", "patch", "200"),
+        # A3 nodes: the admin list, one node with its tag, and the conditional edit.
+        ("/admin/nodes", "get", "200"),
+        ("/admin/nodes/{node}", "get", "200"),
+        ("/admin/nodes/{node}", "patch", "200"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
