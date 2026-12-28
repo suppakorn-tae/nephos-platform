@@ -88,14 +88,22 @@ test("missing measurements stay unavailable while zero remains a measurement", (
   assert.doesNotMatch(markup, /0% used|NaN|Infinity/);
 });
 
-test("a self-only view exposes health and the return to projects", () => {
+test("a self-only view exposes health, recovery and the return to projects", () => {
   const markup = render();
   assert.match(markup, /1 node down/);
   assert.match(markup, /href="\/projects\/"[^>]*>.*Back to projects/);
   assert.match(markup, /Nephos · 2.4.7/);
   assert.match(markup, /Admins see more on the Cluster pages\./);
-  assert.doesNotMatch(markup, /href="\/admin\/|Quorum|beech|Capacity|Control plane recovery/);
+  assert.match(markup, /Control plane recovery/);
+  assert.doesNotMatch(markup, /href="\/admin\/|Quorum|beech|Capacity/);
   assert.match(render({ status: { kind: "ready", value: { ...status, nephos_version: undefined } } }), /Nephos · Unavailable/);
+});
+
+test("a status refusal hides the recovery entry and shows the request ID", () => {
+  const markup = render({ status: { kind: "failed", status: 403, requestId: "recovery-denied-4" } });
+  assert.match(markup, /Access to control plane recovery was refused\./);
+  assert.match(markup, /<code>recovery-denied-4<\/code>/);
+  assert.doesNotMatch(markup, /aria-haspopup="dialog"|Retry health/);
 });
 
 test("a degraded status without down-node observations keeps the health label", () => {
@@ -116,14 +124,23 @@ test("T18 renders observed quorum, leader, voter counts and optional stand-ins",
     "Stand-in", "cedar", "Next step", "Refresh resource state before repeating a write."]) {
     assert.ok(restored.includes(label), label);
   }
+  assert.match(restored, /<dt>Quorum<\/dt><dd><strong>Restored<\/strong><\/dd>/);
+  assert.match(restored, /<dt>Leader<\/dt><dd>larch<\/dd>/);
+  assert.match(restored, /<dt>Voters reachable<\/dt><dd>2 of 2<\/dd>/);
+  assert.match(restored, /<dt>Stand-in<\/dt><dd>cedar<\/dd>/);
+
+  const multiple = renderRecovery({ kind: "ready", value: {
+    ...status, stand_ins: [standIn, { id: "node-d", name: "alder" }],
+  } });
+  assert.match(multiple, /<dt>Stand-ins<\/dt><dd>cedar, alder<\/dd>/);
 
   const lost = renderRecovery({ kind: "ready", value: {
     ...status, quorum: "lost", leader: null, voters_up: 1, voters: 5, stand_ins: undefined,
   } });
-  assert.match(lost, /Lost/);
+  assert.match(lost, /<dt>Quorum<\/dt><dd><strong>Lost<\/strong><\/dd>/);
   assert.match(lost, /No leader/);
   assert.match(lost, /1 of 5/);
-  assert.match(lost, /read-only/);
+  assert.match(lost, /The control plane is read-only\. Running Orbs stay up\. Wait for quorum to return before making risky changes\./);
   assert.doesNotMatch(lost, /Stand-in|cedar|larch|Restored|before the election/);
 });
 

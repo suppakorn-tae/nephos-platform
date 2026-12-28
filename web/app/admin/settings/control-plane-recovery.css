@@ -20,6 +20,7 @@
 }
 .cluster-recovery-details dt { color: var(--muted); }
 .cluster-recovery-details dd { margin: 0; }
+.cluster-recovery-details strong { font-weight: var(--weight-semibold); }
 .cluster-recovery-drawer .cluster-recovery-next {
   margin-block-start: .875rem;
   padding-block-start: .875rem;

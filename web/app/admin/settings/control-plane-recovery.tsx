@@ -5,7 +5,6 @@ import { useEffect, useId, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { StatusBadge } from "../../../components/ui/status-badge.tsx";
 import type { ClusterStatus } from "../../../data/contract.ts";
 import type { ClusterRead } from "../cluster-menu.tsx";
 import "../users/_edit-user/edit-user.css";
@@ -17,9 +16,7 @@ function RecoveryDetails({ status }: { status: ClusterStatus }) {
 
   return <>
     <dl className="cluster-recovery-details">
-      <div><dt>Quorum</dt><dd><StatusBadge variant={lost ? "error" : "success"}>
-        {lost ? "Lost" : "Restored"}
-      </StatusBadge></dd></div>
+      <div><dt>Quorum</dt><dd><strong>{lost ? "Lost" : "Restored"}</strong></dd></div>
       <div><dt>Leader</dt><dd>{status.leader === null ? "No leader" : status.leader?.name ?? "Unavailable"}</dd></div>
       <div><dt>Voters reachable</dt><dd>{status.voters_up} of {status.voters}</dd></div>
       {standIns.length > 0 && <div>
@@ -30,7 +27,7 @@ function RecoveryDetails({ status }: { status: ClusterStatus }) {
     <section className="cluster-recovery-next">
       <h3>Next step</h3>
       {lost ? <Alert tone="warning">
-        <p>The control plane is read-only. Wait for quorum to return before making risky changes.</p>
+        <p>The control plane is read-only. Running Orbs stay up. Wait for quorum to return before making risky changes.</p>
       </Alert> : <p>Refresh resource state before repeating a write. A request made before the election may already have committed.</p>}
     </section>
   </>;
