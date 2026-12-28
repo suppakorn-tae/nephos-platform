@@ -171,6 +171,8 @@ def generate(doc):
         # A18 devices: the admin device list and its conditional assignment update.
         ("/admin/devices", "get", "200"),
         ("/admin/devices/{device}", "patch", "200"),
+        # A8 supplies the storage pools for A45 row actions.
+        ("/admin/storage-pools", "get", "200"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
