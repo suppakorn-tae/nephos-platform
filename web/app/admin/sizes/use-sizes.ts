@@ -2,13 +2,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, createClient } from "../../../data/client";
 import type { Size, SizeList } from "../../../data/contract";
+import type { SizeAction } from "./size-actions";
 
 const api = createClient();
 type Navigation = { number: number; size: number };
 const initial = { number: 1, size: 25 };
 export type Field = "series" | "name" | "millivcpu" | "ram_mib";
 export type Draft = Record<Field, string>;
-type Surface = "create" | "edit" | "delete";
+type Surface = "create" | SizeAction;
 export const draftOf = (size: Size): Draft => ({ series: size.series, name: size.name, millivcpu: String(size.millivcpu), ram_mib: String(size.ram_mib) });
 export function makePatch(size: Size, draft: Draft) {
   return { ...(Number(draft.millivcpu) !== size.millivcpu ? { millivcpu: Number(draft.millivcpu) } : {}),
@@ -42,7 +43,7 @@ export function useSizes() {
   }, []);
   useEffect(() => { void load(initial); return () => request.current?.abort(); }, [load]);
   const open = (kind: Surface, size?: Size) => {
-    if (!admin) return;
+    if (!admin || (kind !== "create" && !size?.etag)) return;
     setSurface(kind); setSelected(size); setDraft(size ? draftOf(size) : { series: "", name: "", millivcpu: "", ram_mib: "" });
     setNotice(""); setFields({}); if (kind === "create") key.current = crypto.randomUUID();
   };
@@ -60,7 +61,8 @@ export function useSizes() {
       if (surface === "create") await api.createSize({ idempotency_key: key.current, series: draft.series, name: draft.name, millivcpu: Number(draft.millivcpu), ram_mib: Number(draft.ram_mib) });
       else if (surface === "edit" && selected) await api.updateSize({ size: selected.id, etag: selected.etag, ...makePatch(selected, draft) });
       else if (selected) await api.deleteSize({ size: selected.id, etag: selected.etag });
-      setSurface(undefined); setSelected(undefined); await load(current.current);
+      await load(current.current);
+      setSurface(undefined); setSelected(undefined);
     } catch (e) {
       if (e instanceof ApiError && e.status === 412 && selected) {
         const result = await load(current.current); const fresh = result?.items.find(item => item.id === selected.id);
