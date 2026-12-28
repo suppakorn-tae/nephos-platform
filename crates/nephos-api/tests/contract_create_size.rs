@@ -103,6 +103,8 @@ struct Size {
         skip_serializing_if = "Option::is_none"
     )]
     workload_count: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    etag: Option<String>,
 }
 
 fn present_integer<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<i64>, D::Error> {
@@ -242,7 +244,7 @@ fn create_size_body_rejects_invalid_fields() {
 
 #[test]
 fn create_size_success_response_matches_contract() {
-    let body = json!({"id": "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07", "series": "n1", "name": "medium", "full_name": "n1.medium", "millivcpu": 2000, "ram_mib": 4096, "workload_count": 0});
+    let body = json!({"id": "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07", "series": "n1", "name": "medium", "full_name": "n1.medium", "millivcpu": 2000, "ram_mib": 4096, "workload_count": 0, "etag": "\"size-v1\""});
     let size: Size = serde_json::from_value(body.clone()).unwrap();
     assert_eq!(serde_json::to_value(&size).unwrap(), body);
     assert_eq!(StatusCode::CREATED.as_u16(), 201);

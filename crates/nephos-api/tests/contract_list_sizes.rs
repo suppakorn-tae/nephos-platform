@@ -75,6 +75,8 @@ struct Size {
     ram_mib: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     workload_count: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    etag: Option<String>,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
@@ -150,7 +152,7 @@ fn list_sizes_query_validation_matches_contract() {
 
 #[test]
 fn list_sizes_success_response_matches_contract() {
-    let response = json!({"items": [{"id": "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07", "series": "n1", "name": "medium", "full_name": "n1.medium", "millivcpu": 2000, "ram_mib": 4096, "workload_count": 2}], "total_size": 2, "next_page_token": "next-page"});
+    let response = json!({"items": [{"id": "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07", "series": "n1", "name": "medium", "full_name": "n1.medium", "millivcpu": 2000, "ram_mib": 4096, "workload_count": 2, "etag": "\"size-v1\""}], "total_size": 2, "next_page_token": "next-page"});
     let decoded: SizeList = serde_json::from_value(response.clone()).unwrap();
     assert_eq!(StatusCode::OK.as_u16(), 200);
     assert_eq!(serde_json::to_value(decoded).unwrap(), response);
