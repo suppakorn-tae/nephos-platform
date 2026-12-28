@@ -154,6 +154,14 @@ def generate(doc):
         ("/admin/sizes", "post", "201"),
         ("/admin/sizes/{size}", "patch", "200"),
         ("/admin/sizes/{size}", "delete", "204"),
+        # A16 images: the catalog, its refresh/enable actions and the admin image list.
+        ("/admin/image-catalog", "get", "200"),
+        ("/admin/image-catalog/refresh", "post", "204"),
+        ("/admin/image-catalog/{release}/enable", "post", "202"),
+        ("/admin/image-destinations", "get", "200"),
+        ("/admin/images", "get", "200"),
+        ("/admin/images/{image}", "patch", "200"),
+        ("/admin/images/{image}", "delete", "204"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
@@ -195,9 +203,11 @@ def generate(doc):
                     extras["last_event_id"] = (param["schema"], False)
                     continue
                 if param["in"] == "header":
-                    # Bodyless writes carry their concurrency tag outside the request.
-                    assert param["name"] == "If-Match", name
-                    extras["etag"] = (param["schema"], False)
+                    # Bodyless writes carry their concurrency tag and idempotency key
+                    # outside the request.
+                    assert param["name"] in ("If-Match", "Idempotency-Key"), name
+                    extras["etag" if param["name"] == "If-Match" else "idempotency_key"] = (
+                        param["schema"], False)
                     continue
                 if param["in"] == "path":
                     extras[param["name"]] = (param["schema"], True)
@@ -212,6 +222,8 @@ def generate(doc):
             if extras:
                 request = render_params(extras) + ("" if request == "void" else " & " + request)
         success = op["responses"][status]
+        if "$ref" in success:
+            success = components["responses"][success["$ref"].split("/")[-1]]
         redirect = f", status: {status}" if status == "302" else ""
         # 204 and redirect replies carry no JSON body to bind. A stream binds its single
         # non-JSON media type (text/event-stream) so every SSE event stays typed.
