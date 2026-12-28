@@ -63,6 +63,11 @@ export const operations = {
   listAdminImages: { method: "GET", url: "/api/v1/admin/images" },
   updateImage: { method: "PATCH", url: "/api/v1/admin/images/{image}" },
   deleteImage: { method: "DELETE", url: "/api/v1/admin/images/{image}" },
+  listRecipes: { method: "GET", url: "/api/v1/recipes" },
+  createRecipe: { method: "POST", url: "/api/v1/admin/recipes" },
+  getRecipeFile: { method: "GET", url: "/api/v1/admin/recipes/{recipe}/file" },
+  setRecipeFile: { method: "PUT", url: "/api/v1/admin/recipes/{recipe}/file" },
+  deleteRecipe: { method: "DELETE", url: "/api/v1/admin/recipes/{recipe}" },
 } as const;
 
 export type LoginRequest = {
@@ -971,3 +976,50 @@ export type DeleteImageInput = {
   etag?: string;
 };
 export type DeleteImageOutput = void;
+export type Recipe = {
+  id: string;
+  name: string;
+  title: string;
+  versions: Array<string>;
+  offered_versions?: Array<string>;
+  works_on?: Array<string>;
+  suggest_pci_vendor?: string | null;
+  updated_at?: string;
+  etag?: string;
+};
+export type RecipeList = Page & {
+  items: Array<Recipe>;
+};
+export type ListRecipesInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListRecipesOutput = RecipeList;
+export type RecipeCreate = {
+  name: string;
+  title: string;
+  file: string;
+  suggest_pci_vendor?: string | null;
+};
+export type CreateRecipeInput = {
+  idempotency_key?: string;
+} & RecipeCreate;
+export type CreateRecipeOutput = Recipe;
+export type RecipeFile = {
+  file: string;
+};
+export type GetRecipeFileInput = {
+  recipe: string;
+};
+export type GetRecipeFileOutput = RecipeFile;
+export type SetRecipeFileInput = {
+  recipe: string;
+  etag?: string;
+} & RecipeFile;
+export type SetRecipeFileOutput = Recipe;
+export type DeleteRecipeInput = {
+  recipe: string;
+  etag?: string;
+};
+export type DeleteRecipeOutput = void;
