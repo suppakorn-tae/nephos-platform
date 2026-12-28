@@ -892,7 +892,6 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const headers = etag === undefined ? undefined : { "If-Match": etag };
       await checked(url.replace("{ip_pool}", encodeURIComponent(ip_pool)), { method, signal, headers });
     },
-    },
     async listCatalogReleases(input: ListCatalogReleasesInput = {}, signal?: AbortSignal): Promise<ListCatalogReleasesOutput> {
       const { url, method } = operations.listCatalogReleases;
       const params = new URLSearchParams();
