@@ -20,6 +20,7 @@ const jsx = registerHooks({
   },
 });
 const { ClusterMenu } = await import("../app/admin/cluster-menu.tsx");
+const { ControlPlaneRecovery } = await import("../app/admin/settings/control-plane-recovery.tsx");
 jsx.deregister();
 
 const leader = { id: "node-a", name: "larch" };
@@ -93,7 +94,7 @@ test("a self-only view exposes health and the return to projects", () => {
   assert.match(markup, /href="\/projects\/"[^>]*>.*Back to projects/);
   assert.match(markup, /Nephos · 2.4.7/);
   assert.match(markup, /Admins see more on the Cluster pages\./);
-  assert.doesNotMatch(markup, /href="\/admin\/|Quorum|beech|Capacity/);
+  assert.doesNotMatch(markup, /href="\/admin\/|Quorum|beech|Capacity|Control plane recovery/);
   assert.match(render({ status: { kind: "ready", value: { ...status, nephos_version: undefined } } }), /Nephos · Unavailable/);
 });
 
@@ -101,4 +102,37 @@ test("a degraded status without down-node observations keeps the health label", 
   const markup = render({ status: { kind: "ready", value: { ...status, down: undefined } } });
   assert.match(markup, /Cluster status, Degraded/);
   assert.doesNotMatch(markup, /node down/);
+});
+
+function renderRecovery(read) {
+  return renderToStaticMarkup(createElement(ControlPlaneRecovery, {
+    status: read, onClose() {}, onRetry() {},
+  }));
+}
+
+test("T18 renders observed quorum, leader, voter counts and optional stand-ins", () => {
+  const restored = renderRecovery({ kind: "ready", value: status });
+  for (const label of ["Control plane recovery", "Cluster availability", "Restored", "larch", "2 of 2",
+    "Stand-in", "cedar", "Next step", "Refresh resource state before repeating a write."]) {
+    assert.ok(restored.includes(label), label);
+  }
+
+  const lost = renderRecovery({ kind: "ready", value: {
+    ...status, quorum: "lost", leader: null, voters_up: 1, voters: 5, stand_ins: undefined,
+  } });
+  assert.match(lost, /Lost/);
+  assert.match(lost, /No leader/);
+  assert.match(lost, /1 of 5/);
+  assert.match(lost, /read-only/);
+  assert.doesNotMatch(lost, /Stand-in|cedar|larch|Restored|before the election/);
+});
+
+test("T18 exposes loading and read failures with a retry action", () => {
+  assert.match(renderRecovery({ kind: "loading" }), /Checking cluster status/);
+  const failed = renderRecovery({ kind: "failed", status: 503, requestId: "recovery-42" });
+  assert.match(failed, /role="alert"/);
+  assert.match(failed, /Cluster status is unavailable/);
+  assert.match(failed, /<code>recovery-42<\/code>/);
+  assert.match(failed, /Retry/);
+  assert.doesNotMatch(failed, /Voters reachable/);
 });
