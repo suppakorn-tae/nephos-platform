@@ -19,7 +19,7 @@ const down = { id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b21", name: "ridge-2" };
 const standIn = { id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b22", name: "spruce" };
 const status = {
   status: "degraded", quorum: "holds", voters_up: 2, voters: 3, nodes_up: 3, nodes: 4,
-  leader, down: [{ node: down, since: project.created_at }], stand_ins: [standIn], term: 38,
+  leader, down: [{ node: down, since: project.created_at }], stand_ins: [standIn], term: 38, nephos_version: "2.4.7",
 };
 const healthy = { ...status, status: "healthy", voters_up: 3, nodes_up: 4, down: [], stand_ins: [] };
 const snapshot = {
@@ -115,6 +115,9 @@ test("admin summary links only to exported pages and uses native popover focus",
 
   const nav = panel.getByRole("navigation", { name: "Cluster pages" });
   const overview = nav.getByRole("link", { name: "Overview" });
+  await expect(panel.getByText("Nephos · 2.4.7", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Admins see more on the Cluster pages.")).toHaveCount(0);
+  await expect(panel.locator('a[href="/admin/overview/"]')).toHaveCount(1);
   const nodes = nav.getByRole("link", { name: "Nodes" });
   const audit = nav.getByRole("link", { name: "Audit log" });
   const back = panel.getByRole("link", { name: "Back to projects" });
@@ -172,6 +175,8 @@ test("non-admin health uses the self read and the panel has only the project exi
   await expect(trigger).toHaveAccessibleName("Cluster status, Healthy");
   await trigger.click();
   await expect(panel.getByText("Healthy", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Nephos · 2.4.7", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Admins see more on the Cluster pages.")).toBeVisible();
   await expect(panel.getByRole("link")).toHaveCount(1);
   await expect(panel.getByRole("link")).toHaveAccessibleName("Back to projects");
   await expect(panel.getByRole("alert")).toHaveCount(0);
@@ -190,7 +195,7 @@ test("pending and failed reads stay inside A2 with independent retries", async (
   let overviewAttempts = 0;
   await stubApi(page, {
     health: async route => {
-      if (++healthAttempts > 1) return route.fulfill({ json: healthy });
+      if (++healthAttempts > 1) return route.fulfill({ json: { ...healthy, nephos_version: undefined } });
       await releaseHealth.promise;
       return route.fulfill({ status: 503 });
     },
@@ -212,6 +217,7 @@ test("pending and failed reads stay inside A2 with independent retries", async (
   await expect(trigger).toHaveAccessibleName("Cluster status, Health unavailable");
   await panel.getByRole("button", { name: "Retry health" }).click();
   await expect(trigger).toHaveAccessibleName("Cluster status, Healthy");
+  await expect(panel.getByText("Nephos · Unavailable", { exact: true })).toBeVisible();
   expect(overviewAttempts).toBe(1);
   await panel.getByRole("button", { name: "Retry overview" }).click();
   await expect(panel.getByRole("region", { name: "Capacity" })).toBeVisible();
@@ -227,6 +233,7 @@ test("an admin overview refusal hides the restricted content", async ({ page }) 
   const { trigger, panel } = controls(page);
   await trigger.click();
   await expect(panel.getByRole("link", { name: "Overview" })).toBeHidden();
+  await expect(panel.getByText("Admins see more on the Cluster pages.")).toHaveCount(0);
   await expect(panel.getByRole("link")).toHaveCount(1);
   await expect(panel.getByRole("link")).toHaveAccessibleName("Back to projects");
   await expect(panel.getByRole("alert")).toHaveCount(0);

@@ -27,7 +27,7 @@ const down = { id: "node-b", name: "beech" };
 const standIn = { id: "node-c", name: "cedar" };
 const status = {
   status: "degraded", quorum: "holds", voters_up: 2, voters: 2, nodes_up: 2, nodes: 3,
-  leader, down: [{ node: down, since: "2026-12-19T08:22:00Z" }], stand_ins: [standIn],
+  leader, down: [{ node: down, since: "2026-12-19T08:22:00Z" }], stand_ins: [standIn], nephos_version: "2.4.7",
 };
 
 function render(inputs) {
@@ -62,7 +62,9 @@ test("the admin summary names reported members and alerts and derives usage in d
     "larch", "beech down", "Disk pressure · Replace failing disk", "6.25 of 12",
     "3 of 8 GiB", "3.75 of 5 TiB", "0 of 16", "52.5% used", "85% used",
   ]) assert.ok(markup.includes(text), text);
-  assert.doesNotMatch(markup, /Old incident/);
+  assert.match(markup, /Nephos · 2.4.7/);
+  assert.doesNotMatch(markup, /Admins see more on the Cluster pages\.|Old incident/);
+  assert.equal((markup.match(/href="\/admin\/overview\/"/g) ?? []).length, 1);
 });
 
 test("missing measurements stay unavailable while zero remains a measurement", () => {
@@ -89,7 +91,10 @@ test("a self-only view exposes health and the return to projects", () => {
   const markup = render();
   assert.match(markup, /1 node down/);
   assert.match(markup, /href="\/projects\/"[^>]*>.*Back to projects/);
-  assert.doesNotMatch(markup, /href="\/admin\/|Quorum|beech|Capacity|Unavailable/);
+  assert.match(markup, /Nephos · 2.4.7/);
+  assert.match(markup, /Admins see more on the Cluster pages\./);
+  assert.doesNotMatch(markup, /href="\/admin\/|Quorum|beech|Capacity/);
+  assert.match(render({ status: { kind: "ready", value: { ...status, nephos_version: undefined } } }), /Nephos · Unavailable/);
 });
 
 test("a degraded status without down-node observations keeps the health label", () => {

@@ -113,9 +113,10 @@ function ClusterSummary({ overview }: { overview: ClusterOverview }) {
   </>;
 }
 
-export function ClusterMenu({ status, overview, retryStatus, retryOverview }: {
+export function ClusterMenu({ status, overview, restrictedView = !overview, retryStatus, retryOverview }: {
   status: ClusterRead<ClusterStatus>;
   overview?: ClusterRead<ClusterOverview>;
+  restrictedView?: boolean;
   retryStatus: () => void;
   retryOverview: () => void;
 }) {
@@ -181,7 +182,8 @@ export function ClusterMenu({ status, overview, retryStatus, retryOverview }: {
           {showDown && <span>{label}</span>}
         </p>}
       </div>
-      {(status.kind !== "ready" || overview) && <div className="cluster-menu-summary">
+      <div className="cluster-menu-summary">
+        {value && <p>Nephos · {value.nephos_version ?? "Unavailable"}</p>}
         {status.kind === "loading" && <p role="status">Checking cluster health…</p>}
         {status.kind === "failed" && <ErrorState title="Cluster health is unavailable."
           instruction="Try again to check the cluster status." requestId={status.requestId}
@@ -197,8 +199,8 @@ export function ClusterMenu({ status, overview, retryStatus, retryOverview }: {
             retryOverview();
           }}>Retry overview</Button>} />}
         {overview?.kind === "ready" && <ClusterSummary overview={overview.value} />}
-      </div>}
-      {overview && <nav className="cluster-menu-nav" aria-label="Cluster pages">
+      </div>
+      {overview ? <nav className="cluster-menu-nav" aria-label="Cluster pages">
         {destinations.map(group => <section key={group.label} aria-label={group.label}>
           <h3>{group.label === "Cluster" ? "Cluster pages" : group.label}</h3>
           <ul>{group.rows.map(({ label, href }) => <li key={label}>
@@ -206,7 +208,7 @@ export function ClusterMenu({ status, overview, retryStatus, retryOverview }: {
               : <span role="link" aria-disabled="true">{label}<small>Unavailable</small></span>}
           </li>)}</ul>
         </section>)}
-      </nav>}
+      </nav> : restrictedView && <div className="cluster-menu-nav">Admins see more on the Cluster pages.</div>}
       <footer>
         <a href="/projects/" data-cluster-action onClick={close}><span aria-hidden="true">←</span> Back to projects</a>
       </footer>
@@ -245,6 +247,6 @@ export function ProjectClusterMenu({ isAdmin }: { isAdmin: boolean }) {
   const overview = useClusterRead(api.getClusterOverview, isAdmin);
   const denied = overview.state.kind === "failed" && overview.state.status === 403;
 
-  return <ClusterMenu status={status.state} overview={isAdmin && !denied ? overview.state : undefined}
+  return <ClusterMenu status={status.state} overview={isAdmin && !denied ? overview.state : undefined} restrictedView={!isAdmin}
     retryStatus={status.retry} retryOverview={overview.retry} />;
 }
