@@ -1,0 +1,85 @@
+// Owns the A15 catalog, cursor navigation and conditional writes.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, createClient } from "../../../data/client";
+import type { Size, SizeList } from "../../../data/contract";
+
+const api = createClient();
+type Navigation = { number: number; size: number };
+const initial = { number: 1, size: 25 };
+export type Field = "series" | "name" | "millivcpu" | "ram_mib";
+export type Draft = Record<Field, string>;
+type Surface = "create" | "edit" | "delete";
+export const draftOf = (size: Size): Draft => ({ series: size.series, name: size.name, millivcpu: String(size.millivcpu), ram_mib: String(size.ram_mib) });
+export function makePatch(size: Size, draft: Draft) {
+  return { ...(Number(draft.millivcpu) !== size.millivcpu ? { millivcpu: Number(draft.millivcpu) } : {}),
+    ...(Number(draft.ram_mib) !== size.ram_mib ? { ram_mib: Number(draft.ram_mib) } : {}) };
+}
+export function validate(draft: Draft, create: boolean) {
+  const errors: Partial<Record<Field, string[]>> = {};
+  if (create) for (const field of ["series", "name"] as const) if (!/^[a-z][a-z0-9]*$/.test(draft[field])) errors[field] = ["Start with a lowercase letter and use lowercase letters and digits only."];
+  for (const field of ["millivcpu", "ram_mib"] as const) if (!/^\d+$/.test(draft[field]) || Number(draft[field]) < 1 || (!Number.isSafeInteger(Number(draft[field])) || (field === "millivcpu" && Number(draft[field]) > 4294967295))) errors[field] = [field === "millivcpu" ? "Enter a whole number between 1 and 4294967295." : "Enter a positive whole number."];
+  return errors;
+}
+export function useSizes() {
+  const [page, setPage] = useState<SizeList>(); const [admin, setAdmin] = useState(false);
+  const [nav, setNav] = useState<Navigation>(initial); const current = useRef(initial); const tokens = useRef<string[]>([]);
+  const request = useRef<AbortController | null>(null); const busy = useRef(false); const key = useRef("");
+  const [loading, setLoading] = useState(true); const [error, setError] = useState("");
+  const [surface, setSurface] = useState<Surface>(); const [selected, setSelected] = useState<Size>();
+  const [draft, setDraft] = useState<Draft>({ series: "", name: "", millivcpu: "", ram_mib: "" });
+  const [pending, setPending] = useState(false); const [notice, setNotice] = useState("");
+  const [fields, setFields] = useState<Partial<Record<Field, string[]>>>({});
+  const load = useCallback(async (navigation: Navigation) => {
+    request.current?.abort(); const controller = new AbortController(); request.current = controller;
+    setLoading(true); setError("");
+    try {
+      const [session, result] = await Promise.all([api.getSession(controller.signal), api.listSizes({ page_size: navigation.size, page_token: tokens.current[navigation.number - 2], order_by: "name asc" }, controller.signal)]);
+      if (controller.signal.aborted) return;
+      setAdmin(session.is_admin); setPage(result); setNav(navigation); current.current = navigation;
+      return result;
+    } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Could not load sizes."); }
+    finally { if (!controller.signal.aborted) setLoading(false); }
+  }, []);
+  useEffect(() => { void load(initial); return () => request.current?.abort(); }, [load]);
+  const open = (kind: Surface, size?: Size) => {
+    if (!admin) return;
+    setSurface(kind); setSelected(size); setDraft(size ? draftOf(size) : { series: "", name: "", millivcpu: "", ram_mib: "" });
+    setNotice(""); setFields({}); if (kind === "create") key.current = crypto.randomUUID();
+  };
+  const edit = (field: Field, value: string) => { setDraft(d => ({ ...d, [field]: value })); setFields(f => ({ ...f, [field]: undefined })); };
+  const submit = async () => {
+    if (!admin || busy.current || !surface || (surface !== "create" && (!selected || !selected.etag))) return;
+    if (surface === "delete" && selected && (selected.workload_count ?? 0) > 0) { setNotice(`Cannot delete ${selected.full_name}: ${selected.workload_count} workloads use this size.`); return; }
+    if (surface !== "delete") {
+      const errors = validate(draft, surface === "create");
+      if (Object.keys(errors).length) { setFields(errors); document.getElementById(`size-${Object.keys(errors)[0]}`)?.focus(); return; }
+      if (surface === "edit" && selected && !Object.keys(makePatch(selected, draft)).length) { setNotice("No changes to save."); return; }
+    }
+    busy.current = true; setPending(true); setNotice(""); setFields({});
+    try {
+      if (surface === "create") await api.createSize({ idempotency_key: key.current, series: draft.series, name: draft.name, millivcpu: Number(draft.millivcpu), ram_mib: Number(draft.ram_mib) });
+      else if (surface === "edit" && selected) await api.updateSize({ size: selected.id, etag: selected.etag, ...makePatch(selected, draft) });
+      else if (selected) await api.deleteSize({ size: selected.id, etag: selected.etag });
+      setSurface(undefined); setSelected(undefined); await load(current.current);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 412 && selected) {
+        const result = await load(current.current); const fresh = result?.items.find(item => item.id === selected.id);
+        setSelected(fresh ?? { ...selected, etag: undefined });
+        setNotice(fresh?.etag ? "This size changed. Review the latest values and your draft before trying again." : "Could not refresh this size and its version. Close and reopen it before trying again.");
+      } else if (e instanceof ApiError && e.status === 422) {
+        const mapped: Partial<Record<Field, string[]>> = {}; const other: string[] = [];
+        for (const violation of e.violations) { const field = violation.field?.split("/").pop() as Field;
+          if (["series", "name", "millivcpu", "ram_mib"].includes(field)) mapped[field] = [...(mapped[field] ?? []), violation.message]; else other.push(violation.message); }
+        setFields(mapped); setNotice(["The server rejected these values. Review the highlighted fields.", ...other].join(" "));
+        const first = (["series", "name", "millivcpu", "ram_mib"] as Field[]).find(field => mapped[field]);
+        if (first) requestAnimationFrame(() => document.getElementById(`size-${first}`)?.focus());
+      } else if (e instanceof ApiError && e.status === 409) setNotice(surface === "delete" && selected ? `Cannot delete ${selected.full_name}: ${(selected.workload_count ?? 0) > 0 ? `${selected.workload_count} workloads use this size` : "the server reported a conflict; the size may be in use"}.` : "This size conflicts with an existing resource. Review your draft.");
+      else setNotice(e instanceof ApiError && e.status === 403 ? "Only administrators can change sizes." : "The request could not be completed. Your draft is preserved.");
+    } finally { busy.current = false; setPending(false); }
+  };
+  return { page, admin, nav, loading, error, surface, selected, draft, pending, notice, fields, open, edit, submit,
+    close: () => { setSurface(undefined); setSelected(undefined); setNotice(""); }, refresh: () => void load(current.current),
+    resize: (size: number) => { tokens.current = []; void load({ size, number: 1 }); },
+    previous: () => { if (current.current.number > 1) { tokens.current.pop(); void load({ ...current.current, number: current.current.number - 1 }); } },
+    next: () => { if (page?.next_page_token) { tokens.current.push(page.next_page_token); void load({ ...current.current, number: current.current.number + 1 }); } } };
+}
