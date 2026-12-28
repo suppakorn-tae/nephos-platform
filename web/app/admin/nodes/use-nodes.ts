@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, createClient } from "../../../data/client";
 import type { Node, NodeList, NodeUpdate } from "../../../data/contract";
 import type { NodeCommand } from "./node-actions";
+import { useNodeEnrollment } from "./use-node-enrollment";
 
 const api = createClient();
 type Navigation = { number: number; size: number; sort: string };
@@ -49,6 +50,8 @@ export function useNodes() {
   const busy = useRef(false);
   const [notice, setNotice] = useState("");
   const [fields, setFields] = useState<Partial<Record<Field, string[]>>>({});
+  // The list is available only after the administrator session and node read succeed.
+  const enrollment = useNodeEnrollment(api, page !== undefined);
   const load = useCallback(async (nav: Navigation) => {
     request.current?.abort();
     const controller = new AbortController(); request.current = controller;
@@ -142,7 +145,7 @@ export function useNodes() {
     } finally { busy.current = false; setPending(false); }
   };
   const change = (patch: Partial<Navigation>) => { tokens.current = []; void load({ ...current.current, ...patch, number: 1 }); };
-  return { page, navigation, loading, error, selected, draft, pending, notice, fields, open, edit, save,
+  return { page, navigation, loading, error, selected, draft, pending, notice, fields, open, edit, save, enrollment,
     permitted: permittedCommands(selected),
     close: () => { setSelected(undefined); setDraft(undefined); setNotice(""); },
     refresh: () => void load(current.current), change,

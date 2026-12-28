@@ -1,0 +1,127 @@
+// Flow 7 entry form and A4 presentation. The owner supplies the one-time command verbatim.
+import { useLayoutEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { Alert } from "../../../components/feedback/alert";
+import { FormField } from "../../../components/forms/form-field";
+import { Button } from "../../../components/ui/button";
+import type { JoinTokenCreate } from "../../../data/contract";
+import "../users/_edit-user/edit-user.css";
+import type { Enrollment } from "./use-node-enrollment";
+import "./add-node.css";
+
+type Props = {
+  state: Enrollment;
+  denied: boolean;
+  onGenerate: (draft: JoinTokenCreate & { node_name: string }) => void;
+  onCopy: () => void;
+  onClose: () => void;
+};
+
+const expiryTime = new Intl.DateTimeFormat(undefined, {
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "shortOffset",
+});
+
+export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const disksInput = useRef<HTMLTextAreaElement>(null);
+  const [nameError, setNameError] = useState<string>();
+  const [disksError, setDisksError] = useState<string>();
+  const [automation, setAutomation] = useState(false);
+  const editing = state.kind === "edit";
+  const pending = editing && state.pending;
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+  useLayoutEffect(() => {
+    if (editing) nameInput.current?.focus();
+    else heading.current?.focus();
+  }, [editing, state.kind]);
+
+  const dismiss = () => {
+    dialog.current?.close();
+    onClose();
+  };
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (pending || denied) return;
+    const node_name = nameInput.current?.value.trim() ?? "";
+    const disks = (disksInput.current?.value ?? "").split("\n").map(path => path.trim()).filter(Boolean);
+    const invalidName = !/^[a-z][a-z0-9-]{0,62}$/.test(node_name);
+    const invalidDisks = automation && (!disks.length || new Set(disks).size !== disks.length
+      || disks.some(path => !path.startsWith("/dev/") || path === "/dev/"));
+    setNameError(invalidName ? "Use up to 63 lowercase letters, digits and dashes. Start with a letter." : undefined);
+    setDisksError(invalidDisks ? "Enter distinct device paths under /dev, one per line." : undefined);
+    if (invalidName || invalidDisks) {
+      (invalidName ? nameInput.current : disksInput.current)?.focus();
+      return;
+    }
+    const [disk_device, ...additional] = disks;
+    onGenerate({ node_name, disk_device, additional_disk_devices: additional.length ? additional : undefined });
+  };
+
+  return <dialog ref={dialog} className="edit-user-drawer add-node-drawer" aria-labelledby="add-node-title"
+    aria-describedby={state.kind === "ready" ? "add-node-destination" : undefined}
+    onCancel={event => { event.preventDefault(); dismiss(); }}>
+    <header className="edit-user-header">
+      <div>
+        <h2 id="add-node-title" tabIndex={-1} ref={heading}>{editing ? "Add node"
+          : state.kind === "ready" ? "Join command ready" : "Join token expired"}</h2>
+        {state.kind === "ready" && <p id="add-node-destination">
+          Run on {state.host} to join {state.token.cluster_name} ({state.token.vip_address}).
+        </p>}
+      </div>
+      <Button aria-label="Close" onClick={dismiss}><span aria-hidden="true">×</span></Button>
+    </header>
+    {editing ? <form className="edit-user-form" onSubmit={submit} noValidate>
+      <div className="edit-user-body add-node-body">
+        {state.error && <Alert tone="error">{state.error}</Alert>}
+        <FormField id="add-node-host" label="Name" messages={nameError ? [nameError] : []}>
+          {control => <input {...control} ref={nameInput} autoComplete="off" required readOnly={pending}
+            onChange={() => setNameError(undefined)} />}
+        </FormField>
+        <p>Strata discovers storage on the new node and asks you to confirm before initialization.</p>
+        <label className="add-node-automation"><input type="checkbox" checked={automation} disabled={pending}
+          onChange={event => { setAutomation(event.target.checked); setDisksError(undefined); }} /> Select disks for automation</label>
+        {automation && <FormField id="add-node-disks" label="Device paths" hint="Enter one disk or partition path per line, in pool order."
+          messages={disksError ? [disksError] : []}>
+          {control => <textarea {...control} ref={disksInput} rows={3} required readOnly={pending} spellCheck={false}
+            onChange={() => setDisksError(undefined)} />}
+        </FormField>}
+      </div>
+      <footer className="edit-user-footer">
+        <Button onClick={dismiss}>Cancel</Button>
+        <Button type="submit" variant="primary" pending={pending ?? false} pendingLabel="Generating…"
+          aria-disabled={denied}>Generate join command</Button>
+      </footer>
+    </form> : <>
+      <div className="edit-user-body add-node-body">
+        {state.kind === "ready" ? <>
+          <div className="add-node-command-heading">
+            <h3 id="add-node-command-title">One-time command</h3>
+            <time dateTime={state.token.expires_at} title={new Date(state.token.expires_at).toLocaleString()}>
+              Expires at {expiryTime.format(new Date(state.token.expires_at))}
+            </time>
+          </div>
+          <div className="add-node-command" role="group" aria-labelledby="add-node-command-title">
+            <pre><code>{state.token.command}</code></pre>
+            <Button aria-label="Copy join command" title="Copy join command" onClick={onCopy}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
+              </svg>
+            </Button>
+          </div>
+          <p className="add-node-guidance">{state.unattended
+            ? "Strata verifies the selected devices before initializing one storage pool per device."
+            : "Strata discovers storage on the new node. Choose and confirm it in the terminal before initialization."}</p>
+          <p role="status" className="add-node-copy-status">{state.copyStatus}</p>
+        </> : <Alert tone="warning">Close this drawer and use Add node to generate a fresh command.</Alert>}
+      </div>
+      <footer className="edit-user-footer"><Button variant="primary" onClick={dismiss}>Done</Button></footer>
+    </>}
+  </dialog>;
+}

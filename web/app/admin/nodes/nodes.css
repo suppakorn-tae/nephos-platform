@@ -2,6 +2,7 @@
 .nodes-main { max-width: 100rem; padding: 2rem var(--gutter); overflow-wrap: anywhere; }
 .nodes-main * { box-sizing: border-box; }
 .nodes-main h1 { margin: .5rem 0; }
+.nodes-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .nodes-main > p, .nodes-filter-note { color: var(--muted); }
 .nodes-panel, .nodes-detail { border: 1px solid var(--line); background: var(--surface); border-radius: var(--panel-radius); margin-block: 1rem; }
 .nodes-panel header, .nodes-panel footer, .nodes-tools, .nodes-detail header { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .75rem var(--panel-padding); }

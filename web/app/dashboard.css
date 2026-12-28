@@ -11,6 +11,14 @@
   font-weight: 100 900;
   font-display: swap;
 }
+/* Fontsource IBM Plex Mono 6.0.1, Latin 400. See public/fonts/ibm-plex-mono-OFL.txt. */
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
 :root {
   color-scheme: light dark;
   background: var(--canvas);
