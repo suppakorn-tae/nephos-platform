@@ -56,6 +56,13 @@ export const operations = {
   createSize: { method: "POST", url: "/api/v1/admin/sizes" },
   updateSize: { method: "PATCH", url: "/api/v1/admin/sizes/{size}" },
   deleteSize: { method: "DELETE", url: "/api/v1/admin/sizes/{size}" },
+  listCatalogReleases: { method: "GET", url: "/api/v1/admin/image-catalog" },
+  refreshImageCatalog: { method: "POST", url: "/api/v1/admin/image-catalog/refresh" },
+  enableImageRelease: { method: "POST", url: "/api/v1/admin/image-catalog/{release}/enable" },
+  listImageDestinations: { method: "GET", url: "/api/v1/admin/image-destinations" },
+  listAdminImages: { method: "GET", url: "/api/v1/admin/images" },
+  updateImage: { method: "PATCH", url: "/api/v1/admin/images/{image}" },
+  deleteImage: { method: "DELETE", url: "/api/v1/admin/images/{image}" },
 } as const;
 
 export type LoginRequest = {
@@ -853,3 +860,114 @@ export type DeleteSizeInput = {
   etag?: string;
 };
 export type DeleteSizeOutput = void;
+export type ImageState = "uploading" | "copying" | "ready" | "failed";
+export type CatalogRelease = {
+  id: string;
+  family: "ubuntu" | "debian" | "rocky" | "almalinux" | "fedora" | "alpine";
+  version: string;
+  architecture: string;
+  size_bytes: number;
+  cloud_init: boolean;
+  source_url: string;
+  sha256: string;
+  eol_at?: string | null;
+  retired: boolean;
+  refreshed_at: string;
+  image_id: string | null;
+  enabled: boolean;
+  state: ImageState | null;
+};
+export type CatalogReleaseList = Page & {
+  items: Array<CatalogRelease>;
+};
+export type ListCatalogReleasesInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListCatalogReleasesOutput = CatalogReleaseList;
+export type RefreshImageCatalogInput = {
+  idempotency_key?: string;
+};
+export type RefreshImageCatalogOutput = void;
+export type EnableImageReleaseInput = {
+  release: string;
+  idempotency_key?: string;
+} & {
+  node_id?: string;
+};
+export type EnableImageReleaseOutput = Operation;
+export type ImageDestination = {
+  location: "nas" | "node";
+  node: Ref | null;
+  free_bytes?: number;
+  available: boolean;
+  recommended: boolean;
+  reason?: string | null;
+};
+export type ImageDestinationList = Page & {
+  items: Array<ImageDestination>;
+};
+export type ListImageDestinationsInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListImageDestinationsOutput = ImageDestinationList;
+export type Image = {
+  id: string;
+  release_id?: string | null;
+  enabled: boolean;
+  sha256?: string | null;
+  name: string;
+  family?: string;
+  version?: string;
+  description?: string | null;
+  default_user?: string | null;
+  location: "nas" | "node";
+  node?: Ref | null;
+  size_bytes: number;
+  state: ImageState;
+  progress_pct?: number | null;
+  spark_ready?: boolean;
+  cached_on?: Array<Ref>;
+  uploaded_by?: Ref | null;
+  uploaded_at: string;
+  etag?: string;
+};
+export type AdminImage = Image & {
+  linked_orbs: number;
+  usage_by_node: Array<{
+    node: Ref;
+    orbs: number;
+  }>;
+  operation_id?: string | null;
+  original_available: boolean;
+};
+export type AdminImageList = Page & {
+  items: Array<AdminImage>;
+};
+export type ListAdminImagesInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListAdminImagesOutput = AdminImageList;
+export type ImageUpdate = {
+  enabled?: boolean;
+  family?: string;
+  version?: string;
+  description?: string | null;
+  default_user?: string | null;
+  spark_ready?: boolean;
+};
+export type UpdateImageInput = {
+  image: string;
+  etag?: string;
+} & ImageUpdate;
+export type UpdateImageOutput = Image;
+export type DeleteImageInput = {
+  image: string;
+  etag?: string;
+};
+export type DeleteImageOutput = void;

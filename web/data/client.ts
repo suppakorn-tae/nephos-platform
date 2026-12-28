@@ -9,6 +9,10 @@ import type {
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
   ListProjectsOutput, LogoutOutput, Me, Member, Project, ProjectSummary, Quotas, QuotaDefaults,
   GetProjectInput, GetProjectOutput, ClusterConfig, GetClusterConfigOutput, Node, Size,
+  Image, AdminImage, ImageDestination, CatalogRelease, Page, Operation,
+  ListCatalogReleasesInput, ListCatalogReleasesOutput, RefreshImageCatalogInput, RefreshImageCatalogOutput,
+  EnableImageReleaseInput, EnableImageReleaseOutput, ListImageDestinationsInput, ListImageDestinationsOutput,
+  ListAdminImagesInput, ListAdminImagesOutput, UpdateImageInput, UpdateImageOutput, DeleteImageInput, DeleteImageOutput,
   ListSizesInput, ListSizesOutput, CreateSizeInput, CreateSizeOutput, UpdateSizeInput, UpdateSizeOutput,
   DeleteSizeInput, DeleteSizeOutput,
   ListNodesInput, ListNodesOutput, GetNodeInput, GetNodeOutput, UpdateNodeInput, UpdateNodeOutput,
@@ -215,6 +219,21 @@ function isClusterOverview(value: unknown): value is GetClusterOverviewOutput {
 function isCap(value: unknown) {
   return value === undefined || value === null
     || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
+function isImage(value: unknown): value is Image {
+  if (!object(value)) return false;
+  const { id, name, location, size_bytes, state, enabled, uploaded_at, etag } = value as Record<string, unknown>;
+  return typeof id === "string" && typeof name === "string"
+    && (location === "nas" || location === "node")
+    && typeof size_bytes === "number" && typeof state === "string"
+    && typeof enabled === "boolean" && typeof uploaded_at === "string"
+    && (etag === undefined || typeof etag === "string");
+}
+
+function isPageOf<T>(value: unknown, guard: (item: unknown) => item is T): value is Page & { items: T[] } {
+  return object(value) && Array.isArray((value as Record<string, unknown>).items)
+    && (value as { items: unknown[] }).items.every(guard);
 }
 
 function isSize(value: unknown): value is Size {
@@ -663,6 +682,79 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const { headerId } = await checked(url.replace("{size}", encodeURIComponent(input.size)),
         { method, signal, headers });
       void headerId;
+      return undefined;
+    },
+    async listCatalogReleases(input: ListCatalogReleasesInput = {}, signal?: AbortSignal): Promise<ListCatalogReleasesOutput> {
+      const { url, method } = operations.listCatalogReleases;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
+      if (!isPageOf(body, (item): item is CatalogRelease => object(item)
+        && typeof (item as { id?: unknown }).id === "string" && typeof (item as { version?: unknown }).version === "string")) {
+        throw new ApiError(0, requestId);
+      }
+      return body as ListCatalogReleasesOutput;
+    },
+    async refreshImageCatalog(input: RefreshImageCatalogInput = {}, signal?: AbortSignal): Promise<RefreshImageCatalogOutput> {
+      const { url, method } = operations.refreshImageCatalog;
+      const headers: Record<string, string> = {};
+      if (input.idempotency_key !== undefined) headers["Idempotency-Key"] = input.idempotency_key;
+      await checked(url, { method, signal, headers });
+      return undefined;
+    },
+    // The enable write answers 202 with the Operation to follow via getOperation.
+    async enableImageRelease(input: EnableImageReleaseInput, signal?: AbortSignal): Promise<EnableImageReleaseOutput> {
+      const { url, method } = operations.enableImageRelease;
+      const { release, idempotency_key, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: accepted, requestId } = await request(url.replace("{release}", encodeURIComponent(release)),
+        { method, signal, headers, body: JSON.stringify(body) });
+      if (!object(accepted) || typeof (accepted as { id?: unknown }).id !== "string") throw new ApiError(0, requestId);
+      return accepted as EnableImageReleaseOutput;
+    },
+    async listImageDestinations(input: ListImageDestinationsInput = {},
+      signal?: AbortSignal): Promise<ListImageDestinationsOutput> {
+      const { url, method } = operations.listImageDestinations;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
+      if (!isPageOf(body, (item): item is ImageDestination => object(item)
+        && ((item as { location?: unknown }).location === "nas" || (item as { location?: unknown }).location === "node"))) {
+        throw new ApiError(0, requestId);
+      }
+      return body as ListImageDestinationsOutput;
+    },
+    async listAdminImages(input: ListAdminImagesInput = {}, signal?: AbortSignal): Promise<ListAdminImagesOutput> {
+      const { url, method } = operations.listAdminImages;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
+      if (!isPageOf(body, isImage)) throw new ApiError(0, requestId);
+      return body as ListAdminImagesOutput;
+    },
+    // The image tag rides If-Match; the readOnly members never travel in the body.
+    async updateImage(input: UpdateImageInput, signal?: AbortSignal): Promise<UpdateImageOutput & { etag?: string }> {
+      const { url, method } = operations.updateImage;
+      const { image, etag, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(
+        url.replace("{image}", encodeURIComponent(image)), { method, signal, headers, body: JSON.stringify(body) });
+      if (!isImage(saved)) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
+    },
+    async deleteImage(input: DeleteImageInput, signal?: AbortSignal): Promise<DeleteImageOutput> {
+      const { url, method } = operations.deleteImage;
+      const headers: Record<string, string> = {};
+      if (input.etag !== undefined) headers["If-Match"] = input.etag;
+      await checked(url.replace("{image}", encodeURIComponent(input.image)), { method, signal, headers });
       return undefined;
     },
     // A3 reads one node with its tag; the tag only rides the ETag header.
