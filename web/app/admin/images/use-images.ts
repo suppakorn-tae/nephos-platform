@@ -29,6 +29,8 @@ export function useImages() {
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const [operations, setOperations] = useState<Record<string, Operation>>({});
   const [deniedEnable, setDeniedEnable] = useState(false);
+  const [deniedRefresh, setDeniedRefresh] = useState(false);
+  const [deniedRead, setDeniedRead] = useState(false);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const controllers = useRef(new Map<string, AbortController>());
   const read = useRef<AbortController | null>(null);
@@ -49,9 +51,14 @@ export function useImages() {
       return allImages;
     } catch (e) {
       if (!c.signal.aborted) {
-        setReleases(undefined);
-        setError(e instanceof ApiError && e.status === 403
-          ? "Only administrators can manage images." : message(e));
+        const forbidden = e instanceof ApiError && e.status === 403;
+        const expired = e instanceof ApiError && e.status === 401;
+        setDeniedRead(forbidden || expired);
+        if (forbidden || expired) {
+          setReleases(undefined);
+          setImages([]);
+        }
+        setError(forbidden ? "Only administrators can manage images." : message(e));
       }
       return undefined;
     }
@@ -102,12 +109,15 @@ export function useImages() {
     } finally { inFlight.current.delete(image.id); setBusy(old => ({ ...old, [image.id]: false })); }
   };
   const refresh = async () => {
-    if (inFlight.current.has("refresh")) return;
+    if (!releases || deniedRefresh || loading || inFlight.current.has("refresh")) return;
     inFlight.current.add("refresh"); setBusy(old => ({ ...old, refresh: true })); note("refresh", "");
     const key = keys.current.refresh ??= crypto.randomUUID();
     try { await api.refreshImageCatalog({ idempotency_key: key }); delete keys.current.refresh; await load(); }
-    catch (e) { note("refresh", `Could not refresh catalog: ${message(e)}`); }
+    catch (e) {
+      if (e instanceof ApiError && e.status === 403) setDeniedRefresh(true);
+      note("refresh", `Could not refresh catalog: ${message(e)}. Showing the last verified list.`);
+    }
     finally { inFlight.current.delete("refresh"); setBusy(old => ({ ...old, refresh: false })); }
   };
-  return { releases, images, loading, error, notice, draft, operations, busy, deniedEnable, load, enable, toggle, refresh };
+  return { releases, images, loading, error, notice, draft, operations, busy, deniedEnable, deniedRefresh, deniedRead, load, enable, toggle, refresh };
 }

@@ -3,48 +3,147 @@ import { Alert } from "../../../components/feedback/alert";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
-import { joinImages, type useImages } from "./use-images";
+import { joinImages, type Row, type useImages } from "./use-images";
 import { EnableImage, names } from "./enable-image";
-import type { CatalogRelease } from "../../../data/contract";
+import type { CatalogRelease, Operation } from "../../../data/contract";
 import "./images.css";
 
 export const size = (bytes: number) => `${Math.round(bytes / 1048576)} MiB`;
+
+function rowStatus({ release, image }: Row, operation?: Operation) {
+  if (operation?.state === "queued") return { label: "Queued", progress: operation.progress_pct };
+  if (operation?.state === "running") return { label: "Downloading", progress: operation.progress_pct };
+  if (operation?.state === "failed" || operation?.state === "cancelled") {
+    return { label: `Download ${operation.state}` };
+  }
+  if (!image) return { label: release?.retired ? "Retired" : "Available" };
+  const { state, progress_pct } = image;
+  return {
+    label: state[0].toUpperCase() + state.slice(1),
+    progress: state === "copying" || state === "uploading" ? progress_pct : undefined,
+  };
+}
+
 export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
-  const [filter, setFilter] = useState(""); const [page, setPage] = useState(1); const [perPage, setPerPage] = useState(25);
+  const [filter, setFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(25);
   const [selected, setSelected] = useState<CatalogRelease | null>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
-  const rows = joinImages(owner.releases ?? [], owner.images);
-  const filtered = rows.filter(({ release, image }) => [image?.name, image?.family, image?.version, release?.family, release?.version, names[release?.family ?? ""]].some(x => x?.toLowerCase().includes(filter.toLowerCase())));
+  const trigger = useRef<HTMLButtonElement>(null);
+  const refreshButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const firstImage = owner.images.length === 0;
+  const rows = joinImages(owner.releases ?? [], owner.images).map(row => {
+    const { release, image } = row;
+    const name = image?.name || names[release?.family ?? ""] || release?.family || "Image";
+    const version = image?.version || release?.version || "—";
+    return { ...row, name, version, status: rowStatus(row, release && owner.operations[release.id]) };
+  });
+  const statuses = [...new Set(rows.map(row => row.status.label))];
+  const activeStatus = statuses.includes(statusFilter) ? statusFilter : "";
+  const search = filter.trim().toLowerCase();
+  const filtered = rows.filter(({ release, image, name, version, status }) =>
+    (!activeStatus || status.label === activeStatus) &&
+    [name, version, release?.family, image?.family].some(value => value?.toLowerCase().includes(search)));
   const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / perPage)));
+
+  function closeEnable() {
+    setSelected(null);
+    requestAnimationFrame(() => {
+      const target = trigger.current;
+      if (target?.isConnected && !target.disabled) target.focus();
+      else (refreshButton.current ?? heading.current)?.focus();
+    });
+  }
+
   return <RouteShell scope="public" className="images-main">
-    <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> › Images</nav>
-    <div className="images-heading"><h1>Images</h1><div><Button disabled title="Image upload is not available yet">Upload image</Button> <Button disabled title="URL import is not available yet">Import URL</Button><small className="images-unavailable">Upload and URL import are not available yet.</small></div></div>
+    <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> <span aria-hidden="true">›</span> Images</nav>
+    <div className="images-heading">
+      <h1 ref={heading} tabIndex={-1}>Images</h1>
+      <div className="images-source-actions">
+        <Button disabled aria-describedby="images-source-unavailable">Import URL</Button>
+        <Button disabled aria-describedby="images-source-unavailable">Upload image</Button>
+      </div>
+    </div>
     <p>Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running.</p>
+    <p id="images-source-unavailable" className="images-unavailable">Upload and URL import are not available yet.</p>
     {owner.loading && !owner.releases && <p role="status">Loading images…</p>}
-    {owner.error && <Alert tone="error">{owner.error}</Alert>}
+    {owner.error && <Alert tone="error">
+      <p>{owner.releases ? `Could not reload images: ${owner.error}. Showing the last verified list.` : owner.error}</p>
+      {!owner.deniedRead && <Button onClick={() => {
+        heading.current?.focus();
+        void owner.load();
+      }}>Retry loading images</Button>}
+    </Alert>}
     {owner.releases && <>
       {owner.notice.refresh && <Alert tone="error">{owner.notice.refresh}</Alert>}
       <section className="images-panel" aria-labelledby="images-title">
-        <header><h2 id="images-title">Images <span>({rows.length})</span></h2><Button onClick={() => void owner.refresh()} disabled={owner.busy.refresh}>Refresh catalog</Button></header>
-        <div className="images-tools"><label>Filter images <input placeholder="Filter images" value={filter} onChange={e => { setFilter(e.target.value); setPage(1); }} /></label></div>
-        <table><thead><tr>{["Image", "Version", "Size", "Cached on", "Orbs", "Status", "Enabled"].map(x => <th key={x} scope="col">{x}</th>)}</tr></thead><tbody>
-          {filtered.slice((current - 1) * perPage, current * perPage).map(({ release, image }) => {
-            const id = image?.id ?? release!.id; const op = release && owner.operations[release.id];
-            const state = op && ["queued", "running"].includes(op.state) ? `${op.state === "queued" ? "Queued" : "Downloading"}${op.progress_pct == null ? "" : ` ${op.progress_pct}%`}` : op && ["failed", "cancelled"].includes(op.state) ? `Download ${op.state}` : image ? `${image.state[0].toUpperCase()}${image.state.slice(1)}${["copying", "uploading"].includes(image.state) && image.progress_pct != null ? ` ${image.progress_pct}%` : ""}` : "Available";
-            const name = image?.name || names[release?.family ?? ""] || release?.family || "Image";
+        <header>
+          <h2 id="images-title">Images <span>({rows.length})</span></h2>
+          <Button ref={refreshButton} onClick={() => void owner.refresh()} pending={owner.busy.refresh}
+            aria-disabled={owner.deniedRefresh || owner.loading}>Refresh catalog</Button>
+        </header>
+        <div className="images-tools">
+          <input aria-label="Filter images" placeholder="Filter images" value={filter}
+            onChange={event => { setFilter(event.target.value); setPage(1); }} />
+          <select aria-label="Filter by status" value={activeStatus}
+            onChange={event => { setStatusFilter(event.target.value); setPage(1); }}>
+            <option value="">Status</option>
+            {statuses.map(status => <option key={status}>{status}</option>)}
+          </select>
+        </div>
+        <table aria-label="Image catalog">
+          <thead><tr>{["Image", "Version", "Size", "Cached on", "Orbs", "Status", "Enabled"].map(label =>
+            <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{filtered.slice((current - 1) * perPage, current * perPage).map(({ release, image, name, version, status }) => {
+            const id = image?.id ?? release!.id;
             const intended = image && owner.draft[image.id];
-            return <tr key={id}><th scope="row" data-label="Image">{name}</th><td data-label="Version">{image?.version || release?.version || "—"}</td><td data-label="Size">{size(image?.size_bytes ?? release!.size_bytes)}</td><td data-label="Cached on">{image?.cached_on?.map(n => n.name).join(", ") || "—"}</td><td data-label="Orbs">{image?.linked_orbs ?? 0}</td><td data-label="Status"><StatusBadge variant={state === "Ready" ? "success" : state === "Failed" ? "error" : "warning"}>{state}</StatusBadge></td><td data-label="Enabled">
-              {image ? <><label><input type="checkbox" aria-label={`Enabled ${name} ${image.version ?? ""}`} checked={intended ?? image.enabled} disabled={!image.etag || owner.busy[id]} onChange={e => void owner.toggle(image, e.target.checked)} /> Enabled</label>{intended !== undefined && <Button onClick={() => void owner.toggle(image, intended)} disabled={!image.etag || owner.busy[id]}>Save intended setting</Button>}{!image.etag && <small>Version unavailable; refresh before editing.</small>}</> : !owner.deniedEnable && <Button onClick={e => { trigger.current = e.currentTarget; setSelected(release!); }} disabled={owner.busy[id] || release?.retired}>{owner.notice[id] ? "Retry enable" : "Enable"}</Button>}
-              {owner.notice[id] && <small role="status">{owner.notice[id]}</small>}
-            </td></tr>;
-          })}
-        </tbody></table>
-        {!filtered.length && <p className="images-empty">No images match this filter.</p>}
-        <footer><label>Rows per page <select value={perPage} onChange={e => { setPerPage(Number(e.target.value)); setPage(1); }}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></label><span>{filtered.length ? (current - 1) * perPage + 1 : 0}–{Math.min(current * perPage, filtered.length)} of {filtered.length}</span><Button disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</Button><Button disabled={current * perPage >= filtered.length} onClick={() => setPage(current + 1)}>Next</Button></footer>
+            const tone = status.label === "Ready" ? "success" : /failed/i.test(status.label) ? "error"
+              : status.label === "Available" || status.label === "Retired" ? "neutral" : "warning";
+
+            return <tr key={id}>
+              <th scope="row" data-label="Image">{name}</th>
+              <td data-label="Version">{version}</td>
+              <td data-label="Size">{size(image?.size_bytes ?? release!.size_bytes)}</td>
+              <td data-label="Cached on">{image?.cached_on?.map(node => node.name).join(", ") || "—"}</td>
+              <td data-label="Orbs">{image?.linked_orbs ?? 0}</td>
+              <td data-label="Status"><StatusBadge variant={tone}>
+                {status.label}{status.progress == null ? "" : ` ${status.progress}%`}
+              </StatusBadge></td>
+              <td data-label="Enabled">
+                {image ? <>
+                  <label><input type="checkbox" aria-label={`Enabled ${name} ${image.version ?? ""}`}
+                    checked={intended ?? image.enabled} disabled={!image.etag || owner.busy[id]}
+                    onChange={event => void owner.toggle(image, event.target.checked)} /> Enabled</label>
+                  {intended !== undefined && <Button onClick={() => void owner.toggle(image, intended)}
+                    disabled={!image.etag || owner.busy[id]}>Save intended setting</Button>}
+                  {!image.etag && <small>Version unavailable. Refresh before editing.</small>}
+                </> : release && !owner.deniedEnable && <Button aria-haspopup="dialog"
+                  onClick={event => { trigger.current = event.currentTarget; setSelected(release); }}
+                  disabled={owner.busy[id] || release.retired}>
+                  {owner.notice[id] ? "Retry enable" : "Enable"}
+                </Button>}
+                {owner.notice[id] && <small role="status">{owner.notice[id]}</small>}
+              </td>
+            </tr>;
+          })}</tbody>
+        </table>
+        {!filtered.length && <p className="images-empty">{rows.length ? "No images match these filters." : "No images in the catalog."}</p>}
+        <footer>
+          <label>Rows per page <select value={perPage} onChange={event => { setPerPage(Number(event.target.value)); setPage(1); }}>
+            {[10, 25, 50, 100].map(count => <option key={count}>{count}</option>)}
+          </select></label>
+          <span aria-live="polite">{filtered.length ? (current - 1) * perPage + 1 : 0}–{Math.min(current * perPage, filtered.length)} of {filtered.length}</span>
+          <Button disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</Button>
+          <Button disabled={current * perPage >= filtered.length} onClick={() => setPage(current + 1)}>Next</Button>
+        </footer>
       </section>
-      {!owner.images.length && <p>No images downloaded yet. Enable a version or import your own image.</p>}
-      <p>The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed.</p>
+      {firstImage
+        ? <p>No images downloaded yet. Enable a version or import your own image.</p>
+        : <p>The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed.</p>}
     </>}
-    {selected && <EnableImage release={selected} enable={owner.enable} denied={owner.deniedEnable} onClose={() => { setSelected(null); requestAnimationFrame(() => trigger.current?.focus()); }} />}
+    {owner.releases && selected && <EnableImage release={selected} enable={owner.enable}
+      denied={owner.deniedEnable} onClose={closeEnable} />}
   </RouteShell>;
 }
