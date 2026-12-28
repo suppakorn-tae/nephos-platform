@@ -1,0 +1,58 @@
+/* Styles the Flow 10 access notice and the per-action reason. */
+.no-permission-notice {
+  margin: .5rem 0 .75rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.no-permission-panel .read-error {
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  overflow-wrap: anywhere;
+}
+.no-permission-panel .dashboard-button { color: var(--text); }
+
+.permission-action { position: relative; display: inline-grid; max-inline-size: 100%; }
+.permission-action .dashboard-button[aria-disabled="true"] {
+  border-color: var(--line);
+  background: var(--surface-muted);
+}
+.permission-action .dashboard-button[data-variant="primary"][aria-disabled="true"] {
+  background: var(--accent-tint);
+}
+.permission-action-reason {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: min(24rem, calc(100vw - 2 * var(--gutter)));
+  padding: .375rem .5rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--header);
+  color: var(--header-text);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+  overflow-wrap: anywhere;
+}
+.permission-action[data-dismissed="false"] .dashboard-button:focus-visible + .permission-action-reason {
+  display: block;
+}
+@media (hover: hover) {
+  .permission-action[data-dismissed="false"]:hover > .permission-action-reason { display: block; }
+}
+@media (hover: none), (max-width: 47.999rem) {
+  .permission-action { justify-items: start; gap: .25rem; }
+  .permission-action .permission-action-reason {
+    display: block;
+    position: static;
+    inline-size: auto;
+    max-inline-size: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+  }
+}
