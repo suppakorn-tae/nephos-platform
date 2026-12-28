@@ -52,6 +52,10 @@ export const operations = {
   listNodes: { method: "GET", url: "/api/v1/admin/nodes" },
   getNode: { method: "GET", url: "/api/v1/admin/nodes/{node}" },
   updateNode: { method: "PATCH", url: "/api/v1/admin/nodes/{node}" },
+  listSizes: { method: "GET", url: "/api/v1/sizes" },
+  createSize: { method: "POST", url: "/api/v1/admin/sizes" },
+  updateSize: { method: "PATCH", url: "/api/v1/admin/sizes/{size}" },
+  deleteSize: { method: "DELETE", url: "/api/v1/admin/sizes/{size}" },
 } as const;
 
 export type LoginRequest = {
@@ -807,3 +811,45 @@ export type UpdateNodeInput = {
   etag?: string;
 } & NodeUpdate;
 export type UpdateNodeOutput = Node;
+export type Size = {
+  id: string;
+  series: string;
+  name: string;
+  full_name: string;
+  millivcpu: number;
+  ram_mib: number;
+  workload_count?: number;
+  etag?: string;
+};
+export type SizeList = Page & {
+  items: Array<Size>;
+};
+export type ListSizesInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListSizesOutput = SizeList;
+export type SizeCreate = {
+  series: string;
+  name: string;
+  millivcpu: number;
+  ram_mib: number;
+};
+export type CreateSizeInput = {
+  idempotency_key?: string;
+} & SizeCreate;
+export type CreateSizeOutput = Size;
+export type UpdateSizeInput = {
+  size: string;
+  etag?: string;
+} & {
+  millivcpu?: number;
+  ram_mib?: number;
+};
+export type UpdateSizeOutput = Size;
+export type DeleteSizeInput = {
+  size: string;
+  etag?: string;
+};
+export type DeleteSizeOutput = void;

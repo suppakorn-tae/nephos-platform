@@ -1,0 +1,15 @@
+import { Buffer } from "node:buffer";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+const result = await build({ entryPoints: ["app/admin/sizes/use-sizes.ts"], bundle: true, platform: "node", format: "esm", write: false });
+const { draftOf, makePatch, validate } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`);
+const size = { series: "c2", name: "tiny", millivcpu: 250, ram_mib: 512 };
+test("conditional patches contain only changed numbers", () => {
+  assert.deepEqual(makePatch(size, draftOf(size)), {});
+  assert.deepEqual(makePatch(size, { ...draftOf(size), ram_mib: "1024" }), { ram_mib: 1024 });
+});
+test("create validates names and integer bounds", () => {
+  assert.deepEqual(validate(draftOf(size), true), {});
+  assert.deepEqual(Object.keys(validate({ series: "Bad", name: "", millivcpu: "0", ram_mib: "1.5" }, true)), ["series", "name", "millivcpu", "ram_mib"]);
+});

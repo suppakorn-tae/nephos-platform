@@ -8,7 +8,9 @@ import type {
   ListAllProjectsInput, ListAllProjectsOutput, ListMembersInput, ListMembersOutput, ListSshKeysInput,
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
   ListProjectsOutput, LogoutOutput, Me, Member, Project, ProjectSummary, Quotas, QuotaDefaults,
-  GetProjectInput, GetProjectOutput, ClusterConfig, GetClusterConfigOutput, Node,
+  GetProjectInput, GetProjectOutput, ClusterConfig, GetClusterConfigOutput, Node, Size,
+  ListSizesInput, ListSizesOutput, CreateSizeInput, CreateSizeOutput, UpdateSizeInput, UpdateSizeOutput,
+  DeleteSizeInput, DeleteSizeOutput,
   ListNodesInput, ListNodesOutput, GetNodeInput, GetNodeOutput, UpdateNodeInput, UpdateNodeOutput,
   UpdateClusterConfigInput, UpdateClusterConfigOutput,
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
@@ -213,6 +215,15 @@ function isClusterOverview(value: unknown): value is GetClusterOverviewOutput {
 function isCap(value: unknown) {
   return value === undefined || value === null
     || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
+function isSize(value: unknown): value is Size {
+  if (!object(value)) return false;
+  const { id, series, name, full_name, millivcpu, ram_mib, workload_count, etag } = value as Record<string, unknown>;
+  return typeof id === "string" && typeof series === "string" && typeof name === "string"
+    && typeof full_name === "string" && typeof millivcpu === "number" && typeof ram_mib === "number"
+    && (workload_count === undefined || typeof workload_count === "number")
+    && (etag === undefined || typeof etag === "string");
 }
 
 function isNode(value: unknown): value is Node {
@@ -613,6 +624,46 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       if (!object(body) || !Array.isArray((body as Record<string, unknown>).items)
         || !(body as { items: unknown[] }).items.every(isNode)) throw new ApiError(0, requestId);
       return body as ListNodesOutput;
+    },
+    async listSizes(input: ListSizesInput = {}, signal?: AbortSignal): Promise<ListSizesOutput> {
+      const { url, method } = operations.listSizes;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
+      if (!object(body) || !Array.isArray((body as Record<string, unknown>).items)
+        || !(body as { items: unknown[] }).items.every(isSize)) throw new ApiError(0, requestId);
+      return body as ListSizesOutput;
+    },
+    async createSize(input: CreateSizeInput, signal?: AbortSignal): Promise<CreateSizeOutput> {
+      const { url, method } = operations.createSize;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (input.idempotency_key !== undefined) headers["Idempotency-Key"] = input.idempotency_key;
+      const body = Object.fromEntries(Object.entries(input).filter(([key]) => key !== "idempotency_key"));
+      const { body: created, requestId } = await request(url, { method, signal, headers, body: JSON.stringify(body) });
+      if (!isSize(created)) throw new ApiError(0, requestId);
+      return created;
+    },
+    // sizes carry their tag on the ETag header; the merge patch never sends it in the body.
+    async updateSize(input: UpdateSizeInput, signal?: AbortSignal): Promise<UpdateSizeOutput & { etag?: string }> {
+      const { url, method } = operations.updateSize;
+      const { size, etag, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(
+        url.replace("{size}", encodeURIComponent(size)), { method, signal, headers, body: JSON.stringify(body) });
+      if (!isSize(saved)) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
+    },
+    async deleteSize(input: DeleteSizeInput, signal?: AbortSignal): Promise<DeleteSizeOutput> {
+      const { url, method } = operations.deleteSize;
+      const headers: Record<string, string> = {};
+      if (input.etag !== undefined) headers["If-Match"] = input.etag;
+      const { headerId } = await checked(url.replace("{size}", encodeURIComponent(input.size)),
+        { method, signal, headers });
+      void headerId;
+      return undefined;
     },
     // A3 reads one node with its tag; the tag only rides the ETag header.
     async getNode(input: GetNodeInput, signal?: AbortSignal): Promise<GetNodeOutput & { etag?: string }> {

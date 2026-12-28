@@ -149,6 +149,11 @@ def generate(doc):
         ("/admin/nodes", "get", "200"),
         ("/admin/nodes/{node}", "get", "200"),
         ("/admin/nodes/{node}", "patch", "200"),
+        # A15 sizes: the self catalogue plus the admin create, edit and delete.
+        ("/sizes", "get", "200"),
+        ("/admin/sizes", "post", "201"),
+        ("/admin/sizes/{size}", "patch", "200"),
+        ("/admin/sizes/{size}", "delete", "204"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
