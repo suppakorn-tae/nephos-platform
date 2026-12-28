@@ -42,7 +42,7 @@ const sections: Record<string, Record<string, string>> = {
     // admin/sizes has its own route (app/admin/sizes/page.tsx).
     // admin/images has its own route (app/admin/images/page.tsx).
     // admin/recipes has its own route (app/admin/recipes/page.tsx).
-    devices: "Devices",
+    // admin/devices has its own route (app/admin/devices/page.tsx).
     network: "Network",
     backups: "Backups",
     audit: "Audit log",

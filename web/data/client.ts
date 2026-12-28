@@ -9,7 +9,8 @@ import type {
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
   ListProjectsOutput, LogoutOutput, Me, Member, Project, ProjectSummary, Quotas, QuotaDefaults,
   GetProjectInput, GetProjectOutput, ClusterConfig, GetClusterConfigOutput, Node, Size,
-  Image, AdminImage, ImageDestination, CatalogRelease, Page, Operation, Recipe,
+  Image, AdminImage, ImageDestination, CatalogRelease, Page, Operation, Recipe, Device,
+  ListDevicesInput, ListDevicesOutput, UpdateDeviceInput, UpdateDeviceOutput,
   ListRecipesInput, ListRecipesOutput, CreateRecipeInput, CreateRecipeOutput, GetRecipeFileInput,
   GetRecipeFileOutput, SetRecipeFileInput, SetRecipeFileOutput, DeleteRecipeInput, DeleteRecipeOutput,
   ListCatalogReleasesInput, ListCatalogReleasesOutput, RefreshImageCatalogInput, RefreshImageCatalogOutput,
@@ -42,11 +43,17 @@ export class ApiError extends Error {
 
   readonly violations: readonly FieldViolation[];
 
-  constructor(status: number, requestId?: string, violations: readonly FieldViolation[] = []) {
+  readonly code?: string;
+
+  readonly detail?: string;
+
+  constructor(status: number, requestId?: string, violations: readonly FieldViolation[] = [], code?: string, detail?: string) {
     super(status ? `Request failed (HTTP ${status})` : "Invalid response");
     this.status = status;
     this.requestId = requestId;
     this.violations = violations;
+    this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -221,6 +228,19 @@ function isClusterOverview(value: unknown): value is GetClusterOverviewOutput {
 function isCap(value: unknown) {
   return value === undefined || value === null
     || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
+function isDevice(value: unknown): value is Device {
+  if (!object(value)) return false;
+  const { id, node, pci_address, vendor_id, description, state, etag, project, attached_to, node_up } = value;
+  const ref = (v: unknown) => object(v) && typeof v.id === "string" && typeof v.name === "string";
+  return typeof id === "string" && ref(node) && typeof pci_address === "string"
+    && typeof vendor_id === "string" && typeof description === "string"
+    && (value.class == null || typeof value.class === "string")
+    && (state === "found" || state === "assignable" || state === "assigned" || state === "attached")
+    && (project == null || ref(project)) && (attached_to == null || ref(attached_to))
+    && (node_up === undefined || typeof node_up === "boolean")
+    && (etag === undefined || typeof etag === "string");
 }
 
 function isRecipe(value: unknown): value is Recipe {
@@ -452,7 +472,9 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const isProblem = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()
         === "application/problem+json";
       const violations = isProblem && object(problem) ? readViolations(problem) : [];
-      throw new ApiError(response.status, headerId ?? problemId, violations);
+      const code = isProblem && object(problem) && typeof problem.code === "string" ? problem.code : undefined;
+      const detail = isProblem && object(problem) && typeof problem.detail === "string" ? problem.detail : undefined;
+      throw new ApiError(response.status, headerId ?? problemId, violations, code, detail);
     }
     return { response, headerId };
   }
@@ -737,6 +759,27 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       if (input.etag !== undefined) headers["If-Match"] = input.etag;
       await checked(url.replace("{recipe}", encodeURIComponent(input.recipe)), { method, signal, headers });
       return undefined;
+    },
+    async listDevices(input: ListDevicesInput = {}, signal?: AbortSignal): Promise<ListDevicesOutput> {
+      const { url, method } = operations.listDevices;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
+      if (!isPageOf(body, isDevice)) throw new ApiError(0, requestId);
+      return body as ListDevicesOutput;
+    },
+    // The device tag rides If-Match; the merge patch carries only the assignment fields.
+    async updateDevice(input: UpdateDeviceInput, signal?: AbortSignal): Promise<UpdateDeviceOutput & { etag?: string }> {
+      const { url, method } = operations.updateDevice;
+      const { device, etag, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(
+        url.replace("{device}", encodeURIComponent(device)), { method, signal, headers, body: JSON.stringify(body) });
+      if (!isDevice(saved)) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
     },
     async listCatalogReleases(input: ListCatalogReleasesInput = {}, signal?: AbortSignal): Promise<ListCatalogReleasesOutput> {
       const { url, method } = operations.listCatalogReleases;
