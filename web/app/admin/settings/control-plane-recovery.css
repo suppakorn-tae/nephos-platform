@@ -1,0 +1,28 @@
+/* Places recovery details inside the existing right drawer grid. */
+.cluster-menu-summary > .cluster-recovery-entry { margin-block-start: .75rem; }
+
+.edit-user-drawer.cluster-recovery-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.cluster-recovery-drawer::backdrop { inset-block-start: var(--top-bar-height); }
+.cluster-recovery-drawer .edit-user-header > button { flex: none; }
+.cluster-recovery-drawer .edit-user-footer { padding-block: .75rem; }
+.cluster-recovery-drawer .edit-user-footer > button { min-inline-size: 5.5rem; }
+
+.cluster-recovery-details { margin: 0; }
+.cluster-recovery-details > div {
+  display: grid;
+  grid-template-columns: minmax(0, min(42%, 8.5rem)) minmax(0, 1fr);
+  align-items: baseline;
+  gap: .75rem;
+  padding-block: .625rem;
+}
+.cluster-recovery-details dt { color: var(--muted); }
+.cluster-recovery-details dd { margin: 0; }
+.cluster-recovery-details strong { font-weight: var(--weight-semibold); }
+.cluster-recovery-drawer .cluster-recovery-next {
+  margin-block-start: .875rem;
+  padding-block-start: .875rem;
+  border-block-start: 1px solid var(--line);
+}

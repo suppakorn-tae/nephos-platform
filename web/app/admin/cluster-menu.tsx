@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button.tsx";
 import { StatusBadge } from "../../components/ui/status-badge.tsx";
 import { ApiError, createClient } from "../../data/client.ts";
 import type { ClusterOverview, ClusterStatus } from "../../data/contract.ts";
+import { ControlPlaneRecovery } from "./settings/control-plane-recovery.tsx";
 import "./cluster-menu.css";
 
 const api = createClient();
@@ -17,7 +18,7 @@ const healthLabels = {
   read_only: { label: "Read-only", tone: "error" },
 } as const;
 
-type ClusterRead<T> = { kind: "loading" } | { kind: "ready"; value: T } |
+export type ClusterRead<T> = { kind: "loading" } | { kind: "ready"; value: T } |
   { kind: "failed"; status?: number; requestId?: string };
 
 type Destination = { label: string; href?: string };
@@ -122,9 +123,13 @@ export function ClusterMenu({ status, overview, restrictedView = !overview, retr
 }) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const recoveryEntry = useRef<HTMLButtonElement>(null);
+  const restoreRecoveryFocus = useRef(false);
+  const statusRefusal = status.kind === "failed" && status.status === 403 ? status : undefined;
   const value = status.kind === "ready" ? status.value : undefined;
   const health = value ? healthLabels[value.status] : undefined;
   const down = value?.down?.length ?? 0;
@@ -153,6 +158,16 @@ export function ClusterMenu({ status, overview, restrictedView = !overview, retr
     panel.current?.hidePopover();
   }
 
+  function closeRecovery() {
+    setRecoveryOpen(false);
+    if (!statusRefusal) {
+      restoreRecoveryFocus.current = true;
+      panel.current?.showPopover();
+    } else {
+      trigger.current?.focus();
+    }
+  }
+
   return <>
     <Button ref={trigger} className="cluster-menu-trigger" data-tone={health?.tone} title={`Cluster status, ${label}`}
       aria-label={`Cluster status, ${label}`} aria-expanded={open} aria-controls={panelId} popoverTarget={panelId}
@@ -170,8 +185,11 @@ export function ClusterMenu({ status, overview, restrictedView = !overview, retr
       role="group" aria-label="Cluster menu" popover="auto" onKeyDown={onPanelKeyDown} onToggle={event => {
         const opened = event.newState === "open";
         setOpen(opened);
-        if (opened) heading.current?.focus();
-        else trigger.current?.focus();
+        if (opened) {
+          const target = restoreRecoveryFocus.current ? recoveryEntry.current : heading.current;
+          restoreRecoveryFocus.current = false;
+          (target ?? heading.current)?.focus();
+        } else trigger.current?.focus();
       }}>
       {/* A plain div, not <header>: a banner landmark inside the bar's popover would
           register as a second banner next to the app bar. */}
@@ -185,7 +203,9 @@ export function ClusterMenu({ status, overview, restrictedView = !overview, retr
       <div className="cluster-menu-summary">
         {value && <p>Nephos · {value.nephos_version ?? "Unavailable"}</p>}
         {status.kind === "loading" && <p role="status">Checking cluster health…</p>}
-        {status.kind === "failed" && <ErrorState title="Cluster health is unavailable."
+        {statusRefusal && <ErrorState title="Access to control plane recovery was refused."
+          instruction="Contact a cluster administrator if you need access." requestId={statusRefusal.requestId} />}
+        {status.kind === "failed" && !statusRefusal && <ErrorState title="Cluster health is unavailable."
           instruction="Try again to check the cluster status." requestId={status.requestId}
           action={<Button data-cluster-action onClick={() => {
             heading.current?.focus();
@@ -199,6 +219,11 @@ export function ClusterMenu({ status, overview, restrictedView = !overview, retr
             retryOverview();
           }}>Retry overview</Button>} />}
         {overview?.kind === "ready" && <ClusterSummary overview={overview.value} />}
+        {!statusRefusal && <Button ref={recoveryEntry} className="cluster-recovery-entry" data-cluster-action
+          aria-haspopup="dialog" onClick={() => {
+            close();
+            setRecoveryOpen(true);
+          }}>Control plane recovery</Button>}
       </div>
       {overview ? <nav className="cluster-menu-nav" aria-label="Cluster pages">
         {destinations.map(group => <section key={group.label} aria-label={group.label}>
@@ -213,6 +238,8 @@ export function ClusterMenu({ status, overview, restrictedView = !overview, retr
         <a href="/projects/" data-cluster-action onClick={close}><span aria-hidden="true">←</span> Back to projects</a>
       </footer>
     </div>
+    {recoveryOpen && <ControlPlaneRecovery status={status} refusal={statusRefusal}
+      onRetry={retryStatus} onClose={closeRecovery} />}
   </>;
 }
 
@@ -245,8 +272,9 @@ function useClusterRead<T>(read: (signal: AbortSignal) => Promise<T>, enabled: b
 export function ProjectClusterMenu({ isAdmin }: { isAdmin: boolean }) {
   const status = useClusterRead(api.getClusterStatus, true);
   const overview = useClusterRead(api.getClusterOverview, isAdmin);
-  const denied = overview.state.kind === "failed" && overview.state.status === 403;
+  const overviewDenied = overview.state.kind === "failed" && overview.state.status === 403;
 
-  return <ClusterMenu status={status.state} overview={isAdmin && !denied ? overview.state : undefined} restrictedView={!isAdmin}
+  return <ClusterMenu status={status.state} overview={isAdmin && !overviewDenied ? overview.state : undefined}
+    restrictedView={!isAdmin}
     retryStatus={status.retry} retryOverview={overview.retry} />;
 }
