@@ -106,12 +106,19 @@ test("T12 follows the owner’s result and permissions, and recovery is explicit
   if (!browser) return;
   t.after(() => browser.close());
 
+  // Blink pointer flags use coarse=2 and fine=4. A hybrid exposes both, with fine as primary.
+  const hybridBrowser = await chromium.launch({
+    args: ["--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=6"],
+  });
+  t.after(() => hybridBrowser.close());
+
   const colors = [];
-  for (const [width, theme, data, state] of [
+  for (const [width, theme, data, state, inputBrowser = browser] of [
     [1440, "light", orbs, "light"], [1440, "dark", orbs, "dark"],
+    [1440, "light", orbs, "hybrid-touch", hybridBrowser],
     [320, "light", orbs, "narrow"], [320, "dark", volumes, "narrow-search-unavailable"],
   ]) {
-    const { page, unexpectedRequests } = await openFixture(browser, bundle, data, width, theme);
+    const { page, unexpectedRequests } = await openFixture(inputBrowser, bundle, data, width, theme);
     const panel = page.locator(".not-found-panel");
     const heading = panel.getByRole("heading", { name: `We can’t find ${data.requestedLabel}` });
     const back = panel.getByRole("button", { name: `Back to ${data.listLabel}` });
@@ -143,6 +150,13 @@ test("T12 follows the owner’s result and permissions, and recovery is explicit
       assert.ok(Math.abs(title.x + title.width / 2 - frame.x - frame.width / 2) <= 2);
       assert.equal(primary.y, secondary.y);
       assert.equal(primary.x - secondary.x - secondary.width, 8);
+      const hybrid = inputBrowser === hybridBrowser;
+      assert.ok(await page.evaluate(() => globalThis.matchMedia("(pointer: fine)").matches));
+      assert.equal(await page.evaluate(() => globalThis.matchMedia("(any-pointer: coarse)").matches), hybrid);
+      for (const { height } of [primary, secondary]) {
+        if (hybrid) assert.ok(height >= 44, `Hybrid recovery target is ${height}px tall`);
+        else assert.equal(height, 32);
+      }
       colors.push(await panel.evaluate(el => globalThis.getComputedStyle(el).backgroundColor));
     } else {
       const primary = await back.boundingBox();

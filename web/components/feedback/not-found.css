@@ -32,7 +32,7 @@
 .not-found-actions .button-label { display: flex; align-items: center; justify-content: center; gap: .375rem; }
 .not-found-actions svg { flex: none; }
 
-@media (min-width: 48rem) and (pointer: fine) {
+@media (min-width: 48rem) and (pointer: fine) and (not (any-pointer: coarse)) {
   .not-found-actions .dashboard-button { min-block-size: var(--control-height); padding: .25rem .75rem; }
 }
 @media (max-width: 47.999rem) {
