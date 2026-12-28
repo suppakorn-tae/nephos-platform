@@ -11,6 +11,11 @@ import type {
   GetProjectInput, GetProjectOutput, ClusterConfig, GetClusterConfigOutput, Node, Size,
   Image, AdminImage, ImageDestination, CatalogRelease, Page, Operation, Recipe, Device,
   ListDevicesInput, ListDevicesOutput, UpdateDeviceInput, UpdateDeviceOutput,
+  AdminIpPool, ReservedRange, ListReservedRangesInput, ListReservedRangesOutput,
+  ListAdminIpPoolsInput, ListAdminIpPoolsOutput, GetReservedRangeInput, GetReservedRangeOutput,
+  GetIpPoolInput, GetIpPoolOutput, CreateReservedRangeInput, CreateReservedRangeOutput,
+  DeleteReservedRangeInput, DeleteReservedRangeOutput, UpdateIpPoolInput, UpdateIpPoolOutput,
+  DeleteIpPoolInput, DeleteIpPoolOutput,
   ListRecipesInput, ListRecipesOutput, CreateRecipeInput, CreateRecipeOutput, GetRecipeFileInput,
   GetRecipeFileOutput, SetRecipeFileInput, SetRecipeFileOutput, DeleteRecipeInput, DeleteRecipeOutput,
   ListCatalogReleasesInput, ListCatalogReleasesOutput, RefreshImageCatalogInput, RefreshImageCatalogOutput,
@@ -242,6 +247,28 @@ function isDevice(value: unknown): value is Device {
     && (project == null || ref(project)) && (attached_to == null || ref(attached_to))
     && (node_up === undefined || typeof node_up === "boolean")
     && (etag === undefined || typeof etag === "string");
+}
+
+function isNetworkRef(value: unknown) {
+  return object(value) && validId(value.id) && typeof value.name === "string";
+}
+
+function isReservedRange(value: unknown): value is ReservedRange {
+  return object(value) && validId(value.id) && typeof value.cidr === "string"
+    && typeof value.label === "string" && timestamp(value.created_at)
+    && (value.conflicting_vpcs === undefined
+      || (Array.isArray(value.conflicting_vpcs) && value.conflicting_vpcs.every(isNetworkRef)));
+}
+
+function isAdminIpPool(value: unknown): value is AdminIpPool {
+  return object(value) && validId(value.id)
+    && [value.name, value.subnet_cidr, value.range_start, value.range_end].every(field => typeof field === "string")
+    && typeof value.is_default === "boolean" && Array.isArray(value.nodes) && value.nodes.every(isNetworkRef)
+    && Array.isArray(value.bindings) && value.bindings.every(binding =>
+      object(binding) && validId(binding.node_id) && typeof binding.interface === "string")
+    && [value.size, value.in_use].every(count => count === undefined
+      || (typeof count === "number" && Number.isSafeInteger(count) && count >= 0))
+    && (value.etag === undefined || typeof value.etag === "string");
 }
 
 function isRecipe(value: unknown): value is Recipe {
@@ -499,6 +526,20 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       if (error instanceof SyntaxError) throw new ApiError(0, headerId);
       throw error;
     }
+  }
+
+  async function networkList<T>(operation: typeof operations.listReservedRanges | typeof operations.listAdminIpPools,
+    input: ListReservedRangesInput, guard: (item: unknown) => item is T, signal?: AbortSignal) {
+    const { url, method } = operation;
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(input)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
+    if (!isPageOf(body, guard) || (body.next_page_token != null && typeof body.next_page_token !== "string")) {
+      throw new ApiError(0, requestId);
+    }
+    return body;
   }
 
   return {
@@ -804,6 +845,52 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         throw new ApiError(0, requestId);
       }
       return body;
+    },
+    listReservedRanges(input: ListReservedRangesInput = {}, signal?: AbortSignal): Promise<ListReservedRangesOutput> {
+      return networkList(operations.listReservedRanges, input, isReservedRange, signal);
+    },
+    async getReservedRange({ range }: GetReservedRangeInput, signal?: AbortSignal): Promise<GetReservedRangeOutput & { etag?: string }> {
+      const { url, method } = operations.getReservedRange;
+      const { body, requestId, etag } = await request(url.replace("{range}", encodeURIComponent(range)), { method, signal });
+      if (!isReservedRange(body) || body.id !== range) throw new ApiError(0, requestId);
+      return { ...body, etag };
+    },
+    listAdminIpPools(input: ListAdminIpPoolsInput = {}, signal?: AbortSignal): Promise<ListAdminIpPoolsOutput> {
+      return networkList(operations.listAdminIpPools, input, isAdminIpPool, signal);
+    },
+    async getIpPool({ ip_pool }: GetIpPoolInput, signal?: AbortSignal): Promise<GetIpPoolOutput> {
+      const { url, method } = operations.getIpPool;
+      const { body, requestId, etag } = await request(url.replace("{ip_pool}", encodeURIComponent(ip_pool)), { method, signal });
+      if (!isAdminIpPool(body) || body.id !== ip_pool) throw new ApiError(0, requestId);
+      return etag === undefined ? body : { ...body, etag };
+    },
+    async createReservedRange({ idempotency_key, ...body }: CreateReservedRangeInput, signal?: AbortSignal):
+      Promise<CreateReservedRangeOutput & { etag?: string }> {
+      const { url, method } = operations.createReservedRange;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: created, requestId, etag } = await request(url, { method, signal, headers, body: JSON.stringify(body) });
+      if (!isReservedRange(created)) throw new ApiError(0, requestId);
+      return { ...created, etag };
+    },
+    async deleteReservedRange({ range, etag }: DeleteReservedRangeInput, signal?: AbortSignal): Promise<DeleteReservedRangeOutput> {
+      const { url, method } = operations.deleteReservedRange;
+      const headers = etag === undefined ? undefined : { "If-Match": etag };
+      await checked(url.replace("{range}", encodeURIComponent(range)), { method, signal, headers });
+    },
+    async updateIpPool({ ip_pool, etag, ...body }: UpdateIpPoolInput, signal?: AbortSignal): Promise<UpdateIpPoolOutput> {
+      const { url, method } = operations.updateIpPool;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(
+        url.replace("{ip_pool}", encodeURIComponent(ip_pool)), { method, signal, headers, body: JSON.stringify(body) });
+      if (!isAdminIpPool(saved) || saved.id !== ip_pool) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
+    },
+    async deleteIpPool({ ip_pool, etag }: DeleteIpPoolInput, signal?: AbortSignal): Promise<DeleteIpPoolOutput> {
+      const { url, method } = operations.deleteIpPool;
+      const headers = etag === undefined ? undefined : { "If-Match": etag };
+      await checked(url.replace("{ip_pool}", encodeURIComponent(ip_pool)), { method, signal, headers });
     },
     async listCatalogReleases(input: ListCatalogReleasesInput = {}, signal?: AbortSignal): Promise<ListCatalogReleasesOutput> {
       const { url, method } = operations.listCatalogReleases;

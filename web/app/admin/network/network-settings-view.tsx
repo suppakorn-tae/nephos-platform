@@ -1,0 +1,130 @@
+import { useEffect, useRef, type MouseEvent } from "react";
+import { Alert } from "../../../components/feedback/alert";
+import { Skeleton } from "../../../components/feedback/read-state";
+import { RouteShell } from "../../../components/route-shell";
+import { Button } from "../../../components/ui/button";
+import { NetworkEditor } from "./network-editor";
+import type { Target, useNetworkSettings } from "./use-network-settings";
+import "./network-settings.css";
+
+type Props = ReturnType<typeof useNetworkSettings>;
+const poolHeaders = ["Name", "Subnet", "Range", "Nodes that can serve it", "In use", "Default", "Actions"];
+
+export function NetworkSettingsView({ lists, editor, busy, error, notice, open, submit, close, refresh, retryDetail }: Props) {
+  const title = useRef<HTMLHeadingElement>(null);
+  const ranges = useRef<HTMLHeadingElement>(null);
+  const pools = useRef<HTMLHeadingElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const selectedSection = useRef<HTMLElement | null>(null);
+  const visit = useRef(false);
+  const ready = !!lists;
+  useEffect(() => {
+    if (!ready || visit.current) return;
+    visit.current = true;
+    const tab = new URLSearchParams(window.location.search).get("tab") || window.location.hash.slice(1);
+    const section = tab === "reserved-ranges" ? ranges.current : tab === "ip-pools" ? pools.current : null;
+    section?.focus();
+  }, [ready]);
+
+  useEffect(() => {
+    if (!editor && trigger.current) {
+      const item = trigger.current;
+      trigger.current = null;
+      if (item.isConnected) item.focus();
+      else (selectedSection.current?.isConnected ? selectedSection.current : title.current)?.focus();
+    }
+  }, [editor]);
+
+  function begin(event: MouseEvent<HTMLButtonElement>, target: Target, section: HTMLElement | null) {
+    trigger.current = event.currentTarget;
+    selectedSection.current = section;
+    open(target);
+  }
+
+  const conflicts = lists?.ranges.filter(range => range.conflicting_vpcs?.length) ?? [];
+
+  return <RouteShell scope="public" className="network-main">
+    <nav className="network-crumb" aria-label="Breadcrumb">
+      <a href="/admin/overview/">Cluster</a> <span aria-hidden="true">›</span> <span aria-current="page">Network settings</span>
+    </nav>
+    <div className="network-title">
+      <h1 ref={title} tabIndex={-1}>Network settings</h1>
+      <Button onClick={refresh} aria-disabled={busy}>Refresh</Button>
+    </div>
+    <p>Ranges VPCs must avoid, and the pools that pseudo public IPs come from.</p>
+    {notice && <Alert>{notice}</Alert>}
+    {error && <Alert tone="error">{error}</Alert>}
+    {!lists && busy && <Skeleton label="Loading network settings…" />}
+    {lists && <>
+      <section className="network-panel" aria-labelledby="reserved-ranges">
+        <header>
+          <h2 ref={ranges} id="reserved-ranges" tabIndex={-1}>Reserved ranges <span>({lists.ranges.length})</span></h2>
+          <Button aria-disabled={busy} onClick={event => begin(event, { kind: "add-range" }, ranges.current)}>+ Add range</Button>
+        </header>
+        {lists.ranges.length ? <table aria-labelledby="reserved-ranges" className="network-ranges" role="table">
+          <thead role="rowgroup"><tr role="row">
+            {["Range", "Why", "Actions"].map(label => <th role="columnheader" key={label} scope="col">
+              <span className={label === "Actions" ? "visually-hidden" : undefined}>{label}</span>
+            </th>)}
+          </tr></thead>
+          <tbody role="rowgroup">{lists.ranges.map(range => <tr key={range.id} role="row">
+            <td role="cell" data-label="Range"><code>{range.cidr}</code></td>
+            <td role="cell" data-label="Why">{range.label}</td>
+            <td role="cell" data-label="Actions" className="network-row-actions">
+              <Button className="network-remove" aria-disabled={busy} aria-label={`Remove reservation ${range.cidr}`}
+                onClick={event => begin(event, { kind: "remove-range", id: range.id }, ranges.current)}>Remove</Button>
+            </td>
+          </tr>)}</tbody>
+        </table> : <p>No reserved ranges.</p>}
+      </section>
+      {conflicts.length > 0 && <Alert tone="warning">
+        <strong>VPC conflicts</strong> · New VPCs cannot use these ranges. Existing VPCs keep running.
+        <ul>{conflicts.map(range => <li key={range.id}>
+          <Button className="network-conflict-button" aria-disabled={busy}
+            onClick={event => begin(event, { kind: "review-range", id: range.id }, ranges.current)}>
+            Review {range.cidr} · {range.conflicting_vpcs?.map(vpc => vpc.name).join(", ")}
+          </Button>
+        </li>)}</ul>
+      </Alert>}
+      <section className="network-panel" aria-labelledby="ip-pools">
+        <header>
+          <h2 ref={pools} id="ip-pools" tabIndex={-1}>Pseudo public IP pools <span>({lists.pools.length})</span></h2>
+          <Button aria-disabled="true" title="Adding IP pools is unavailable">+ Add pool</Button>
+        </header>
+        {lists.pools.length ? <table aria-labelledby="ip-pools" role="table">
+          <thead role="rowgroup"><tr role="row">
+            {poolHeaders.map(label => <th role="columnheader" key={label} scope="col">
+              <span className={["Actions", "Default"].includes(label) ? "visually-hidden" : undefined}>{label}</span>
+            </th>)}
+          </tr></thead>
+          <tbody role="rowgroup">{lists.pools.map(pool => <tr key={pool.id} role="row">
+            <td role="cell" data-label="Name"><strong>{pool.name}</strong></td>
+            <td role="cell" data-label="Subnet"><code>{pool.subnet_cidr}</code></td>
+            <td role="cell" data-label="Range"><code>{pool.range_start} – {pool.range_end}</code></td>
+            <td role="cell" data-label="Nodes that can serve it">{pool.nodes.map(node => node.name).join(", ") || "None"}</td>
+            <td role="cell" data-label="In use">
+              <span className="network-usage">
+                {pool.in_use !== undefined && pool.size !== undefined && pool.size > 0 &&
+                  <progress aria-hidden="true" value={pool.in_use} max={pool.size} />}
+                {pool.in_use === undefined ? "Unavailable" : pool.size === undefined ? pool.in_use : `${pool.in_use} of ${pool.size}`}
+              </span>
+            </td>
+            <td role="cell" data-label="Default">{pool.is_default && <span className="network-default">Default</span>}</td>
+            <td role="cell" data-label="Actions" className="network-row-actions">
+              <div>
+                <Button aria-disabled={busy} aria-label={`Edit pool ${pool.name}`}
+                  onClick={event => begin(event, { kind: "edit-pool", id: pool.id }, pools.current)}>Edit</Button>
+                {!pool.is_default && <Button aria-disabled={busy} aria-label={`Make ${pool.name} the default pool`}
+                  onClick={event => begin(event, { kind: "default-pool", id: pool.id }, pools.current)}>Make default</Button>}
+                <Button className="network-remove" aria-disabled={busy} aria-label={`Delete pool ${pool.name}`}
+                  onClick={event => begin(event, { kind: "delete-pool", id: pool.id }, pools.current)}>Delete</Button>
+              </div>
+            </td>
+          </tr>)}</tbody>
+        </table> : <p>No IP pools.</p>}
+      </section>
+      <p className="network-help">A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted.</p>
+    </>}
+    {editor && <NetworkEditor editor={editor} busy={busy} close={close} submit={submit} retryDetail={retryDetail} />}
+  </RouteShell>;
+}
