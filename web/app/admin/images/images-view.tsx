@@ -15,11 +15,11 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
   const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / perPage)));
   return <RouteShell scope="public" className="images-main">
     <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> › Images</nav>
+    <div className="images-heading"><h1>Images</h1><div><Button disabled title="Image upload is not available yet">Upload image</Button> <Button disabled title="URL import is not available yet">Import URL</Button><small className="images-unavailable">Upload and URL import are not available yet.</small></div></div>
+    <p>Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running.</p>
     {owner.loading && !owner.releases && <p role="status">Loading images…</p>}
     {owner.error && <Alert tone="error">{owner.error}</Alert>}
     {owner.releases && <>
-      <div className="images-heading"><h1>Images</h1><div><Button disabled title="Image upload is not available yet">Upload image</Button> <Button disabled title="URL import is not available yet">Import URL</Button><small className="images-unavailable">Upload and URL import are not available yet.</small></div></div>
-      <p>Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running.</p>
       {owner.notice.refresh && <Alert tone="error">{owner.notice.refresh}</Alert>}
       <section className="images-panel" aria-labelledby="images-title">
         <header><h2 id="images-title">Images <span>({rows.length})</span></h2><Button onClick={() => void owner.refresh()} disabled={owner.busy.refresh}>Refresh catalog</Button></header>
