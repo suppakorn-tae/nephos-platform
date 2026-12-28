@@ -70,6 +70,7 @@ export const operations = {
   deleteRecipe: { method: "DELETE", url: "/api/v1/admin/recipes/{recipe}" },
   listDevices: { method: "GET", url: "/api/v1/admin/devices" },
   updateDevice: { method: "PATCH", url: "/api/v1/admin/devices/{device}" },
+  listStoragePools: { method: "GET", url: "/api/v1/admin/storage-pools" },
 } as const;
 
 export type LoginRequest = {
@@ -1058,3 +1059,13 @@ export type UpdateDeviceInput = {
   etag?: string;
 } & DeviceUpdate;
 export type UpdateDeviceOutput = Device;
+export type StoragePoolList = Page & {
+  items: Array<StoragePool>;
+};
+export type ListStoragePoolsInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+  node?: string;
+};
+export type ListStoragePoolsOutput = StoragePoolList;

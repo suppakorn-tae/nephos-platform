@@ -19,6 +19,7 @@ import type {
   ListSizesInput, ListSizesOutput, CreateSizeInput, CreateSizeOutput, UpdateSizeInput, UpdateSizeOutput,
   DeleteSizeInput, DeleteSizeOutput,
   ListNodesInput, ListNodesOutput, GetNodeInput, GetNodeOutput, UpdateNodeInput, UpdateNodeOutput,
+  ListStoragePoolsInput, ListStoragePoolsOutput, StoragePool,
   UpdateClusterConfigInput, UpdateClusterConfigOutput,
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
   UpdateProjectInput, UpdateProjectOutput, DeleteProjectInput, DeleteProjectOutput,
@@ -283,6 +284,16 @@ function isNode(value: unknown): value is Node {
     && typeof is_leader === "boolean"
     && (health === "ready" || health === "unreachable" || health === "upgrading" || health === "joining")
     && typeof cpu_threads === "number" && typeof ram_mib === "number" && typeof joined_at === "string"
+    && (etag === undefined || typeof etag === "string");
+}
+
+function isStoragePool(value: unknown): value is StoragePool {
+  if (!object(value)) return false;
+  const { id, name, node, size_bytes, used_bytes, state, etag } = value;
+  return typeof id === "string" && typeof name === "string"
+    && object(node) && typeof node.id === "string" && typeof node.name === "string"
+    && Number.isFinite(size_bytes) && Number.isFinite(used_bytes)
+    && (state === "healthy" || state === "warning" || state === "blocked" || state === "unknown")
     && (etag === undefined || typeof etag === "string");
 }
 
@@ -780,6 +791,19 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         url.replace("{device}", encodeURIComponent(device)), { method, signal, headers, body: JSON.stringify(body) });
       if (!isDevice(saved)) throw new ApiError(0, requestId);
       return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
+    },
+    async listStoragePools(input: ListStoragePoolsInput = {}, signal?: AbortSignal): Promise<ListStoragePoolsOutput> {
+      const { url, method } = operations.listStoragePools;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
+      if (!isPageOf(body, isStoragePool) || !Number.isSafeInteger(body.total_size) || body.total_size < body.items.length
+        || (body.next_page_token != null && typeof body.next_page_token !== "string")) {
+        throw new ApiError(0, requestId);
+      }
+      return body;
     },
     async listCatalogReleases(input: ListCatalogReleasesInput = {}, signal?: AbortSignal): Promise<ListCatalogReleasesOutput> {
       const { url, method } = operations.listCatalogReleases;
