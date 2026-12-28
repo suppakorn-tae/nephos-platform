@@ -71,6 +71,14 @@ export const operations = {
   listDevices: { method: "GET", url: "/api/v1/admin/devices" },
   updateDevice: { method: "PATCH", url: "/api/v1/admin/devices/{device}" },
   listStoragePools: { method: "GET", url: "/api/v1/admin/storage-pools" },
+  listReservedRanges: { method: "GET", url: "/api/v1/admin/reserved-ranges" },
+  getReservedRange: { method: "GET", url: "/api/v1/admin/reserved-ranges/{range}" },
+  listAdminIpPools: { method: "GET", url: "/api/v1/admin/ip-pools" },
+  getIpPool: { method: "GET", url: "/api/v1/admin/ip-pools/{ip_pool}" },
+  createReservedRange: { method: "POST", url: "/api/v1/admin/reserved-ranges" },
+  deleteReservedRange: { method: "DELETE", url: "/api/v1/admin/reserved-ranges/{range}" },
+  updateIpPool: { method: "PATCH", url: "/api/v1/admin/ip-pools/{ip_pool}" },
+  deleteIpPool: { method: "DELETE", url: "/api/v1/admin/ip-pools/{ip_pool}" },
 } as const;
 
 export type LoginRequest = {
@@ -1069,3 +1077,84 @@ export type ListStoragePoolsInput = {
   node?: string;
 };
 export type ListStoragePoolsOutput = StoragePoolList;
+export type ReservedRange = {
+  id: string;
+  cidr: string;
+  label: string;
+  conflicting_vpcs?: Array<Ref>;
+  created_at: string;
+};
+export type ReservedRangeList = Page & {
+  items: Array<ReservedRange>;
+};
+export type ListReservedRangesInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListReservedRangesOutput = ReservedRangeList;
+export type GetReservedRangeInput = {
+  range: string;
+};
+export type GetReservedRangeOutput = ReservedRange;
+export type PoolBinding = {
+  node_id: string;
+  interface: string;
+};
+export type AdminIpPool = {
+  id: string;
+  name: string;
+  subnet_cidr: string;
+  range_start: string;
+  range_end: string;
+  is_default: boolean;
+  nodes: Array<Ref>;
+  in_use?: number;
+  size?: number;
+  created_at?: string;
+  etag?: string;
+  bindings: Array<PoolBinding>;
+};
+export type AdminIpPoolList = Page & {
+  items: Array<AdminIpPool>;
+};
+export type ListAdminIpPoolsInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListAdminIpPoolsOutput = AdminIpPoolList;
+export type GetIpPoolInput = {
+  ip_pool: string;
+};
+export type GetIpPoolOutput = AdminIpPool;
+export type ReservedRangeCreate = {
+  cidr: string;
+  label: string;
+};
+export type CreateReservedRangeInput = {
+  idempotency_key?: string;
+} & ReservedRangeCreate;
+export type CreateReservedRangeOutput = ReservedRange;
+export type DeleteReservedRangeInput = {
+  range: string;
+  etag?: string;
+};
+export type DeleteReservedRangeOutput = void;
+export type IpPoolUpdate = {
+  name?: string;
+  range_start?: string;
+  range_end?: string;
+  bindings?: Array<PoolBinding>;
+  is_default?: boolean;
+};
+export type UpdateIpPoolInput = {
+  ip_pool: string;
+  etag?: string;
+} & IpPoolUpdate;
+export type UpdateIpPoolOutput = AdminIpPool;
+export type DeleteIpPoolInput = {
+  ip_pool: string;
+  etag?: string;
+};
+export type DeleteIpPoolOutput = void;

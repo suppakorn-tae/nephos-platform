@@ -173,6 +173,15 @@ def generate(doc):
         ("/admin/devices/{device}", "patch", "200"),
         # A8 supplies the storage pools for A45 row actions.
         ("/admin/storage-pools", "get", "200"),
+        # A19 network settings: the admin lists, versioned details and actions.
+        ("/admin/reserved-ranges", "get", "200"),
+        ("/admin/reserved-ranges/{range}", "get", "200"),
+        ("/admin/ip-pools", "get", "200"),
+        ("/admin/ip-pools/{ip_pool}", "get", "200"),
+        ("/admin/reserved-ranges", "post", "201"),
+        ("/admin/reserved-ranges/{range}", "delete", "204"),
+        ("/admin/ip-pools/{ip_pool}", "patch", "200"),
+        ("/admin/ip-pools/{ip_pool}", "delete", "204"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
