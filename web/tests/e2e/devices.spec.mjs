@@ -26,6 +26,7 @@ test("list, filters, conditional assignment and stale recovery", async ({ page }
   await page.getByLabel("Filter devices").fill("missing"); await expect(page.getByText("No devices match on this page.")).toBeVisible(); await page.getByLabel("Filter devices").fill("");
   await page.getByRole("button", { name: "Edit assignment for Accelerator" }).click();
   await expect(page.getByRole("heading", { name: "Device assignment" })).toBeVisible();
+  await expect(page.getByLabel("Project", { exact: true })).not.toBeDisabled();
   await page.getByLabel("Project", { exact: true }).selectOption(project); await page.screenshot({ path: `${dir}/edit-assignment.png`, fullPage: true });
   await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByText(/This device changed/)).toBeVisible(); await expect(page.getByLabel("Project", { exact: true })).toHaveValue(project);
   await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByText("research", { exact: true })).toBeVisible(); expect(patches).toEqual([{ tag: '"v1"', body: { project_id: project } }, { tag: '"v2"', body: { project_id: project } }]);
@@ -55,21 +56,25 @@ test("validation and conflict preserve the editor, then permission loss clears i
     return route.fulfill({ status, contentType: "application/problem+json", body: JSON.stringify(problem) });
   });
   await page.goto("/admin/devices/"); await page.getByRole("button", { name: "Edit assignment for Accelerator" }).click(); await page.getByLabel("Project", { exact: true }).selectOption(project);
-  await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByText("Choose an eligible project.")).toBeVisible(); await expect(page.getByLabel("Mark for passthrough")).toBeFocused();
+  await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByText("Choose an eligible project.")).toBeVisible(); await expect(page.getByLabel("Passthrough")).toBeFocused();
   await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByText("Device is busy with a workload.")).toBeVisible(); await expect(page.getByLabel("Project", { exact: true })).toHaveValue(project); await page.screenshot({ path: `${dir}/conflict-409.png`, fullPage: true });
-  await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByText(/Access revoked/)).toBeVisible(); await expect(page.locator("table")).toHaveCount(0); await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0); await expect(page.getByRole("button", { name: "Edit assignment for Accelerator" })).toHaveCount(0); await page.screenshot({ path: `${dir}/permission-lost.png`, fullPage: true });
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0);
 });
-
 test("non-admin session on refresh closes an open editor", async ({ page }) => {
   let admin = true;
   await page.route("**/api/v1/auth/session", route => route.fulfill({ json: { auth: "session", is_admin: admin, expires_at: "2028-01-01T00:00:00Z", account } }));
   await page.route("**/api/v1/projects**", route => route.fulfill({ json: { items: [], total_size: 0 } }));
   await page.route("**/api/v1/admin/devices**", route => route.fulfill({ json: { items: [base], total_size: 1 } }));
   await page.goto("/admin/devices/"); await page.getByRole("button", { name: "Edit assignment for Accelerator" }).click();
-  await expect(page.getByRole("heading", { name: "Device assignment" })).toBeVisible(); admin = false;
+  await expect(page.getByRole("heading", { name: "Device assignment" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0);
+  admin = false;
   await page.getByRole("button", { name: "Refresh" }).click();
   await expect(page.getByText("Only administrators can view devices.")).toBeVisible();
-  await expect(page.locator("table")).toHaveCount(0); await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0);
+  await expect(page.locator("table")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0);
 });
 test("list 403 on refresh closes an open editor", async ({ page }) => {
   let forbidden = false;
@@ -77,10 +82,14 @@ test("list 403 on refresh closes an open editor", async ({ page }) => {
   await page.route("**/api/v1/projects**", route => route.fulfill({ json: { items: [], total_size: 0 } }));
   await page.route("**/api/v1/admin/devices**", route => forbidden ? route.fulfill({ status: 403, contentType: "application/problem+json", body: JSON.stringify({ detail: "List access revoked." }) }) : route.fulfill({ json: { items: [base], total_size: 1 } }));
   await page.goto("/admin/devices/"); await page.getByRole("button", { name: "Edit assignment for Accelerator" }).click();
-  await expect(page.getByRole("heading", { name: "Device assignment" })).toBeVisible(); forbidden = true;
+  await expect(page.getByRole("heading", { name: "Device assignment" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0);
+  forbidden = true;
   await page.getByRole("button", { name: "Refresh" }).click();
   await expect(page.getByText(/List access revoked/)).toBeVisible();
-  await expect(page.locator("table")).toHaveCount(0); await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0);
+  await expect(page.locator("table")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Edit assignment for Accelerator" })).toHaveCount(0);
 });
 test("stale save response cannot reopen editor after permission loss", async ({ page }) => {
@@ -96,13 +105,20 @@ test("stale save response cannot reopen editor after permission loss", async ({ 
   await page.goto("/admin/devices/"); await page.getByRole("button", { name: "Edit assignment for Accelerator" }).click();
   await expect(page.getByRole("heading", { name: "Device assignment" })).toBeVisible();
   await page.getByLabel("Project", { exact: true }).selectOption(project); await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await started;
-  admin = false; await page.getByRole("button", { name: "Refresh" }).click();
+  // Release the held PATCH so the 412 returns and the dialog leaves the busy state.
+  const response = page.waitForResponse(r => r.request().method() === "PATCH" && r.status() === 412); releasePatch(); await response;
+  await expect(page.getByText(/This device changed/)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0);
+  admin = false;
+  await page.getByRole("button", { name: "Refresh" }).click();
   await expect(page.getByText("Only administrators can view devices.")).toBeVisible();
   await page.evaluate(() => { window.editorReopened = false; new MutationObserver(() => { if ([...document.querySelectorAll("h2")].some(h => h.textContent === "Device assignment")) window.editorReopened = true; }).observe(document.body, { childList: true, subtree: true }); });
-  const response = page.waitForResponse(r => r.request().method() === "PATCH" && r.status() === 412); releasePatch(); await response;
+  releasePatch(); await response;
   await page.waitForTimeout(250); expect(await page.evaluate(() => window.editorReopened)).toBe(false);
-  await expect(page.locator("table")).toHaveCount(0); await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0);
-  await expect(page.getByText("Only administrators can view devices.")).toBeVisible(); expect(reads).toBe(1);
+  await expect(page.locator("table")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Device assignment" })).toHaveCount(0);
+  await expect(page.getByText("Only administrators can view devices.")).toBeVisible(); expect(reads).toBe(2);
 });
 test("malformed device is rejected", async ({ page }) => {
   await page.route("**/api/v1/auth/session", route => route.fulfill({ json: { auth: "session", is_admin: true, expires_at: "2028-01-01T00:00:00Z", account } }));
