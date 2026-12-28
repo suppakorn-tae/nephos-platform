@@ -122,6 +122,12 @@ struct Size {
         skip_serializing_if = "Option::is_none"
     )]
     workload_count: Option<i64>,
+    #[serde(
+        default,
+        deserialize_with = "present_non_null",
+        skip_serializing_if = "Option::is_none"
+    )]
+    etag: Option<String>,
 }
 
 #[test]
@@ -221,7 +227,7 @@ fn update_size_patch_validation_matches_contract() {
 fn update_size_success_response_matches_contract() {
     let status = StatusCode::OK;
     let etag = "\"size-v2\"";
-    let encoded = json!({"id": SIZE_ID, "series": "n1", "name": "medium", "full_name": "n1.medium", "millivcpu": 2000, "ram_mib": 4096, "workload_count": 3});
+    let encoded = json!({"id": SIZE_ID, "series": "n1", "name": "medium", "full_name": "n1.medium", "millivcpu": 2000, "ram_mib": 4096, "workload_count": 3, "etag": "\"size-v2\""});
     let size: Size = serde_json::from_value(encoded.clone()).unwrap();
     assert_eq!(status.as_u16(), 200);
     assert_eq!(etag, "\"size-v2\"");

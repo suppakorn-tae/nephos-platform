@@ -13068,6 +13068,10 @@ components:
         workload_count:
           type: integer
           description: Orbs using it (A15).
+        etag:
+          type: string
+          description: Strong entity tag of this representation; send it back in If-Match.
+          readOnly: true
       required:
       - id
       - series

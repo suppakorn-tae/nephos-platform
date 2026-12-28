@@ -213,7 +213,8 @@ SC['QuotaCaps'] = obj({r: nullable(i(minimum=0)) for r in QRES}, extra={'additio
 # ---------------------------------------------------------------- catalog
 SC['Size'] = obj({'id': UUID, 'series': s(examples=['n1']), 'name': s(examples=['medium']),
                   'full_name': s(examples=['n1.medium']), 'millivcpu': CPU, 'ram_mib': i(minimum=1),
-                  'workload_count': i('Orbs using it (A15).')}, ['id', 'series', 'name', 'full_name', 'millivcpu', 'ram_mib'])
+                  'workload_count': i('Orbs using it (A15).'), 'etag': ETAG},
+                 ['id', 'series', 'name', 'full_name', 'millivcpu', 'ram_mib'])
 SC['SizeCreate'] = obj({'series': s(pattern='^[a-z][a-z0-9]*$'), 'name': s(pattern='^[a-z][a-z0-9]*$'),
                         'millivcpu': CPU, 'ram_mib': i(minimum=1)}, ['series', 'name', 'millivcpu', 'ram_mib'])
 SC['CatalogRelease'] = obj({
