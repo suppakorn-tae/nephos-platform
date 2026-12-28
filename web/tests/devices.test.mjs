@@ -13,6 +13,7 @@ test("assignment patch includes only changed fields, including explicit null", (
 test("attached devices cannot be unassigned or unmarked", () => {
   const attached = { ...device, state: "attached" };
   assert.equal(attachedRefusal(attached, { assignable: true, project_id: "" }), true);
+  assert.equal(attachedRefusal(attached, { assignable: true, project_id: "another-project" }), true);
   assert.equal(attachedRefusal(attached, { assignable: false, project_id: "p" }), true);
   assert.equal(attachedRefusal(attached, draftFor(attached)), false);
 });

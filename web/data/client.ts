@@ -43,11 +43,17 @@ export class ApiError extends Error {
 
   readonly violations: readonly FieldViolation[];
 
-  constructor(status: number, requestId?: string, violations: readonly FieldViolation[] = []) {
+  readonly code?: string;
+
+  readonly detail?: string;
+
+  constructor(status: number, requestId?: string, violations: readonly FieldViolation[] = [], code?: string, detail?: string) {
     super(status ? `Request failed (HTTP ${status})` : "Invalid response");
     this.status = status;
     this.requestId = requestId;
     this.violations = violations;
+    this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -226,10 +232,14 @@ function isCap(value: unknown) {
 
 function isDevice(value: unknown): value is Device {
   if (!object(value)) return false;
-  const { id, node, pci_address, vendor_id, description, state, etag } = value as Record<string, unknown>;
-  return typeof id === "string" && object(node) && typeof pci_address === "string"
+  const { id, node, pci_address, vendor_id, description, state, etag, project, attached_to, node_up } = value;
+  const ref = (v: unknown) => object(v) && typeof v.id === "string" && typeof v.name === "string";
+  return typeof id === "string" && ref(node) && typeof pci_address === "string"
     && typeof vendor_id === "string" && typeof description === "string"
+    && (value.class == null || typeof value.class === "string")
     && (state === "found" || state === "assignable" || state === "assigned" || state === "attached")
+    && (project == null || ref(project)) && (attached_to == null || ref(attached_to))
+    && (node_up === undefined || typeof node_up === "boolean")
     && (etag === undefined || typeof etag === "string");
 }
 
@@ -462,7 +472,9 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const isProblem = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()
         === "application/problem+json";
       const violations = isProblem && object(problem) ? readViolations(problem) : [];
-      throw new ApiError(response.status, headerId ?? problemId, violations);
+      const code = isProblem && object(problem) && typeof problem.code === "string" ? problem.code : undefined;
+      const detail = isProblem && object(problem) && typeof problem.detail === "string" ? problem.detail : undefined;
+      throw new ApiError(response.status, headerId ?? problemId, violations, code, detail);
     }
     return { response, headerId };
   }

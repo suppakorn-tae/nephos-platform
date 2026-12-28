@@ -15,7 +15,7 @@ export function DevicesView({ owner }: { owner: Owner }) {
     <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> › Devices</nav>
     <h1>Devices</h1><p>PCI devices on each node. Mark one for passthrough, then assign it to a project.</p>
     {owner.loading && <p role="status">Loading devices…</p>}
-    {owner.error && <Alert tone="error">{owner.error} <Button onClick={owner.refresh}>Retry</Button></Alert>}
+    {owner.error && <Alert tone="error">{owner.error} {!owner.refused && <Button onClick={owner.refresh}>Retry</Button>}</Alert>}
     {owner.page && <section className="devices-panel" aria-labelledby="devices-heading">
       <header><h2 id="devices-heading">Devices <span>({owner.page.total_size})</span></h2><Button onClick={owner.refresh}>Refresh</Button></header>
       <div className="devices-tools"><label>Filter devices<input placeholder="Filter devices" value={filter} onChange={e => setFilter(e.target.value)} /></label><label>Node<select value={owner.nav.node} onChange={e => owner.filterNode(e.target.value)}><option value="">All nodes</option>{owner.nodes.map(node => <option key={node.id} value={node.id}>{node.name}</option>)}</select></label><small>Text filter applies to this page.</small></div>
