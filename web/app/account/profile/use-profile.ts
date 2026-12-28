@@ -1,12 +1,13 @@
-// Owns the G14 profile read, drafts, validation, 412 review and both self mutations.
+// Owns the profile reads, drafts and self mutations, including the G19 rejection and expiry paths.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useToasts } from "../../../components/feedback/toast";
 import { createSubmitGuard } from "../../../components/forms/submit-guard";
 import { mapProblem } from "../../../components/forms/validation";
 import { ApiError, createClient } from "../../../data/client";
-import type { Me, UpdateMeInput } from "../../../data/contract";
+import type { ChangeMyPasswordInput, Me, Session, UpdateMeInput } from "../../../data/contract";
 import type {
-  ProfileDetailsField, ProfileInvalidFocus, ProfilePasswordField, ProfilePasswordDraft, ProfileReadFailure,
+  ProfileDetailsField, ProfileInvalidFocus, ProfilePasswordField, ProfilePasswordDraft, ProfilePasswordMode,
+  ProfileReadFailure,
 } from "./profile-view";
 
 const api = createClient();
@@ -19,6 +20,15 @@ const passwordFieldNames: Record<string, ProfilePasswordField> = {
   "/current_password": "current", "/new_password": "next",
 };
 const emptyPassword: ProfilePasswordDraft = { current: "", next: "", confirm: "" };
+const sessionEnded = "Your session ended. Sign in again to manage your password.";
+const setupExpired = "SSO verification expired. Verify with SSO again to set a password.";
+
+/** Observed by the owner after fresh SSO verification. The proof stays in the server's cookie. */
+export type VerifiedPasswordSetup = Readonly<{
+  accountId: Session["account"]["id"];
+  providerLabel: string;
+  expiresAt: string;
+}>;
 
 type State = { kind: "loading" } | { kind: "error"; error: unknown }
   | { kind: "ready"; me: Me & { etag?: string } };
@@ -69,9 +79,9 @@ function validateDetails(draft: { email: string; timeZone: string }) {
   return errors;
 }
 
-function validatePassword(draft: ProfilePasswordDraft) {
+function validatePassword(draft: ProfilePasswordDraft, change: boolean) {
   const errors: Partial<Record<ProfilePasswordField, readonly string[]>> = {};
-  if (!draft.current) errors.current = ["Enter your current password."];
+  if (change && !draft.current) errors.current = ["Enter your current password."];
   if (!draft.next) errors.next = ["Enter a new password."];
   else if (draft.next.length < passwordMinimum) errors.next = ["Use at least " + passwordMinimum + " characters."];
   // G19: a mismatch is caught before the request, so the server never sees the pair.
@@ -102,7 +112,7 @@ function failureOf<F extends string>(error: unknown, pointers: readonly string[]
   return { messages: formErrors, fields, invalidField };
 }
 
-export function useProfile() {
+export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
   const { show } = useToasts();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [draft, setDraft] = useState(() => ({ email: "", timeZone: "UTC" }));
@@ -115,15 +125,29 @@ export function useProfile() {
   const [reviewNotice, setReviewNotice] = useState(false);
   const [savePending, setSavePending] = useState(false);
   const [passwordPending, setPasswordPending] = useState(false);
+  const [session, setSession] = useState<Session>();
+  const [openSetup, setOpenSetup] = useState<VerifiedPasswordSetup>();
+  const [rejectedSetup, setRejectedSetup] = useState<VerifiedPasswordSetup>();
+  const [sessionExpired, setSessionExpired] = useState(false);
   const etag = useRef<string | undefined>(undefined);
   const zoneTouched = useRef(false);
   const request = useRef<AbortController | null>(null);
+  const passwordRequest = useRef<AbortController | null>(null);
   const [submitSave] = useState(() => createSubmitGuard(active => {
     if (!active) setSavePending(false);
   }));
   const [submitPassword] = useState(() => createSubmitGuard(active => {
     if (!active) setPasswordPending(false);
   }));
+
+  const clearPassword = useCallback((focus: ProfileInvalidFocus | null = null) => {
+    passwordRequest.current?.abort();
+    setPasswordDraft(emptyPassword);
+    setPasswordErrors({});
+    setPasswordMessages([]);
+    setOpenSetup(undefined);
+    setInvalidFocus(focus);
+  }, []);
 
   const applyMe = useCallback((me: Me & { etag?: string }) => {
     etag.current = me.etag;
@@ -137,20 +161,32 @@ export function useProfile() {
 
   const load = useCallback(async () => {
     request.current?.abort();
+    clearPassword();
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(readDeadline)]);
     request.current = controller;
     setState({ kind: "loading" });
     try {
-      applyMe(await api.getMe(signal));
+      const me = await api.getMe(signal);
+      // Older responses predate sign_in. They only support the original local password change.
+      const observedSession = me.account.sign_in ? await api.getSession(signal) : undefined;
       signal.throwIfAborted();
+      setSession(observedSession);
+      setSessionExpired(false);
+      applyMe(me);
     } catch (error) {
-      if (signal.aborted) return;
+      if (controller.signal.aborted) return;
       setState({ kind: "error", error });
     }
-  }, [applyMe]);
+  }, [applyMe, clearPassword]);
 
-  useEffect(() => { void load(); return () => request.current?.abort(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => {
+      request.current?.abort();
+      passwordRequest.current?.abort();
+    };
+  }, [load]);
 
   const onEdit = useCallback((field: ProfileDetailsField, value: string) => {
     if (field === "timeZone") zoneTouched.current = true;
@@ -223,11 +259,77 @@ export function useProfile() {
     });
   }, [state, draft, submitSave, applyMe, refreshAfterConflict, show]);
 
-  const onChangePassword = useCallback(() => {
-    if (state.kind !== "ready" || state.me.account.kind !== "local") return;
+  const ready = state.kind === "ready" ? state : undefined;
+  const account = ready?.me.account;
+  const methods = account?.sign_in;
+  const sessionMatches = session?.auth === "session" && session.account.id === account?.id;
+  const setup = sessionMatches && account?.kind !== "iam" && !account?.disabled
+    && methods?.has_sso === true && methods.has_password === false && methods.sso_only === false
+    && verifiedSetup?.accountId === account?.id ? verifiedSetup : undefined;
+  let passwordMode: ProfilePasswordMode;
+  if (sessionExpired) passwordMode = { kind: "unavailable", reason: sessionEnded };
+  else if (account?.disabled || account?.kind === "iam" || methods?.sso_only) {
+    passwordMode = { kind: "unavailable", reason: methods?.sso_only
+      ? "Your administrator requires SSO for this account." : "Local passwords are unavailable for this account." };
+  } else if (setup && setup === rejectedSetup) {
+    passwordMode = { kind: "unavailable", reason: setupExpired };
+  } else if (setup) {
+    passwordMode = { kind: "setup", providerLabel: setup.providerLabel, open: openSetup === setup };
+  } else if (methods?.has_password === false) {
+    passwordMode = { kind: "unavailable", reason: "Verify with SSO before setting a local password." };
+  } else {
+    passwordMode = { kind: "change", allowed: methods
+      ? sessionMatches && methods.has_password === true : account?.kind === "local" };
+  }
+
+  const sessionDeadline = session && !sessionExpired ? Date.parse(session.expires_at) : Infinity;
+  const setupDeadline = setup && setup !== rejectedSetup ? Date.parse(setup.expiresAt) || 0 : Infinity;
+  const expiresAt = Math.min(sessionDeadline, setupDeadline);
+  const expirePassword = useCallback(() => {
+    clearPassword({ section: "password", field: "entry" });
+    if (sessionDeadline <= Date.now()) setSessionExpired(true);
+    else setRejectedSetup(setup);
+  }, [clearPassword, sessionDeadline, setup]);
+
+  useEffect(() => {
+    if (!Number.isFinite(expiresAt)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const checkExpiry = () => {
+      const remaining = expiresAt - Date.now();
+      if (remaining <= 0) expirePassword();
+      else timer = setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
+    };
+    timer = setTimeout(checkExpiry, Math.max(0, Math.min(expiresAt - Date.now(), 2_147_483_647)));
+    return () => clearTimeout(timer);
+  }, [expiresAt, expirePassword]);
+
+  const changeAllowed = passwordMode.kind === "change" && passwordMode.allowed;
+  const setupAllowed = passwordMode.kind === "setup" && passwordMode.open;
+  useEffect(() => {
+    if ((openSetup && !setupAllowed) || (!changeAllowed && !setupAllowed && passwordDraft !== emptyPassword)) {
+      clearPassword({ section: "password", field: "entry" });
+    }
+  }, [changeAllowed, setupAllowed, openSetup, passwordDraft, clearPassword]);
+
+  const onOpenPasswordSetup = () => {
+    if (passwordMode.kind !== "setup") return;
+    if (expiresAt <= Date.now()) {
+      expirePassword();
+      return;
+    }
+    clearPassword({ section: "password", field: "next" });
+    setOpenSetup(setup);
+  };
+
+  const onChangePassword = () => {
+    if (!ready || !(changeAllowed || setupAllowed)) return;
+    if (expiresAt <= Date.now()) {
+      expirePassword();
+      return;
+    }
     void submitPassword(async () => {
-      const errors = validatePassword(passwordDraft);
-      const invalid = (["current", "next", "confirm"] as const).find(field => errors[field]?.length);
+      const errors = validatePassword(passwordDraft, changeAllowed);
+      const invalid = (["confirm", "current", "next"] as const).find(field => errors[field]?.length);
       if (invalid) {
         setPasswordErrors(errors);
         setPasswordMessages([]);
@@ -238,27 +340,43 @@ export function useProfile() {
       setPasswordMessages([]);
       setPasswordErrors({});
       setInvalidFocus(null);
+      const controller = new AbortController();
+      passwordRequest.current = controller;
+      const input: ChangeMyPasswordInput = changeAllowed
+        ? { current_password: passwordDraft.current, new_password: passwordDraft.next }
+        : { first_password: true, new_password: passwordDraft.next };
       try {
-        await api.changeMyPassword({
-          current_password: passwordDraft.current,
-          new_password: passwordDraft.next,
-        });
-        setPasswordDraft(emptyPassword);
-        show({ tone: "success", message: "Password changed." });
+        await api.changeMyPassword(input, controller.signal);
       } catch (error) {
+        if (controller.signal.aborted) return;
+        if (!changeAllowed && error instanceof ApiError && [401, 403, 409].includes(error.status)) {
+          clearPassword({ section: "password", field: "entry" });
+          setRejectedSetup(setup);
+          return;
+        }
         if (error instanceof ApiError && error.status === 401) {
-          setPasswordMessages(["Nephos couldn't verify your current password. Check it and try again."]);
+          clearPassword({ section: "password", field: "current" });
+          setPasswordMessages(["Nephos couldn't verify your current password. Check it or sign in again."]);
           return;
         }
         const failure = failureOf(error, passwordPointers, passwordFieldNames, "Nephos rejected the password change.");
         setPasswordErrors(failure.fields ?? {});
         setPasswordMessages(failure.messages);
         setInvalidFocus(failure.invalidField ? { section: "password", field: failure.invalidField } : null);
+        return;
+      } finally {
+        if (passwordRequest.current === controller) passwordRequest.current = null;
+      }
+      if (controller.signal.aborted) return;
+      clearPassword();
+      show({ tone: "success", message: changeAllowed ? "Password changed." : "Password set." });
+      if (!changeAllowed) {
+        setRejectedSetup(setup);
+        await load();
       }
     });
-  }, [state, passwordDraft, submitPassword, show]);
+  };
 
-  const ready = state.kind === "ready" ? state : undefined;
   return {
     me: ready?.me,
     loading: state.kind === "loading",
@@ -268,6 +386,7 @@ export function useProfile() {
     detailsMessages,
     savePending,
     reviewNotice,
+    passwordMode,
     passwordDraft,
     passwordErrors,
     passwordMessages,
@@ -277,6 +396,10 @@ export function useProfile() {
     onSave,
     onEditPassword,
     onChangePassword,
+    onOpenPasswordSetup,
+    onCancelPassword: () => clearPassword({
+      section: "password", field: passwordMode.kind === "setup" ? "entry" : "current",
+    }),
     onRefresh: () => void load(),
     onDismissReview: () => setReviewNotice(false),
   };

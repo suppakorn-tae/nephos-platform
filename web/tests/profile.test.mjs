@@ -44,6 +44,7 @@ function render(overrides = {}) {
     draft: { ...navigation },
     savePending: false,
     reviewNotice: false,
+    passwordMode: { kind: "change", allowed: true },
     passwordDraft: { ...emptyPassword },
     passwordPending: false,
     invalidFocus: null,
@@ -51,6 +52,8 @@ function render(overrides = {}) {
     onSave: () => {},
     onEditPassword: () => {},
     onChangePassword: () => {},
+    onOpenPasswordSetup: () => {},
+    onCancelPassword: () => {},
     onRefresh: () => {},
     onDismissReview: () => {},
     ...overrides,
@@ -58,7 +61,8 @@ function render(overrides = {}) {
 }
 const inputOf = (markup, id) => markup.match(new RegExp('<input[^>]*id="' + id + '"[^>]*>'))?.[0] ?? "";
 const selectOf = (markup, id) => markup.match(new RegExp('<select[^>]*id="' + id + '"[\\s\\S]*?</select>'))?.[0] ?? "";
-const buttonOf = (markup, label) => markup.split("<button").find(part => part.includes(label))?.split("</button>")[0] ?? "";
+const buttonOf = (markup, label) => markup.match(/<button\b[^>]*>[\s\S]*?<\/button>/g)
+  ?.find(button => button.includes(label)) ?? "";
 const passwordDraft = (overrides = {}) => ({ ...emptyPassword, ...overrides });
 
 test("the profile view renders the G14 identity, details and password cards", () => {
@@ -106,6 +110,27 @@ test("the confirmation and its mismatch copy follow the password draft", () => {
   assert.match(mismatch, /aria-invalid="true"/);
 });
 
+test("the setup fields follow the owner's verified entry state and require no current password", () => {
+  const mode = { kind: "setup", providerLabel: "Workshop SSO", open: false };
+  const entry = render({ passwordMode: mode });
+  assert.match(buttonOf(entry, ">Set local password<"), /id="profile-password-entry"/);
+  assert.equal(inputOf(entry, "profile-new-password"), "");
+  const open = render({
+    passwordMode: { ...mode, open: true },
+    passwordErrors: { confirm: ["The confirmation does not match. Enter the new password again."] },
+  });
+  assert.match(open, /Workshop SSO verified/);
+  assert.equal(inputOf(open, "profile-current-password"), "");
+  assert.match(inputOf(open, "profile-new-password"), /type="password"/);
+  assert.match(inputOf(open, "profile-confirm-password"), /aria-invalid="true"/);
+  assert.match(buttonOf(open, ">Set password<"), /data-variant="primary"/);
+  assert.ok(open.indexOf(">Cancel<") < open.indexOf(">Set password<"));
+
+  const unavailable = render({ passwordMode: { kind: "unavailable", reason: "SSO is required." } });
+  assert.match(unavailable, /SSO is required\./);
+  assert.equal(inputOf(unavailable, "profile-new-password"), "");
+});
+
 test("one primary action leads: the password submit takes over while its form is filled", () => {
   const idle = render();
   assert.match(buttonOf(idle, ">Save<"), /data-variant="primary"/);
@@ -115,13 +140,14 @@ test("one primary action leads: the password submit takes over while its form is
   assert.match(buttonOf(active, ">Change password<"), /data-variant="primary"/);
 });
 
-test("changed fixtures follow the inputs and non-local accounts lose the password card", () => {
+test("changed fixtures follow the owner-provided password availability", () => {
   const sso = render({
     me: {
       ...meFixture,
       account: { ...meFixture.account, kind: "sso", display_name: "Mai Chen", email: null, time_zone: "Europe/Paris" },
     },
     draft: { email: "", timeZone: "Europe/Paris" },
+    passwordMode: { kind: "change", allowed: false },
   });
   assert.match(sso, /value="Mai Chen"/);
   assert.match(inputOf(sso, "profile-email"), /value=""/);

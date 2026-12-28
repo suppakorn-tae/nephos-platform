@@ -1,4 +1,4 @@
-// Renders G14: the signed-in user's profile with details, password and typed owner callbacks.
+// Renders G14 profile details and the G18/G19 password states from typed owner inputs.
 // The owner supplies reads, drafts, pending and failure state; this screen only renders and emits.
 import { useEffect } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
@@ -6,6 +6,7 @@ import { ErrorState, Skeleton } from "../../../components/feedback/read-state.ts
 import { FormField } from "../../../components/forms/form-field.tsx";
 import { RouteShell } from "../../../components/route-shell.tsx";
 import { Button } from "../../../components/ui/button.tsx";
+import { StatusBadge } from "../../../components/ui/status-badge.tsx";
 import type { Me } from "../../../data/contract.ts";
 import "./profile.css";
 
@@ -15,7 +16,11 @@ export type ProfileDetailsDraft = { email: string; timeZone: string };
 export type ProfilePasswordDraft = { current: string; next: string; confirm: string };
 export type ProfileReadFailure = { title: string; instruction: string; requestId?: string };
 /** Set by the owner so a rejected submit returns focus to the first invalid control. */
-export type ProfileInvalidFocus = { section: "details" | "password"; field: ProfileDetailsField | ProfilePasswordField };
+export type ProfileInvalidFocus = { section: "details"; field: ProfileDetailsField }
+  | { section: "password"; field: ProfilePasswordField | "entry" };
+export type ProfilePasswordMode = { kind: "change"; allowed: boolean }
+  | { kind: "setup"; providerLabel: string; open: boolean }
+  | { kind: "unavailable"; reason: string };
 
 export type ProfileViewProps = {
   /** The owner's current getMe result; undefined while the first read runs or failed. */
@@ -27,6 +32,7 @@ export type ProfileViewProps = {
   detailsMessages?: readonly string[];
   savePending: boolean;
   reviewNotice: boolean;
+  passwordMode: ProfilePasswordMode;
   passwordDraft: ProfilePasswordDraft;
   passwordErrors?: Partial<Record<ProfilePasswordField, readonly string[]>>;
   passwordMessages?: readonly string[];
@@ -36,6 +42,8 @@ export type ProfileViewProps = {
   onSave: () => void;
   onEditPassword: (field: ProfilePasswordField, value: string) => void;
   onChangePassword: () => void;
+  onOpenPasswordSetup: () => void;
+  onCancelPassword: () => void;
   onRefresh: () => void;
   onDismissReview: () => void;
 };
@@ -76,12 +84,14 @@ const focusTargets: Record<string, string> = {
   current: "profile-current-password",
   next: "profile-new-password",
   confirm: "profile-confirm-password",
+  entry: "profile-password-entry",
 };
 
 export function ProfileView({
   me, loading, failure = null, draft, detailsErrors = {}, detailsMessages = [], savePending,
-  reviewNotice, passwordDraft, passwordErrors = {}, passwordMessages = [], passwordPending,
-  invalidFocus = null, onEdit, onSave, onEditPassword, onChangePassword, onRefresh, onDismissReview,
+  reviewNotice, passwordMode, passwordDraft, passwordErrors = {}, passwordMessages = [], passwordPending,
+  invalidFocus = null, onEdit, onSave, onEditPassword, onChangePassword, onOpenPasswordSetup,
+  onCancelPassword, onRefresh, onDismissReview,
 }: ProfileViewProps) {
   // A rejected submit hands focus to the first invalid control once it has mounted.
   useEffect(() => {
@@ -89,19 +99,11 @@ export function ProfileView({
   }, [invalidFocus]);
 
   const account = me?.account;
-  // The password card owns a local credential; other kinds change it with their provider.
-  const localAccount = account?.kind === "local";
+  const setup = passwordMode.kind === "setup" ? passwordMode : undefined;
+  const passwordDisabled = passwordMode.kind === "change" && !passwordMode.allowed;
   const passwordActive = passwordDraft.current !== "" || passwordDraft.next !== "" || passwordDraft.confirm !== "";
-  // Cancel discards the draft through the owner's edit callbacks: every field loses its value,
-  // field errors and section messages clear, and no request is ever submitted.
-  const cancelPassword = () => {
-    if (!passwordActive) return;
-    onEditPassword("current", "");
-    onEditPassword("next", "");
-    onEditPassword("confirm", "");
-  };
 
-  return <RouteShell scope="public" className="profile-main">
+  return <RouteShell scope="public" className={setup ? "profile-main profile-setup" : "profile-main"}>
     <header className="profile-header">
       <h1>Profile</h1>
       <p className="profile-subtitle">How others see you in Nephos.</p>
@@ -156,39 +158,66 @@ export function ProfileView({
         </div>
       </section>
       <section className="profile-panel" aria-labelledby="profile-password-heading">
-        <h2 id="profile-password-heading">Change local password</h2>
+        <h2 id="profile-password-heading">{setup ? "Set local password" :
+          passwordMode.kind === "unavailable" ? "Local password" : "Change local password"}</h2>
         {passwordMessages.length > 0 && <Alert tone="error" className="profile-alert">
           {passwordMessages.length === 1 ? passwordMessages[0] : <ul>
             {passwordMessages.map((message, index) => <li key={index}>{message}</li>)}
           </ul>}
         </Alert>}
-        <FormField id="profile-current-password" label="Current password" messages={passwordErrors.current}>
-          {control => <input {...control} type="password" autoComplete="current-password"
-            disabled={!localAccount} value={passwordDraft.current}
-            onChange={event => onEditPassword("current", event.target.value)} />}
-        </FormField>
-        <FormField id="profile-new-password" label="New password"
-          hint={passwordDraft.next === "" ? undefined
-            : "Use at least 12 characters. Changing your password ends other sessions."}
-          messages={passwordErrors.next}>
-          {control => <input {...control} type="password" autoComplete="new-password"
-            placeholder="At least 12 characters" disabled={!localAccount} value={passwordDraft.next}
-            onChange={event => onEditPassword("next", event.target.value)} />}
-        </FormField>
-        {/* The confirmation only matters once a new password exists; G18 opens the card this way. */}
-        {passwordDraft.next !== "" && <FormField id="profile-confirm-password" label="Confirm password"
-          messages={passwordErrors.confirm}>
-          {control => <input {...control} type="password" autoComplete="new-password" disabled={!localAccount}
-            value={passwordDraft.confirm} onChange={event => onEditPassword("confirm", event.target.value)} />}
-        </FormField>}
-        <p className="profile-note">SSO accounts change their password with the provider.</p>
-        <div className="profile-footer">
-          <Button pending={passwordPending} pendingLabel="Changing…"
-            variant={passwordActive ? "primary" : "default"} aria-disabled={!localAccount}
-            onClick={onChangePassword}>Change password</Button>
-          {/* Cancel sits beside the submit as the reference shows: it clears the draft, never submits. */}
-          <Button aria-disabled={!passwordActive} onClick={cancelPassword}>Cancel</Button>
-        </div>
+        {passwordMode.kind === "unavailable" ? (
+          <p className="profile-note" id="profile-password-entry" tabIndex={-1}>{passwordMode.reason}</p>
+        ) : <>
+          {setup && <div className="profile-setup-note">
+            <StatusBadge variant="success">{setup.providerLabel} verified</StatusBadge>
+            <p className="profile-note" id="profile-setup-hint">
+              You can still use SSO after setting a password. Use at least 12 characters.
+            </p>
+          </div>}
+          {setup && !setup.open ? (
+            <div className="profile-footer">
+              <Button id="profile-password-entry" variant="primary" onClick={onOpenPasswordSetup}>
+                Set local password
+              </Button>
+            </div>
+          ) : <form className="profile-password-form" onSubmit={event => {
+            event.preventDefault();
+            if (!passwordDisabled && !passwordPending) onChangePassword();
+          }}>
+            {!setup && <FormField id="profile-current-password" label="Current password" messages={passwordErrors.current}>
+              {control => <input {...control} type="password" autoComplete="current-password"
+                disabled={passwordDisabled || passwordPending} value={passwordDraft.current}
+                onChange={event => onEditPassword("current", event.target.value)} />}
+            </FormField>}
+            <FormField id="profile-new-password" label="New password"
+              hint={setup || passwordDraft.next === "" ? undefined
+                : "Use at least 12 characters. Changing your password ends other sessions."}
+              messages={passwordErrors.next}>
+              {control => <input {...control} type="password" autoComplete="new-password"
+                aria-describedby={setup ? [control["aria-describedby"], "profile-setup-hint"].filter(Boolean).join(" ")
+                  : control["aria-describedby"]}
+                placeholder="At least 12 characters" disabled={passwordDisabled || passwordPending}
+                value={passwordDraft.next} onChange={event => onEditPassword("next", event.target.value)} />}
+            </FormField>
+            {(setup || passwordDraft.next !== "") && <FormField id="profile-confirm-password" label="Confirm password"
+              messages={passwordErrors.confirm}>
+              {control => <input {...control} type="password" autoComplete="new-password"
+                disabled={passwordDisabled || passwordPending} value={passwordDraft.confirm}
+                onChange={event => onEditPassword("confirm", event.target.value)} />}
+            </FormField>}
+            {!setup && <p className="profile-note">SSO accounts change their password with the provider.</p>}
+            <div className="profile-footer">
+              {setup && <Button aria-disabled={passwordPending} onClick={onCancelPassword}>Cancel</Button>}
+              <Button type="submit" pending={passwordPending} pendingLabel={setup ? "Setting…" : "Changing…"}
+                variant={setup || passwordActive ? "primary" : "default"} aria-disabled={passwordDisabled}>
+                {setup ? "Set password" : "Change password"}
+              </Button>
+              {!setup && <Button aria-disabled={!passwordActive || passwordPending} onClick={onCancelPassword}>
+                Cancel
+              </Button>}
+            </div>
+          </form>}
+        </>}
       </section>
     </div>}
   </RouteShell>;
