@@ -68,6 +68,8 @@ export const operations = {
   getRecipeFile: { method: "GET", url: "/api/v1/admin/recipes/{recipe}/file" },
   setRecipeFile: { method: "PUT", url: "/api/v1/admin/recipes/{recipe}/file" },
   deleteRecipe: { method: "DELETE", url: "/api/v1/admin/recipes/{recipe}" },
+  listDevices: { method: "GET", url: "/api/v1/admin/devices" },
+  updateDevice: { method: "PATCH", url: "/api/v1/admin/devices/{device}" },
 } as const;
 
 export type LoginRequest = {
@@ -1023,3 +1025,36 @@ export type DeleteRecipeInput = {
   etag?: string;
 };
 export type DeleteRecipeOutput = void;
+export type DeviceState = "found" | "assignable" | "assigned" | "attached";
+export type Device = {
+  id: string;
+  node: Ref;
+  pci_address: string;
+  vendor_id: string;
+  description: string;
+  class?: string | null;
+  state: DeviceState;
+  project?: Ref | null;
+  attached_to?: Ref | null;
+  node_up?: boolean;
+  etag?: string;
+};
+export type DeviceList = Page & {
+  items: Array<Device>;
+};
+export type ListDevicesInput = {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+  node?: string;
+};
+export type ListDevicesOutput = DeviceList;
+export type DeviceUpdate = {
+  assignable?: boolean;
+  project_id?: string | null;
+};
+export type UpdateDeviceInput = {
+  device: string;
+  etag?: string;
+} & DeviceUpdate;
+export type UpdateDeviceOutput = Device;

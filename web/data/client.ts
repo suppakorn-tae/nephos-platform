@@ -9,7 +9,8 @@ import type {
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
   ListProjectsOutput, LogoutOutput, Me, Member, Project, ProjectSummary, Quotas, QuotaDefaults,
   GetProjectInput, GetProjectOutput, ClusterConfig, GetClusterConfigOutput, Node, Size,
-  Image, AdminImage, ImageDestination, CatalogRelease, Page, Operation, Recipe,
+  Image, AdminImage, ImageDestination, CatalogRelease, Page, Operation, Recipe, Device,
+  ListDevicesInput, ListDevicesOutput, UpdateDeviceInput, UpdateDeviceOutput,
   ListRecipesInput, ListRecipesOutput, CreateRecipeInput, CreateRecipeOutput, GetRecipeFileInput,
   GetRecipeFileOutput, SetRecipeFileInput, SetRecipeFileOutput, DeleteRecipeInput, DeleteRecipeOutput,
   ListCatalogReleasesInput, ListCatalogReleasesOutput, RefreshImageCatalogInput, RefreshImageCatalogOutput,
@@ -221,6 +222,15 @@ function isClusterOverview(value: unknown): value is GetClusterOverviewOutput {
 function isCap(value: unknown) {
   return value === undefined || value === null
     || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
+function isDevice(value: unknown): value is Device {
+  if (!object(value)) return false;
+  const { id, node, pci_address, vendor_id, description, state, etag } = value as Record<string, unknown>;
+  return typeof id === "string" && object(node) && typeof pci_address === "string"
+    && typeof vendor_id === "string" && typeof description === "string"
+    && (state === "found" || state === "assignable" || state === "assigned" || state === "attached")
+    && (etag === undefined || typeof etag === "string");
 }
 
 function isRecipe(value: unknown): value is Recipe {
@@ -737,6 +747,27 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       if (input.etag !== undefined) headers["If-Match"] = input.etag;
       await checked(url.replace("{recipe}", encodeURIComponent(input.recipe)), { method, signal, headers });
       return undefined;
+    },
+    async listDevices(input: ListDevicesInput = {}, signal?: AbortSignal): Promise<ListDevicesOutput> {
+      const { url, method } = operations.listDevices;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
+      if (!isPageOf(body, isDevice)) throw new ApiError(0, requestId);
+      return body as ListDevicesOutput;
+    },
+    // The device tag rides If-Match; the merge patch carries only the assignment fields.
+    async updateDevice(input: UpdateDeviceInput, signal?: AbortSignal): Promise<UpdateDeviceOutput & { etag?: string }> {
+      const { url, method } = operations.updateDevice;
+      const { device, etag, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(
+        url.replace("{device}", encodeURIComponent(device)), { method, signal, headers, body: JSON.stringify(body) });
+      if (!isDevice(saved)) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
     },
     async listCatalogReleases(input: ListCatalogReleasesInput = {}, signal?: AbortSignal): Promise<ListCatalogReleasesOutput> {
       const { url, method } = operations.listCatalogReleases;

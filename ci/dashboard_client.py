@@ -168,6 +168,9 @@ def generate(doc):
         ("/admin/recipes/{recipe}/file", "get", "200"),
         ("/admin/recipes/{recipe}/file", "put", "200"),
         ("/admin/recipes/{recipe}", "delete", "204"),
+        # A18 devices: the admin device list and its conditional assignment update.
+        ("/admin/devices", "get", "200"),
+        ("/admin/devices/{device}", "patch", "200"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
