@@ -13,15 +13,25 @@ export function EmptyState({ message, action }: { message: string; action?: Reac
   return <div className="read-state"><p role="status">{message}</p>{action}</div>;
 }
 
-export function ErrorState({ title, instruction, requestId, action }: {
+export function ErrorState({ title, instruction, requestId, action, layout = "inline" }: {
   title: string;
   instruction: string;
   requestId?: string;
   action?: ReactNode;
+  layout?: "inline" | "page";
 }) {
-  return <Alert tone="error" className="read-state read-error" action={action}>
-    <p><strong>{title}</strong></p>
+  const page = layout === "page";
+  const reference = requestId && <p>Request ID <code>{requestId}</code>{page && " · copy it if you report this"}</p>;
+  return <Alert tone="error" className={page ? "read-state read-error read-error-page" : "read-state read-error"}
+    action={page ? <>{action}{reference}</> : action}>
+    {page && <span className="read-error-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 3 22 21H2L12 3Zm0 6v5m0 3v.5" />
+      </svg>
+    </span>}
+    {page ? <h2>{title}</h2> : <p><strong>{title}</strong></p>}
     <p>{instruction}</p>
-    {requestId && <p>Request ID <code>{requestId}</code></p>}
+    {!page && reference}
   </Alert>;
 }
