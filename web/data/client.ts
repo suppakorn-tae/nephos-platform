@@ -9,7 +9,9 @@ import type {
   ListSshKeysOutput, ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, ListProjectsInput,
   ListProjectsOutput, LogoutOutput, Me, Member, Project, ProjectSummary, Quotas, QuotaDefaults,
   GetProjectInput, GetProjectOutput, ClusterConfig, GetClusterConfigOutput, Node, Size,
-  Image, AdminImage, ImageDestination, CatalogRelease, Page, Operation,
+  Image, AdminImage, ImageDestination, CatalogRelease, Page, Operation, Recipe,
+  ListRecipesInput, ListRecipesOutput, CreateRecipeInput, CreateRecipeOutput, GetRecipeFileInput,
+  GetRecipeFileOutput, SetRecipeFileInput, SetRecipeFileOutput, DeleteRecipeInput, DeleteRecipeOutput,
   ListCatalogReleasesInput, ListCatalogReleasesOutput, RefreshImageCatalogInput, RefreshImageCatalogOutput,
   EnableImageReleaseInput, EnableImageReleaseOutput, ListImageDestinationsInput, ListImageDestinationsOutput,
   ListAdminImagesInput, ListAdminImagesOutput, UpdateImageInput, UpdateImageOutput, DeleteImageInput, DeleteImageOutput,
@@ -219,6 +221,14 @@ function isClusterOverview(value: unknown): value is GetClusterOverviewOutput {
 function isCap(value: unknown) {
   return value === undefined || value === null
     || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
+function isRecipe(value: unknown): value is Recipe {
+  if (!object(value)) return false;
+  const { id, name, title, versions, etag } = value as Record<string, unknown>;
+  return typeof id === "string" && typeof name === "string" && typeof title === "string"
+    && Array.isArray(versions) && versions.every((version: unknown) => typeof version === "string")
+    && (etag === undefined || typeof etag === "string");
 }
 
 function isImage(value: unknown): value is Image {
@@ -682,6 +692,50 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       const { headerId } = await checked(url.replace("{size}", encodeURIComponent(input.size)),
         { method, signal, headers });
       void headerId;
+      return undefined;
+    },
+    async listRecipes(input: ListRecipesInput = {}, signal?: AbortSignal): Promise<ListRecipesOutput> {
+      const { url, method } = operations.listRecipes;
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
+      if (!isPageOf(body, isRecipe)) throw new ApiError(0, requestId);
+      return body as ListRecipesOutput;
+    },
+    async createRecipe(input: CreateRecipeInput, signal?: AbortSignal): Promise<CreateRecipeOutput> {
+      const { url, method } = operations.createRecipe;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (input.idempotency_key !== undefined) headers["Idempotency-Key"] = input.idempotency_key;
+      const body = Object.fromEntries(Object.entries(input).filter(([key]) => key !== "idempotency_key"));
+      const { body: created, requestId } = await request(url, { method, signal, headers, body: JSON.stringify(body) });
+      if (!isRecipe(created)) throw new ApiError(0, requestId);
+      return created;
+    },
+    // The recipe file's tag rides the ETag header; the body is just { file }.
+    async getRecipeFile(input: GetRecipeFileInput, signal?: AbortSignal): Promise<GetRecipeFileOutput & { etag?: string }> {
+      const { url, method } = operations.getRecipeFile;
+      const { body, requestId, etag } = await request(url.replace("{recipe}", encodeURIComponent(input.recipe)),
+        { method, signal });
+      if (!object(body) || typeof (body as { file?: unknown }).file !== "string") throw new ApiError(0, requestId);
+      return etag === undefined ? body as GetRecipeFileOutput : { ...(body as GetRecipeFileOutput), etag };
+    },
+    async setRecipeFile(input: SetRecipeFileInput, signal?: AbortSignal): Promise<SetRecipeFileOutput & { etag?: string }> {
+      const { url, method } = operations.setRecipeFile;
+      const { recipe, etag, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
+      const { body: saved, requestId, etag: savedEtag } = await request(
+        url.replace("{recipe}", encodeURIComponent(recipe)), { method, signal, headers, body: JSON.stringify(body) });
+      if (!isRecipe(saved)) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
+    },
+    async deleteRecipe(input: DeleteRecipeInput, signal?: AbortSignal): Promise<DeleteRecipeOutput> {
+      const { url, method } = operations.deleteRecipe;
+      const headers: Record<string, string> = {};
+      if (input.etag !== undefined) headers["If-Match"] = input.etag;
+      await checked(url.replace("{recipe}", encodeURIComponent(input.recipe)), { method, signal, headers });
       return undefined;
     },
     async listCatalogReleases(input: ListCatalogReleasesInput = {}, signal?: AbortSignal): Promise<ListCatalogReleasesOutput> {

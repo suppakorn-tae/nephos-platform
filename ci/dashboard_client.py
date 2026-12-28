@@ -162,6 +162,12 @@ def generate(doc):
         ("/admin/images", "get", "200"),
         ("/admin/images/{image}", "patch", "200"),
         ("/admin/images/{image}", "delete", "204"),
+        # A17 recipes: the self list, the admin create/file/delete operations.
+        ("/recipes", "get", "200"),
+        ("/admin/recipes", "post", "201"),
+        ("/admin/recipes/{recipe}/file", "get", "200"),
+        ("/admin/recipes/{recipe}/file", "put", "200"),
+        ("/admin/recipes/{recipe}", "delete", "204"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
