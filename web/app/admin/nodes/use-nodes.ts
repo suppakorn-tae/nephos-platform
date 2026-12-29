@@ -37,18 +37,6 @@ export function makePatch(node: Node, draft: Draft, group: SettingsGroup): NodeU
   }
   return patch;
 }
-// A refresh updates untouched fields and keeps edits that still need review.
-function refreshedDraft(previous: Node, draft: Draft, fresh: Node, savedGroup?: SettingsGroup): Draft {
-  const control = savedGroup === "control" ? {} : makePatch(previous, draft, "control");
-  const cpu = savedGroup === "cpu" ? {} : makePatch(previous, draft, "cpu");
-  const current = draftOf(fresh);
-  return {
-    preferred_control: control.preferred_control ?? current.preferred_control,
-    leader_rank: control.leader_rank === undefined ? current.leader_rank : draft.leader_rank,
-    cpu_overcommit: cpu.cpu_overcommit === undefined ? current.cpu_overcommit : draft.cpu_overcommit,
-  };
-}
-
 export function useNodes() {
   const [page, setPage] = useState<NodeList>();
   const [navigation, setNavigation] = useState<Navigation>(initial);
@@ -59,7 +47,10 @@ export function useNodes() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Node>();
-  const [draft, setDraft] = useState<Draft>();
+  // Keep raw edits over the latest saved values, including input that cannot be sent in a PATCH.
+  const [edits, setEdits] = useState<Partial<Draft>>({});
+  const savedDraft = selected && draftOf(selected);
+  const draft = savedDraft && { ...savedDraft, ...edits };
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState<SettingsGroup>();
   const [settingsNotice, setSettingsNotice] = useState<SettingsNotice>();
@@ -84,7 +75,7 @@ export function useNodes() {
       if (controller.signal.aborted) return;
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
         detailRequest.current?.abort();
-        setSelected(undefined); setDraft(undefined); setNotice(""); setPending(false);
+        setSelected(undefined); setEdits({}); setNotice(""); setPending(false);
         setError("Only administrators can view nodes.");
       } else setError(e instanceof Error ? e.message : "Could not load nodes.");
     }
@@ -99,12 +90,12 @@ export function useNodes() {
     detailRequest.current?.abort();
     const controller = new AbortController();
     detailRequest.current = controller;
-    setSelected(undefined); setDraft(undefined); setNotice(""); setSettingsNotice(undefined); setFields({}); setPending(true);
+    setSelected(undefined); setEdits({}); setNotice(""); setSettingsNotice(undefined); setFields({}); setPending(true);
     try {
       const fresh = await api.getNode({ node: node.id }, controller.signal);
       if (controller.signal.aborted) return;
       if (fresh.id !== node.id) throw new Error("The node is unavailable.");
-      setSelected(fresh); setDraft(draftOf(fresh));
+      setSelected(fresh);
     } catch {
       if (!controller.signal.aborted) setNotice("Could not load node details. Retry opening the node.");
     } finally {
@@ -112,7 +103,13 @@ export function useNodes() {
     }
   };
   const edit = <K extends Field>(field: K, value: Draft[K]) => {
-    setDraft(old => old ? { ...old, [field]: value } : old);
+    if (!savedDraft || busy.current) return;
+    setEdits(old => {
+      const next = { ...old };
+      if (value === savedDraft[field]) delete next[field];
+      else next[field] = value;
+      return next;
+    });
     setFields(old => ({ ...old, [field]: undefined }));
   };
   const save = async (group: SettingsGroup) => {
@@ -137,7 +134,11 @@ export function useNodes() {
       const fresh = saved.etag ? saved : await api.getNode({ node: selected.id }, detailSignal);
       if (detailSignal?.aborted) return;
       setSelected(fresh); setPage(old => old && ({ ...old, items: old.items.map(n => n.id === fresh.id ? fresh : n) }));
-      setDraft(refreshedDraft(selected, draft, fresh, group));
+      setEdits(old => {
+        const remaining = { ...old };
+        for (const field of Object.keys(patch) as Field[]) delete remaining[field];
+        return remaining;
+      });
       setSettingsNotice({ kind: "saved", message: "Changes saved." });
     } catch (e) {
       if (detailSignal?.aborted) return;
@@ -147,7 +148,6 @@ export function useNodes() {
           if (detailSignal?.aborted) return;
           if (fresh.id !== selected.id || !fresh.etag) throw new Error();
           setSelected(fresh); setPage(old => old && ({ ...old, items: old.items.map(n => n.id === fresh.id ? fresh : n) }));
-          setDraft(refreshedDraft(selected, draft, fresh));
           setSettingsNotice({ kind: "review", message: "This node changed. Review the latest values and your draft before saving again." });
         } catch {
           if (detailSignal?.aborted) return;
@@ -181,7 +181,7 @@ export function useNodes() {
       cpu: !!(selected && draft && Object.keys(makePatch(selected, draft, "cpu")).length),
     },
     permitted: permittedCommands(selected).filter(command => command !== "settings" || editable),
-    close: () => { setSelected(undefined); setDraft(undefined); setNotice(""); },
+    close: () => { setSelected(undefined); setEdits({}); setNotice(""); },
     refresh: () => void load(current.current), change,
     previous: () => { if (current.current.number > 1) { tokens.current.pop(); void load({ ...current.current, number: current.current.number - 1 }); } },
     next: () => { if (page?.next_page_token) { tokens.current.push(page.next_page_token); void load({ ...current.current, number: current.current.number + 1 }); } },

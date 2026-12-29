@@ -11,14 +11,75 @@ const screenshots = process.env.NODE_SETTINGS_SCREENSHOTS;
 
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "light", reducedMotion: "reduce" });
 
+async function routeNodeList(page, isAdmin = () => true) {
+  await page.route("**/api/v1/auth/session", route => route.fulfill({ json: session(isAdmin()) }));
+  await page.route(/\/api\/v1\/admin\/nodes(?:\?.*)?$/, route => route.fulfill({ json: settingsNodes }));
+}
+
+for (const stale of [true, false]) {
+  test(`A40 keeps a cleared rank after ${stale ? "a 412 refresh" : "a successful CPU save"}`, async ({ page }) => {
+    await routeNodeList(page);
+    let stored = inherited;
+    let etag = '"first"';
+    const writes = [];
+    await page.route(`**/api/v1/admin/nodes/${inherited.id}`, route => {
+      const request = route.request();
+      if (request.method() === "GET") return route.fulfill({ json: stored, headers: { ETag: etag } });
+      writes.push({ body: request.postDataJSON(), etag: request.headers()["if-match"] });
+      etag = '"next"';
+      if (stale) {
+        stored = refreshed;
+        return route.fulfill({ status: 412, json: {} });
+      }
+      stored = { ...stored, ...request.postDataJSON(), effective_cpu_overcommit: 2 };
+      return route.fulfill({ json: stored, headers: { ETag: etag } });
+    });
+
+    await page.goto("/admin/nodes/");
+    await page.getByRole("button", { name: `View and edit ${inherited.name}` }).click();
+    const dialog = page.getByRole("dialog", { name: "Node settings", exact: true });
+    const rank = dialog.getByLabel("Leader rank");
+    const saveCPU = dialog.getByRole("button", { name: "Save CPU" });
+    await expect(rank).toHaveValue("3");
+    await rank.clear();
+    await dialog.getByLabel("CPU overcommit (×)", { exact: true }).fill("2");
+    await saveCPU.click();
+
+    await expect(dialog.getByText(stale ? /This node changed/ : "Changes saved.")).toBeVisible();
+    expect(writes).toEqual([{ body: { cpu_overcommit: 2 }, etag: '"first"' }]);
+    await expect(rank).toHaveValue("");
+    await expect(dialog.getByLabel("Preferred control node")).toHaveValue(stale ? "false" : "true");
+    await expect(dialog.getByRole("button", { name: "Save preferences" })).toBeDisabled();
+    if (stale) await expect(saveCPU).toBeEnabled();
+    else await expect(saveCPU).toBeDisabled();
+  });
+}
+
+test("A40 returns focus to the View / edit button on Escape and Close", async ({ page }) => {
+  await routeNodeList(page);
+  await page.route(`**/api/v1/admin/nodes/${inherited.id}`, route => route.fulfill({
+    json: inherited, headers: { ETag: '"first"' },
+  }));
+  await page.goto("/admin/nodes/");
+
+  const opener = page.getByRole("button", { name: `View and edit ${inherited.name}` });
+  const dialog = page.getByRole("dialog", { name: "Node settings", exact: true });
+  for (const dismiss of [() => page.keyboard.press("Escape"), () => dialog.getByRole("button", { name: "Close", exact: true }).click()]) {
+    await opener.press("Enter");
+    await expect(dialog.getByRole("heading", { name: "Node settings" })).toBeFocused();
+    await dismiss();
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+});
+
 test("A40 opens from node details and preserves the draft through review, rejection and denial", async ({ page }) => {
   let admin = true;
   let stored = inherited;
   let etag = '"first"';
   let response = "stale";
   const writes = [];
-  await page.route("**/api/v1/auth/session", route => route.fulfill({ json: session(admin) }));
-  await page.route(/\/api\/v1\/admin\/nodes(?:\?.*)?$/, route => route.fulfill({ json: settingsNodes }));
+  await routeNodeList(page, () => admin);
   await page.route(`**/api/v1/admin/nodes/${inherited.id}`, route => {
     const request = route.request();
     if (request.method() === "GET") return route.fulfill({ json: stored, headers: { ETag: etag } });
@@ -46,6 +107,25 @@ test("A40 opens from node details and preserves the draft through review, reject
     await page.screenshot({ path: join(screenshots, `${name}.png`) });
   };
   const dialog = page.getByRole("dialog", { name: "Node settings", exact: true });
+  const setTheme = theme => page.evaluate(value => {
+    document.documentElement.dataset.theme = value;
+    localStorage.setItem("nephos.theme", value);
+  }, theme);
+  const expectNoHorizontalOverflow = async () => {
+    expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth
+      && document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  };
+  const captureState = async name => {
+    if (!screenshots) return;
+    await shot(`${name}-light-1440`);
+    await setTheme("dark");
+    await shot(`${name}-dark-1440`);
+    await setTheme("light");
+    await page.setViewportSize({ width: 320, height: 900 });
+    await expectNoHorizontalOverflow();
+    await shot(`${name}-narrow-320`);
+    await page.setViewportSize({ width: 1440, height: 900 });
+  };
   const open = async node => {
     await page.getByRole("button", { name: node.name, exact: true }).click();
     const trigger = page.getByRole("button", { name: `Actions for ${node.name}` });
@@ -86,20 +166,19 @@ test("A40 opens from node details and preserves the draft through review, reject
   expect(fonts.some(font => font.familyName.startsWith("Inter") && font.isCustomFont && font.glyphCount > 0)).toBeTruthy();
   const light = await dialog.evaluate(element => getComputedStyle(element).backgroundColor);
   await shot("light-1440");
-  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; localStorage.setItem("nephos.theme", "dark"); });
+  await setTheme("dark");
   await expect.poll(() => dialog.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(light);
   await shot("dark-1440");
   for (const width of [1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth
-      && document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await expectNoHorizontalOverflow();
   }
   expect((await cpu.boundingBox()).height).toBeGreaterThanOrEqual(44);
   const close = dialog.getByRole("button", { name: "Close", exact: true });
   expect(await close.evaluate(element => element.getBoundingClientRect().bottom <= innerHeight)).toBeTruthy();
   await shot("narrow-320");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; localStorage.setItem("nephos.theme", "light"); });
+  await setTheme("light");
 
   await rank.fill("8");
   await savePreferences.click();
@@ -110,7 +189,7 @@ test("A40 opens from node details and preserves the draft through review, reject
   await expect(rank).toHaveValue("8");
   await expect(cpu).toHaveValue("2");
   expect(writes).toEqual([{ body: { leader_rank: 8 }, etag: '"first"' }]);
-  await shot("412-review");
+  await captureState("412-review");
 
   response = "rejection";
   await savePreferences.click();
@@ -118,7 +197,7 @@ test("A40 opens from node details and preserves the draft through review, reject
   await expect(rank).toHaveAccessibleDescription(/The member is still catching up/);
   await expect(rank).toHaveValue("8");
   await expect(cpu).toHaveValue("2");
-  await shot("rejection");
+  await captureState("rejection");
 
   response = "saved";
   await saveCPU.click();

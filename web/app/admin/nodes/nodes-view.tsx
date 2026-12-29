@@ -44,10 +44,19 @@ export function NodesView({ owner }: { owner: Owner }) {
   const [filter, setFilter] = useState(""); const [role, setRole] = useState("all");
   const [command, setCommand] = useState<NodeCommand>();
   const detailOpener = useRef<HTMLButtonElement>(null);
+  const commandOpener = useRef<HTMLButtonElement>(null);
   const actionsTrigger = useRef<HTMLButtonElement>(null);
   const enrollmentTrigger = useRef<HTMLButtonElement>(null);
   const { page, navigation: nav, selected: node, draft, enrollment } = owner;
   const rows = page?.items.filter(n => n.name.toLowerCase().includes(filter.toLowerCase()) && (role === "all" || n.role === role)) ?? [];
+  const openCommand = (next: NodeCommand | undefined, opener: HTMLButtonElement | null) => {
+    commandOpener.current = opener;
+    setCommand(next);
+  };
+  const closeCommand = () => {
+    setCommand(undefined);
+    commandOpener.current?.focus();
+  };
   return <><RouteShell scope="public" className="nodes-main">
     <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> › Nodes</nav>
     <div className="nodes-heading"><h1>Nodes</h1>
@@ -68,7 +77,7 @@ export function NodesView({ owner }: { owner: Owner }) {
         <tbody>{rows.map(n => <Row key={n.id} node={n} open={(event, nextCommand) => {
           if (node && owner.pending) return;
           detailOpener.current = event.currentTarget;
-          setCommand(nextCommand);
+          openCommand(nextCommand, event.currentTarget);
           void owner.open(n);
         }} />)}</tbody></table>
       {!rows.length && <p className="nodes-empty">{filter || role !== "all" ? "No nodes match these filters on this page." : "No nodes on this page."}</p>}
@@ -80,7 +89,7 @@ export function NodesView({ owner }: { owner: Owner }) {
       <header>
         <h2 id="node-detail-title" ref={focusHeading} tabIndex={-1}>{node.name} · Details</h2>
         <NodeActions key={node.id} node={node} permitted={owner.permitted} triggerRef={actionsTrigger}
-          onCommand={next => { if (owner.permitted.includes(next)) setCommand(next); }} />
+          onCommand={next => { if (owner.permitted.includes(next)) openCommand(next, actionsTrigger.current); }} />
         <Button onClick={() => { owner.close(); detailOpener.current?.focus(); }} disabled={owner.pending}>Close</Button>
       </header>
       {owner.notice && <Alert tone="info">{owner.notice}</Alert>}
@@ -93,17 +102,14 @@ export function NodesView({ owner }: { owner: Owner }) {
           <div><dt>Expires</dt><dd>{date(node.certificate?.not_after)}</dd></div>
           <div><dt>Renewal</dt><dd>{date(node.certificate?.renews_at)}</dd></div>
         </dl>}
-        <Button disabled={owner.pending} onClick={() => {
-          setCommand(undefined);
-          actionsTrigger.current?.focus();
-        }}>Back to node details</Button>
+        <Button disabled={owner.pending} onClick={closeCommand}>Back to node details</Button>
       </div>}
     </section>}
   </RouteShell>
     {node && draft && command === "settings" && (owner.permitted.includes(command) || owner.settingsNotice) &&
       <NodeSettings key={node.id} node={node} draft={draft} editable={owner.editable} changed={owner.changed}
         saving={owner.saving} notice={owner.settingsNotice} fields={owner.fields} onEdit={owner.edit} onSave={owner.save}
-        onClose={() => { setCommand(undefined); actionsTrigger.current?.focus(); }} />}
+        onClose={closeCommand} />}
     {enrollment.state && <AddNode state={enrollment.state} denied={enrollment.denied} onGenerate={enrollment.generate}
       onCopy={enrollment.copy} onClose={() => { enrollment.close(); enrollmentTrigger.current?.focus(); }} />}
   </>;
