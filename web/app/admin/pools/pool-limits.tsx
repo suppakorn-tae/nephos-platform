@@ -1,8 +1,8 @@
 // A46 renders the pool limits draft and its logical capacity preview inside the dashboard drawer.
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { Alert } from "../../../components/feedback/alert";
-import { FormField } from "../../../components/forms/form-field";
-import { Button } from "../../../components/ui/button";
+import { Alert } from "../../../components/feedback/alert.tsx";
+import { FormField } from "../../../components/forms/form-field.tsx";
+import { Button } from "../../../components/ui/button.tsx";
 import type { StoragePool } from "../../../data/contract";
 import type { Draft, Field } from "./use-pool-limits";
 import "../users/_edit-user/edit-user.css";
@@ -14,6 +14,7 @@ const labels: Record<Field, string> = {
 const fields = Object.keys(labels) as Field[];
 const gib = 1024 ** 3;
 const tib = 1024 * gib;
+const differenceUnits = [[tib, "TiB"], [gib, "GiB"], [1024 ** 2, "MiB"], [1024, "KiB"]] as const;
 const number = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 });
 
@@ -32,7 +33,17 @@ type Props = {
   onEdit: (field: Field, value: string) => void;
   onSubmit: () => void;
   onClose: () => void;
+  onRefresh?: () => void;
 };
+
+function formatDifference(bytes: number, divisor: number) {
+  for (const [size, unit] of differenceUnits) {
+    if (size > divisor) continue;
+    const value = number.format(bytes / size);
+    if (bytes === 0 || value !== "0") return `${value} ${unit}`;
+  }
+  return `${number.format(bytes)} B`;
+}
 
 function CapacityPreview({ pool, ratio }: { pool: StoragePool; ratio?: number }) {
   const limit = ratio !== undefined && pool.size_bytes > 0 ? Math.floor(pool.size_bytes * ratio / gib) * gib : undefined;
@@ -55,14 +66,15 @@ function CapacityPreview({ pool, ratio }: { pool: StoragePool; ratio?: number })
         <span style={{ width: percent.format(limit > 0 ? Math.min(1, promised / limit) : Number(promised > 0)) }} />
       </div>
       <p>{remaining < 0
-        ? `${amount(-remaining)} over the proposed limit`
-        : `${amount(remaining)} left under the proposed limit`}</p>
+        ? `${formatDifference(-remaining, divisor)} over the proposed limit`
+        : `${formatDifference(remaining, divisor)} left under the proposed limit`}</p>
     </div>}
   </>;
 }
 
 export function PoolLimits({
-  pool, draft, defaults, ratio, messages, loading, pending, canSave, review, notice, requestId, onEdit, onSubmit, onClose,
+  pool, draft, defaults, ratio, messages, loading, pending, canSave, review, notice, requestId,
+  onEdit, onSubmit, onClose, onRefresh,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
@@ -109,7 +121,8 @@ export function PoolLimits({
         <dl className="pool-limits-summary"><dt>Pool</dt><dd>{pool.name} · {pool.node.name}</dd></dl>
         {loading && <p role="status">Loading pool defaults…</p>}
         {notice && <div ref={feedback} tabIndex={-1}>
-          <Alert tone={review ? "warning" : "error"}>
+          <Alert tone={review || (onRefresh && pending) ? "warning" : "error"} action={onRefresh &&
+            <Button onClick={onRefresh} pending={pending} pendingLabel="Refreshing…">Refresh current limits</Button>}>
             <p>{notice}</p>
             {requestId && <p>Request ID {requestId}</p>}
             {review && !pending && <dl className="pool-limits-summary">
@@ -133,7 +146,7 @@ export function PoolLimits({
       <footer className="edit-user-footer">
         <Button aria-disabled={pending} onClick={onClose}>Cancel</Button>
         <Button type="submit" variant="primary" aria-disabled={!canSave || pending}
-          pending={pending} pendingLabel="Saving…">Save limits</Button>
+          pending={pending && !onRefresh} pendingLabel="Saving…">Save limits</Button>
       </footer>
     </form>
   </dialog>;

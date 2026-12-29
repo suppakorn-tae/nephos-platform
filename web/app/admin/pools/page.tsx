@@ -14,7 +14,7 @@ export default function StoragePoolsPage() {
   const owner = useStoragePools();
   const router = useRouter();
   const entry = useRef<HTMLButtonElement>(null);
-  const limits = usePoolLimits(owner.refresh, owner.replace);
+  const limits = usePoolLimits(owner.refresh, owner.refreshForReview, owner.replace);
   const { editor } = limits;
 
   useLayoutEffect(() => {
@@ -39,6 +39,7 @@ export default function StoragePoolsPage() {
   return <PoolsView owner={owner} commandsFor={commandsFor}>
     {editor && <PoolLimits {...editor} ratio={limits.ratio} messages={limits.messages}
       loading={limits.loading} pending={limits.pending} canSave={limits.canSave}
-      onEdit={limits.edit} onSubmit={limits.submit} onClose={limits.close} />}
+      onEdit={limits.edit} onSubmit={limits.submit} onClose={limits.close}
+      onRefresh={editor.refreshRequired ? limits.retryRefresh : undefined} />}
   </PoolsView>;
 }

@@ -18,7 +18,7 @@ export function useStoragePools() {
   const token = tokens.at(-1);
   const request = useRef<AbortController>(null);
 
-  const refresh = useCallback(async () => {
+  const readPage = useCallback(async (keepPageOnFailure: boolean) => {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -32,11 +32,16 @@ export function useStoragePools() {
       return page;
     } catch (error) {
       if (controller.signal.aborted) return;
+      const refused = error instanceof ApiError && [401, 403].includes(error.status);
+      // The drawer reports transient refresh failures. Keep its entry action mounted for focus return.
+      if (keepPageOnFailure && !refused) return;
       setRead(error instanceof ApiError
         ? { kind: "failed", status: error.status, requestId: error.requestId }
         : { kind: "failed" });
     }
   }, [size, token]);
+
+  const refresh = useCallback(() => readPage(false), [readPage]);
 
   useEffect(() => {
     void refresh();
@@ -52,7 +57,7 @@ export function useStoragePools() {
 
   return {
     read, size, pageNumber: tokens.length,
-    refresh, replace,
+    refresh, refreshForReview: () => readPage(true), replace,
     resize: (size: number) => {
       setRead({ kind: "loading" });
       setTokens([undefined]);

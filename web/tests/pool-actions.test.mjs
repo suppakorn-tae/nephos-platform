@@ -23,6 +23,7 @@ const jsx = registerHooks({
   },
 });
 const { PoolActions } = await import("../app/admin/pools/pool-actions.tsx");
+const { PoolLimits } = await import("../app/admin/pools/pool-limits.tsx");
 const { PoolsView } = await import("../app/admin/pools/pools-view.tsx");
 jsx.deregister();
 
@@ -100,6 +101,17 @@ test("A8 renders the scoped pool measurements and delegates each row's permitted
   assert.match(refusal, /Storage pool access was refused/);
   assert.match(refusal, /pools-denied/);
   assert.doesNotMatch(refusal, /Edit pool limits|sable-capacity/);
+});
+
+test("A46 keeps nonzero differences visible at the proposed logical limit", () => {
+  const render = promised_bytes => renderToStaticMarkup(createElement(PoolLimits, {
+    pool: { ...examples[0], promised_bytes }, draft: { warn_pct: "", block_pct: "", disk_overcommit: "1" },
+    ratio: 1, messages: {}, loading: false, pending: false, canSave: true,
+  }));
+  assert.match(render(2 * tib + 1024 ** 3), /1 GiB over the proposed limit/);
+  assert.match(render(2 * tib - 1024 ** 2), /1 MiB left under the proposed limit/);
+  assert.match(render(2 * tib + 1), /1 B over the proposed limit/);
+  assert.match(render(2 * tib), /0 TiB left under the proposed limit/);
 });
 
 const exportDir = process.env.POOL_ACTIONS_EXPORT;

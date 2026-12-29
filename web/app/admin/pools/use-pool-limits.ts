@@ -67,9 +67,12 @@ type Editor = {
   requestId?: string;
   refused?: boolean;
   review?: boolean;
+  refreshRequired?: boolean;
 };
 
-export function usePoolLimits(refresh: () => Promise<StoragePoolList | undefined>, onSaved: (pool: StoragePool) => void) {
+type Refresh = () => Promise<StoragePoolList | undefined>;
+
+export function usePoolLimits(refresh: Refresh, refreshForReview: Refresh, onSaved: (pool: StoragePool) => void) {
   const [editor, setEditor] = useState<Editor>();
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
@@ -118,14 +121,46 @@ export function usePoolLimits(refresh: () => Promise<StoragePoolList | undefined
     setServerMessages(current => ({ ...current, [field]: undefined }));
   }
 
+  async function refreshLimits(stale: Editor) {
+    const { controller, signal } = beginRequest();
+    const { pool, draft } = stale;
+    const refreshing = { ...stale, refreshRequired: true, review: false };
+    setEditor({ ...refreshing, notice: "Refreshing the pool’s current limits…" });
+    try {
+      const page = await refreshForReview();
+      signal.throwIfAborted();
+      const fresh = page?.items.find(item => item.id === pool.id && item.etag && item.etag !== pool.etag);
+      if (!fresh) throw new Error("Pool version unavailable");
+      const settings = await api.getSettings(signal);
+      signal.throwIfAborted();
+      const { patch, messages } = proposal(pool, draft);
+      const original = draftFor(pool);
+      const rebased = draftFor(fresh);
+      // Keep edited fields and adopt current values for untouched fields.
+      for (const field of fields) {
+        if (field in patch || (messages[field] && draft[field] !== original[field])) rebased[field] = draft[field];
+      }
+      setEditor({ pool: fresh, draft: rebased, defaults: defaultsFor(fresh, settings), review: true,
+        notice: "This pool changed. Review the current limits and your draft before saving again." });
+    } catch {
+      if (!controller.signal.aborted) setEditor({ ...refreshing,
+        notice: "Current pool limits could not be refreshed. Refresh to review them before saving.",
+      });
+    }
+  }
+
+  function retryRefresh() {
+    if (editor?.refreshRequired) void runSubmit(() => refreshLimits(editor));
+  }
+
   const proposed = editor && proposal(editor.pool, editor.draft, editor.defaults);
-  const canSave = !!(editor?.pool.etag && editor.defaults && !editor.refused &&
+  const canSave = !!(editor?.pool.etag && editor.defaults && !editor.refused && !editor.refreshRequired &&
     proposed?.changed && !Object.keys(proposed.messages).length);
 
   function submit() {
     const etag = editor?.pool.etag;
     if (!editor || !etag || !proposed || !canSave) return;
-    const { pool, draft } = editor;
+    const { pool } = editor;
     void runSubmit(async () => {
       const { controller, signal } = beginRequest();
       setEditor({ ...editor, notice: undefined, requestId: undefined, review: false });
@@ -140,24 +175,7 @@ export function usePoolLimits(refresh: () => Promise<StoragePoolList | undefined
       } catch (error) {
         if (controller.signal.aborted) return;
         if (error instanceof ApiError && error.status === 412) {
-          setEditor({ ...editor, refused: true, notice: "Refreshing the pool’s current limits…", review: true });
-          try {
-            const page = await refresh();
-            const fresh = page?.items.find(item => item.id === pool.id && item.etag && item.etag !== etag);
-            if (!fresh) throw new Error("Pool version unavailable");
-            const settings = await api.getSettings(signal);
-            signal.throwIfAborted();
-            const rebased = draftFor(fresh);
-            // Preserve the attempted edits and pick up new values for untouched fields.
-            for (const field of fields) if (field in proposed.patch) rebased[field] = draft[field];
-            setEditor({ pool: fresh, draft: rebased, defaults: defaultsFor(fresh, settings), review: true,
-              notice: "This pool changed. Review the current limits and your draft before saving again." });
-          } catch {
-            if (!controller.signal.aborted) setEditor({ ...editor, refused: true,
-              notice: "Current pool limits could not be refreshed. Close and refresh the list before saving.",
-              requestId: error.requestId,
-            });
-          }
+          await refreshLimits({ ...editor, requestId: error.requestId });
           return;
         }
         const refused = error instanceof ApiError && [401, 403].includes(error.status);
@@ -179,6 +197,6 @@ export function usePoolLimits(refresh: () => Promise<StoragePoolList | undefined
     });
   }
 
-  return { editor, open, close, edit, submit, loading, pending, canSave,
+  return { editor, open, close, edit, submit, retryRefresh, loading, pending, canSave,
     ratio: proposed?.ratio, messages: { ...serverMessages, ...proposed?.messages } };
 }

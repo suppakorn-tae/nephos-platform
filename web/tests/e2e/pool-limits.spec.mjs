@@ -45,12 +45,14 @@ async function mockApi(page, state) {
   } }));
   await page.route("**/api/v1/cluster/status", route => route.fulfill({ json: status }));
   await page.route("**/api/v1/admin/cluster", route => route.fulfill({ json: { status, capacity: {} } }));
-  await page.route("**/api/v1/admin/settings", route => route.fulfill({ json: {
-    placement: { disk_overcommit: state.ratio }, pools: { warn_pct: 80, block_pct: 90 },
-  } }));
-  await page.route("**/api/v1/admin/storage-pools?*", route => route.fulfill({ json: {
-    items: state.rows, total_size: state.rows.length,
-  } }));
+  await page.route("**/api/v1/admin/settings", route => state.refreshFailure === "settings"
+    ? route.fulfill({ status: 503, json: {} })
+    : route.fulfill({ json: {
+      placement: { disk_overcommit: state.ratio }, pools: { warn_pct: 80, block_pct: 90 },
+    } }));
+  await page.route("**/api/v1/admin/storage-pools?*", route => state.refreshFailure === "pools"
+    ? route.fulfill({ status: 503, json: {} })
+    : route.fulfill({ json: { items: state.rows, total_size: state.rows.length } }));
   await page.route("**/api/v1/admin/storage-pools/*", route => {
     const request = route.request();
     const headers = request.headers();
@@ -142,7 +144,9 @@ for (const { name, theme, width, height } of [
   });
 }
 
-test("U13-A46 preserves attempted changes across rejection and uses the fresh tag after review", async ({ page }) => {
+test("U13-A46 preserves the draft through failed conflict refreshes and saves with the reviewed tag", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1444, height: 904 });
   const state = { admin: true, rows: [primary], ratio: 2, writes: [], save(route) {
     if (this.writes.length === 1) return route.fulfill({
       status: 422, contentType: "application/problem+json", body: JSON.stringify({
@@ -153,9 +157,10 @@ test("U13-A46 preserves attempted changes across rejection and uses the fresh ta
       this.rows = [{ ...primary, etag: '"pool-v2"', block_pct: 85, effective_block_pct: 85,
         promised_bytes: 3.5 * tib, used_bytes: 0.5 * tib, usage: 0.25 }];
       this.ratio = 1.75;
+      this.refreshFailure = "pools";
       return route.fulfill({ status: 412, json: {} });
     }
-    const updated = { ...this.rows[0], warn_pct: 78, effective_warn_pct: 78, disk_overcommit: null,
+    const updated = { ...this.rows[0], warn_pct: 77, effective_warn_pct: 77, disk_overcommit: null,
       effective_disk_overcommit: 1.75, disk_limit_gib: 3584 };
     return route.fulfill({ json: updated, headers: { etag: '"pool-v3"' } });
   } };
@@ -180,25 +185,62 @@ test("U13-A46 preserves attempted changes across rejection and uses the fresh ta
   await expect(ratio).toHaveValue("1.5");
   await ratio.clear();
   await save.click();
+  const refresh = dialog.getByRole("button", { name: "Refresh current limits" });
+  const refreshError = dialog.getByRole("alert").filter({ hasText: "Current pool limits could not be refreshed." });
+  await expect(refreshError).toBeVisible();
+  await expect(refresh).toBeEnabled();
+  await expect(save).toBeDisabled();
+  await expect(warn).toHaveValue("78");
+  await expect(ratio).toHaveValue("");
+
+  state.refreshFailure = "settings";
+  await expect(dialog.locator('[tabindex="-1"]').filter({ hasText: "Current pool limits could not be refreshed." })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(refresh).toBeFocused();
+  await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/admin/settings") && response.status() === 503),
+    page.keyboard.press("Enter"),
+  ]);
+  await expect(refreshError).toBeVisible();
+  await expect(refresh).toBeEnabled();
+  await expect(save).toBeDisabled();
+  await expect(block).toHaveValue("90");
+  await expect(ratio).toHaveValue("");
+  expect(state.writes).toHaveLength(2);
+  if (process.env.POOL_LIMITS_SCREENSHOTS) {
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    await page.screenshot({ path: join(process.env.POOL_LIMITS_SCREENSHOTS, "A46-refresh-failed.png"), animations: "disabled" });
+  }
+
+  await warn.fill("77");
+  await warn.press("Enter");
+  expect(state.writes).toHaveLength(2);
+  state.refreshFailure = undefined;
+  await refresh.click();
   const notice = dialog.getByText("This pool changed. Review the current limits and your draft before saving again.");
   await expect(notice).toBeVisible();
   await expect(dialog.locator('[tabindex="-1"]').filter({ hasText: "This pool changed." })).toBeFocused();
-  await expect(warn).toHaveValue("78");
+  await expect(warn).toHaveValue("77");
   await expect(block).toHaveValue("85");
   await expect(ratio).toHaveValue("");
   await expect(ratio).toHaveAttribute("placeholder", "1.75");
   await expect(dialog.getByText("25%", { exact: true })).toBeVisible();
   await expect(dialog.getByText("3.5 of 3.5 TiB")).toBeVisible();
+  await expect(refresh).toHaveCount(0);
+  await expect(save).toBeEnabled();
   expect(state.writes).toHaveLength(2);
+  if (process.env.POOL_LIMITS_SCREENSHOTS) {
+    await page.screenshot({ path: join(process.env.POOL_LIMITS_SCREENSHOTS, "A46-refresh-review.png"), animations: "disabled" });
+  }
   await save.click();
   await expect(dialog).toBeHidden();
   await expect(entry).toBeFocused();
-  await expect(page.getByRole("row", { name: /amber-thin/ }).getByText("78%")).toBeVisible();
+  await expect(page.getByRole("row", { name: /amber-thin/ }).getByText("77%")).toBeVisible();
   const request = (etag, body) => ({ method: "PATCH", etag, contentType: "application/merge-patch+json", body });
   expect(state.writes).toEqual([
     request('"pool-v1"', { warn_pct: 78, disk_overcommit: 1.5 }),
     request('"pool-v1"', { warn_pct: 78, disk_overcommit: null }),
-    request('"pool-v2"', { warn_pct: 78, disk_overcommit: null }),
+    request('"pool-v2"', { warn_pct: 77, disk_overcommit: null }),
   ]);
 });
 
