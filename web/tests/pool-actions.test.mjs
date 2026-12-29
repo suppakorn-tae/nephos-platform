@@ -151,6 +151,8 @@ test("A8 mounts A45 with keyboard dismissal, theme and layout coverage, and read
           case "/api/v1/admin/storage-pools":
             return failure ? route.fulfill({ status: 503, headers: { "X-Request-Id": "pools-fixture-503" }, json: {} })
               : route.fulfill({ json: { items: rows, total_size: rows.length } });
+          case "/api/v1/admin/settings":
+            return route.fulfill({ json: { placement: { disk_overcommit: 2 }, pools: { warn_pct: 80, block_pct: 90 } } });
           case "/api/v1/cluster/status":
             return route.fulfill({ json: status });
           case "/api/v1/admin/cluster":
@@ -202,9 +204,9 @@ test("A8 mounts A45 with keyboard dismissal, theme and layout coverage, and read
       await page.keyboard.press("Shift+Tab");
       await expect(edit).toBeFocused();
       await page.keyboard.press("Enter");
-      const dialog = page.getByRole("dialog", { name: "Pool limits unavailable" });
+      const dialog = page.getByRole("dialog", { name: "Pool limits" });
       await expect(dialog.getByText("amber-thin · forge-1")).toBeVisible();
-      await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+      await expect(dialog.getByLabel("Warn at (%)")).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
       await expect(edit).toBeFocused();

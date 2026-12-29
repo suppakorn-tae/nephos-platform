@@ -71,6 +71,7 @@ export const operations = {
   listDevices: { method: "GET", url: "/api/v1/admin/devices" },
   updateDevice: { method: "PATCH", url: "/api/v1/admin/devices/{device}" },
   listStoragePools: { method: "GET", url: "/api/v1/admin/storage-pools" },
+  updateStoragePool: { method: "PATCH", url: "/api/v1/admin/storage-pools/{pool}" },
   listReservedRanges: { method: "GET", url: "/api/v1/admin/reserved-ranges" },
   getReservedRange: { method: "GET", url: "/api/v1/admin/reserved-ranges/{range}" },
   listAdminIpPools: { method: "GET", url: "/api/v1/admin/ip-pools" },
@@ -1077,6 +1078,9 @@ export type ListStoragePoolsInput = {
   node?: string;
 };
 export type ListStoragePoolsOutput = StoragePoolList;
+export type StoragePoolUpdate = Pick<StoragePool, "warn_pct" | "block_pct" | "disk_overcommit">;
+export type UpdateStoragePoolInput = StoragePoolUpdate & { pool: string; etag: string };
+export type UpdateStoragePoolOutput = StoragePool;
 export type ReservedRange = {
   id: string;
   cidr: string;

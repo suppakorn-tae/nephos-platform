@@ -63,20 +63,6 @@
 .pools-footer { border-top: 1px solid var(--line); padding: .375rem var(--panel-padding); color: var(--muted); }
 .pools-footer, .pools-main > .pools-note { font-size: var(--type-helper); }
 .pools-footer [aria-current] { background: var(--accent-tint); color: var(--accent-text); padding: .25rem .5rem; border-radius: var(--control-radius); }
-.pool-command-dialog {
-  margin: auto;
-  width: min(26rem, calc(100% - 2rem));
-  padding: var(--panel-padding);
-  border: 1px solid var(--line);
-  border-radius: var(--dialog-radius);
-  background: var(--surface);
-  color: var(--text);
-}
-.pool-command-dialog::backdrop { background: rgb(0 0 0 / 55%); }
-.pool-command-dialog h2 { font-weight: var(--weight-semibold); }
-.pool-command-dialog p { margin-top: .5rem; overflow-wrap: anywhere; }
-.pool-command-dialog form { margin-top: 1rem; text-align: right; }
-
 @media (max-width: 62rem) {
   .pools-panel table, .pools-panel tbody, .pools-panel tr, .pools-panel th, .pools-panel td { display: block; }
   .pools-panel thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
