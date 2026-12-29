@@ -418,7 +418,7 @@ test("a delayed password refresh keeps newer Details and their ETag", async ({ p
   expect(state.patches[1].body).toEqual({ email: "next@homelab.lan" });
 });
 
-test("a late Details response keeps the refreshed SSO policy and ETag", async ({ page }) => {
+test("a late Details response keeps the refreshed SSO policy, ETag and email", async ({ page }) => {
   const me = {
     ...SSO_ME,
     account: { ...SSO_ME.account, sign_in: { has_password: true, has_sso: true, sso_only: false } },
@@ -435,6 +435,8 @@ test("a late Details response keeps the refreshed SSO policy and ETag", async ({
   await save.click();
   // The write committed with the old policy, but its snapshot is still in flight.
   await expect.poll(() => state.etag).toBe('"me-2"');
+  await zone.selectOption("Europe/Berlin");
+  state.me.account.email = "other-tab@homelab.lan";
   state.me.account.sign_in.sso_only = true;
   state.me.account.display_name = "Mai Chen (SSO required)";
   state.etag = '"me-' + ++state.revisions + '"';
@@ -455,18 +457,18 @@ test("a late Details response keeps the refreshed SSO policy and ETag", async ({
   await expect(heading).toBeFocused();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
   await expect(details.getByLabel("Display name")).toHaveValue("Mai Chen (SSO required)");
-  await expect(email).toHaveValue("saved@homelab.lan");
-  await expect(zone).toHaveValue("Asia/Tokyo");
+  await expect(email).toHaveValue("other-tab@homelab.lan");
+  await expect(zone).toHaveValue("Europe/Berlin");
   if (process.env.PROFILE_SCREENSHOTS) {
     await page.evaluate(() => globalThis.document.fonts.ready);
     await page.screenshot({ path: join(process.env.PROFILE_SCREENSHOTS, "g19-late-details-sso-required.png"), fullPage: true });
   }
 
-  await email.fill("next@homelab.lan");
   await save.click();
   await expect.poll(() => state.patches.length).toBe(2);
   expect(state.patches[1].headers["if-match"]).toBe('"me-3"');
-  expect(state.patches[1].body).toEqual({ email: "next@homelab.lan" });
+  expect(state.patches[1].body).toEqual({ time_zone: "Europe/Berlin" });
+  expect(state.me.account.email).toBe("other-tab@homelab.lan");
   expect(state.passwordChanges).toHaveLength(1);
 });
 

@@ -34,6 +34,13 @@ export type VerifiedPasswordSetup = Readonly<{
 type State = { kind: "loading" } | { kind: "error"; error: unknown }
   | { kind: "ready"; me: Me & { etag?: string } };
 
+type DetailsDraft = ProfileDetailsDraft & { zoneTouched: boolean };
+type DetailsSubmission = {
+  accountId: Me["account"]["id"];
+  draft: DetailsDraft;
+  edits: Partial<ProfileDetailsDraft>;
+};
+
 // Mirrors the screen copy: timeouts, refusals and connection failures each get retry guidance.
 export function readFailure(error: unknown): ProfileReadFailure {
   const status = error instanceof ApiError ? error.status : undefined;
@@ -118,7 +125,7 @@ function failureOf<F extends string>(error: unknown, pointers: readonly string[]
 export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
   const { show } = useToasts();
   const [state, setState] = useState<State>({ kind: "loading" });
-  const [draft, setDraft] = useState(() => ({ email: "", timeZone: "UTC", zoneTouched: false }));
+  const [draft, setDraft] = useState<DetailsDraft>({ email: "", timeZone: "UTC", zoneTouched: false });
   const [passwordDraft, setPasswordDraft] = useState<ProfilePasswordDraft>(emptyPassword);
   const [detailsErrors, setDetailsErrors] = useState<Partial<Record<ProfileDetailsField, readonly string[]>>>({});
   const [detailsMessages, setDetailsMessages] = useState<readonly string[]>([]);
@@ -133,10 +140,14 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
   const [rejectedSetup, setRejectedSetup] = useState<{ proof: VerifiedPasswordSetup; reason: string }>();
   const [sessionExpired, setSessionExpired] = useState(false);
   const lastMe = useRef<(Me & { etag?: string }) | undefined>(undefined);
+  const pendingDetails = useRef<DetailsSubmission | null>(null);
   const request = useRef<AbortController | null>(null);
   const passwordRequest = useRef<AbortController | null>(null);
   const [submitSave] = useState(() => createSubmitGuard(active => {
-    if (!active) setSavePending(false);
+    if (!active) {
+      pendingDetails.current = null;
+      setSavePending(false);
+    }
   }));
   const [submitPassword] = useState(() => createSubmitGuard(active => {
     if (!active) setPasswordPending(false);
@@ -151,11 +162,14 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
     setInvalidFocus(focus);
   }, []);
 
-  const applyMe = useCallback((me: Me & { etag?: string }, preserveDetails = false) => {
+  const applyMe = useCallback((me: Me & { etag?: string }, preserveDetails = false, submission?: DetailsSubmission) => {
     const previousAccount = lastMe.current?.account;
     lastMe.current = me;
     const fresh = draftOf(me);
-    if (preserveDetails && previousAccount?.id === me.account.id) {
+    if (submission?.accountId === me.account.id) {
+      const { email = fresh.email, timeZone = fresh.timeZone } = submission.edits;
+      setDraft({ email, timeZone, zoneTouched: submission.edits.timeZone !== undefined && timeZone !== me.account.time_zone });
+    } else if (preserveDetails && previousAccount?.id === me.account.id) {
       // A password refresh updates the account and ETag while retaining edited Details fields.
       setDraft(previous => {
         const emailEdited = previous.email !== (previousAccount.email ?? "");
@@ -214,6 +228,12 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
   }, [load]);
 
   const onEdit = useCallback((field: ProfileDetailsField, value: string) => {
+    const submission = pendingDetails.current;
+    if (submission && submission.accountId === lastMe.current?.account.id) {
+      // Record user edits separately from the draft updates applied by a concurrent refresh.
+      const changed = value !== submission.draft[field] || (field === "timeZone" && !submission.draft.zoneTouched);
+      submission.edits[field] = changed ? value : undefined;
+    }
     setDraft(previous => ({ ...previous, [field]: value, zoneTouched: previous.zoneTouched || field === "timeZone" }));
     setDetailsErrors(previous => previous[field] ? { ...previous, [field]: [] } : previous);
     setDetailsMessages([]);
@@ -227,7 +247,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
     setInvalidFocus(null);
   }, []);
 
-  const refreshDetails = useCallback(async (preserveDetails = false) => {
+  const refreshDetails = useCallback(async (submission?: DetailsSubmission) => {
     const signal = AbortSignal.timeout(readDeadline);
     let beforeRead;
     let me;
@@ -236,7 +256,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
       me = await api.getMe(signal);
     } while (lastMe.current !== beforeRead);
     signal.throwIfAborted();
-    applyMe(me, preserveDetails);
+    applyMe(me, submission !== undefined, submission);
   }, [applyMe]);
 
   // A 412 means the profile changed since this draft loaded: refresh, show the refreshed values
@@ -275,6 +295,8 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
       if (draft.zoneTouched && draft.timeZone !== (me.account.time_zone ?? "")) patch.time_zone = draft.timeZone;
       if (me.etag !== undefined) patch.etag = me.etag;
       const beforeSave = lastMe.current;
+      const submission: DetailsSubmission = { accountId: me.account.id, draft, edits: {} };
+      pendingDetails.current = submission;
       let saved;
       try {
         saved = await api.updateMe(patch);
@@ -300,7 +322,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
         // A refresh completed during the write. Read after the save to reconcile its fields
         // with the current policy and ETag without applying the delayed response's snapshot.
         try {
-          await refreshDetails(true);
+          await refreshDetails(submission);
         } catch {
           setDetailsMessages(["Profile saved, but the latest details could not be loaded. Reload to see them."]);
           return;
