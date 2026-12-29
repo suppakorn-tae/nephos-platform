@@ -70,21 +70,38 @@
 }
 .sizes-detail form { width: 100%; }
 
-/* A57 shares the drawer shell and aligns its form below the dashboard top bar. */
-.add-size-drawer.edit-user-drawer {
+/* Size forms share the drawer shell below the dashboard top bar. */
+:is(.add-size-drawer, .edit-size-drawer).edit-user-drawer {
   inset-block-start: var(--top-bar-height);
   height: calc(100dvh - var(--top-bar-height));
   max-height: calc(100dvh - var(--top-bar-height));
 }
-.add-size-body.edit-user-body { padding-block-start: 1.5rem; }
+.edit-size-drawer::backdrop { inset-block-start: var(--top-bar-height); }
+:is(.add-size-body, .edit-size-body).edit-user-body { padding-block-start: 1.5rem; }
 .add-size-body.edit-user-body > * + * { margin-block-start: 2rem; }
-.add-size-body .form-field { gap: .125rem; }
-.add-size-drawer .add-size-body > .form-field input { inline-size: 100%; min-width: 0; }
+:is(.add-size-body, .edit-size-body) .form-field { gap: .125rem; }
+:is(.add-size-drawer, .edit-size-drawer) .form-field input { inline-size: 100%; min-width: 0; }
 .add-size-body .form-field-hint { margin-block-start: .625rem; font-size: var(--type-body); }
+.edit-size-detail {
+  display: grid;
+  grid-template-columns: min(8.75rem, 45%) 1fr;
+  gap: .5rem;
+  margin: 0;
+}
+.edit-size-detail dt, .edit-size-impact { color: var(--muted); }
+.edit-size-detail dd { margin: 0; }
+.edit-size-fields { display: grid; gap: 2rem; margin-block: 1.4375rem 2rem; }
+.edit-size-fields .validation-message { margin-block-start: .375rem; }
+.edit-size-drawer .edit-size-impact { margin-block-start: .875rem; }
+.edit-size-feedback { margin-block-end: 1rem; }
+.edit-size-feedback > p { margin-block-start: .5rem; }
+@media (max-width: 32.99rem), (pointer: coarse) {
+  .edit-size-drawer .edit-user-header button { min-inline-size: var(--target-size); }
+}
 @media (min-width: 33rem) and (pointer: fine) {
-  .add-size-drawer .edit-user-header { padding-block: .875rem; }
-  .add-size-drawer .edit-user-footer { padding-block: .8125rem; }
-  .sizes-main .add-size-drawer :is(.form-field-control, .dashboard-button) {
+  :is(.add-size-drawer, .edit-size-drawer) .edit-user-header { padding-block: .875rem; }
+  :is(.add-size-drawer, .edit-size-drawer) .edit-user-footer { padding-block: .8125rem; }
+  .sizes-main :is(.add-size-drawer, .edit-size-drawer) :is(.form-field-control, .dashboard-button) {
     min-height: var(--control-height);
     padding-block: .3125rem;
   }

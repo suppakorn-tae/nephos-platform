@@ -19,6 +19,7 @@ export function parseVcpu(value: string): string {
   return String(Number(whole) * 1000 + Number(fraction.padEnd(3, "0")));
 }
 export const draftOf = (size: Size): Draft => ({ series: size.series, name: size.name, millivcpu: String(size.millivcpu), ram_mib: String(size.ram_mib) });
+const displayVcpu = (size: Size) => String(size.millivcpu / 1000);
 export function makePatch(size: Size, draft: Draft) {
   return { ...(Number(draft.millivcpu) !== size.millivcpu ? { millivcpu: Number(draft.millivcpu) } : {}),
     ...(Number(draft.ram_mib) !== size.ram_mib ? { ram_mib: Number(draft.ram_mib) } : {}) };
@@ -47,7 +48,9 @@ export function useSizes() {
   const [surface, setSurface] = useState<Surface>(); const [selected, setSelected] = useState<Size>();
   const [draft, setDraft] = useState(emptyDraft);
   const [pending, setPending] = useState(false); const [notice, setNotice] = useState("");
+  const [reviewingEdit, setReviewingEdit] = useState(false);
   const [fields, setFields] = useState<Partial<Record<Field, string[]>>>({});
+  const canEditSize = admin && !loading && !error && !!selected?.etag;
   const load = useCallback(async (navigation: Navigation, pageTokens = tokens.current) => {
     request.current?.abort(); const controller = new AbortController(); request.current = controller;
     setLoading(true); setError("");
@@ -63,8 +66,8 @@ export function useSizes() {
   useEffect(() => { void load(initial); return () => request.current?.abort(); }, [load]);
   const open = (kind: Surface, size?: Size) => {
     if (!admin || busy.current || ((kind === "edit" || kind === "delete") && !size?.etag)) return;
-    setSurface(kind); setSelected(size); setDraft(size ? { ...emptyDraft, ...draftOf(size) } : emptyDraft);
-    setNotice(""); setFields({}); createKeys.current.clear();
+    setSurface(kind); setSelected(size); setDraft(size ? { ...draftOf(size), vcpu: displayVcpu(size) } : emptyDraft);
+    setNotice(""); setFields({}); setReviewingEdit(false); createKeys.current.clear();
   };
   const close = () => {
     setSurface(undefined); setSelected(undefined); setNotice(""); createKeys.current.clear();
@@ -76,40 +79,56 @@ export function useSizes() {
   const submit = async () => {
     const creating = surface === "create-series" || surface === "create-size";
     if (!admin || busy.current || !surface || (!creating && (!selected || !selected.etag))) return;
-    const values = surface === "create-size" ? { ...draft, millivcpu: parseVcpu(draft.vcpu) } : draft;
+    if (surface === "edit" && !canEditSize) return;
+    const decimalCpu = surface === "create-size" || surface === "edit";
+    const values = decimalCpu ? { ...draft, millivcpu: parseVcpu(draft.vcpu) } : draft;
     if (surface === "delete" && selected && (selected.workload_count ?? 0) > 0) { setNotice(`Cannot delete ${selected.full_name}: ${selected.workload_count} workloads use this size.`); return; }
     if (surface !== "delete") {
       const errors = validate(values, creating);
-      if (surface === "create-size" && errors.millivcpu) {
+      if (decimalCpu && errors.millivcpu) {
         errors.millivcpu = ["Enter 0.001 to 4294967.295 vCPUs with up to 3 decimal places."];
       }
       const firstError = Object.keys(errors)[0];
       if (firstError) {
         setFields(errors);
-        if (surface !== "create-size") document.getElementById(`size-${firstError}`)?.focus();
+        if (!decimalCpu) document.getElementById(`size-${firstError}`)?.focus();
         return;
       }
-      if (surface === "edit" && selected && !Object.keys(makePatch(selected, draft)).length) { setNotice("No changes to save."); return; }
+      if (surface === "edit" && selected && !Object.keys(makePatch(selected, values)).length) { setNotice("No changes to save."); return; }
     }
-    busy.current = true; setPending(true); setNotice(""); setFields({});
+    busy.current = true; setPending(true); setNotice(""); setFields({}); setReviewingEdit(false);
     let attempt: ReturnType<typeof makeCreateAttempt> | undefined;
     try {
       if (creating) {
         attempt = makeCreateAttempt(values, createKeys.current);
         await api.createSize({ ...attempt.payload, idempotency_key: attempt.key });
-      } else if (surface === "edit" && selected) await api.updateSize({ size: selected.id, etag: selected.etag, ...makePatch(selected, draft) });
+      } else if (surface === "edit" && selected) await api.updateSize({ size: selected.id, etag: selected.etag, ...makePatch(selected, values) });
       else if (selected) await api.deleteSize({ size: selected.id, etag: selected.etag });
       await load(current.current);
       close();
     } catch (e) {
-      if (surface === "create-size" && e instanceof ApiError && e.status === 403) {
+      if ((surface === "create-size" || surface === "edit") && e instanceof ApiError && e.status === 403) {
         // A read started before the rejection cannot confirm permission after it.
         request.current?.abort();
         setLoading(false); setError(""); setAdmin(false);
       } else if (e instanceof ApiError && e.status === 412 && selected) {
         const result = await load(current.current); const fresh = result?.items.find(item => item.id === selected.id);
         setSelected(fresh ?? { ...selected, etag: undefined });
-        setNotice(fresh?.etag ? "This size changed. Review the latest values and your draft before trying again." : "Could not refresh this size and its version. Close and reopen it before trying again.");
+        if (surface === "edit") {
+          setReviewingEdit(!!fresh?.etag);
+          if (fresh?.etag) {
+            const patch = makePatch(selected, values);
+            // Carry forward only the proposed changes. Untouched fields follow the fresh version.
+            setDraft({
+              ...draftOf(fresh),
+              vcpu: patch.millivcpu === undefined ? displayVcpu(fresh) : draft.vcpu,
+              ram_mib: patch.ram_mib === undefined ? String(fresh.ram_mib) : draft.ram_mib,
+            });
+          }
+        }
+        setNotice(fresh?.etag ? "This size changed. Review the latest values and your draft before trying again."
+          : surface === "edit" ? "Could not refresh this size and its version. Close the editor and refresh the catalog before trying again."
+          : "Could not refresh this size and its version. Close and reopen it before trying again.");
       } else if (attempt && e instanceof ApiError && e.status === 422 && e.code === "IDEMPOTENCY_KEY_REUSED") {
         createKeys.current.delete(attempt.body);
         setNotice("This request key was already used for different values. Review your draft and submit again.");
@@ -119,12 +138,12 @@ export function useSizes() {
           if (["series", "name", "millivcpu", "ram_mib"].includes(field)) mapped[field] = [...(mapped[field] ?? []), violation.message]; else other.push(violation.message); }
         setFields(mapped); setNotice(["The server rejected these values. Review the highlighted fields.", ...other].join(" "));
         const first = (["series", "name", "millivcpu", "ram_mib"] as Field[]).find(field => mapped[field]);
-        if (first && surface !== "create-size") requestAnimationFrame(() => document.getElementById(`size-${first}`)?.focus());
+        if (first && !decimalCpu) requestAnimationFrame(() => document.getElementById(`size-${first}`)?.focus());
       } else if (e instanceof ApiError && e.status === 409) setNotice(surface === "delete" && selected ? `Cannot delete ${selected.full_name}: ${(selected.workload_count ?? 0) > 0 ? `${selected.workload_count} workloads use this size` : "the server reported a conflict; the size may be in use"}.` : "This size conflicts with an existing resource. Review your draft.");
       else setNotice(e instanceof ApiError && e.status === 403 ? "Only administrators can change sizes." : "The request could not be completed. Your draft is preserved.");
     } finally { busy.current = false; setPending(false); }
   };
-  return { page, admin, nav, loading, error, surface, selected, draft, pending, notice, fields, open, edit, submit,
+  return { page, admin, nav, loading, error, surface, selected, draft, pending, notice, fields, canEditSize, reviewingEdit, open, edit, submit,
     close, refresh: () => void load(current.current),
     resize: (size: number) => void load({ size, number: 1 }, []),
     previous: () => {

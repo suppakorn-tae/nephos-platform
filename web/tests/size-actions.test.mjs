@@ -112,7 +112,7 @@ test("size actions follow the catalog, permissions and keyboard entry", { timeou
   const filter = page.getByRole("textbox", { name: "Filter sizes" });
   const edit = page.getByRole("button", { name: "Edit z2.standard" });
   const remove = page.getByRole("button", { name: "Delete z2.standard" });
-  const panel = page.getByRole("region", { name: /^Edit z2\.standard$/ });
+  const panel = page.getByRole("dialog", { name: "Edit size" });
   await expect(edit).toHaveText("Edit");
   await expect(remove).toHaveText("Delete");
   await expect(edit).toBeVisible();
@@ -138,6 +138,7 @@ test("size actions follow the catalog, permissions and keyboard entry", { timeou
   await page.keyboard.press("Enter");
   const close = panel.getByRole("button", { name: "Close" });
   await expect(close).toBeFocused();
+  await expect(panel.getByText("z2.standard", { exact: true })).toBeVisible();
   await expect(panel.getByLabel("RAM (MiB)")).toHaveValue("4096");
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
