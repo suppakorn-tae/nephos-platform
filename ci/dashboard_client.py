@@ -160,6 +160,8 @@ def generate(doc):
         ("/admin/image-catalog/{release}/enable", "post", "202"),
         ("/admin/image-destinations", "get", "200"),
         ("/admin/images", "get", "200"),
+        ("/admin/images", "post", "202"),
+        ("/admin/images/{image}/file", "put", "202"),
         ("/admin/images/{image}", "patch", "200"),
         ("/admin/images/{image}", "delete", "204"),
         # A17 recipes: the self list, the admin create/file/delete operations.
@@ -203,10 +205,14 @@ def generate(doc):
                     continue
                 extras["etag" if param["name"] == "If-Match" else "idempotency_key"] = (param["schema"], False)
             content = op["requestBody"]["content"]
-            media = "application/json" if "application/json" in content else "application/merge-patch+json"
-            request = render(content[media]["schema"])
+            if "application/octet-stream" in content:
+                # The client supplies the raw body separately from the generated parameters.
+                request = "void"
+            else:
+                media = "application/json" if "application/json" in content else "application/merge-patch+json"
+                request = render(content[media]["schema"])
             if extras:
-                request = render_params(extras) + " & " + request
+                request = render_params(extras) + ("" if request == "void" else " & " + request)
         else:
             properties = {}
             required = []
