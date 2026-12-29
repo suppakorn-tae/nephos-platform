@@ -1,3 +1,4 @@
+// Renders the Images catalog and its available entry actions.
 import { useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { RouteShell } from "../../../components/route-shell";
@@ -5,6 +6,7 @@ import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { joinImages, type Row, type useImages } from "./use-images";
 import { EnableImage, names } from "./enable-image";
+import { UploadImage, type UploadImageProps } from "./upload-image";
 import type { CatalogRelease, Operation } from "../../../data/contract";
 import "./images.css";
 
@@ -24,13 +26,18 @@ function rowStatus({ release, image }: Row, operation?: Operation) {
   };
 }
 
-export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
+export function ImagesView({ owner, upload }: {
+  owner: ReturnType<typeof useImages>;
+  upload?: Omit<UploadImageProps, "onClose"> & { onOpen: () => void; onClose: () => void };
+}) {
   const [filter, setFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [selected, setSelected] = useState<CatalogRelease | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const uploadTrigger = useRef<HTMLButtonElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstImage = owner.images.length === 0;
@@ -47,6 +54,7 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
     (!activeStatus || status.label === activeStatus) &&
     [name, version, release?.family, image?.family].some(value => value?.toLowerCase().includes(search)));
   const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / perPage)));
+  const canOpenUpload = !!upload && upload.canCreateImage && upload.canUploadImageFile;
 
   function closeEnable() {
     setSelected(null);
@@ -63,11 +71,21 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
       <h1 ref={heading} tabIndex={-1}>Images</h1>
       <div className="images-source-actions">
         <Button disabled aria-describedby="images-source-unavailable">Import URL</Button>
-        <Button disabled aria-describedby="images-source-unavailable">Upload image</Button>
+        <Button ref={uploadTrigger} disabled={!canOpenUpload} aria-haspopup={canOpenUpload ? "dialog" : undefined}
+          aria-describedby={canOpenUpload ? undefined : "images-source-unavailable"}
+          onClick={() => {
+            if (!canOpenUpload) return;
+            upload.onOpen();
+            setUploadOpen(true);
+          }}>Upload image</Button>
       </div>
     </div>
     <p>Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running.</p>
-    <p id="images-source-unavailable" className="images-unavailable">Upload and URL import are not available yet.</p>
+    <p id="images-source-unavailable" className="images-unavailable">
+      {canOpenUpload ? "URL import is not available yet." : upload
+        ? "Upload requires administrator permission. URL import is not available yet."
+        : "Upload and URL import are not available yet."}
+    </p>
     {owner.loading && !owner.releases && <p role="status">Loading images…</p>}
     {owner.error && <Alert tone="error">
       <p>{owner.releases ? `Could not reload images: ${owner.error}. Showing the last verified list.` : owner.error}</p>
@@ -145,5 +163,12 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
     </>}
     {owner.releases && selected && <EnableImage release={selected} enable={owner.enable}
       denied={owner.deniedEnable} onClose={closeEnable} />}
+    {upload && uploadOpen && <UploadImage {...upload} onClose={() => {
+      setUploadOpen(false);
+      upload.onClose();
+      requestAnimationFrame(() => {
+        (uploadTrigger.current?.disabled ? heading.current : uploadTrigger.current)?.focus();
+      });
+    }} />}
   </RouteShell>;
 }

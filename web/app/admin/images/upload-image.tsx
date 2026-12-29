@@ -1,0 +1,181 @@
+// Renders the A29 draft and hands an explicit upload to the Images owner.
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
+import { Alert } from "../../../components/feedback/alert";
+import { FormField } from "../../../components/forms/form-field";
+import { ValidationMessage } from "../../../components/forms/validation-message";
+import { Button } from "../../../components/ui/button";
+import type { ImageDestinationList } from "../../../data/contract";
+import { formatSpace } from "./enable-image";
+import "../users/_edit-user/edit-user.css";
+import "./upload-image.css";
+
+const optionalFields = ["family", "version", "default_user"] as const;
+type OptionalField = typeof optionalFields[number];
+type MetadataField = "name" | OptionalField;
+export type UploadDraft = Record<MetadataField, string> & { destination: string; file: File | null };
+
+// The dashboard bindings do not include createImage yet. This is the upload form's
+// subset of ImageCreate, with the binary body for uploadImageFile passed separately.
+type UploadMetadata = { name: string; location: "nas" | "node"; node_id?: string } &
+  Partial<Record<OptionalField, string>>;
+
+export type UploadImageProps = {
+  draft: UploadDraft;
+  listImageDestinations:
+    | { kind: "loading" }
+    | { kind: "error"; message: string }
+    | { kind: "ready"; result: ImageDestinationList };
+  canCreateImage: boolean;
+  canUploadImageFile: boolean;
+  pending: boolean;
+  error?: string;
+  nameErrors?: readonly string[];
+  onDraftChange: (draft: UploadDraft) => void;
+  onUpload: (metadata: UploadMetadata, file: File) => void;
+  onClose: () => void;
+};
+
+export function UploadImage({
+  draft, listImageDestinations, canCreateImage, canUploadImageFile, pending, error, nameErrors,
+  onDraftChange, onUpload, onClose,
+}: UploadImageProps) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const chooseFile = useRef<HTMLButtonElement>(null);
+  const name = useRef<HTMLInputElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const permitted = canCreateImage && canUploadImageFile;
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    (chooseFile.current?.disabled ? element?.querySelector("button") : chooseFile.current)?.focus();
+    return () => element?.close();
+  }, []);
+
+  useEffect(() => {
+    if (pending) return;
+    if (nameErrors?.length) name.current?.focus();
+    else if (error) feedback.current?.focus();
+  }, [pending, error, nameErrors]);
+
+  const destinations = listImageDestinations.kind === "ready" ? listImageDestinations.result.items : [];
+  const availableNodes = destinations.filter(destination =>
+    destination.available && destination.location === "node" && destination.node?.id);
+  const preferredNode = availableNodes.find(destination => destination.recommended) ?? availableNodes[0];
+  const hasNas = destinations.some(destination => destination.location === "nas");
+  const choices = destinations.flatMap(destination => {
+    const { location, node, available, reason, free_bytes } = destination;
+    const value = location === "nas" ? "nas" : node?.id;
+    if (!value) return [];
+    return [{
+      value,
+      label: location === "nas" ? "Shared image library" : node?.name || "Node",
+      available,
+      hint: available ? formatSpace(free_bytes) : reason || "Unavailable",
+    }];
+  });
+  const selected = choices.find(choice => choice.value === draft.destination);
+  const automatic = draft.destination === "auto";
+  const canSubmit = permitted && !pending && draft.file && draft.name.trim() &&
+    (automatic ? preferredNode : selected?.available);
+  const storageHint = automatic && preferredNode
+    ? `${hasNas ? "" : "No NAS configured. "}${preferredNode.node?.name}: ${formatSpace(preferredNode.free_bytes)}.`
+    : selected?.hint;
+
+  return <dialog ref={dialog} className="edit-user-drawer upload-image-drawer" aria-labelledby={`${id}-title`}
+    aria-describedby={`${id}-description`} onCancel={event => {
+      event.preventDefault();
+      if (!pending) onClose();
+    }}>
+    <header className="edit-user-header">
+      <div>
+        <h2 id={`${id}-title`}>Upload image</h2>
+        <p id={`${id}-description`}>Add a custom cloud image to the cluster.</p>
+      </div>
+      <Button aria-label="Close" aria-disabled={pending} onClick={onClose}>×</Button>
+    </header>
+    <form className="edit-user-form" onSubmit={event => {
+      event.preventDefault();
+      if (!canSubmit || !draft.file) return;
+      const metadata: UploadMetadata = { name: draft.name.trim(), location: draft.destination === "nas" ? "nas" : "node" };
+      if (!automatic && selected && metadata.location === "node") metadata.node_id = selected.value;
+      for (const field of optionalFields) {
+        const value = draft[field].trim();
+        if (value) metadata[field] = value;
+      }
+      onUpload(metadata, draft.file);
+    }}>
+      <div className="edit-user-body upload-image-body">
+        {!permitted && <Alert tone="warning">You don’t have permission to upload an image.</Alert>}
+        {error && <div ref={feedback} tabIndex={-1}>
+          <ValidationMessage scope="form" messages={[error]} />
+        </div>}
+        <fieldset disabled={!permitted || pending} className="upload-image-fields">
+          <FormField id={`${id}-file`} label="Image file">
+            {control => <div className="upload-image-file">
+              <div role="status" id={`${id}-file-summary`}>
+                <strong>{draft.file?.name ?? "No file selected"}</strong>
+                {draft.file && <small>{draft.file.size < 1048576
+                  ? `${draft.file.size} bytes`
+                  : formatSpace(draft.file.size).replace(" free", "")}</small>}
+              </div>
+              <input type="file" ref={fileInput} hidden onChange={event => {
+                const file = event.target.files?.[0];
+                if (file) onDraftChange({ ...draft, file });
+                event.target.value = "";
+              }} />
+              <Button id={control.id} ref={chooseFile} disabled={!permitted || pending}
+                aria-label="Choose file" aria-describedby={`${id}-file-summary`}
+                onClick={() => fileInput.current?.click()}>Choose file</Button>
+            </div>}
+          </FormField>
+          <FormField id={`${id}-name`} label="Image name" hint="Use a unique name for this image." messages={nameErrors}>
+            {control => <input {...control} ref={name} required value={draft.name}
+              onChange={event => onDraftChange({ ...draft, name: event.target.value })} />}
+          </FormField>
+          <div className="upload-image-version">
+            <FormField id={`${id}-family`} label="Family">
+              {control => <input {...control} value={draft.family}
+                onChange={event => onDraftChange({ ...draft, family: event.target.value })} />}
+            </FormField>
+            <FormField id={`${id}-version`} label="Version">
+              {control => <input {...control} value={draft.version}
+                onChange={event => onDraftChange({ ...draft, version: event.target.value })} />}
+            </FormField>
+          </div>
+          <FormField id={`${id}-user`} label="Default user (optional)" hint="Used in SSH connection instructions.">
+            {control => <input {...control} value={draft.default_user}
+              onChange={event => onDraftChange({ ...draft, default_user: event.target.value })} />}
+          </FormField>
+          <section className="upload-image-storage" aria-labelledby={`${id}-storage`}>
+            <h3 id={`${id}-storage`}>Image storage</h3>
+            {listImageDestinations.kind === "loading" && <p role="status">Loading image destinations…</p>}
+            {listImageDestinations.kind === "error" && <Alert tone="error">{listImageDestinations.message}</Alert>}
+            {listImageDestinations.kind === "ready" && <FormField id={`${id}-destination`} label="Store the original on"
+              hint={storageHint ?? (choices.some(choice => choice.available) ? undefined : "No image destinations are available.")}>
+              {control => <select {...control} value={automatic || selected ? draft.destination : ""}
+                onChange={event => onDraftChange({ ...draft, destination: event.target.value })}>
+                <option value="" disabled>Choose a destination</option>
+                {!!preferredNode && <option value="auto">Automatic</option>}
+                {automatic && !preferredNode && <option value="auto" disabled>Automatic (unavailable)</option>}
+                {choices.map(choice => <option key={choice.value} value={choice.value} disabled={!choice.available}>
+                  {choice.label}{!choice.available && ` · ${choice.hint}`}
+                </option>)}
+              </select>}
+            </FormField>}
+          </section>
+        </fieldset>
+        <Alert><strong>Custom image</strong>
+          <p>After import, review the image and enable it for new Orbs. Only import files from a source you trust.</p>
+        </Alert>
+      </div>
+      <footer className="edit-user-footer">
+        <Button aria-disabled={pending} onClick={onClose}>Cancel</Button>
+        <Button type="submit" variant="primary" aria-disabled={!canSubmit}
+          pending={pending} pendingLabel="Uploading…">Upload</Button>
+      </footer>
+    </form>
+  </dialog>;
+}
