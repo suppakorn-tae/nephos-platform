@@ -33,6 +33,8 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
   const feedback = useRef<HTMLDivElement>(null);
   const started = useRef(false);
   const ready = nodes !== undefined;
+  const showRefresh = problem || nodes?.some(node => node.unavailable !== undefined)
+    || (ready && !nodes.some(node => node.interfaces?.length));
   const start = addressValue(draft.range_start);
   const end = addressValue(draft.range_end);
   const count = start !== undefined && end !== undefined && end >= start ? end - start + 1 : undefined;
@@ -122,8 +124,7 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
                 </div>;
           })}
           {ready && <p className="form-field-hint">Only selected nodes can host Orbs using this pool.</p>}
-          {(problem || (ready && !nodes.some(node => node.interfaces?.length))) &&
-            <Button onClick={onRefresh} disabled={busy}>Refresh interfaces</Button>}
+          {showRefresh && <Button onClick={onRefresh} disabled={busy}>Refresh interfaces</Button>}
         </fieldset>
         <label className="add-ip-pool-default">
           <input type="checkbox" role="switch" checked={draft.is_default ?? false} disabled={busy}

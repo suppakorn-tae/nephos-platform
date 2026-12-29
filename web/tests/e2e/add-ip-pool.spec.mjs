@@ -24,7 +24,10 @@ const ranges = [
 }));
 
 async function mockNetwork(page) {
-  const state = { admin: true, writes: [], reads: [], nodes, pools: [home], failure: undefined, updatedInventory: false };
+  const state = {
+    admin: true, writes: [], reads: [], nodes, pools: [home], failure: undefined, updatedInventory: false,
+    forge2InventoryStatus: 503,
+  };
   const account = { id: id(98), username: "admin", display_name: "Tae", kind: "local", created_at: now };
   const status = {
     status: "degraded", voters: 3, voters_up: 3, nodes: 4, nodes_up: 3, quorum: "holds",
@@ -47,7 +50,9 @@ async function mockNetwork(page) {
     if (endpoint.endsWith("/interfaces")) {
       const node = endpoint.split("/")[3];
       const link = name => ({ name, link_up: true });
-      if (node === nodes[1].id) return route.fulfill({ status: 503 });
+      if (node === nodes[1].id && state.forge2InventoryStatus) {
+        return route.fulfill({ status: state.forge2InventoryStatus });
+      }
       if (node === nodes[0].id && !state.updatedInventory) {
         if (!searchParams.has("page_token")) return route.fulfill({ json: { items: [link("enp3s0")], next_page_token: "vlan" } });
         return route.fulfill({ json: { items: [{ ...link("enp3s0.120"), vlan_id: 120 }] } });
@@ -150,7 +155,11 @@ test("A20 entry, keyboard exit, themes, responsive geometry and reload", async (
   await expect(drawer(page).getByLabel("First address")).toBeVisible();
   await screenshot(page, "narrow-320");
   await drawer(page).getByRole("switch").scrollIntoViewIfNeeded();
+  await expect(drawer(page).getByRole("button", { name: "Refresh interfaces" })).toBeInViewport();
   await screenshot(page, "narrow-320-serving");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(fillColor).toBe(light);
+  await screenshot(page, "narrow-320-serving-light");
   await page.keyboard.press("Escape");
   await expect(entry(page)).toBeFocused();
   await open(page);
@@ -163,6 +172,46 @@ test("A20 entry, keyboard exit, themes, responsive geometry and reload", async (
   await expect(entry(page)).toBeEnabled();
   await expect(drawer(page)).toHaveCount(0);
   expect(state.writes).toEqual([]);
+});
+
+test("A20 refreshes partial inventory and keeps the draft while a node recovers", async ({ page }) => {
+  await page.setViewportSize({ width: 1444, height: 904 });
+  await page.emulateMedia({ colorScheme: "light" });
+  const state = await mockNetwork(page);
+  await open(page);
+  await fill(page, draft);
+  const refresh = drawer(page).getByRole("button", { name: "Refresh interfaces" });
+  const forge = drawer(page).getByRole("combobox", { name: "forge-1", exact: true });
+  const recovered = drawer(page).getByRole("combobox", { name: "forge-2", exact: true });
+  const defaultPool = drawer(page).getByRole("switch");
+  await forge.selectOption("enp3s0.120");
+  await defaultPool.check();
+
+  await expect(drawer(page).getByText("Offline", { exact: true })).toBeVisible();
+  state.forge2InventoryStatus = 500;
+  await refresh.click();
+  await expect(drawer(page).getByText("Inventory unavailable", { exact: true })).toBeVisible();
+  await expect(refresh).toBeEnabled();
+  await screenshot(page, "inventory-failed-light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await screenshot(page, "inventory-failed-dark");
+
+  state.forge2InventoryStatus = undefined;
+  await refresh.click();
+  await expect(recovered).toBeEnabled();
+  await expect(refresh).toHaveCount(0);
+  await expect(name(page)).toHaveValue(draft.name);
+  await expect(drawer(page).getByLabel("Subnet")).toHaveValue(draft.subnet_cidr);
+  await expect(drawer(page).getByLabel("First address")).toHaveValue(draft.range_start);
+  await expect(drawer(page).getByLabel("Last address")).toHaveValue(draft.range_end);
+  await expect(defaultPool).toBeChecked();
+  await expect(forge).toHaveValue("enp3s0.120");
+  await recovered.selectOption("eth9");
+  await expect(save(page)).toBeEnabled();
+  expect(state.writes).toEqual([]);
+  await screenshot(page, "recovered-dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await screenshot(page, "recovered-light");
 });
 
 test("A20 keeps safe input through rejection and conflict and uses refreshed inventory on retry", async ({ page }) => {
