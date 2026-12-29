@@ -270,16 +270,35 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   await filter.fill("ced");
 
   await open(automationHost);
-  await dialog.getByRole("checkbox", { name: "Select disks for automation" }).check();
-  await expect(dialog.getByText(/initializes the selected disks without further confirmation/)).toBeVisible();
-  await expect(dialog.getByText(/asks you to confirm before initialization/)).toHaveCount(0);
+  const automationChoice = dialog.getByRole("checkbox", { name: "Select disks for automation" });
+  const diskStatus = dialog.getByRole("status");
+  const diskWarning = /initializes the selected disks without further confirmation/;
   const devices = dialog.getByRole("textbox", { name: "Device paths" });
+  await expect(diskStatus).toHaveText(/asks you to confirm before initialization/);
+  await page.keyboard.press("Tab");
+  await expect(automationChoice).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(automationChoice).toBeChecked();
+  await expect(diskStatus).toBeVisible();
+  await expect(diskStatus).toHaveText(diskWarning);
+  await page.keyboard.press("Tab");
+  await expect(devices).toBeFocused();
+  await expect(devices).toHaveAccessibleDescription(diskWarning);
+  await expect(devices).toHaveAccessibleDescription(/Enter one disk or partition path per line, in pool order/);
   await devices.fill(disks.join("\n"));
   await take("automation-edit-dark-1440.png");
+  await page.emulateMedia({ colorScheme: "light" });
+  await take("automation-edit-light-1440.png");
+  await page.setViewportSize({ width: 320, height: 900 });
+  await take("automation-edit-light-320.png");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "dark" });
   await devices.fill(`${disks[0]}\n${disks[0]}`);
   await generate.press("Enter");
   await expect(devices).toBeFocused();
   await expect(devices).toHaveAttribute("aria-invalid", "true");
+  await expect(devices).toHaveAccessibleDescription(diskWarning);
+  await expect(devices).toHaveAccessibleDescription(/Enter distinct device paths under \/dev, one per line/);
   assert.equal(writes.length, 1);
   await take("invalid-disks-dark-1440.png");
   await devices.fill(disks.join("\n"));
@@ -302,8 +321,16 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   assert.deepEqual((await command.textContent()).match(/--disk \S+/g), disks.map(disk => `--disk ${disk}`));
   assert.deepEqual(writes[2].body, { node_name: automationHost, disk_device: disks[0], additional_disk_devices: disks.slice(1) });
   await expect(dialog.getByText(/verifies the selected devices/)).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(copy).toBeFocused();
+  await expect(copy).toHaveAccessibleDescription(/initializes one storage pool per device without further confirmation/);
   await verifyCommandTypography("Automation");
   await take("automation-dark-1440.png");
+  await page.emulateMedia({ colorScheme: "light" });
+  await take("automation-light-1440.png");
+  await page.emulateMedia({ colorScheme: "dark" });
 
   for (const width of [1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });

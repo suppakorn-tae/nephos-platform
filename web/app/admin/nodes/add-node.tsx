@@ -107,7 +107,7 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
             value={name} onBlur={() => setNameTouched(true)}
             onChange={event => { setName(event.target.value); setClearedName(validation?.name); }} />}
         </FormField>
-        <p>{automation
+        <p id="add-node-disk-status" role="status">{automation
           ? "Strata initializes the selected disks without further confirmation when you run the join command."
           : "Strata discovers storage on the new node and asks you to confirm before initialization."}</p>
         <label className="add-node-automation"><input type="checkbox" checked={automation} disabled={pending}
@@ -115,6 +115,7 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
         {automation && <FormField id="add-node-disks" label="Device paths" hint="Enter one disk or partition path per line, in pool order."
           messages={disksMessages}>
           {control => <textarea {...control} ref={disksInput} rows={3} required readOnly={pending} spellCheck={false}
+            aria-describedby={["add-node-disk-status", control["aria-describedby"]].filter(Boolean).join(" ")}
             value={paths} onBlur={() => setDisksTouched(true)}
             onChange={event => { setPaths(event.target.value); setClearedDisks(validation?.disks); }} />}
         </FormField>}
@@ -136,13 +137,14 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
           </div>
           <div className="add-node-command" role="group" aria-labelledby="add-node-command-title">
             <pre><code>{state.token.command}</code></pre>
-            <Button aria-label="Copy join command" title="Copy join command" onClick={onCopy}>
+            <Button aria-label="Copy join command" title="Copy join command" onClick={onCopy}
+              aria-describedby={state.unattended ? "add-node-command-guidance" : undefined}>
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
               </svg>
             </Button>
           </div>
-          <p className="add-node-guidance">{state.unattended
+          <p id="add-node-command-guidance" className="add-node-guidance">{state.unattended
             ? "Strata verifies the selected devices and initializes one storage pool per device without further confirmation."
             : "Strata discovers storage on the new node. Choose and confirm it in the terminal before initialization."}</p>
           <p role="status" className="add-node-copy-status">{state.copyStatus}</p>
