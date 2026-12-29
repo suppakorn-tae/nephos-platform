@@ -92,12 +92,22 @@ export function useImageImport(reloadImages: () => Promise<AdminImage[] | undefi
   const [operationId, setOperationId] = useState<string>();
   const [operation, setOperation] = useState<Operation>();
   const [unconfirmed, setUnconfirmed] = useState<UnconfirmedImport>();
+  const [replayTime, setReplayTime] = useState(0);
   const [completion, setCompletion] = useState<{ imageId: string; ready: boolean }>();
   const [error, setError] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<ImportFieldErrors>();
   const read = useRef<AbortController | null>(null);
   const active = useRef<AbortController | null>(null);
   const body = imageImportBody(draft, destinations);
+  const replayDeadline = unconfirmed && unconfirmed.submittedAt + replayWindow;
+  const replayExpired = replayDeadline !== undefined && Math.max(replayTime, Date.now()) >= replayDeadline;
+
+  useEffect(() => {
+    if (replayDeadline === undefined || replayTime >= replayDeadline) return;
+    const delay = Math.max(0, Math.min(replayWindow, replayDeadline - Date.now()));
+    const timer = setTimeout(() => setReplayTime(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [replayDeadline, replayTime]);
 
   async function refreshCompletedImage(account: string, imageId: string, signal: AbortSignal) {
     const images = await reloadImages().catch(() => undefined);
@@ -231,8 +241,20 @@ export function useImageImport(reloadImages: () => Promise<AdminImage[] | undefi
     }
   }
 
+  function onClearExpiredRequest() {
+    if (!account || !unconfirmed || !replayExpired || active.current) return;
+    if (!saveImport(account, null)) {
+      setError("Could not clear the saved import request. Allow session storage and try again.");
+      return;
+    }
+    setUnconfirmed(undefined);
+    setDraft({ ...emptyDraft, destination: destinations.kind === "ready" &&
+      automaticDestination(destinations.result.items) ? "auto" : "" });
+    setError(undefined);
+  }
+
   async function onImport() {
-    if (!account || (!body && !unconfirmed) || active.current || operationId) return;
+    if (!account || (!body && !unconfirmed) || active.current || operationId || replayExpired) return;
     const controller = new AbortController();
     const { signal } = controller;
     active.current = controller;
@@ -291,10 +313,9 @@ export function useImageImport(reloadImages: () => Promise<AdminImage[] | undefi
     }
   }
 
-  const recovery: ImportImageProps["recovery"] = unconfirmed ? {
-    kind: "submission",
-    retry: Date.now() - unconfirmed.submittedAt < replayWindow ? onImport : undefined,
-  } : completion?.ready === false ? { kind: "review", retry: onRetryReview } : undefined;
+  const recovery: ImportImageProps["recovery"] = unconfirmed
+    ? (replayExpired ? { kind: "expired", clear: onClearExpiredRequest } : { kind: "submission", retry: onImport })
+    : completion?.ready === false ? { kind: "review", retry: onRetryReview } : undefined;
   return {
     draft, destinations, permitted: !!account, pending, operationId, operation,
     valid: !!body, error, fieldErrors, recovery, onDraftChange, onImport, onClose, onOpen,

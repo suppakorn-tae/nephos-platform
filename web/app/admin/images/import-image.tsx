@@ -25,7 +25,7 @@ export type ImportImageProps = {
   operation?: Operation;
   error?: string;
   fieldErrors?: ImportFieldErrors;
-  recovery?: { kind: "submission" | "review"; retry?: () => void };
+  recovery?: { kind: "submission" | "review"; retry: () => void } | { kind: "expired"; clear: () => void };
   onDraftChange: (draft: ImportDraft) => void;
   onImport: () => void;
   onReview?: () => void;
@@ -38,6 +38,7 @@ export function ImportImage({
 }: ImportImageProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const source = useRef<HTMLInputElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
@@ -54,8 +55,7 @@ export function ImportImage({
   useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();
-    const source = element?.querySelector<HTMLInputElement>('input[type="url"]');
-    (source?.matches(":enabled") ? source : close.current)?.focus();
+    (source.current?.matches(":enabled") ? source.current : close.current)?.focus();
     return () => element?.close();
   }, []);
 
@@ -65,7 +65,8 @@ export function ImportImage({
     else if (error) feedback.current?.focus();
     else if (onReview) review.current?.focus();
     else if (recovery) (retry.current ?? close.current)?.focus();
-  }, [error, failedField, fieldErrors, onReview, pending, recovery?.kind]);
+    else if (!locked && document.activeElement === document.body) source.current?.focus();
+  }, [error, failedField, fieldErrors, locked, onReview, pending, recovery?.kind]);
 
   let storageHint = automatic ? "Choose an available destination." : "No image destinations are available.";
   if (selected?.location === "nas") {
@@ -79,7 +80,8 @@ export function ImportImage({
 
   function field(name: Field, label: string, hint?: string) {
     return <FormField id={`${id}-${name}`} label={label} hint={hint} messages={fieldErrors?.[name]}>
-      {control => <input {...control} name={name} type={name === "source_url" ? "url" : "text"}
+      {control => <input {...control} ref={name === "source_url" ? source : undefined}
+        name={name} type={name === "source_url" ? "url" : "text"}
         required={name === "source_url" || name === "name"} value={draft[name]}
         onChange={event => onDraftChange({ ...draft, [name]: event.target.value })} />}
     </FormField>;
@@ -140,11 +142,12 @@ export function ImportImage({
         </Alert>}
       </div>
       <footer className="edit-user-footer">
-        {permitted && recovery?.kind === "submission" && <div className="upload-image-progress" role="status">
-          <p>{recovery.retry
-            ? "The import request is unconfirmed. Retry the original request to check its status."
-            : "The import request is unconfirmed and its retry window has expired. Check the Images list for the result."}</p>
-        </div>}
+        {permitted && (recovery?.kind === "submission" || recovery?.kind === "expired") &&
+          <div className="upload-image-progress" role="status">
+            <p>{recovery.kind === "submission"
+              ? "The import request is unconfirmed. Retry the original request to check its status."
+              : "The import request is unconfirmed and its retry window has expired. Check the Images list for the result before clearing this request."}</p>
+          </div>}
         {operationId && permitted && <div className="upload-image-progress" role="status">
           {pending && operation?.state !== "succeeded" && <>
             <label htmlFor={`${id}-progress`}>Image import progress{progress != null && ` · ${progress}%`}</label>
@@ -158,10 +161,12 @@ export function ImportImage({
         </div>}
         <Button aria-disabled={!canClose} onClick={onClose}>{operationId || recovery ? "Close" : "Cancel"}</Button>
         {onReview && <Button ref={review} variant="primary" onClick={onReview}>Review image</Button>}
-        {permitted && recovery?.retry && <Button ref={retry} variant="primary" pending={pending}
+        {permitted && recovery && recovery.kind !== "expired" && <Button ref={retry} variant="primary" pending={pending}
           pendingLabel={recovery.kind === "submission" ? "Checking import…" : "Loading image…"} onClick={recovery.retry}>
           {recovery.kind === "submission" ? "Retry import request" : "Retry loading image"}
         </Button>}
+        {permitted && recovery?.kind === "expired" && <Button variant="primary" aria-disabled={pending}
+          onClick={recovery.clear}>Clear expired request</Button>}
         {!onReview && !recovery && <Button type="submit" variant="primary" aria-disabled={!canImport} pending={pending}
           pendingLabel="Importing…">Import</Button>}
       </footer>

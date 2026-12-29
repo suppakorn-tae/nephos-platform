@@ -1,4 +1,4 @@
-/* global document, getComputedStyle, innerWidth */
+/* global document, getComputedStyle, innerWidth, sessionStorage */
 import process from "node:process";
 import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -325,6 +325,80 @@ test("A30 saves a pending POST across reload and blocks retry after the replay w
   await expect(retry).toHaveCount(0);
   await expect(submit(page)).toHaveCount(0);
   expect(data.writes).toHaveLength(1);
+});
+
+test("A30 keeps expired recovery until explicitly cleared and then accepts a fresh import", async ({ page }) => {
+  await page.clock.install();
+  const data = await openPage(page, {
+    items: [nas],
+    create: attempt => attempt === 1 ? "lost" : undefined,
+    poll: () => "succeeded",
+  });
+  await entry(page).click();
+  await fill(page, alternateDraft);
+  await submit(page).click();
+  const retry = drawer(page).getByRole("button", { name: "Retry import request" });
+  const clear = drawer(page).getByRole("button", { name: "Clear expired request" });
+  const readSaved = () => page.evaluate(key => sessionStorage.getItem(key), `nephos.image-import.${account.id}`);
+  await expect(retry).toBeFocused();
+  await expect(clear).toHaveCount(0);
+  const saved = await readSaved();
+  expect(JSON.parse(saved)).toMatchObject({ key: data.writes[0].key, body: data.writes[0].body });
+
+  await page.clock.fastForward(24 * 60 * 60 * 1000);
+  await expect(clear).toBeEnabled();
+  await expect(retry).toHaveCount(0);
+  await expect(submit(page)).toHaveCount(0);
+  await expect(source(page)).toBeDisabled();
+  await expect(drawer(page).getByText(/retry window has expired/)).toBeVisible();
+  await expectFont(page, ".import-image-drawer .edit-user-footer .upload-image-progress p", "Inter");
+  await screenshot(page, "expired-recovery-light-1440");
+
+  const light = await drawer(page).evaluate(element => getComputedStyle(element).backgroundColor);
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  expect(await drawer(page).evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(light);
+  await screenshot(page, "expired-recovery-dark-1440");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(clear).toBeInViewport({ ratio: 1 });
+  await expect(drawer(page).getByText(/retry window has expired/)).toBeInViewport({ ratio: 1 });
+  expect(await drawer(page).evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await screenshot(page, "expired-recovery-dark-320");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Images", exact: true })).toBeVisible();
+  await expect(entry(page)).toBeFocused();
+  await entry(page).press("Enter");
+  await expect(clear).toBeEnabled();
+  await expect(source(page)).toHaveValue(alternateDraft.source_url);
+  expect(await readSaved()).toBe(saved);
+
+  await page.reload();
+  await expect(entry(page)).toBeEnabled();
+  await entry(page).click();
+  await expect(clear).toBeEnabled();
+  await expect(source(page)).toHaveValue(alternateDraft.source_url);
+  await expect(source(page)).toBeDisabled();
+  expect(await readSaved()).toBe(saved);
+
+  await clear.press("Enter");
+  await expect(clear).toHaveCount(0);
+  await expect(source(page)).toHaveValue("");
+  await expect(source(page)).toBeFocused();
+  await expect(submit(page)).toBeDisabled();
+  expect(await readSaved()).toBeNull();
+  expect(data.writes).toHaveLength(1);
+  expect(data.polls).toEqual([]);
+  await screenshot(page, "after-clearing-expired-recovery");
+
+  await fill(page, { ...alternateDraft, source_url: referenceDraft.source_url });
+  await submit(page).click();
+  await expect(drawer(page).getByRole("button", { name: "Review image" })).toBeEnabled();
+  expect(data.writes).toHaveLength(2);
+  expect(data.writes[1]).toMatchObject({ method: "POST", path: "/admin/images",
+    key: expect.stringMatching(/^[a-f0-9-]{36}$/), body: { source_url: referenceDraft.source_url } });
+  expect(data.writes[1].key).not.toBe(data.writes[0].key);
+  expect(data.browserErrors).toEqual([]);
 });
 
 test("A30 shows terminal failure, keeps the draft visible and never resubmits", async ({ page }) => {
