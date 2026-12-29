@@ -1,0 +1,27 @@
+/* A41 lays out read-only certificate fields inside the shared drawer frame. */
+.edit-user-drawer.node-certificate-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.node-certificate-body { padding-block-start: 1.5rem; }
+.node-certificate-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 8.25rem) minmax(0, 1fr);
+  gap: 1.375rem 1rem;
+  margin: 0;
+}
+.node-certificate-fields dt { color: var(--muted); }
+.node-certificate-fields dd { margin: 0; }
+.node-certificate-body .node-certificate-next {
+  margin-block-start: 1.5rem;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: .875rem;
+}
+.node-certificate-drawer .edit-user-footer button { min-inline-size: 5.5rem; }
+@media (width < 48rem) {
+  .edit-user-drawer.node-certificate-drawer { inset-block-start: 0; height: 100dvh; }
+  .node-certificate-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+@media (max-width: 48rem), (pointer: coarse) {
+  .node-certificate-drawer .dashboard-button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}
