@@ -5,6 +5,7 @@ import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { joinImages, type Row, type useImages } from "./use-images";
+import { DisableImage } from "./disable-image";
 import { EnableImage, names } from "./enable-image";
 import { ImportImage, type ImportImageProps } from "./import-image";
 import { ImageDetails } from "./image-details";
@@ -57,6 +58,7 @@ export function ImagesView({ owner, upload, urlImport }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const detailTrigger = useRef<HTMLButtonElement>(null);
   const uploadTrigger = useRef<HTMLButtonElement>(null);
+  const disableTrigger = useRef<HTMLButtonElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstImage = owner.images.length === 0;
@@ -122,6 +124,16 @@ export function ImagesView({ owner, upload, urlImport }: {
     upload?.onClose();
     requestAnimationFrame(() => {
       (uploadTrigger.current?.disabled ? heading.current : uploadTrigger.current)?.focus();
+    });
+  }
+
+  // Cancel and Escape return focus to the row control without submitting a disable.
+  function closeDisableDialog() {
+    owner.closeDisable();
+    requestAnimationFrame(() => {
+      const target = disableTrigger.current;
+      if (target?.isConnected && !target.disabled) target.focus();
+      else (refreshButton.current ?? heading.current)?.focus();
     });
   }
 
@@ -207,6 +219,12 @@ export function ImagesView({ owner, upload, urlImport }: {
                   {intended !== undefined && <Button onClick={() => void owner.toggle(image, intended)}
                     disabled={!image.etag || owner.busy[id]}>Save intended setting</Button>}
                   {!image.etag && <small>Version unavailable. Refresh before editing.</small>}
+                  {image.enabled && image.etag && intended === undefined && <Button
+                    aria-haspopup="dialog" aria-label={`Disable ${name} ${image.version ?? ""}`.trim()}
+                    disabled={owner.busy[id]}
+                    onClick={event => { disableTrigger.current = event.currentTarget; owner.openDisable(image.id); }}>
+                    Disable
+                  </Button>}
                 </> : release && !owner.deniedEnable && <Button aria-haspopup="dialog"
                   onClick={event => { trigger.current = event.currentTarget; void owner.openEnable(release.id); }}
                   disabled={owner.busy[id] || release.retired}>
@@ -266,5 +284,24 @@ export function ImagesView({ owner, upload, urlImport }: {
     {upload && uploadOpen && <UploadImage {...upload} onClose={closeUpload} onUpload={async (metadata, file) => {
       if (await upload.onUpload(metadata, file)) closeUpload();
     }} />}
+    {owner.disableDraft && owner.disableImage && <DisableImage
+      target={{
+        name: owner.disableImage.name,
+        version: owner.disableImage.version,
+        linkedOrbs: owner.disableImage.linked_orbs,
+        storage: owner.disableImage.location === "node"
+          ? owner.disableImage.node?.name ?? owner.disableImage.cached_on?.[0]?.name
+          : "Shared image library",
+      }}
+      permitted={!owner.deniedRead && !owner.deniedDisable}
+      pending={owner.disableDraft.pending}
+      review={owner.disableDraft.review}
+      failure={owner.disableDraft.failure}
+      onCancel={closeDisableDialog}
+      onDisable={async () => {
+        if (await owner.submitDisable()) {
+          requestAnimationFrame(() => (refreshButton.current ?? heading.current)?.focus());
+        }
+      }} />}
   </RouteShell>;
 }
