@@ -10,12 +10,11 @@ const initial = { number: 1, size: 25 };
 export type Field = "series" | "name" | "millivcpu" | "ram_mib";
 export type Draft = Record<Field, string>;
 type Surface = "create-series" | "create-size" | SizeAction;
-type CreateAttempt = { body: string; key: string };
 const emptyDraft = { series: "", name: "", millivcpu: "", ram_mib: "", vcpu: "" };
 
 export function parseVcpu(value: string): string {
-  const parts = /^(\d+)(?:\.(\d{1,3}))?$/.exec(value);
-  if (!parts) return "";
+  const parts = /^(\d*)(?:\.(\d{1,3}))?$/.exec(value);
+  if (!parts || !value) return "";
   const [, whole, fraction = ""] = parts;
   return String(Number(whole) * 1000 + Number(fraction.padEnd(3, "0")));
 }
@@ -31,10 +30,11 @@ export function validate(draft: Draft, create: boolean) {
   return errors;
 }
 
-export function makeCreateAttempt(values: Draft, previous?: CreateAttempt) {
+export function makeCreateAttempt(values: Draft, keys: Map<string, string>) {
   const payload = { series: values.series, name: values.name, millivcpu: Number(values.millivcpu), ram_mib: Number(values.ram_mib) };
   const body = JSON.stringify(payload);
-  const key = previous?.body === body ? previous.key : crypto.randomUUID();
+  const key = keys.get(body) ?? crypto.randomUUID();
+  keys.set(body, key);
   return { body, key, payload };
 }
 
@@ -42,7 +42,7 @@ export function useSizes() {
   const [page, setPage] = useState<SizeList>(); const [admin, setAdmin] = useState(false);
   const [nav, setNav] = useState<Navigation>(initial); const current = useRef(initial); const tokens = useRef<string[]>([]);
   const request = useRef<AbortController | null>(null); const busy = useRef(false);
-  const createAttempt = useRef<CreateAttempt | undefined>(undefined);
+  const createKeys = useRef(new Map<string, string>());
   const [loading, setLoading] = useState(true); const [error, setError] = useState("");
   const [surface, setSurface] = useState<Surface>(); const [selected, setSelected] = useState<Size>();
   const [draft, setDraft] = useState(emptyDraft);
@@ -63,7 +63,10 @@ export function useSizes() {
   const open = (kind: Surface, size?: Size) => {
     if (!admin || busy.current || ((kind === "edit" || kind === "delete") && !size?.etag)) return;
     setSurface(kind); setSelected(size); setDraft(size ? { ...emptyDraft, ...draftOf(size) } : emptyDraft);
-    setNotice(""); setFields({}); createAttempt.current = undefined;
+    setNotice(""); setFields({}); createKeys.current.clear();
+  };
+  const close = () => {
+    setSurface(undefined); setSelected(undefined); setNotice(""); createKeys.current.clear();
   };
   const edit = (field: Field | "vcpu", value: string) => {
     setDraft(d => ({ ...d, [field]: value }));
@@ -88,22 +91,26 @@ export function useSizes() {
       if (surface === "edit" && selected && !Object.keys(makePatch(selected, draft)).length) { setNotice("No changes to save."); return; }
     }
     busy.current = true; setPending(true); setNotice(""); setFields({});
+    let attempt: ReturnType<typeof makeCreateAttempt> | undefined;
     try {
       if (creating) {
-        const { body, key, payload } = makeCreateAttempt(values, createAttempt.current);
-        createAttempt.current = { body, key };
-        await api.createSize({ ...payload, idempotency_key: key });
+        attempt = makeCreateAttempt(values, createKeys.current);
+        await api.createSize({ ...attempt.payload, idempotency_key: attempt.key });
       } else if (surface === "edit" && selected) await api.updateSize({ size: selected.id, etag: selected.etag, ...makePatch(selected, draft) });
       else if (selected) await api.deleteSize({ size: selected.id, etag: selected.etag });
       await load(current.current);
-      setSurface(undefined); setSelected(undefined);
+      close();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 412 && selected) {
+      if (surface === "create-size" && e instanceof ApiError && e.status === 403) {
+        // A read started before the rejection cannot confirm permission after it.
+        request.current?.abort();
+        setLoading(false); setError(""); setAdmin(false);
+      } else if (e instanceof ApiError && e.status === 412 && selected) {
         const result = await load(current.current); const fresh = result?.items.find(item => item.id === selected.id);
         setSelected(fresh ?? { ...selected, etag: undefined });
         setNotice(fresh?.etag ? "This size changed. Review the latest values and your draft before trying again." : "Could not refresh this size and its version. Close and reopen it before trying again.");
-      } else if (creating && e instanceof ApiError && e.status === 422 && e.code === "IDEMPOTENCY_KEY_REUSED") {
-        createAttempt.current = undefined;
+      } else if (attempt && e instanceof ApiError && e.status === 422 && e.code === "IDEMPOTENCY_KEY_REUSED") {
+        createKeys.current.delete(attempt.body);
         setNotice("This request key was already used for different values. Review your draft and submit again.");
       } else if (e instanceof ApiError && e.status === 422) {
         const mapped: Partial<Record<Field, string[]>> = {}; const other: string[] = [];
@@ -117,7 +124,7 @@ export function useSizes() {
     } finally { busy.current = false; setPending(false); }
   };
   return { page, admin, nav, loading, error, surface, selected, draft, pending, notice, fields, open, edit, submit,
-    close: () => { setSurface(undefined); setSelected(undefined); setNotice(""); }, refresh: () => void load(current.current),
+    close, refresh: () => void load(current.current),
     resize: (size: number) => { tokens.current = []; void load({ size, number: 1 }); },
     previous: () => { if (current.current.number > 1) { tokens.current.pop(); void load({ ...current.current, number: current.current.number - 1 }); } },
     next: () => { if (page?.next_page_token) { tokens.current.push(page.next_page_token); void load({ ...current.current, number: current.current.number + 1 }); } } };

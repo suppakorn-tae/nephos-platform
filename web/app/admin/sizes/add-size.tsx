@@ -12,8 +12,11 @@ type Props = {
   draft: CreateDraft;
   fields: Partial<Record<Field, string[]>>;
   pending: boolean;
+  canSubmit: boolean;
+  checkingPermission: boolean;
   notice: string;
   onEdit: (field: keyof CreateDraft, value: string) => void;
+  onCheckPermission: () => void;
   onClose: () => void;
   onSubmit: () => void;
 };
@@ -25,11 +28,13 @@ const controls = [
   { field: "ram_mib", label: "RAM (MiB)", inputMode: "numeric" },
 ] as const;
 
-export function AddSize({ draft, fields, pending, notice, onEdit, onClose, onSubmit }: Props) {
+export function AddSize({ draft, fields, pending, canSubmit, checkingPermission, notice, onEdit, onCheckPermission, onClose, onSubmit }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const formNotice = useRef<HTMLDivElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
   const previousFields = useRef(fields);
   const previousNotice = useRef(notice);
+  const previousCanSubmit = useRef(canSubmit);
   useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -38,13 +43,16 @@ export function AddSize({ draft, fields, pending, notice, onEdit, onClose, onSub
 
   useLayoutEffect(() => {
     const newNotice = notice && notice !== previousNotice.current;
+    const permissionRestored = canSubmit && !previousCanSubmit.current;
     previousNotice.current = notice;
+    previousCanSubmit.current = canSubmit;
     if (pending) return;
     const rejected = controls.find(({ field }) => fields[field]?.length && fields[field] !== previousFields.current[field]);
     if (rejected) dialog.current?.querySelector<HTMLInputElement>(`#size-${rejected.field}`)?.focus();
     else if (newNotice) formNotice.current?.focus();
+    else if (permissionRestored) submitButton.current?.focus();
     previousFields.current = fields;
-  }, [fields, notice, pending]);
+  }, [canSubmit, fields, notice, pending]);
 
   const millivcpu = Number(parseVcpu(draft.vcpu));
   const fractional = millivcpu > 0 && millivcpu <= 4294967295 && millivcpu % 1000 !== 0;
@@ -68,10 +76,15 @@ export function AddSize({ draft, fields, pending, notice, onEdit, onClose, onSub
       </header>
       <form className="edit-user-form" noValidate onSubmit={event => {
         event.preventDefault();
-        if (!pending) onSubmit();
+        if (canSubmit && !pending) onSubmit();
       }}>
         <div className="edit-user-body add-size-body">
-          {notice && <div ref={formNotice} tabIndex={-1}><Alert tone="error">{notice}</Alert></div>}
+          {notice && <div ref={formNotice} tabIndex={-1}>
+            <Alert tone="error" action={!canSubmit && <Button pending={checkingPermission}
+              pendingLabel="Checking permission…" onClick={onCheckPermission}>Check permission</Button>}>
+              {notice}
+            </Alert>
+          </div>}
           {controls.map(({ field, label, inputMode }) => {
             const draftField = field === "millivcpu" ? "vcpu" : field;
             return (
@@ -86,7 +99,8 @@ export function AddSize({ draft, fields, pending, notice, onEdit, onClose, onSub
         </div>
         <footer className="edit-user-footer">
           <Button aria-disabled={pending} onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" pending={pending} pendingLabel="Adding…">Add size</Button>
+          <Button ref={submitButton} type="submit" variant="primary" disabled={!canSubmit}
+            pending={pending} pendingLabel="Adding…">Add size</Button>
         </footer>
       </form>
     </dialog>

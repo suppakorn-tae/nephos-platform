@@ -55,6 +55,12 @@ test("A57 renders supplied catalog, draft, availability and action permission", 
   assert.ok(denied.includes(alternateSize.full_name));
   assert.match(denied, /<button[^>]*disabled=""[^>]*><span class="button-label">Add size/);
   assert.doesNotMatch(denied, /<dialog/);
+
+  const revoked = render({ admin: false, open: true });
+  assert.match(revoked, /<dialog[^>]*aria-labelledby="add-size-title"/);
+  assert.ok(revoked.includes('id="size-millivcpu"'));
+  assert.ok(revoked.includes('value=".125"'));
+  assert.match(revoked, /<button[^>]*disabled=""[^>]*type="submit"[^>]*><span class="button-label">Add size/);
 });
 
 const evidence = env.A57_EVIDENCE_DIR;
@@ -264,7 +270,7 @@ test("A57 opens from A15, handles keyboard, layout, rejection, success and reloa
   assert.equal(writes.length, 2);
 });
 
-test("A57 replays a lost response with the same bytes and rotates the key on explicit edited retries", { skip: !evidence }, async t => {
+test("A57 keeps the original request replayable after an edited submission conflicts", { skip: !evidence }, async t => {
   const { page, catalog, writes, capture, trigger, drawer, add, controls, fillDraft, expectDraft } = await mountCatalog(t);
   const alert = drawer.getByRole("alert");
   const wasLost = /The request could not be completed\. Your draft is preserved\./;
@@ -281,8 +287,9 @@ test("A57 replays a lost response with the same bytes and rotates the key on exp
   const original = getSize("c2.slice");
   assert.ok(original);
   assert.equal(writes.length, 1);
+  assert.equal(writes[0].body.millivcpu, 125);
 
-  await controls[2].fill("00.375");
+  await controls[2].fill("00.125");
   await controls[3].fill("0768");
   assert.equal(writes.length, 1);
   await add.click();
@@ -314,17 +321,17 @@ test("A57 replays a lost response with the same bytes and rotates the key on exp
   assert.deepEqual(writes[3].body, { ...writes[2].body, ram_mib: 4096 });
   assert.equal(getSize("edge3.worker").ram_mib, 8192);
 
-  await controls[1].fill("worker2");
+  await controls[3].fill(wholeDraft.ram_mib);
   assert.equal(writes.length, 4);
   await add.click();
   await expect(drawer).toHaveCount(0);
   await expect(trigger).toBeFocused();
   assert.equal(writes.length, 5);
-  assert.notEqual(writes[4].key, writes[3].key);
-  assert.equal(getSize("edge3.worker2").ram_mib, 4096);
+  assert.deepEqual(writes[4], writes[2]);
+  assert.equal(catalog.rows.filter(size => size.full_name === "edge3.worker").length, 1);
 
   await page.reload();
-  await expect(page.getByText("edge3.worker2", { exact: true })).toBeVisible();
+  await expect(page.getByText("edge3.worker", { exact: true })).toBeVisible();
   await expect(drawer).toHaveCount(0);
   assert.equal(writes.length, 5);
 
@@ -371,4 +378,44 @@ test("A57 replays a lost response with the same bytes and rotates the key on exp
   await expect(page.getByText("edge3.worker4", { exact: true })).toBeVisible();
   await expect(drawer).toHaveCount(0);
   assert.equal(writes.length, 8);
+});
+
+test("A57 preserves the draft on 403 and requires fresh permission before another explicit submit", { skip: !evidence }, async t => {
+  const { page, catalog, writes, capture, trigger, drawer, add, controls, fillDraft, expectDraft } = await mountCatalog(t);
+  const check = drawer.getByRole("button", { name: "Check permission", exact: true });
+  await trigger.click();
+  await fillDraft(wholeDraft);
+  catalog.admin = false;
+  await add.click();
+
+  await expect(drawer.getByRole("alert")).toHaveText("Only administrators can change sizes.");
+  await expect(drawer.locator('[tabindex="-1"]').filter({ hasText: "Only administrators can change sizes." })).toBeFocused();
+  await expectDraft(wholeDraft);
+  await expect(add).toBeDisabled();
+  await controls[2].press("Enter");
+  await expect(add).toBeDisabled();
+  assert.equal(writes.length, 1);
+
+  const recheck = () => page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/auth/session");
+  await Promise.all([recheck(), check.click()]);
+  await expect(check).toBeEnabled();
+  await expect(add).toBeDisabled();
+  await expectDraft(wholeDraft);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await capture("permission-rejection-dark-320");
+  assert.equal(writes.length, 1);
+
+  catalog.admin = true;
+  await Promise.all([recheck(), check.click()]);
+  await expect(add).toBeEnabled();
+  await expect(add).toBeFocused();
+  await expectDraft(wholeDraft);
+  assert.equal(writes.length, 1);
+  await add.press("Enter");
+  await expect(drawer).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(page.getByText("edge3.worker", { exact: true })).toBeVisible();
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[1], writes[0]);
 });

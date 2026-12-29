@@ -16,24 +16,25 @@ test("create validates names and integer bounds", () => {
 });
 
 test("A57 converts decimal vCPUs to integer millicores without rounding", () => {
-  for (const [vcpu, millicpu] of [["0.001", "1"], ["0.375", "375"], ["2.05", "2050"],
+  for (const [vcpu, millicpu] of [["0.001", "1"], [".125", "125"], ["0.375", "375"], ["2.05", "2050"],
     ["4", "4000"], ["4294967.295", "4294967295"]]) {
     assert.equal(parseVcpu(vcpu), millicpu);
     assert.deepEqual(validate({ ...draftOf(size), millivcpu: millicpu }, true), {});
   }
-  for (const invalid of ["", "1.0001", "1e3", "-1", "0", "4294967.296"]) {
+  for (const invalid of ["", ".", ".0001", "1.0001", "1e3", "-1", "0", "4294967.296"]) {
     assert.ok(validate({ ...draftOf(size), millivcpu: parseVcpu(invalid) }, true).millivcpu);
   }
 });
 
-test("create attempts reuse keys for the same serialized values and rotate after edits", () => {
+test("create attempts retain keys by serialized values across edits", () => {
   const draft = { ...draftOf(size), millivcpu: parseVcpu("0.25") };
-  const initial = makeCreateAttempt(draft);
+  const keys = new Map();
+  const initial = makeCreateAttempt(draft, keys);
   assert.deepEqual(initial.payload, size);
   assert.equal(initial.body, JSON.stringify(size));
-  assert.deepEqual(makeCreateAttempt({ ...draft, millivcpu: parseVcpu("0.250"), ram_mib: "0512" }, initial), initial);
-  const edited = makeCreateAttempt({ ...draft, ram_mib: "1024" }, initial);
+  const edited = makeCreateAttempt({ ...draft, ram_mib: "1024" }, keys);
   assert.equal(edited.payload.ram_mib, 1024);
   assert.notEqual(edited.key, initial.key);
-  assert.notEqual(makeCreateAttempt(draft).key, initial.key);
+  assert.deepEqual(makeCreateAttempt({ ...draft, millivcpu: parseVcpu("0.250"), ram_mib: "0512" }, keys), initial);
+  assert.notEqual(makeCreateAttempt(draft, new Map()).key, initial.key);
 });

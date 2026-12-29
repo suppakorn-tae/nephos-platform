@@ -75,8 +75,9 @@ export function SizesView({ owner }: { owner: Owner }) {
       <footer><label>Rows per page <select value={owner.nav.size} onChange={e => owner.resize(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
     </section>}
     <p>Editing a size leaves existing allocations unchanged.</p>
-    {owner.surface === "create-size" && owner.admin && <AddSize draft={owner.draft} fields={owner.fields}
-      pending={owner.pending} notice={owner.notice} onEdit={owner.edit}
+    {owner.surface === "create-size" && <AddSize draft={owner.draft} fields={owner.fields}
+      pending={owner.pending} canSubmit={owner.admin} checkingPermission={owner.loading} onCheckPermission={owner.refresh}
+      notice={owner.admin ? owner.notice : owner.error ? "Could not confirm permission." : disabledReason} onEdit={owner.edit}
       onClose={owner.close} onSubmit={owner.submit} />}
     {owner.surface && owner.surface !== "create-size" && <section className="sizes-detail" aria-labelledby="size-detail-title"
       onKeyDown={event => {

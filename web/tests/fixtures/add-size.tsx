@@ -2,12 +2,13 @@
 import { SizesView } from "../../app/admin/sizes/sizes-view";
 import { alternateSize, sizes } from "./sizes";
 
-export const fractionalDraft = { series: "c2", name: "slice", vcpu: "0.375", ram_mib: "768" };
+export const fractionalDraft = { series: "c2", name: "slice", vcpu: ".125", ram_mib: "768" };
 export const wholeDraft = { series: "edge3", name: "worker", vcpu: "4", ram_mib: "8192" };
 
-export function AddSizeFixture({ admin, alternate, notice = "", unexpected }: {
+export function AddSizeFixture({ admin, alternate, open = admin, notice = "", unexpected }: {
   admin: boolean;
   alternate?: boolean;
+  open?: boolean;
   notice?: string;
   unexpected: () => never;
 }) {
@@ -15,7 +16,7 @@ export function AddSizeFixture({ admin, alternate, notice = "", unexpected }: {
   return <SizesView owner={{
     page: { items, total_size: items.length },
     nav: { number: 1, size: 25 }, admin, loading: false, error: "",
-    surface: "create-size", selected: undefined,
+    surface: open ? "create-size" : undefined, selected: undefined,
     draft: { millivcpu: "", ...(alternate ? wholeDraft : fractionalDraft) },
     fields: {}, pending: false, notice,
     open: unexpected, edit: unexpected, submit: unexpected, close: unexpected,
