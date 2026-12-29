@@ -1,5 +1,5 @@
-// Renders the current A25 draft and emits explicit actions to its owner.
-import { useId, useLayoutEffect, useRef } from "react";
+// Renders the current A25/A26 draft and emits explicit actions to its owner.
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
 import { Button } from "../../../components/ui/button";
@@ -25,6 +25,83 @@ export type EnableDestinations =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "ready"; result: ImageDestinationList };
+
+function destinationLabel(destination: ImageDestination) {
+  return destination.location === "nas" ? "Shared image library" : destination.node?.name ?? "Unavailable";
+}
+
+function ChooseStorage({ items, destination, disabled, onChange }: {
+  items: ImageDestinationList["items"];
+  destination: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const automatic = automaticDestination(items);
+  const selected = resolveDestination(items, destination);
+  const freeBytes = selected?.free_bytes;
+  const hasNas = items.some(item => item.location === "nas");
+  const mostFree = freeBytes !== undefined && items
+    .filter(item => item.available && item.location === "node" && item.node?.id)
+    .every(item => item.free_bytes !== undefined && item.free_bytes <= freeBytes);
+  const hint = destination === "auto" && selected
+    ? selected.location === "nas" ? "Automatic placement uses the shared image library."
+      : `${hasNas ? "Shared storage is unavailable. " : "No NAS configured. "}${mostFree
+        ? `${destinationLabel(selected)} has the most free space.`
+        : `Automatic placement selects ${destinationLabel(selected)}.`}`
+    : undefined;
+  const options = items.flatMap(item => {
+    const value = destinationValue(item);
+    return value ? [{
+      value, label: destinationLabel(item), available: item.available,
+      detail: item.available ? formatSpace(item.free_bytes) : item.reason || "Unavailable",
+    }] : [];
+  });
+  if (automatic) options.unshift({
+    value: "auto", label: "Automatic", available: true,
+    detail: `${destinationLabel(automatic)} · ${formatSpace(automatic.free_bytes)}`,
+  });
+  const label = "Store the original on";
+  const current = selected
+    ? destination === "auto" ? "Automatic" : destinationLabel(selected)
+    : destination ? "Selected destination unavailable" : "No available destination";
+
+  return <div onKeyDown={event => {
+    if (event.key !== "Escape" || !expanded) return;
+    event.preventDefault();
+    setExpanded(false);
+    trigger.current?.focus();
+  }}>
+    <FormField id={id} label={label} hint={expanded ? undefined : hint}>
+      {control => <>
+        <Button {...control} ref={trigger} className="choose-storage-trigger"
+          aria-label={`${label}: ${current}`} aria-expanded={expanded}
+          aria-controls={`${id}-options`} disabled={disabled || options.length === 0}
+          onClick={() => setExpanded(open => !open)}>
+          {current}
+        </Button>
+        <fieldset id={`${id}-options`} className="choose-storage-options" aria-label="Storage destinations"
+          hidden={!expanded} disabled={disabled}>
+          {options.map(option => <label key={option.value} className="choose-storage-option">
+            <input className="sr-only" type="radio" name={id} value={option.value}
+              checked={!!selected && destination === option.value} disabled={!option.available}
+              onChange={() => onChange(option.value)} />
+            <span>{option.label}</span>
+            <span>{option.detail}</span>
+          </label>)}
+        </fieldset>
+      </>}
+    </FormField>
+    {!automatic && <p>No image destinations are available.</p>}
+    {!expanded && selected && <dl>
+      <dt>{selected.location === "nas" ? "Selected storage" : "Selected node"}</dt>
+      <dd>{destinationLabel(selected)}</dd>
+      <dt>Free space</dt><dd>{freeBytes == null ? "Unavailable" : storageSize(freeBytes)}</dd>
+    </dl>}
+  </div>;
+}
 
 type EnableImageProps = {
   release?: CatalogRelease;
@@ -61,18 +138,7 @@ export function EnableImage({
   }, [error, pending]);
 
   const items = destinations.kind === "ready" ? destinations.result.items : [];
-  const automatic = automaticDestination(items);
   const selected = resolveDestination(items, destination);
-  const node = selected?.node?.name;
-  const hasNas = items.some(item => item.location === "nas");
-  const freeBytes = selected?.free_bytes;
-  const mostFree = freeBytes !== undefined && items
-    .filter(item => item.available && item.location === "node" && item.node?.id)
-    .every(item => item.free_bytes !== undefined && item.free_bytes <= freeBytes);
-  const storageHint = destination === "auto" && selected
-    ? selected.location === "nas" ? "Automatic placement uses the shared image library."
-      : `${hasNas ? "Shared storage is unavailable. " : "No NAS configured. "}${mostFree ? `${node} has the most free space.` : `Automatic placement selects ${node ?? "a storage node"}.`}`
-    : undefined;
   const canEnable = permitted && release && !release.retired && selected && !pending;
 
   return <dialog ref={dialog} role="alertdialog" className="image-details enable-image"
@@ -100,29 +166,8 @@ export function EnableImage({
           <h3 id={`${id}-storage`}>Image storage</h3>
           {destinations.kind === "loading" && <p role="status">Loading destinations…</p>}
           {destinations.kind === "error" && <Alert tone="error">{destinations.message}</Alert>}
-          {destinations.kind === "ready" && <>
-            <FormField id={`${id}-destination`} label="Store the original on" hint={storageHint}>
-              {control => <select {...control} value={selected ? destination : ""} disabled={!permitted || pending || !automatic}
-                onChange={event => onDestinationChange(event.target.value)}>
-                {!selected && <option value="" disabled>{destination ? "Selected destination unavailable" : "No available destination"}</option>}
-                {automatic && <option value="auto">Automatic</option>}
-                {items.map(item => {
-                  const value = destinationValue(item);
-                  if (!value) return null;
-                  const label = item.location === "nas" ? "Shared image library" : item.node?.name;
-                  return <option key={value} value={value} disabled={!item.available}>
-                    {label}{!item.available && ` · ${item.reason || "Unavailable"}`}
-                  </option>;
-                })}
-              </select>}
-            </FormField>
-            {!automatic && <p>No image destinations are available.</p>}
-            {selected && <dl className="enable-image-placement">
-              <dt>{selected.location === "nas" ? "Selected storage" : "Selected node"}</dt>
-              <dd>{selected.location === "nas" ? "Shared image library" : node ?? "Unavailable"}</dd>
-              <dt>Free space</dt><dd>{selected.free_bytes == null ? "Unavailable" : storageSize(selected.free_bytes)}</dd>
-            </dl>}
-          </>}
+          {destinations.kind === "ready" && <ChooseStorage items={items} destination={destination}
+            disabled={!permitted || pending} onChange={onDestinationChange} />}
         </section>
       </> : <Alert tone="error">This release is no longer available in the current catalog.</Alert>}
       {(!permitted || error || release?.retired) && <div ref={feedback} tabIndex={-1} className="enable-image-feedback">

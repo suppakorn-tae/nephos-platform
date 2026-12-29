@@ -29,6 +29,8 @@ async function setup(page, options = {}) {
   await page.route("**/api/v1/operations/**", r => { calls++; return r.fulfill({ json: op(calls > 1 ? "succeeded" : "running") }); });
   return { patches, enables, refreshes, calls: () => calls };
 }
+const storageFor = dialog => dialog.getByRole("button", { name: /^Store the original on:/ });
+
 test("join, operation, stale toggle, refresh and responsive themes", async ({ page }) => {
   const data = await setup(page); await page.setViewportSize({ width: 1440, height: 900 }); await page.goto("/admin/images/");
   await expect(page.getByRole("row", { name: /Ubuntu Server/ })).toHaveCount(1); await expect(page.getByText("612 MiB").first()).toBeVisible();
@@ -40,7 +42,8 @@ test("join, operation, stale toggle, refresh and responsive themes", async ({ pa
   await trigger.click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByText("Only this version will be downloaded.")).toBeVisible();
-  await expect(dialog.getByRole("option", { name: /forge-2.*Node offline/ })).toBeDisabled();
+  await storageFor(dialog).click();
+  await expect(dialog.getByRole("radio", { name: /forge-2.*Node offline/ })).toBeDisabled();
   await page.screenshot({ path: "/tmp/dex-forge/runs/U13-A38/dialog-light-1440.png" });
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
   await page.screenshot({ path: "/tmp/dex-forge/runs/U13-A38/dialog-dark-1440.png" });
@@ -48,11 +51,11 @@ test("join, operation, stale toggle, refresh and responsive themes", async ({ pa
   await page.screenshot({ path: "/tmp/dex-forge/runs/U13-A38/dialog-narrow-320.png" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await dialog.getByRole("combobox", { name: "Store the original on" }).selectOption(imageId);
+  await dialog.getByText("forge-1", { exact: true }).click();
   await page.screenshot({ path: "/tmp/dex-forge/runs/U13-A38/dialog-node-unavailable.png" });
   await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(trigger).toBeFocused(); expect(data.enables).toHaveLength(0);
   await trigger.click(); await page.keyboard.press("Escape"); await expect(trigger).toBeFocused(); expect(data.enables).toHaveLength(0);
-  await trigger.click(); await dialog.getByRole("combobox", { name: "Store the original on" }).selectOption(imageId);
+  await trigger.click(); await storageFor(dialog).click(); await dialog.getByText("forge-1", { exact: true }).click();
   await dialog.getByRole("button", { name: "Enable", exact: true }).click(); await expect(page.getByText("Downloading 62%")).toBeVisible();
   await page.screenshot({ path: "/tmp/dex-forge/runs/U15-A16/copying-enabling.png", fullPage: true });
   await expect.poll(data.calls).toBe(2); await page.waitForTimeout(1200); expect(data.calls()).toBe(2); expect(data.enables).toHaveLength(1); expect(data.enables[0].body).toEqual({ node_id: imageId }); expect(data.enables[0].key).toBeTruthy();
@@ -69,7 +72,7 @@ test("shared library omits node id", async ({ page }) => {
   const data = await setup(page); await page.goto("/admin/images/");
   await page.getByRole("button", { name: "Enable", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
-  await dialog.getByRole("combobox", { name: "Store the original on" }).selectOption("nas");
+  await expect(storageFor(dialog)).toHaveText("Shared image library");
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
   await expect.poll(() => data.enables.length).toBe(1); expect(data.enables[0].body).toEqual({}); expect(data.enables[0].key).toBeTruthy();
 });
@@ -77,7 +80,7 @@ test("shared library omits node id", async ({ page }) => {
 test("conflict preserves dialog and retry key", async ({ page }) => {
   const data = await setup(page, { enableError: 409 }); await page.goto("/admin/images/");
   await page.getByRole("button", { name: "Enable", exact: true }).click();
-  const dialog = page.getByRole("alertdialog"); await dialog.getByRole("combobox", { name: "Store the original on" }).selectOption("nas");
+  const dialog = page.getByRole("alertdialog"); await expect(storageFor(dialog)).toHaveText("Shared image library");
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("HTTP 409");
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
@@ -86,7 +89,7 @@ test("conflict preserves dialog and retry key", async ({ page }) => {
 test("forbidden enable hides action", async ({ page }) => {
   const data = await setup(page, { enableError: 403 }); await page.goto("/admin/images/");
   await page.getByRole("button", { name: "Enable", exact: true }).click();
-  const dialog = page.getByRole("alertdialog"); await dialog.getByRole("combobox", { name: "Store the original on" }).selectOption("nas");
+  const dialog = page.getByRole("alertdialog"); await expect(storageFor(dialog)).toHaveText("Shared image library");
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("HTTP 403");
   await expect(dialog.getByRole("button", { name: "Enable", exact: true })).toHaveCount(0);
@@ -96,15 +99,15 @@ test("forbidden enable hides action", async ({ page }) => {
 test("validation keeps destination choice and displays the violation", async ({ page }) => {
   const data = await setup(page, { enableError: 422 }); await page.goto("/admin/images/");
   await page.getByRole("button", { name: "Enable", exact: true }).click();
-  const dialog = page.getByRole("alertdialog"); const storage = dialog.getByRole("combobox", { name: "Store the original on" }); await storage.selectOption(imageId);
+  const dialog = page.getByRole("alertdialog"); const storage = storageFor(dialog); await storage.click(); await dialog.getByText("forge-1", { exact: true }).click();
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Destination has insufficient space"); await expect(storage).toHaveValue(imageId); expect(data.enables).toHaveLength(1);
+  await expect(dialog.getByRole("alert")).toContainText("Destination has insufficient space"); await expect(storage).toHaveText("forge-1"); expect(data.enables).toHaveLength(1);
 });
 
 test("automatic placement omits node id when NAS is unavailable", async ({ page }) => {
   const data = await setup(page, { noNas: true }); await page.goto("/admin/images/");
   await page.getByRole("button", { name: "Enable", exact: true }).click();
-  const dialog = page.getByRole("alertdialog"); await expect(dialog.getByRole("combobox", { name: "Store the original on" })).toHaveValue("auto");
+  const dialog = page.getByRole("alertdialog"); await expect(storageFor(dialog)).toHaveText("Automatic");
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
   await expect.poll(() => data.enables.length).toBe(1); expect(data.enables[0].body).toEqual({});
 });
