@@ -72,7 +72,7 @@ function render(props = {}) {
     page, navigation, loading: false, detail: { kind: "closed" }, reviewNotice: false,
     addOpen: false, addPending: false, addFailure: null,
     onOpenAdd: inert, onCloseAdd: inert, onCreateKey: inert,
-    onViewKey: inert, onCloseDetail: inert, onCopyKey: inert, canRemove: () => true, onRemove: inert,
+    canView: () => true, canCopy: () => true, onViewKey: inert, onCloseDetail: inert, onCopyKey: inert, canRemove: () => true, onRemove: inert,
     onFilter: inert, onSortChange: inert, onPageSize: inert,
     onRefresh: inert, onPreviousPage: inert, onNextPage: inert, onDismissReview: inert,
     ...props,
@@ -98,8 +98,11 @@ test("the directory shows every column, the count, the labels and the enabled ad
   assert.match(markup, /Add SSH key/);
   assert.match(markup, /<button[^>]*data-variant="primary"[^>]*><span class="button-label">\+ Add SSH key<\/span><\/button>/);
   assert.doesNotMatch(markup, /role="dialog"/);
-  // One row action menu per row, opened by its kebab trigger.
-  assert.equal(markup.match(/aria-haspopup="menu"/g)?.length, 3);
+  for (const entry of page.items) {
+    for (const action of ["View", "Copy", "Remove"]) {
+      assert.ok(markup.includes(`aria-label="${action} ${entry.name}"`));
+    }
+  }
   // First page without a cursor: both paging buttons stay unavailable.
   assert.equal((footerOf(markup).match(/aria-disabled="true"/g) ?? []).length, 2);
 });
@@ -172,12 +175,15 @@ test("G20 only renders key details after an authorized read", () => {
   }
 });
 
-test("G21 uses the permission supplied for each row without opening or submitting on render", () => {
-  const markup = render({ canRemove: entry => entry.id === page.items[1].id });
-  const removeButtons = markup.match(/<button[^>]*class="[^"]*ssh-keys-menu-danger[^"]*"[^>]*>/g);
-  assert.equal(removeButtons.length, 3);
-  assert.match(removeButtons[0], /aria-disabled="true"/);
-  assert.doesNotMatch(removeButtons[1], /aria-disabled/);
-  assert.match(removeButtons[2], /aria-disabled="true"/);
-  assert.doesNotMatch(markup, /role="alertdialog"/);
+test("G27 keeps fixed action slots and renders only the commands permitted for each key", () => {
+  const alternate = key("0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b04", { name: "backup" });
+  const markup = render({
+    page: { items: [page.items[0], alternate], total_size: 2 },
+    canView: entry => entry.id === alternate.id,
+    canCopy: entry => entry.id !== alternate.id,
+    canRemove: () => false,
+  });
+  assert.equal(markup.match(/class="ssh-key-action"/g)?.length, 6);
+  assert.match(markup, /aria-label="Copy laptop".*aria-label="View backup"/s);
+  assert.doesNotMatch(markup, /aria-label="(?:View laptop|Copy backup|Remove [^"]+)"|role="alertdialog"/);
 });

@@ -209,9 +209,14 @@ export function useSshKeys() {
     setDetail({ kind: "closed" });
   }, []);
 
+  // Read and copy are scoped to the current self list. The detail API rechecks access.
+  const canView = (key: SshKey) => state.kind === "ready" && state.page.items.some(row => row.id === key.id);
+  const canCopy = canView;
+
   // The public key is safe to disclose, but the clipboard can still refuse; announce only a
   // settled write and keep the drawer available for a manual retry.
-  const copyKey = useCallback((key: SshKey) => {
+  const copyKey = (key: SshKey) => {
+    if (!canCopy(key)) return;
     void (async () => {
       try {
         await navigator.clipboard.writeText(key.public_key);
@@ -220,11 +225,11 @@ export function useSshKeys() {
         show({
           tone: "error",
           message: "Couldn't copy the public key.",
-          reason: "Your browser refused clipboard access. Try the row menu again.",
+          reason: "Your browser refused clipboard access. Try Copy again.",
         });
       }
     })();
-  }, [show]);
+  };
 
   // This directory reads only the signed-in user's keys. Recheck the selected row and its
   // current tag before sending the self-scoped write. The API enforces access on each request.
@@ -309,7 +314,9 @@ export function useSshKeys() {
     onOpenAdd: openAdd,
     onCloseAdd: closeAdd,
     onCreateKey: createKey,
-    onViewKey: openDetail,
+    canView,
+    canCopy,
+    onViewKey: (key: SshKey) => { if (canView(key)) openDetail(key); },
     onCloseDetail: closeDetail,
     onCopyKey: copyKey,
     canRemove,
