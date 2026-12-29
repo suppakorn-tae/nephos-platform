@@ -12,7 +12,7 @@ const source = page => drawer(page).getByRole("textbox", { name: "Source URL" })
 const submit = page => drawer(page).locator('button[type="submit"]');
 const storage = page => drawer(page).getByRole("combobox", { name: "Store the original on" });
 
-async function openPage(page, { items = destinations, create, poll } = {}) {
+async function openPage(page, { items = destinations, create, poll, readImages } = {}) {
   let admin = true;
   let installed = false;
   const writes = [];
@@ -41,7 +41,10 @@ async function openPage(page, { items = destinations, create, poll } = {}) {
       if (path === "/admin/cluster") return json({ status: cluster, capacity: {} });
       if (!admin && path.startsWith("/admin/")) return json({ title: "Admin only" }, 403);
       if (path === "/admin/image-catalog") return json(list(releases));
-      if (path === "/admin/images") return json(list(installed ? [image] : []));
+      if (path === "/admin/images") {
+        if (readImages?.(installed) === "unavailable") return json({ title: "Image list temporarily unavailable" }, 503);
+        return json(list(installed ? [image] : []));
+      }
       if (path === "/admin/image-destinations") {
         const token = url.searchParams.get("page_token");
         destinationPages.push(token);
@@ -60,7 +63,8 @@ async function openPage(page, { items = destinations, create, poll } = {}) {
     } else {
       writes.push({ method, path, body: request.postDataJSON(), key: request.headers()["idempotency-key"] });
       if (method === "POST" && path === "/admin/images" && create) {
-        const rejection = create(writes.length);
+        const rejection = await create(writes.length);
+        if (rejection === "lost") return route.abort("connectionreset");
         if (rejection) return route.fulfill({
           status: 422, contentType: "application/problem+json", body: JSON.stringify(rejection),
         });
@@ -217,6 +221,110 @@ test("A30 retains rejected values and retries operation reads before opening the
   expect(data.writes[0].key).not.toBe(data.writes[1].key);
   expect(new Set(data.polls)).toEqual(new Set([`/operations/${operation.id}`]));
   expect(data.browserErrors).toEqual([]);
+});
+
+test("A30 reconciles a lost acceptance after reload with the original request", async ({ page }) => {
+  const data = await openPage(page, {
+    items: [nas, ...destinations],
+    create: attempt => attempt === 1 ? "lost" : undefined,
+    poll: () => "succeeded",
+  });
+  await entry(page).click();
+  await fill(page, { ...alternateDraft, destination: forge.id });
+  await submit(page).click();
+  const retry = drawer(page).getByRole("button", { name: "Retry import request" });
+  await expect(retry).toBeEnabled();
+  await page.reload();
+  await expect(entry(page)).toBeEnabled();
+  await entry(page).click();
+  await expect(retry).toBeEnabled();
+  await expect(source(page)).toHaveValue(alternateDraft.source_url);
+  await expect(source(page)).toBeDisabled();
+  await expect(retry).toBeFocused();
+  expect(data.writes).toHaveLength(1);
+  expect(data.polls).toEqual([]);
+  await screenshot(page, "reconciliation");
+
+  await retry.press("Enter");
+  await drawer(page).getByRole("button", { name: "Review image" }).click();
+  await expect(page.getByRole("dialog", { name: alternateDraft.name })).toBeVisible();
+  expect(data.writes[0].key).toMatch(/^[a-f0-9-]{36}$/);
+  expect(data.writes[0].body).toMatchObject({ location: "node", node_id: forge.id });
+  expect(data.writes).toEqual([data.writes[0], data.writes[0]]);
+  expect(data.polls).toEqual([`/operations/${operation.id}`]);
+  expect(data.browserErrors).toEqual([]);
+});
+
+test("A30 keeps successful completion across a failed image list refresh and reload", async ({ page }) => {
+  let unavailable = true;
+  const data = await openPage(page, {
+    items: [nas],
+    create: () => undefined,
+    poll: () => "succeeded",
+    readImages: installed => installed && unavailable ? "unavailable" : undefined,
+  });
+  await entry(page).click();
+  await fill(page, alternateDraft);
+  await submit(page).click();
+  const retry = drawer(page).getByRole("button", { name: "Retry loading image" });
+  const review = drawer(page).getByRole("button", { name: "Review image" });
+  await expect(retry).toBeEnabled();
+  await expect(drawer(page).getByText("Image imported. Could not load it for review.")).toBeVisible();
+  await expect(drawer(page).getByText(operation.id)).toBeVisible();
+  await expect(review).toHaveCount(0);
+  await expectFont(page, ".import-image-drawer .upload-image-progress code", "IBM Plex Mono");
+  await screenshot(page, "completion-with-retry");
+  await drawer(page).getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(entry(page)).toBeFocused();
+  await entry(page).click();
+  await expect(retry).toBeEnabled();
+
+  await page.reload();
+  await expect(entry(page)).toBeEnabled();
+  await entry(page).click();
+  await expect(retry).toBeEnabled();
+  await expect(drawer(page).getByText(operation.id)).toBeVisible();
+  expect(data.writes).toHaveLength(1);
+  const polls = data.polls.length;
+  unavailable = false;
+  await retry.press("Enter");
+  await expect(review).toBeFocused();
+  await review.click();
+  await expect(page.getByRole("dialog", { name: alternateDraft.name })).toBeVisible();
+  expect(data.writes).toHaveLength(1);
+  expect(data.polls).toHaveLength(polls);
+  expect(data.browserErrors).toEqual([]);
+});
+
+test("A30 saves a pending POST across reload and blocks retry after the replay window", async ({ page }) => {
+  const firstResponse = Promise.withResolvers();
+  const submittedAt = Date.now();
+  await page.clock.setFixedTime(submittedAt);
+  const data = await openPage(page, {
+    items: [nas],
+    create: attempt => attempt === 1 ? firstResponse.promise : undefined,
+    poll: () => "succeeded",
+  });
+  await entry(page).click();
+  await fill(page, alternateDraft);
+  await submit(page).click();
+  await expect.poll(() => data.writes.length).toBe(1);
+  try {
+    await page.reload();
+  } finally {
+    firstResponse.resolve("lost");
+  }
+  await expect(entry(page)).toBeEnabled();
+  await entry(page).click();
+  const retry = drawer(page).getByRole("button", { name: "Retry import request" });
+  await expect(retry).toBeEnabled();
+  expect(data.writes).toHaveLength(1);
+  await page.clock.setFixedTime(submittedAt + 24 * 60 * 60 * 1000);
+  await retry.click();
+  await expect(drawer(page).getByText(/retry window has expired/)).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await expect(submit(page)).toHaveCount(0);
+  expect(data.writes).toHaveLength(1);
 });
 
 test("A30 shows terminal failure, keeps the draft visible and never resubmits", async ({ page }) => {

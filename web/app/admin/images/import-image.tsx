@@ -25,6 +25,7 @@ export type ImportImageProps = {
   operation?: Operation;
   error?: string;
   fieldErrors?: ImportFieldErrors;
+  recovery?: { kind: "submission" | "review"; retry?: () => void };
   onDraftChange: (draft: ImportDraft) => void;
   onImport: () => void;
   onReview?: () => void;
@@ -32,20 +33,21 @@ export type ImportImageProps = {
 };
 
 export function ImportImage({
-  draft, destinations, permitted, pending, valid, operationId, operation, error, fieldErrors,
+  draft, destinations, permitted, pending, valid, operationId, operation, error, fieldErrors, recovery,
   onDraftChange, onImport, onReview, onClose,
 }: ImportImageProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
   const review = useRef<HTMLButtonElement>(null);
   const items = destinations.kind === "ready" ? destinations.result.items : [];
   const automatic = automaticDestination(items);
   const selected = resolveDestination(items, draft.destination);
   const canClose = !pending || !!operationId;
-  const canImport = permitted && !pending && !operationId && valid;
-  const locked = !permitted || pending || !!operationId;
+  const canImport = permitted && !pending && !operationId && !recovery && valid;
+  const locked = !permitted || pending || !!operationId || !!recovery;
   const progress = operation?.progress_pct ?? undefined;
   const failedField = fields.find(field => fieldErrors?.[field]?.length);
 
@@ -62,7 +64,8 @@ export function ImportImage({
     if (failedField) dialog.current?.querySelector<HTMLInputElement>(`input[name="${failedField}"]`)?.focus();
     else if (error) feedback.current?.focus();
     else if (onReview) review.current?.focus();
-  }, [error, failedField, fieldErrors, onReview, pending]);
+    else if (recovery) (retry.current ?? close.current)?.focus();
+  }, [error, failedField, fieldErrors, onReview, pending, recovery?.kind]);
 
   let storageHint = automatic ? "Choose an available destination." : "No image destinations are available.";
   if (selected?.location === "nas") {
@@ -132,24 +135,35 @@ export function ImportImage({
             </FormField>}
           </section>
         </fieldset>
-        <Alert><strong>Custom image</strong>
+        {!recovery && <Alert><strong>Custom image</strong>
           <p>After import, review the image and enable it for new Orbs. Only import files from a source you trust.</p>
-        </Alert>
+        </Alert>}
       </div>
       <footer className="edit-user-footer">
+        {permitted && recovery?.kind === "submission" && <div className="upload-image-progress" role="status">
+          <p>{recovery.retry
+            ? "The import request is unconfirmed. Retry the original request to check its status."
+            : "The import request is unconfirmed and its retry window has expired. Check the Images list for the result."}</p>
+        </div>}
         {operationId && permitted && <div className="upload-image-progress" role="status">
-          {pending && <>
+          {pending && operation?.state !== "succeeded" && <>
             <label htmlFor={`${id}-progress`}>Image import progress{progress != null && ` · ${progress}%`}</label>
             <progress id={`${id}-progress`} max={100} value={progress} />
           </>}
-          {operation?.state === "succeeded" && <p>Image imported. Review it before enabling it for new Orbs.</p>}
+          {operation?.state === "succeeded" && <p>{recovery?.kind === "review" && !pending
+            ? "Image imported. Could not load it for review."
+            : "Image imported. Review it before enabling it for new Orbs."}</p>}
           <p>Operation ID <code>{operationId}</code></p>
           {operation?.error?.request_id && <p>Request ID <code>{operation.error.request_id}</code></p>}
         </div>}
-        <Button aria-disabled={!canClose} onClick={onClose}>{operationId ? "Close" : "Cancel"}</Button>
-        {onReview ? <Button ref={review} variant="primary" onClick={onReview}>Review image</Button> :
-          <Button type="submit" variant="primary" aria-disabled={!canImport} pending={pending}
-            pendingLabel="Importing…">Import</Button>}
+        <Button aria-disabled={!canClose} onClick={onClose}>{operationId || recovery ? "Close" : "Cancel"}</Button>
+        {onReview && <Button ref={review} variant="primary" onClick={onReview}>Review image</Button>}
+        {permitted && recovery?.retry && <Button ref={retry} variant="primary" pending={pending}
+          pendingLabel={recovery.kind === "submission" ? "Checking import…" : "Loading image…"} onClick={recovery.retry}>
+          {recovery.kind === "submission" ? "Retry import request" : "Retry loading image"}
+        </Button>}
+        {!onReview && !recovery && <Button type="submit" variant="primary" aria-disabled={!canImport} pending={pending}
+          pendingLabel="Importing…">Import</Button>}
       </footer>
     </form>
   </dialog>;
