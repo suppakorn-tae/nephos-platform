@@ -1,4 +1,4 @@
-import type { GetSessionOutput, JoinToken, NodeList } from "../../data/contract";
+import type { GetSessionOutput, JoinToken, NodeList, Problem } from "../../data/contract";
 
 const id = "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b01";
 export const joinTokensPath = "/api/v1/admin/join-tokens";
@@ -36,4 +36,28 @@ export const automation: JoinToken = {
   id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b09", cluster_name: "coastal-edge-test-cluster", vip_address: "198.51.100.104",
   token: "FIXTURE_AUTOMATION_ONLY", ca_sha256: "a".repeat(64), expires_at: "2026-12-28T08:13:00Z",
   command: ["sudo stratad join", "  --token FIXTURE_AUTOMATION_ONLY", ...disks.map(disk => `  --disk ${disk}`)].join(" \\\n"),
+};
+
+const invalidJoin: Problem = {
+  type: "https://nephos.dev/problems/invalid-argument", title: "Invalid argument",
+  status: 400, code: "INVALID_ARGUMENT", detail: "FIXTURE_PRIVATE_RESPONSE",
+  request_id: "fixture-join-validation",
+};
+
+export const indexedDiskRejection: Problem = {
+  ...invalidJoin,
+  type: "https://nephos.dev/problems/resource-in-use", title: "Resource in use",
+  status: 409, code: "RESOURCE_IN_USE",
+  violations: [{ field: "/additional_disk_devices/0", code: "RESOURCE_IN_USE", message: "This device is in use." }],
+};
+
+export const draftRejection: Problem = {
+  ...invalidJoin,
+  violations: [
+    { field: "/disk_device", code: "INVALID_ARGUMENT", message: "Choose a whole device or usable partition." },
+    { field: "/node_name", code: "ALREADY_EXISTS", message: "A node already has this name." },
+    { field: "/additional_disk_devices", code: "INVALID_ARGUMENT", message: "The selected devices overlap." },
+    { field: "/unrecognized", code: "INVALID_ARGUMENT", message: "FIXTURE_PRIVATE_FIELD" },
+    { code: "INVALID_ARGUMENT", message: "FIXTURE_PRIVATE_FIELDLESS" },
+  ],
 };

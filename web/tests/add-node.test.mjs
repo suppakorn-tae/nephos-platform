@@ -18,7 +18,8 @@ const { outputFiles } = await build({
   entryPoints: [fileURLToPath(new URL("./fixtures/add-node.tsx", import.meta.url))],
   platform: "node", format: "esm", write: false,
 });
-const { automation, automationHost, clock, csrf, discovery, disks, host, joinTokensPath, nodes, session } =
+const { automation, automationHost, clock, csrf, discovery, disks, draftRejection, host,
+  indexedDiskRejection, joinTokensPath, nodes, session } =
   await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
 
 test("createJoinToken sends the key separately and validates the transient response", async () => {
@@ -75,14 +76,19 @@ test("A4 renders the issued inputs and clears all command controls in the expire
   const denied = render({ kind: "edit", error: "Administrator access required." }, true);
   assert.match(denied, /role="alert">Administrator access required/);
   assert.match(denied, /<button(?=[^>]*type="submit")(?=[^>]*aria-disabled="true")[^>]*><span[^>]*>Generate join command/);
+  const rejected = render({ kind: "edit", validation: { name: ["A node already has this name."], disks: [] } });
+  assert.match(rejected, /aria-invalid="true" aria-describedby="add-node-host-error"/);
+  assert.match(rejected, /id="add-node-host-error" class="validation-message">A node already has this name\./);
 });
 
 const evidence = process.env.ADD_NODE_SCREENSHOTS;
 const exportRoot = fileURLToPath(new URL("../out/", import.meta.url));
-test("A4 follows explicit issuance, focus, themes, expiry, reload and authorization", {
+const browserOptions = {
   skip: !evidence && (!existsSync(chromium.executablePath()) || !existsSync(join(exportRoot, "admin/nodes/index.html")))
     && "requires a static export and installed Chromium",
-}, async t => {
+};
+
+async function openFixture(t) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "light",
@@ -97,10 +103,7 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
     await page.screenshot({ path: join(evidence, name), animations: "disabled" });
   };
 
-  let admin = true;
-  let status = 201;
-  let response = discovery;
-  let pending;
+  const fixture = { admin: true, status: 201, response: discovery, problem: { detail: "FIXTURE_PRIVATE_RESPONSE" } };
   const writes = [];
   await page.route("http://localhost/**", async route => {
     const request = route.request();
@@ -112,17 +115,23 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
     if (request.method() !== "GET") writes.push({ method: request.method(), pathname, body: request.postDataJSON(),
       key: request.headers()["idempotency-key"], csrf: request.headers()["x-csrf-token"] });
     if (pathname === joinTokensPath) {
-      await pending;
-      return status === 201 ? route.fulfill({ status, json: response }) : route.fulfill({
-        status, contentType: "application/problem+json", json: { detail: "FIXTURE_PRIVATE_RESPONSE" },
+      await fixture.pending;
+      if (fixture.status === 0) return route.abort("failed");
+      return fixture.status === 201 ? route.fulfill({ status: 201, json: fixture.response }) : route.fulfill({
+        status: fixture.status, contentType: "application/problem+json", json: fixture.problem,
       });
     }
-    if (pathname === "/api/v1/auth/session") return route.fulfill({ json: session(admin) });
+    if (pathname === "/api/v1/auth/session") return route.fulfill({ json: session(fixture.admin) });
     if (pathname === "/api/v1/admin/nodes") return route.fulfill({ json: nodes });
     return route.fulfill({ status: 404 });
   });
 
   await page.goto("http://localhost/admin/nodes/");
+  return { page, take, fixture, writes };
+}
+
+test("A4 follows explicit issuance, focus, themes, expiry, reload and authorization", browserOptions, async t => {
+  const { page, take, fixture, writes } = await openFixture(t);
   const entry = page.getByRole("button", { name: "Add node", exact: true });
   const filter = page.getByRole("textbox", { name: "Filter nodes" });
   const dialog = page.getByRole("dialog");
@@ -159,7 +168,7 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
 
   await open(host);
   let release;
-  pending = new Promise(resolve => { release = resolve; });
+  fixture.pending = new Promise(resolve => { release = resolve; });
   await generate.press("Enter");
   await expect(dialog.getByRole("button", { name: "Generating…" })).toHaveAttribute("aria-busy", "true");
   await page.keyboard.press("Enter");
@@ -244,7 +253,7 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   assert.equal(writes.length, 1);
   await take("invalid-disks-dark-1440.png");
   await devices.fill(disks.join("\n"));
-  status = 409;
+  fixture.status = 409;
   await generate.press("Enter");
   await expect(dialog.getByRole("alert")).toContainText("An unused token may remain valid until it expires.");
   await expect(generate).toBeFocused();
@@ -253,8 +262,8 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   assert.equal(writes.length, 2);
   await take("failed-1440.png");
 
-  status = 201;
-  response = automation;
+  fixture.status = 201;
+  fixture.response = automation;
   await generate.press("Enter");
   await expect(ready).toBeFocused();
   await expect(dialog.locator("header p")).toHaveText(`Run on ${automationHost} to join ${automation.cluster_name} (${automation.vip_address}).`);
@@ -292,7 +301,7 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   await expect(command).toHaveCount(0);
   await take("closed-light-390.png");
   await open(host);
-  response = discovery;
+  fixture.response = discovery;
   await generate.press("Enter");
   await expect(ready).toBeFocused();
   await page.reload();
@@ -314,7 +323,7 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   await expect(entry).toBeFocused();
   assert.equal(writes.length, 5);
 
-  status = 403;
+  fixture.status = 403;
   await open(host);
   await generate.press("Enter");
   await expect(dialog.getByRole("alert")).toContainText("administrator session");
@@ -324,7 +333,7 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   await page.keyboard.press("Escape");
   await expect(entry).toBeDisabled();
   assert.equal(writes.length, 6);
-  admin = false;
+  fixture.admin = false;
   await page.reload();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Only administrators");
   await expect(entry).toHaveCount(0);
@@ -337,4 +346,101 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
     assert.equal(write.csrf, csrf);
     assert.match(write.key, /^[\da-f-]{36}$/);
   }
+});
+
+test("A4 preserves rejected drafts and focuses visible server validation errors", browserOptions, async t => {
+  const { page, take, fixture, writes } = await openFixture(t);
+  await page.setViewportSize({ width: 390, height: 700 });
+  const entry = page.getByRole("button", { name: "Add node", exact: true });
+  await expect(entry).toBeVisible();
+  await entry.press("Enter");
+
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+  const automationChoice = dialog.getByRole("checkbox", { name: "Select disks for automation" });
+  const devices = dialog.getByRole("textbox", { name: "Device paths" });
+  const generate = dialog.getByRole("button", { name: "Generate join command" });
+  const formAlert = dialog.getByRole("alert");
+  const command = dialog.locator("pre code");
+  const revisedDevices = [disks[0], "/dev/disk/by-id/nvme-replacement"];
+
+  await expect(name).toBeFocused();
+  await name.fill(automationHost);
+  await automationChoice.check();
+  await devices.fill(disks.join("\n"));
+  fixture.problem = indexedDiskRejection;
+  fixture.status = indexedDiskRejection.status;
+  await generate.press("Enter");
+  await expect(devices).toBeFocused();
+  await expect(devices).toHaveAttribute("aria-invalid", "true");
+  await expect(devices).toHaveAccessibleDescription(/Device 2: This device is in use\./);
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
+  await expect(name).toHaveValue(automationHost);
+  await expect(devices).toHaveValue(disks.join("\n"));
+  await expect(command).toHaveCount(0);
+  await expect(dialog).not.toContainText("An unused token");
+  await take("server-disk-rejected-light-390.png");
+
+  await devices.fill(revisedDevices.join("\n"));
+  await expect(devices).not.toHaveAttribute("aria-invalid", "true");
+  await expect(dialog).not.toContainText("This device is in use.");
+  await page.clock.fastForward(5_000);
+  assert.equal(writes.length, 1);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  fixture.problem = draftRejection;
+  fixture.status = draftRejection.status;
+  await generate.press("Enter");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue(automationHost);
+  await expect(name).toHaveAccessibleDescription(/A node already has this name\./);
+  await expect(devices).toHaveValue(revisedDevices.join("\n"));
+  await expect(devices).toHaveAccessibleDescription(/Choose a whole device or usable partition\..*The selected devices overlap\./);
+  await expect(formAlert).toContainText("Review your draft");
+  await expect(formAlert).toContainText("Request ID fixture-join-validation.");
+  await expect(dialog).not.toContainText(/FIXTURE_PRIVATE|An unused token/);
+  assert.deepEqual(writes[1].body, {
+    node_name: automationHost, disk_device: revisedDevices[0], additional_disk_devices: revisedDevices.slice(1),
+  });
+  await take("server-draft-rejected-dark-1440.png");
+
+  await name.fill(host);
+  await expect(name).toBeFocused();
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
+  await expect(devices).toHaveAttribute("aria-invalid", "true");
+  await automationChoice.uncheck();
+  await expect(devices).toHaveCount(0);
+  assert.equal(writes.length, 2);
+
+  fixture.problem = { ...draftRejection, status: 422, code: "FAILED_PRECONDITION",
+    request_id: "fixture-join-hidden-disk", violations: indexedDiskRejection.violations };
+  fixture.status = fixture.problem.status;
+  await generate.press("Enter");
+  await expect(formAlert).toContainText("Request ID fixture-join-hidden-disk.");
+  await expect(generate).toBeFocused();
+  await expect(devices).toHaveCount(0);
+  await expect(dialog).not.toContainText(/This device is in use|An unused token/);
+  await expect(name).toHaveValue(host);
+  assert.equal(writes.length, 3);
+
+  fixture.status = 0;
+  await generate.press("Enter");
+  await expect(formAlert).toContainText("An unused token may remain valid until it expires.");
+  await expect(generate).toBeFocused();
+  await expect(name).toHaveValue(host);
+  await expect(command).toHaveCount(0);
+  await page.clock.fastForward(5_000);
+  await take("response-lost-dark-1440.png");
+  assert.equal(writes.length, 4);
+
+  fixture.status = 201;
+  await generate.press("Enter");
+  await expect(dialog.getByRole("heading", { name: "Join command ready" })).toBeFocused();
+  assert.equal(await command.textContent(), discovery.command);
+  assert.deepEqual(writes[4].body, { node_name: host });
+  assert.equal(new Set(writes.map(write => write.key)).size, 5);
+  await page.keyboard.press("Escape");
+  await expect(entry).toBeFocused();
+  await expect(command).toHaveCount(0);
 });

@@ -4,12 +4,46 @@ import { ApiError } from "../../../data/client";
 import type { createClient } from "../../../data/client";
 import type { JoinToken, JoinTokenCreate } from "../../../data/contract";
 
+type Validation = { name: string[]; disks: string[] };
+
+const refusalMessages: Partial<Record<number, string>> = {
+  401: "You need an active administrator session to generate a join command.",
+  403: "You need an active administrator session to generate a join command.",
+  404: "The join command endpoint is unavailable.",
+  429: "Too many requests. Wait before generating a join command again.",
+};
+
 export type Enrollment =
-  | { kind: "edit"; pending?: boolean; error?: string }
+  | { kind: "edit"; pending?: boolean; error?: string; validation?: Validation; requestId?: string }
   | { kind: "ready"; host: string; unattended: boolean;
       token: Pick<JoinToken, "command" | "cluster_name" | "vip_address" | "ca_sha256" | "expires_at">;
       copyStatus?: string }
   | { kind: "expired" };
+
+function rejectedDraft(error: ApiError, draft: JoinTokenCreate): Enrollment | undefined {
+  if (error.status !== 400 && error.status !== 409 && error.status !== 422) return;
+  const validation: Validation = { name: [], disks: [] };
+  let formError = !error.violations.length;
+  for (const { field, message } of error.violations) {
+    const index = field?.match(/^\/additional_disk_devices\/(0|[1-9]\d*)$/)?.[1];
+    if (field === "/node_name") {
+      validation.name.push(message);
+    } else if (draft.disk_device && field === "/disk_device") {
+      validation.disks.push(`Device 1: ${message}`);
+    } else if (draft.disk_device && field === "/additional_disk_devices") {
+      validation.disks.push(message);
+    } else if (index !== undefined && Number(index) < (draft.additional_disk_devices?.length ?? 0)) {
+      validation.disks.push(`Device ${Number(index) + 2}: ${message}`);
+    } else {
+      formError = true;
+    }
+  }
+  // A generic conflict can be the replay marker. A field error or specific refusal identifies a rejected draft.
+  if (error.status === 409 && !validation.name.length && !validation.disks.length
+    && error.code !== "ALREADY_EXISTS" && error.code !== "RESOURCE_IN_USE") return;
+  return { kind: "edit", validation, requestId: error.requestId,
+    error: formError ? "The server rejected the request. Review your draft before generating again." : undefined };
+}
 
 export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "createJoinToken">, allowed: boolean) {
   const [state, setState] = useState<Enrollment>();
@@ -65,12 +99,17 @@ export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "cr
       });
     } catch (error) {
       if (controller.signal.aborted) return;
-      const refused = error instanceof ApiError && (error.status === 401 || error.status === 403);
-      if (refused) setDenied(true);
-      const message = refused ? "You need an active administrator session to generate a join command."
-        : "Could not get the join command. An unused token may remain valid until it expires. Generate again to request a fresh token.";
-      const requestId = error instanceof ApiError ? error.requestId : undefined;
-      setState({ kind: "edit", error: requestId ? `${message} Request ID ${requestId}.` : message });
+      const failure = error instanceof ApiError ? error : undefined;
+      const rejection = failure && rejectedDraft(failure, draft);
+      if (rejection) {
+        setState(rejection);
+        return;
+      }
+      if (failure?.status === 401 || failure?.status === 403) setDenied(true);
+      // A 409 can be a replay marker. Transport and server failures can also leave issuance unknown.
+      const refusal = failure && refusalMessages[failure.status];
+      setState({ kind: "edit", requestId: failure?.requestId, error: refusal
+        ?? "Could not confirm token issuance. An unused token may remain valid until it expires. Generate again to request a fresh token." });
     } finally {
       if (request.current === controller) request.current = null;
     }

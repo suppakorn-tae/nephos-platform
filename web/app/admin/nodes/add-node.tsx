@@ -28,9 +28,16 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
   const disksInput = useRef<HTMLTextAreaElement>(null);
   const [nameError, setNameError] = useState<string>();
   const [disksError, setDisksError] = useState<string>();
+  const [clearedName, setClearedName] = useState<readonly string[]>();
+  const [clearedDisks, setClearedDisks] = useState<readonly string[]>();
   const [automation, setAutomation] = useState(false);
   const editing = state.kind === "edit";
   const pending = editing && state.pending;
+  const validation = editing ? state.validation : undefined;
+  const serverNameMessages = validation?.name;
+  const serverDisksMessages = validation?.disks;
+  const nameMessages = nameError ? [nameError] : serverNameMessages === clearedName ? undefined : serverNameMessages;
+  const disksMessages = disksError ? [disksError] : serverDisksMessages === clearedDisks ? undefined : serverDisksMessages;
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -41,6 +48,15 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
     if (editing) nameInput.current?.focus();
     else heading.current?.focus();
   }, [editing, state.kind]);
+  useLayoutEffect(() => {
+    if (validation?.name.length) nameInput.current?.focus();
+    else if (validation?.disks.length) disksInput.current?.focus();
+  }, [validation]);
+
+  const clearDisks = () => {
+    setDisksError(undefined);
+    setClearedDisks(validation?.disks);
+  };
 
   const dismiss = () => {
     dialog.current?.close();
@@ -79,19 +95,20 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
     </header>
     {editing ? <form className="edit-user-form" onSubmit={submit} noValidate>
       <div className="edit-user-body add-node-body">
-        {state.error && <Alert tone="error">{state.error}</Alert>}
-        <FormField id="add-node-host" label="Name" messages={nameError ? [nameError] : []}>
+        {state.error && <Alert tone="error">{state.error}{state.requestId && ` Request ID ${state.requestId}.`}</Alert>}
+        <FormField id="add-node-host" label="Name" messages={nameMessages}>
           {control => <input {...control} ref={nameInput} autoComplete="off" required readOnly={pending}
-            onChange={() => setNameError(undefined)} />}
+            onChange={() => { setNameError(undefined); setClearedName(validation?.name); }} />}
         </FormField>
         <p>Strata discovers storage on the new node and asks you to confirm before initialization.</p>
         <label className="add-node-automation"><input type="checkbox" checked={automation} disabled={pending}
-          onChange={event => { setAutomation(event.target.checked); setDisksError(undefined); }} /> Select disks for automation</label>
+          onChange={event => { setAutomation(event.target.checked); clearDisks(); }} /> Select disks for automation</label>
         {automation && <FormField id="add-node-disks" label="Device paths" hint="Enter one disk or partition path per line, in pool order."
-          messages={disksError ? [disksError] : []}>
+          messages={disksMessages}>
           {control => <textarea {...control} ref={disksInput} rows={3} required readOnly={pending} spellCheck={false}
-            onChange={() => setDisksError(undefined)} />}
+            onChange={clearDisks} />}
         </FormField>}
+        {!state.error && state.requestId && <p>Request ID {state.requestId}.</p>}
       </div>
       <footer className="edit-user-footer">
         <Button onClick={dismiss}>Cancel</Button>
