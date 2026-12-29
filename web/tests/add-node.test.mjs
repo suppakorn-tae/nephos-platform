@@ -463,3 +463,73 @@ test("A4 preserves rejected drafts and focuses visible server validation errors"
   await expect(entry).toBeFocused();
   await expect(command).toHaveCount(0);
 });
+
+test("A4 validates on blur and rechecks touched fields until corrected", browserOptions, async t => {
+  const { page, take, writes } = await openFixture(t);
+  await page.getByRole("button", { name: "Add node", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+  const devices = dialog.getByRole("textbox", { name: "Device paths" });
+  await name.fill("Bad");
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
+  await name.press("Tab");
+  await expect(name).toHaveAccessibleDescription(/Start with a letter/);
+  await name.fill("2bad");
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await take("invalid-name-correction-light-1440.png");
+  await name.fill(host);
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
+
+  await dialog.getByRole("checkbox").check();
+  await devices.fill("/dev/");
+  await expect(devices).not.toHaveAttribute("aria-invalid", "true");
+  await devices.press("Tab");
+  await expect(devices).toHaveAccessibleDescription(/Enter distinct device paths/);
+  await devices.fill([disks[0], disks[0]].join("\n"));
+  await expect(devices).toHaveAttribute("aria-invalid", "true");
+  await take("invalid-disks-correction-light-1440.png");
+  await devices.fill(disks.join("\n"));
+  await expect(devices).not.toHaveAttribute("aria-invalid", "true");
+  assert.equal(writes.length, 0);
+});
+
+test("A4 releases a stalled request after 30 seconds without retrying or losing the draft", browserOptions, async t => {
+  const { page, take, fixture, writes } = await openFixture(t);
+  const entry = page.getByRole("button", { name: "Add node", exact: true });
+  await entry.press("Enter");
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+  const devices = dialog.getByRole("textbox", { name: "Device paths" });
+  const generate = dialog.getByRole("button", { name: "Generate join command" });
+  await name.fill(automationHost);
+  await dialog.getByRole("checkbox").check();
+  await devices.fill(disks.join("\n"));
+  const { promise, resolve } = Promise.withResolvers();
+  fixture.pending = promise;
+  try {
+    await generate.press("Enter");
+    await expect.poll(() => writes.length).toBe(1);
+    await page.clock.fastForward(20_000);
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await take("pending-automation-light-1440.png");
+    await page.clock.fastForward(10_000);
+    await expect(dialog.getByRole("alert")).toContainText("An unused token may remain valid until it expires.");
+    await expect(generate).toBeEnabled();
+    await expect(name).toBeEditable();
+    await expect(name).toHaveValue(automationHost);
+    await expect(devices).toBeEditable();
+    await expect(devices).toHaveValue(disks.join("\n"));
+    for (const label of ["Close", "Cancel"]) {
+      await expect(dialog.getByRole("button", { name: label, exact: true })).toBeEnabled();
+    }
+    await take("timeout-light-1440.png");
+  } finally {
+    resolve();
+  }
+  await page.clock.fastForward(60_000);
+  await expect(dialog.locator("pre")).toHaveCount(0);
+  await expect(dialog.getByRole("alert")).toContainText("Could not confirm token issuance");
+  assert.equal(writes.length, 1);
+  await page.keyboard.press("Escape");
+  await expect(entry).toBeFocused();
+});

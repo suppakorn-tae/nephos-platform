@@ -6,6 +6,9 @@ import type { JoinToken, JoinTokenCreate } from "../../../data/contract";
 
 type Validation = { name: string[]; disks: string[] };
 
+const issuanceDeadlineMs = 30_000;
+const uncertainIssuance = "Could not confirm token issuance. An unused token may remain valid until it expires. Generate again to request a fresh token.";
+
 const refusalMessages: Partial<Record<number, string>> = {
   401: "You need an active administrator session to generate a join command.",
   403: "You need an active administrator session to generate a join command.",
@@ -88,6 +91,12 @@ export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "cr
     const controller = new AbortController();
     request.current = controller;
     setState({ kind: "edit", pending: true });
+    const deadline = window.setTimeout(() => {
+      if (controller.signal.aborted || request.current !== controller) return;
+      controller.abort();
+      request.current = null;
+      setState({ kind: "edit", error: uncertainIssuance });
+    }, issuanceDeadlineMs);
     try {
       const { command, cluster_name, vip_address, ca_sha256, expires_at } = await api.createJoinToken({
         ...draft, idempotency_key: crypto.randomUUID(),
@@ -108,9 +117,9 @@ export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "cr
       if (failure?.status === 401 || failure?.status === 403) setDenied(true);
       // A 409 can be a replay marker. Transport and server failures can also leave issuance unknown.
       const refusal = failure && refusalMessages[failure.status];
-      setState({ kind: "edit", requestId: failure?.requestId, error: refusal
-        ?? "Could not confirm token issuance. An unused token may remain valid until it expires. Generate again to request a fresh token." });
+      setState({ kind: "edit", requestId: failure?.requestId, error: refusal ?? uncertainIssuance });
     } finally {
+      window.clearTimeout(deadline);
       if (request.current === controller) request.current = null;
     }
   };

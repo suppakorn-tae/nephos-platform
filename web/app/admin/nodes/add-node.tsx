@@ -26,8 +26,10 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const disksInput = useRef<HTMLTextAreaElement>(null);
-  const [nameError, setNameError] = useState<string>();
-  const [disksError, setDisksError] = useState<string>();
+  const [name, setName] = useState("");
+  const [paths, setPaths] = useState("");
+  const [nameTouched, setNameTouched] = useState(false);
+  const [disksTouched, setDisksTouched] = useState(false);
   const [clearedName, setClearedName] = useState<readonly string[]>();
   const [clearedDisks, setClearedDisks] = useState<readonly string[]>();
   const [automation, setAutomation] = useState(false);
@@ -36,6 +38,13 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
   const validation = editing ? state.validation : undefined;
   const serverNameMessages = validation?.name;
   const serverDisksMessages = validation?.disks;
+  const node_name = name.trim();
+  const disks = paths.split("\n").map(path => path.trim()).filter(Boolean);
+  const invalidName = !/^[a-z][a-z0-9-]{0,62}$/.test(node_name);
+  const invalidDisks = automation && (!disks.length || new Set(disks).size !== disks.length
+    || disks.some(path => !path.startsWith("/dev/") || path === "/dev/"));
+  const nameError = nameTouched && invalidName && "Use up to 63 lowercase letters, digits and dashes. Start with a letter.";
+  const disksError = disksTouched && invalidDisks && "Enter distinct device paths under /dev, one per line.";
   const nameMessages = nameError ? [nameError] : serverNameMessages === clearedName ? undefined : serverNameMessages;
   const disksMessages = disksError ? [disksError] : serverDisksMessages === clearedDisks ? undefined : serverDisksMessages;
 
@@ -54,7 +63,8 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
   }, [validation]);
 
   const clearDisks = () => {
-    setDisksError(undefined);
+    setPaths("");
+    setDisksTouched(false);
     setClearedDisks(validation?.disks);
   };
 
@@ -66,13 +76,8 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending || denied) return;
-    const node_name = nameInput.current?.value.trim() ?? "";
-    const disks = (disksInput.current?.value ?? "").split("\n").map(path => path.trim()).filter(Boolean);
-    const invalidName = !/^[a-z][a-z0-9-]{0,62}$/.test(node_name);
-    const invalidDisks = automation && (!disks.length || new Set(disks).size !== disks.length
-      || disks.some(path => !path.startsWith("/dev/") || path === "/dev/"));
-    setNameError(invalidName ? "Use up to 63 lowercase letters, digits and dashes. Start with a letter." : undefined);
-    setDisksError(invalidDisks ? "Enter distinct device paths under /dev, one per line." : undefined);
+    setNameTouched(true);
+    setDisksTouched(automation);
     if (invalidName || invalidDisks) {
       (invalidName ? nameInput.current : disksInput.current)?.focus();
       return;
@@ -99,7 +104,8 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
         {state.error && <Alert tone="error">{state.error}{state.requestId && ` Request ID ${state.requestId}.`}</Alert>}
         <FormField id="add-node-host" label="Name" messages={nameMessages}>
           {control => <input {...control} ref={nameInput} autoComplete="off" required readOnly={pending}
-            onChange={() => { setNameError(undefined); setClearedName(validation?.name); }} />}
+            value={name} onBlur={() => setNameTouched(true)}
+            onChange={event => { setName(event.target.value); setClearedName(validation?.name); }} />}
         </FormField>
         <p>Strata discovers storage on the new node and asks you to confirm before initialization.</p>
         <label className="add-node-automation"><input type="checkbox" checked={automation} disabled={pending}
@@ -107,7 +113,8 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
         {automation && <FormField id="add-node-disks" label="Device paths" hint="Enter one disk or partition path per line, in pool order."
           messages={disksMessages}>
           {control => <textarea {...control} ref={disksInput} rows={3} required readOnly={pending} spellCheck={false}
-            onChange={clearDisks} />}
+            value={paths} onBlur={() => setDisksTouched(true)}
+            onChange={event => { setPaths(event.target.value); setClearedDisks(validation?.disks); }} />}
         </FormField>}
         {!state.error && state.requestId && <p>Request ID {state.requestId}.</p>}
       </div>
