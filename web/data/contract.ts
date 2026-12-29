@@ -75,6 +75,8 @@ export const operations = {
   listReservedRanges: { method: "GET", url: "/api/v1/admin/reserved-ranges" },
   getReservedRange: { method: "GET", url: "/api/v1/admin/reserved-ranges/{range}" },
   listAdminIpPools: { method: "GET", url: "/api/v1/admin/ip-pools" },
+  listNodeInterfaces: { method: "GET", url: "/api/v1/admin/nodes/{node}/interfaces" },
+  createIpPool: { method: "POST", url: "/api/v1/admin/ip-pools" },
   getIpPool: { method: "GET", url: "/api/v1/admin/ip-pools/{ip_pool}" },
   createReservedRange: { method: "POST", url: "/api/v1/admin/reserved-ranges" },
   deleteReservedRange: { method: "DELETE", url: "/api/v1/admin/reserved-ranges/{range}" },
@@ -1144,6 +1146,34 @@ export type ListAdminIpPoolsInput = {
   order_by?: string;
 };
 export type ListAdminIpPoolsOutput = AdminIpPoolList;
+export type HostInterface = {
+  name: string;
+  link_up: boolean;
+  vlan_id?: number;
+};
+export type HostInterfaceList = Page & {
+  items: Array<HostInterface>;
+};
+export type ListNodeInterfacesInput = {
+  node: string;
+} & {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListNodeInterfacesOutput = HostInterfaceList;
+export type IpPoolCreate = {
+  name: string;
+  subnet_cidr: string;
+  range_start: string;
+  range_end: string;
+  bindings: Array<PoolBinding>;
+  is_default?: boolean;
+};
+export type CreateIpPoolInput = {
+  idempotency_key?: string;
+} & IpPoolCreate;
+export type CreateIpPoolOutput = AdminIpPool;
 export type GetIpPoolInput = {
   ip_pool: string;
 };

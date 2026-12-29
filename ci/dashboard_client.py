@@ -179,6 +179,8 @@ def generate(doc):
         ("/admin/reserved-ranges", "get", "200"),
         ("/admin/reserved-ranges/{range}", "get", "200"),
         ("/admin/ip-pools", "get", "200"),
+        ("/admin/nodes/{node}/interfaces", "get", "200"),
+        ("/admin/ip-pools", "post", "201"),
         ("/admin/ip-pools/{ip_pool}", "get", "200"),
         ("/admin/reserved-ranges", "post", "201"),
         ("/admin/reserved-ranges/{range}", "delete", "204"),
