@@ -24,10 +24,12 @@ function isAuthorizationFailure(error: unknown) {
 
 export type Enrollment =
   | { kind: "edit"; pending?: boolean; error?: string; validation?: Validation; requestId?: string }
-  | { kind: "ready"; host: string; unattended: boolean;
+  | { kind: "ready"; target: EnrollmentTarget;
       token: Pick<JoinToken, "command" | "cluster_name" | "vip_address" | "ca_sha256" | "expires_at">;
       copyStatus?: string }
-  | { kind: "expired" };
+  | { kind: "expired"; target: EnrollmentTarget };
+
+type EnrollmentTarget = { host: string; devices: readonly string[] };
 
 function rejectedDraft(error: ApiError, draft: JoinTokenCreate): Enrollment | undefined {
   if (error.status !== 400 && error.status !== 409 && error.status !== 422) return;
@@ -81,7 +83,8 @@ export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "cr
       window.clearTimeout(timeout);
       const remaining = expiresAt - Date.now();
       if (remaining <= 0) setState(current => current?.kind === "ready"
-        && Date.parse(current.token.expires_at) === expiresAt ? { kind: "expired" } : current);
+        && Date.parse(current.token.expires_at) === expiresAt
+        ? { kind: "expired", target: current.target } : current);
       else timeout = window.setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
     };
     checkExpiry();
@@ -109,8 +112,10 @@ export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "cr
         ...draft, idempotency_key: crypto.randomUUID(),
       }, controller.signal);
       if (controller.signal.aborted) return;
-      setState(Date.parse(expires_at) <= Date.now() ? { kind: "expired" } : {
-        kind: "ready", host: draft.node_name, unattended: !!draft.disk_device,
+      const target = { host: draft.node_name,
+        devices: draft.disk_device ? [draft.disk_device, ...(draft.additional_disk_devices ?? [])] : [] };
+      setState(Date.parse(expires_at) <= Date.now() ? { kind: "expired", target } : {
+        kind: "ready", target,
         token: { command, cluster_name, vip_address, ca_sha256, expires_at },
       });
     } catch (error) {
@@ -158,7 +163,7 @@ export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "cr
     if (!allowed || state?.kind !== "ready") return;
     const { token } = state;
     if (Date.parse(token.expires_at) <= Date.now()) {
-      setState({ kind: "expired" });
+      setState({ kind: "expired", target: state.target });
       return;
     }
     let copyStatus = "Command copied.";
@@ -170,6 +175,10 @@ export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "cr
     setState(current => current?.kind === "ready" && current.token === token ? { ...current, copyStatus } : current);
   };
 
-  return { state: allowed ? state : undefined, denied, generate, close, copy,
+  const back = () => {
+    if (allowed && !denied) setState(current => current?.kind === "expired" ? { kind: "edit" } : current);
+  };
+
+  return { state: allowed ? state : undefined, denied, generate, close, copy, back,
     open: () => { if (allowed && !denied && !state) setState({ kind: "edit" }); } };
 }
