@@ -21,6 +21,7 @@ const passwordFieldNames: Record<string, ProfilePasswordField> = {
 };
 const emptyPassword: ProfilePasswordDraft = { current: "", next: "", confirm: "" };
 const sessionEnded = "Your session ended. Sign in again to manage your password.";
+const verifySetup = "Verify with SSO before setting a local password.";
 const setupExpired = "SSO verification expired. Verify with SSO again to set a password.";
 
 /** Observed by the owner after fresh SSO verification. The proof stays in the server's cookie. */
@@ -85,7 +86,9 @@ function validatePassword(draft: ProfilePasswordDraft, change: boolean) {
   if (!draft.next) errors.next = ["Enter a new password."];
   else if (draft.next.length < passwordMinimum) errors.next = ["Use at least " + passwordMinimum + " characters."];
   // G19: a mismatch is caught before the request, so the server never sees the pair.
-  if (draft.confirm !== draft.next) errors.confirm = ["The confirmation does not match. Enter the new password again."];
+  if (draft.next && draft.confirm !== draft.next) {
+    errors.confirm = ["The confirmation does not match. Enter the new password again."];
+  }
   return errors;
 }
 
@@ -127,7 +130,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
   const [passwordPending, setPasswordPending] = useState(false);
   const [session, setSession] = useState<Session>();
   const [openSetup, setOpenSetup] = useState<VerifiedPasswordSetup>();
-  const [rejectedSetup, setRejectedSetup] = useState<VerifiedPasswordSetup>();
+  const [rejectedSetup, setRejectedSetup] = useState<{ proof: VerifiedPasswordSetup; reason: string }>();
   const [sessionExpired, setSessionExpired] = useState(false);
   const etag = useRef<string | undefined>(undefined);
   const zoneTouched = useRef(false);
@@ -159,7 +162,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
     setState({ kind: "ready", me });
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (afterPasswordConflict = false) => {
     request.current?.abort();
     clearPassword();
     const controller = new AbortController();
@@ -168,12 +171,15 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
     setState({ kind: "loading" });
     try {
       const me = await api.getMe(signal);
-      // Older responses predate sign_in. They only support the original local password change.
-      const observedSession = me.account.sign_in ? await api.getSession(signal) : undefined;
+      const observedSession = await api.getSession(signal);
       signal.throwIfAborted();
       setSession(observedSession);
       setSessionExpired(false);
       applyMe(me);
+      if (afterPasswordConflict) {
+        setPasswordMessages(["Nephos could not save your password. Review the available sign-in options below."]);
+        setInvalidFocus({ section: "password", field: "heading" });
+      }
     } catch (error) {
       if (controller.signal.aborted) return;
       setState({ kind: "error", error });
@@ -271,24 +277,25 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
   else if (account?.disabled || account?.kind === "iam" || methods?.sso_only) {
     passwordMode = { kind: "unavailable", reason: methods?.sso_only
       ? "Your administrator requires SSO for this account." : "Local passwords are unavailable for this account." };
-  } else if (setup && setup === rejectedSetup) {
-    passwordMode = { kind: "unavailable", reason: setupExpired };
+  } else if (setup && setup === rejectedSetup?.proof) {
+    passwordMode = { kind: "unavailable", reason: rejectedSetup.reason };
   } else if (setup) {
     passwordMode = { kind: "setup", providerLabel: setup.providerLabel, open: openSetup === setup };
   } else if (methods?.has_password === false) {
-    passwordMode = { kind: "unavailable", reason: "Verify with SSO before setting a local password." };
+    passwordMode = { kind: "unavailable", reason: verifySetup };
   } else {
-    passwordMode = { kind: "change", allowed: methods
-      ? sessionMatches && methods.has_password === true : account?.kind === "local" };
+    // An older local account can omit sign_in, but still requires its own active browser session.
+    passwordMode = { kind: "change", allowed: sessionMatches && (methods
+      ? methods.has_password === true : account?.kind === "local") };
   }
 
   const sessionDeadline = session && !sessionExpired ? Date.parse(session.expires_at) : Infinity;
-  const setupDeadline = setup && setup !== rejectedSetup ? Date.parse(setup.expiresAt) || 0 : Infinity;
+  const setupDeadline = setup && setup !== rejectedSetup?.proof ? Date.parse(setup.expiresAt) || 0 : Infinity;
   const expiresAt = Math.min(sessionDeadline, setupDeadline);
   const expirePassword = useCallback(() => {
     clearPassword({ section: "password", field: "entry" });
     if (sessionDeadline <= Date.now()) setSessionExpired(true);
-    else setRejectedSetup(setup);
+    else if (setup) setRejectedSetup({ proof: setup, reason: setupExpired });
   }, [clearPassword, sessionDeadline, setup]);
 
   useEffect(() => {
@@ -349,9 +356,14 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
         await api.changeMyPassword(input, controller.signal);
       } catch (error) {
         if (controller.signal.aborted) return;
-        if (!changeAllowed && error instanceof ApiError && [401, 403, 409].includes(error.status)) {
+        if (error instanceof ApiError && error.status === 409) {
+          if (setup) setRejectedSetup({ proof: setup, reason: verifySetup });
+          await load(true);
+          return;
+        }
+        if (setup && error instanceof ApiError && [401, 403].includes(error.status)) {
           clearPassword({ section: "password", field: "entry" });
-          setRejectedSetup(setup);
+          setRejectedSetup({ proof: setup, reason: setupExpired });
           return;
         }
         if (error instanceof ApiError && error.status === 401) {
@@ -370,8 +382,8 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
       if (controller.signal.aborted) return;
       clearPassword();
       show({ tone: "success", message: changeAllowed ? "Password changed." : "Password set." });
-      if (!changeAllowed) {
-        setRejectedSetup(setup);
+      if (setup) {
+        setRejectedSetup({ proof: setup, reason: verifySetup });
         await load();
       }
     });

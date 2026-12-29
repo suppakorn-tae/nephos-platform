@@ -70,7 +70,7 @@ test("the profile view renders the G14 identity, details and password cards", ()
   assert.match(markup, /<h1>Profile<\/h1>/);
   assert.match(markup, /How others see you in Nephos\./);
   assert.match(markup, /<h2 id="profile-details-heading">Details<\/h2>/);
-  assert.match(markup, /<h2 id="profile-password-heading">Change local password<\/h2>/);
+  assert.match(markup, /<h2 id="profile-password-heading" tabindex="-1">Change local password<\/h2>/);
   // initials("Tae") is a single letter, as the shared avatar helper computes it.
   assert.match(markup, /profile-avatar" aria-hidden="true">T</);
   const displayName = inputOf(markup, "profile-display-name");

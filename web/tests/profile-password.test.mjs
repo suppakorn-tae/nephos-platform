@@ -53,7 +53,9 @@ async function fixtureAssets() {
   return { html, script };
 }
 
-async function openProfile(page, assets, { account, proof, sessionExpiry = expiry, passwordStatus = 204 }) {
+async function openProfile(page, assets, {
+  account, proof, sessionExpiry = expiry, passwordStatus = 204, accountAfterConflict,
+}) {
   const mutations = [];
   let currentAccount = account;
   await page.clock.install({ time: now });
@@ -64,6 +66,7 @@ async function openProfile(page, assets, { account, proof, sessionExpiry = expir
     if (request.method() !== "GET") {
       mutations.push({ pathname, body: request.postDataJSON(), csrf: request.headers()["x-csrf-token"] });
       if (pathname !== "/api/v1/me/password") return route.fulfill({ status: 404 });
+      if (passwordStatus === 409 && accountAfterConflict) currentAccount = accountAfterConflict;
       if (passwordStatus !== 204) return route.fulfill({ status: passwordStatus });
       currentAccount = { ...currentAccount, sign_in: { ...currentAccount.sign_in, has_password: true } };
       return route.fulfill({ status: 204 });
@@ -212,16 +215,82 @@ test("G19 browser verification", { skip: !process.env.PROFILE_BROWSER }, async t
     assert.equal(mutations.length, 1);
   }));
 
-  await t.test("session expiry clears the change draft", () => withPage(async page => {
-    const mutations = await openProfile(page, assets, {
-      account: meFixture.account, sessionExpiry: "2026-12-26T12:01:00Z",
-    });
+  await t.test("clearing the new password focuses the visible required field", () => withPage(async page => {
+    const mutations = await openProfile(page, assets, { account: meFixture.account });
     await page.getByLabel("Current password").fill("sample-current");
     await submitMismatch(page, "Change password");
-    await page.clock.fastForward(61_000);
-    await expect(page.getByText("Your session ended. Sign in again to manage your password.")).toBeFocused();
-    assert.equal(await page.locator('input[type="password"]').count(), 0);
+    const next = page.getByLabel("New password");
+    await next.fill("");
+    await expect(page.getByLabel("Confirm password")).toHaveCount(0);
+    await page.getByRole("button", { name: "Change password", exact: true }).click();
+    await expect(page.getByText("Enter a new password.")).toBeVisible();
+    await expect(next).toBeFocused();
+    await expect(next).toHaveAccessibleDescription("Enter a new password.");
+    await screenshot(page, "g19-change-new-password-cleared");
     assert.deepEqual(mutations, []);
+  }));
+
+  const legacyAccount = { ...meFixture.account, sign_in: undefined };
+  for (const [kind, account] of [["current", meFixture.account], ["legacy", legacyAccount]]) {
+    await t.test(`session expiry clears the ${kind} local change draft`, () => withPage(async page => {
+      const mutations = await openProfile(page, assets, {
+        account, sessionExpiry: "2026-12-26T12:01:00Z",
+      });
+      await page.getByLabel("Current password").fill("sample-current");
+      await submitMismatch(page, "Change password");
+      await page.clock.fastForward(61_000);
+      await expect(page.getByText("Your session ended. Sign in again to manage your password.")).toBeFocused();
+      await expect(page.locator('input[type="password"]')).toHaveCount(0);
+      await expect(page.getByText(mismatch)).toHaveCount(0);
+      if (kind === "legacy") await screenshot(page, "g19-change-legacy-expired");
+      assert.deepEqual(mutations, []);
+    }));
+  }
+
+  await t.test("setup conflict refreshes the methods and opens change mode with empty fields", () => withPage(async page => {
+    const mutations = await openProfile(page, assets, {
+      account: sso, proof: verification, passwordStatus: 409,
+      accountAfterConflict: { ...sso, sign_in: { ...sso.sign_in, has_password: true } },
+    });
+    await beginSetup(page);
+    await page.getByLabel("New password").fill(newPassword);
+    await page.getByLabel("Confirm password").fill(newPassword);
+    await page.getByLabel("Confirm password").press("Enter");
+    await expect(page.getByRole("heading", { name: "Change local password" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Set local password" })).toHaveCount(0);
+    await expect(page.getByLabel("Current password")).toHaveValue("");
+    const next = page.getByLabel("New password");
+    await expect(next).toHaveValue("");
+    await screenshot(page, "g19-setup-conflict-change-available");
+    await next.fill(newPassword);
+    await expect(page.getByLabel("Confirm password")).toHaveValue("");
+    assert.deepEqual(mutations, [{
+      pathname: "/api/v1/me/password", csrf: "fake-csrf",
+      body: { first_password: true, new_password: newPassword },
+    }]);
+  }));
+
+  await t.test("change conflict refreshes policy and removes the password form when SSO is required", () => withPage(async page => {
+    const account = { ...sso, sign_in: { ...sso.sign_in, has_password: true } };
+    const mutations = await openProfile(page, assets, {
+      account, passwordStatus: 409,
+      accountAfterConflict: { ...account, sign_in: { ...account.sign_in, sso_only: true } },
+    });
+    await page.getByLabel("Current password").fill("sample-current");
+    await page.getByLabel("New password").fill(newPassword);
+    await page.getByLabel("Confirm password").fill(newPassword);
+    await page.getByLabel("Confirm password").press("Enter");
+    await expect(page.getByText("Your administrator requires SSO for this account.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Local password", exact: true })).toBeFocused();
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Change password" })).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await screenshot(page, "g19-change-conflict-sso-required");
+    assert.deepEqual(mutations, [{
+      pathname: "/api/v1/me/password", csrf: "fake-csrf",
+      body: { current_password: "sample-current", new_password: newPassword },
+    }]);
   }));
 
   await t.test("setup submits the first-password payload after correction and clears on server denial", () => withPage(async page => {

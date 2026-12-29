@@ -15,9 +15,9 @@ export type ProfilePasswordField = "current" | "next" | "confirm";
 export type ProfileDetailsDraft = { email: string; timeZone: string };
 export type ProfilePasswordDraft = { current: string; next: string; confirm: string };
 export type ProfileReadFailure = { title: string; instruction: string; requestId?: string };
-/** Set by the owner so a rejected submit returns focus to the first invalid control. */
+/** Set by the owner to focus the invalid field or recovery state. */
 export type ProfileInvalidFocus = { section: "details"; field: ProfileDetailsField }
-  | { section: "password"; field: ProfilePasswordField | "entry" };
+  | { section: "password"; field: ProfilePasswordField | "entry" | "heading" };
 export type ProfilePasswordMode = { kind: "change"; allowed: boolean }
   | { kind: "setup"; providerLabel: string; open: boolean }
   | { kind: "unavailable"; reason: string };
@@ -85,6 +85,7 @@ const focusTargets: Record<string, string> = {
   next: "profile-new-password",
   confirm: "profile-confirm-password",
   entry: "profile-password-entry",
+  heading: "profile-password-heading",
 };
 
 export function ProfileView({
@@ -93,7 +94,7 @@ export function ProfileView({
   invalidFocus = null, onEdit, onSave, onEditPassword, onChangePassword, onOpenPasswordSetup,
   onCancelPassword, onRefresh, onDismissReview,
 }: ProfileViewProps) {
-  // A rejected submit hands focus to the first invalid control once it has mounted.
+  // Move focus once the owner-selected control or recovery state has mounted.
   useEffect(() => {
     if (invalidFocus) document.getElementById(focusTargets[invalidFocus.field])?.focus();
   }, [invalidFocus]);
@@ -158,7 +159,7 @@ export function ProfileView({
         </div>
       </section>
       <section className="profile-panel" aria-labelledby="profile-password-heading">
-        <h2 id="profile-password-heading">{setup ? "Set local password" :
+        <h2 id="profile-password-heading" tabIndex={-1}>{setup ? "Set local password" :
           passwordMode.kind === "unavailable" ? "Local password" : "Change local password"}</h2>
         {passwordMessages.length > 0 && <Alert tone="error" className="profile-alert">
           {passwordMessages.length === 1 ? passwordMessages[0] : <ul>
