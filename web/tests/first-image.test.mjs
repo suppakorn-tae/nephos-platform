@@ -62,7 +62,7 @@ test("A23 follows changed release values and suppresses refused actions", () => 
   assert.match(markup, /3\.25/);
   assert.match(markup, /71 MiB/);
   assert.match(markup, /Retired/);
-  assert.doesNotMatch(markup, /Ubuntu Server|aria-haspopup="dialog"/);
+  assert.doesNotMatch(markup, /Ubuntu Server|>Enable<\/span>/);
   assert.match(markup, /<button[^>]*aria-disabled="true"[^>]*><span[^>]*>Refresh catalog/);
   assert.doesNotMatch(render({ releases: undefined, deniedRead: true }), /Refresh catalog|Image catalog/);
   const installed = render({ releases: [], images: [{
