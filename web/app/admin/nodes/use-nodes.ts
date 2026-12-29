@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, createClient } from "../../../data/client";
 import type { Node, NodeList, NodeUpdate } from "../../../data/contract";
 import type { NodeCommand } from "./node-actions";
+import type { CertificateState } from "./node-certificate";
 import { useNodeEnrollment } from "./use-node-enrollment";
 
 const api = createClient();
@@ -12,6 +13,10 @@ export type Draft = { preferred_control: boolean | undefined; leader_rank: strin
 export type Field = keyof Draft;
 export type SettingsGroup = "control" | "cpu";
 export type SettingsNotice = { kind: "saved" | "review" | "error" | "denied"; message: string };
+function hasCertificate(node: Node) {
+  const certificate = node.certificate;
+  return !!(certificate?.serial || certificate?.not_after || certificate?.renews_at);
+}
 export function permittedCommands(node?: Node): NodeCommand[] {
   // getNode, updateNode and listStoragePools all require administrator access.
   // The selected node comes from getNode. Settings also needs its current version.
@@ -19,8 +24,7 @@ export function permittedCommands(node?: Node): NodeCommand[] {
   const commands: NodeCommand[] = [];
   if (node.etag) commands.push("settings");
   commands.push("storage");
-  const certificate = node.certificate;
-  if (certificate?.serial || certificate?.not_after || certificate?.renews_at) commands.push("certificate");
+  if (hasCertificate(node)) commands.push("certificate");
   return commands;
 }
 export function draftOf(node: Node): Draft {
@@ -44,6 +48,13 @@ export function useNodes() {
   const tokens = useRef<string[]>([]);
   const request = useRef<AbortController | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
+  const certificateRequest = useRef<AbortController | null>(null);
+  const [certificate, setCertificate] = useState<CertificateState>();
+  const closeCertificate = useCallback(() => {
+    certificateRequest.current?.abort();
+    certificateRequest.current = null;
+    setCertificate(undefined);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Node>();
@@ -75,18 +86,20 @@ export function useNodes() {
       if (controller.signal.aborted) return;
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
         detailRequest.current?.abort();
+        closeCertificate();
         setSelected(undefined); setEdits({}); setNotice(""); setPending(false);
         setError("Only administrators can view nodes.");
       } else setError(e instanceof Error ? e.message : "Could not load nodes.");
     }
     finally { if (!controller.signal.aborted) setLoading(false); }
-  }, []);
+  }, [closeCertificate]);
   useEffect(() => {
     void load(initial);
-    return () => { request.current?.abort(); detailRequest.current?.abort(); };
+    return () => { request.current?.abort(); detailRequest.current?.abort(); certificateRequest.current?.abort(); };
   }, [load]);
   const open = async (node: Node) => {
     if (busy.current) return;
+    closeCertificate();
     detailRequest.current?.abort();
     const controller = new AbortController();
     detailRequest.current = controller;
@@ -100,6 +113,30 @@ export function useNodes() {
       if (!controller.signal.aborted) setNotice("Could not load node details. Retry opening the node.");
     } finally {
       if (!controller.signal.aborted) setPending(false);
+    }
+  };
+  const openCertificate = async () => {
+    if (!selected || !hasCertificate(selected) || certificateRequest.current) return;
+    const controller = new AbortController();
+    certificateRequest.current = controller;
+    setCertificate({ kind: "loading", name: selected.name });
+    try {
+      // The admin-only read rechecks access for the currently selected node.
+      const fresh = await api.getNode({ node: selected.id }, controller.signal);
+      if (controller.signal.aborted) return;
+      if (fresh.id !== selected.id) throw new Error("Unexpected node response.");
+      setCertificate(hasCertificate(fresh) ? { kind: "ready", node: fresh, checkedAt: Date.now() }
+        : { kind: "unavailable", name: fresh.name });
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      const denied = e instanceof ApiError && (e.status === 401 || e.status === 403);
+      if (denied) {
+        setSelected(undefined);
+        setEdits({});
+      }
+      setCertificate({ kind: denied ? "denied" : "error", requestId: e instanceof ApiError ? e.requestId : undefined });
+    } finally {
+      if (certificateRequest.current === controller) certificateRequest.current = null;
     }
   };
   const edit = <K extends Field>(field: K, value: Draft[K]) => {
@@ -175,13 +212,13 @@ export function useNodes() {
   };
   const change = (patch: Partial<Navigation>) => { tokens.current = []; void load({ ...current.current, ...patch, number: 1 }); };
   return { page, navigation, loading, error, selected, draft, pending: pending || !!saving, notice, fields, open, edit, save, enrollment,
-    saving, settingsNotice, editable,
+    saving, settingsNotice, editable, certificate, openCertificate, closeCertificate,
     changed: {
       control: !!(selected && draft && Object.keys(makePatch(selected, draft, "control")).length),
       cpu: !!(selected && draft && Object.keys(makePatch(selected, draft, "cpu")).length),
     },
     permitted: permittedCommands(selected).filter(command => command !== "settings" || editable),
-    close: () => { setSelected(undefined); setEdits({}); setNotice(""); },
+    close: () => { closeCertificate(); setSelected(undefined); setEdits({}); setNotice(""); },
     refresh: () => void load(current.current), change,
     previous: () => { if (current.current.number > 1) { tokens.current.pop(); void load({ ...current.current, number: current.current.number - 1 }); } },
     next: () => { if (page?.next_page_token) { tokens.current.push(page.next_page_token); void load({ ...current.current, number: current.current.number + 1 }); } },
