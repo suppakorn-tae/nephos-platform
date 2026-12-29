@@ -11,8 +11,7 @@ import "./images.css";
 
 export const size = (bytes: number) => `${Math.round(bytes / 1048576)} MiB`;
 
-type DetailSelection = {
-  key: string;
+type DetailSelection = ({ imageId: string } | { releaseId: string }) & {
   copyFeedback?: "copied" | "failed";
 };
 
@@ -44,6 +43,7 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
   const [selected, setSelected] = useState<CatalogRelease | null>(null);
   const [details, setDetails] = useState<DetailSelection | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const detailTrigger = useRef<HTMLButtonElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstImage = owner.images.length === 0;
@@ -62,7 +62,9 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
     (!activeStatus || status.label === activeStatus) &&
     [name, version, release?.family, image?.family].some(value => value?.toLowerCase().includes(search)));
   const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / perPage)));
-  const detailRow = owner.deniedRead ? undefined : rows.find(row => row.key === details?.key);
+  const detailRow = !details || owner.deniedRead ? undefined : rows.find(({ release, image }) =>
+    "imageId" in details ? image?.id === details.imageId
+      : (release?.id ?? image?.release_id) === details.releaseId);
   const source = sourceUrl(detailRow?.release?.source_url);
   const installedSha = detailRow?.image?.sha256;
   const catalogSha = detailRow?.release?.sha256;
@@ -70,10 +72,10 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
   const verified = detailRow?.image?.state === "ready" && installedSha && installedSha === catalogSha;
 
   function closeDrawer() {
+    const target = details ? detailTrigger.current : trigger.current;
     setSelected(null);
     setDetails(null);
     requestAnimationFrame(() => {
-      const target = trigger.current;
       if (target?.isConnected && !target.disabled) target.focus();
       else (refreshButton.current ?? heading.current)?.focus();
     });
@@ -137,8 +139,9 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
 
             return <tr key={key}>
               <th scope="row" data-label="Image">
-                <Button className="image-details-link" aria-label={title} aria-haspopup="dialog"
-                  onClick={event => { trigger.current = event.currentTarget; setDetails({ key }); }}>
+                <Button ref={key === detailRow?.key ? detailTrigger : undefined}
+                  className="image-details-link" aria-label={title} aria-haspopup="dialog"
+                  onClick={() => setDetails(image ? { imageId: image.id } : { releaseId: release!.id })}>
                   {name}
                 </Button>
               </th>

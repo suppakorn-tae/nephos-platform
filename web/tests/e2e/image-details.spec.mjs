@@ -5,7 +5,8 @@ import { expect, test } from "@playwright/test";
 
 const releaseId = "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b01";
 const imageId = "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b02";
-const node = (number, name) => ({ id: `0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b0${number}`, name });
+const fixtureId = number => `0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b${String(number).padStart(2, "0")}`;
+const node = (number, name) => ({ id: fixtureId(number), name });
 const sha256 = "a7".repeat(32);
 const source = "https://cloud-images.example/ubuntu";
 const release = {
@@ -57,7 +58,7 @@ test("A24 opens from the image name, restores focus, and fits both themes and na
     ["ubuntu", "22.04 LTS", 598], ["debian", "13", 402], ["rocky", "10", 540],
     ["alpine", "3.22", 58], ["fedora", "43", 470], ["almalinux", "9", 410],
   ].map(([family, version, size], index) => ({
-    ...release, id: node(index + 10, "").id, family, version, size_bytes: size * 1048576,
+    ...release, id: fixtureId(index + 10), family, version, size_bytes: size * 1048576,
     enabled: false, state: null, image_id: null,
   }))];
   const { mutations } = await mockImages(page, releases, [image]);
@@ -181,4 +182,43 @@ test("A24 reflects different catalog data, reports a clipboard refusal, and resp
   await expect(debian).toHaveCount(0);
   await expect(details).toHaveCount(0);
   expect(access.mutations).toEqual([]);
+});
+
+test("A24 follows a release as its download completes and returns focus to the image", async ({ page }) => {
+  const releases = [{ ...release, image_id: null, enabled: false, state: null }];
+  const images = [];
+  await mockImages(page, releases, images);
+  const download = {
+    id: fixtureId(8), kind: "image.enable", state: "running", progress_pct: 62,
+    target: { type: "image", id: imageId }, steps: [],
+    created_by: node(7, "Test Operator"), created_at: "2026-01-01T00:00:00Z",
+  };
+  const { promise: completion, resolve: finishDownload } = Promise.withResolvers();
+  await page.route("**/api/v1/admin/image-destinations?**", route => route.fulfill({ json: {
+    items: [{ location: "node", node: image.node, available: true, recommended: true }], total_size: 1,
+  } }));
+  await page.route(`**/api/v1/admin/image-catalog/${releaseId}/enable`, route =>
+    route.fulfill({ status: 202, json: download }));
+  await page.route(`**/api/v1/operations/${download.id}`, async route => {
+    await completion;
+    releases[0] = release;
+    images.push({ ...image, name: "Downloaded Ubuntu" });
+    await route.fulfill({ json: { ...download, state: "succeeded", progress_pct: 100 } });
+  });
+
+  await page.goto("/admin/images/");
+  await page.getByRole("button", { name: "Enable", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Enable", exact: true }).click();
+  await page.getByRole("button", { name: "Ubuntu Server 24.04 LTS", exact: true }).click();
+  const details = page.getByRole("dialog");
+  await expect(details.getByText("Downloading 62%", { exact: true })).toBeVisible();
+  await expect(details.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+
+  finishDownload();
+  await expect(details).toHaveAccessibleName("Downloaded Ubuntu 24.04 LTS");
+  await expect(details.getByText("Verified at download", { exact: true })).toBeVisible();
+  await expect(details.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await details.getByRole("button", { name: "Done" }).click();
+  await expect(details).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Downloaded Ubuntu 24.04 LTS", exact: true })).toBeFocused();
 });
