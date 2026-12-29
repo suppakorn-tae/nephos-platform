@@ -8,6 +8,8 @@ type Read =
   | { kind: "ready"; page: ListStoragePoolsOutput }
   | { kind: "failed"; status?: number; requestId?: string };
 
+type Cursor = { token?: string; offset: number };
+const firstPage: Cursor = { offset: 0 };
 const api = createClient();
 const readTimeout = 20_000;
 
@@ -19,8 +21,10 @@ async function requireAdmin(signal: AbortSignal) {
 export function useStoragePools() {
   const [read, setRead] = useState<Read>({ kind: "loading" });
   const [size, setSize] = useState(25);
-  const [tokens, setTokens] = useState<(string | undefined)[]>([undefined]);
-  const token = tokens.at(-1);
+  const [pages, setPages] = useState<Cursor[]>([firstPage]);
+  const [filter, setFilter] = useState("");
+  const [node, setNode] = useState("");
+  const { token, offset } = pages.at(-1) ?? firstPage;
   const request = useRef<AbortController>(null);
 
   const refresh = useCallback(async () => {
@@ -81,25 +85,37 @@ export function useStoragePools() {
     } } : current);
   }
 
+  const page = read.kind === "ready" ? read.page : undefined;
+  const nodes = new Map(page?.items.map(pool => [pool.node.id, pool.node.name]));
+  const activeNode = nodes.has(node) ? node : "";
+  const query = filter.trim().toLowerCase();
+  const rows = page?.items.filter(pool => pool.name.toLowerCase().includes(query) &&
+    (!activeNode || pool.node.id === activeNode)) ?? [];
+  const nextToken = page?.next_page_token || undefined;
+  const hasNext = !!nextToken && !pages.some(cursor => cursor.token === nextToken);
+
   return {
-    read, size, pageNumber: tokens.length,
+    read, rows, filters: { text: filter, node: activeNode, nodes: [...nodes], active: !!(query || activeNode) },
+    cursor: { size, offset, pageNumber: pages.length, hasNext },
+    setFilter, setNode,
     refresh, refreshForReview, replace,
     resize: (size: number) => {
+      setNode("");
       setRead({ kind: "loading" });
-      setTokens([undefined]);
+      setPages([firstPage]);
       setSize(size);
     },
     previous: () => {
-      if (tokens.length === 1) return;
+      if (pages.length === 1) return;
+      setNode("");
       setRead({ kind: "loading" });
-      setTokens(tokens.slice(0, -1));
+      setPages(pages.slice(0, -1));
     },
     next: () => {
-      if (read.kind !== "ready") return;
-      const next = read.page.next_page_token;
-      if (!next || tokens.includes(next)) return;
+      if (!hasNext || !page) return;
+      setNode("");
       setRead({ kind: "loading" });
-      setTokens([...tokens, next]);
+      setPages([...pages, { token: nextToken, offset: offset + page.items.length }]);
     },
   };
 }

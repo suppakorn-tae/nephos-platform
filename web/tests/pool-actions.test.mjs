@@ -82,25 +82,28 @@ test("A45 labels permitted commands with the pool and node supplied by A8", () =
   assert.doesNotMatch(render(examples[0], {}), /<button/);
 });
 
-test("A8 renders the scoped pool measurements and delegates each row's permitted controls", () => {
-  const rows = [examples[2], alternate];
+test("A8 renders the owner's rows, filters, cursor and permitted commands", () => {
   const commandsFor = pool => pool.etag ? { edit() {} } : { refresh() {} };
-  const html = renderToStaticMarkup(createElement(PoolsView, {
-    owner: { read: { kind: "ready", page: { items: rows, total_size: rows.length } }, size: 25, pageNumber: 1 },
-    commandsFor,
+  const render = props => renderToStaticMarkup(createElement(PoolsView, {
+    rows: [], filters: { text: "", node: "", nodes: [], active: false },
+    cursor: { size: 10, offset: 10, pageNumber: 2, hasNext: false }, commandsFor, ...props,
   }));
+  const html = render({
+    read: { kind: "ready", page: { items: [examples[0], examples[2], alternate], total_size: 13 } },
+    rows: [examples[2], alternate],
+    filters: { text: "thin", node: "", nodes: [["hestia", "Hestia rack"]], active: true },
+    defaultsHref: "/admin/placement/",
+  });
   for (const text of ["iron-thin", "sable-capacity-long-name", "41%", "94%", "1.64 of 4 TiB", "Blocked",
-    "<strong>70%</strong>", "Refresh pool for sable-capacity-long-name on other-node", "Edit pool limits for iron-thin on hestia"]) {
+    "<strong>70%</strong>", "Refresh pool for sable-capacity-long-name on other-node", "Edit pool limits for iron-thin on hestia",
+    'value="thin"', "Hestia rack", "11–13 of 13", 'aria-current="page">2', 'href="/admin/placement/"']) {
     assert.ok(html.includes(text), text);
   }
   assert.doesNotMatch(html, /Edit pool limits for sable|amber-thin|Refresh pool for iron-thin/);
-  const refusal = renderToStaticMarkup(createElement(PoolsView, {
-    owner: { read: { kind: "failed", status: 403, requestId: "pools-denied" } },
-    commandsFor,
-  }));
+  const refusal = render({ read: { kind: "failed", status: 403, requestId: "pools-denied" } });
   assert.match(refusal, /Storage pool access was refused/);
   assert.match(refusal, /pools-denied/);
-  assert.doesNotMatch(refusal, /Edit pool limits|sable-capacity/);
+  assert.doesNotMatch(refusal, /Edit pool limits|Edit defaults|sable-capacity/);
 });
 
 test("A46 keeps nonzero differences visible at the proposed logical limit", () => {
