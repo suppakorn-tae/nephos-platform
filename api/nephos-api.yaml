@@ -13127,6 +13127,11 @@ components:
           minimum: 1
         cloud_init:
           type: boolean
+        default_user:
+          type:
+          - string
+          - 'null'
+          description: Default guest login for this release, when known.
         source_url:
           type: string
           format: uri

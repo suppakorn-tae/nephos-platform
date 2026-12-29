@@ -29,7 +29,7 @@ export type EnableDestinations =
 type EnableImageProps = {
   release?: CatalogRelease;
   sourceHost?: string;
-  defaultUser?: string;
+  defaultUser?: CatalogRelease["default_user"];
   destinations: EnableDestinations;
   destination: string;
   permitted: boolean;

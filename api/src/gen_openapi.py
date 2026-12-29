@@ -220,6 +220,7 @@ SC['SizeCreate'] = obj({'series': s(pattern='^[a-z][a-z0-9]*$'), 'name': s(patte
 SC['CatalogRelease'] = obj({
     'id': UUID, 'family': enum(['ubuntu','debian','rocky','almalinux','fedora','alpine']),
     'version': s(), 'architecture': s(), 'size_bytes': i(minimum=1), 'cloud_init': b(),
+    'default_user': nullable(s('Default guest login for this release, when known.')),
     'source_url': s(format='uri'), 'sha256': s(pattern='^[0-9a-f]{64}$'),
     'eol_at': nullable(TS), 'retired': b(), 'refreshed_at': TS,
     'image_id': nullable(UUID), 'enabled': b(), 'state': nullable(ref('ImageState'))},

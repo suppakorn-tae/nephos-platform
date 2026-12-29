@@ -19,7 +19,7 @@ const { EnableImage } = module.exports;
 function render(overrides = {}) {
   const inert = () => assert.fail("Rendering A25 cannot emit an action");
   return renderToStaticMarkup(createElement(EnableImage, {
-    release: debian, sourceHost: "cloud.debian.example",
+    release: debian, sourceHost: "cloud.debian.example", defaultUser: debian.default_user,
     destinations: { kind: "ready", result: { items: destinations, total_size: destinations.length } },
     destination: "auto", permitted: true, pending: false,
     onDestinationChange: inert, onEnable: inert, onClose: inert, ...overrides,
@@ -32,6 +32,7 @@ test("A25 renders release information, automatic placement and drawer controls f
     "forge-1 has the most free space", "318 GiB", "Before the image becomes available", "Cancel"]) {
     assert.ok(html.includes(text), text);
   }
+  assert.match(html, /<dt>Default user<\/dt><dd>debian<\/dd>/);
   assert.match(html, /value="auto" selected="">Automatic/);
   assert.match(html, /disabled=""[^>]*>atlas · Offline/);
   assert.match(html, /aria-label="Close"/);
@@ -39,15 +40,21 @@ test("A25 renders release information, automatic placement and drawer controls f
 
 test("A25 reflects changed metadata, preserved draft and lost permission", () => {
   const html = render({
-    release: changedRelease, sourceHost: "alpine.example", defaultUser: "alpine", destination: cedar.id,
+    release: changedRelease, sourceHost: "alpine.example", defaultUser: changedRelease.default_user, destination: cedar.id,
     permitted: false, error: "Only administrators can enable images.",
   });
   for (const text of ["Enable Alpine Linux 3.25", "arm64", "71 MiB", "Not supported", "alpine.example",
-    "<dd>alpine</dd>", "122 GiB", "Only administrators can enable images."]) {
+    "<dd>alpine-ci</dd>", "122 GiB", "Only administrators can enable images."]) {
     assert.ok(html.includes(text), text);
   }
   assert.match(html, /<select[^>]*disabled=""/);
   assert.ok(html.includes(`value="${cedar.id}" selected="">cedar`));
   assert.doesNotMatch(html, />Enable<\/span>/);
   assert.match(html, />Cancel<\/span>/);
+});
+
+test("A25 shows unavailable when the catalog omits the default user or reports null", () => {
+  for (const defaultUser of [undefined, null]) {
+    assert.match(render({ defaultUser }), /<dt>Default user<\/dt><dd>Unavailable<\/dd>/);
+  }
 });

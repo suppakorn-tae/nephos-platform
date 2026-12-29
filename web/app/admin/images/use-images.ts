@@ -5,6 +5,7 @@ import type { EnableDestinations } from "./enable-image";
 import { automaticDestination, destinationValue, resolveDestination } from "./enable-image-storage";
 
 const api = createClient();
+const pollInterval = 1000;
 export type Row = { release?: CatalogRelease; image?: AdminImage };
 export function joinImages(releases: CatalogRelease[], images: AdminImage[]): Row[] {
   const grouped = new Map<string, AdminImage[]>();
@@ -85,14 +86,33 @@ export function useImages() {
   const note = (id: string, text: string) => setNotice(old => ({ ...old, [id]: text }));
   const track = async (release: string, operation: Operation, c: AbortController) => {
     let op = operation;
+    let delay = pollInterval;
+    setOperations(old => ({ ...old, [release]: operation }));
     while (!c.signal.aborted) {
-      setOperations(old => ({ ...old, [release]: op }));
       if (op.state === "succeeded") { Object.keys(keys.current).filter(k => k.startsWith(`${release}:`)).forEach(k => delete keys.current[k]); await load(); return; }
       if (op.state === "failed" || op.state === "cancelled") { Object.keys(keys.current).filter(k => k.startsWith(`${release}:`)).forEach(k => delete keys.current[k]); note(release, op.error?.detail || op.error?.title || `Download ${op.state}.`); return; }
-      await new Promise<void>(resolve => { const timer = setTimeout(resolve, 1000); c.signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true }); });
+      await new Promise<void>(resolve => {
+        const done = () => {
+          clearTimeout(timer);
+          c.signal.removeEventListener("abort", done);
+          resolve();
+        };
+        const timer = setTimeout(done, delay);
+        c.signal.addEventListener("abort", done, { once: true });
+      });
       if (c.signal.aborted) return;
-      try { op = await api.getOperation({ operation: op.id }, c.signal); }
-      catch (e) { if (!c.signal.aborted) note(release, `Could not follow operation: ${message(e)}. Refresh to check its status.`); return; }
+      try {
+        const next = await api.getOperation({ operation: operation.id }, c.signal);
+        if (c.signal.aborted) return;
+        op = next;
+        setOperations(old => ({ ...old, [release]: next }));
+        if (delay > pollInterval) note(release, "");
+        delay = pollInterval;
+      } catch (e) {
+        if (c.signal.aborted) return;
+        delay = Math.min(delay * 2, 30_000);
+        note(release, `Could not follow operation: ${message(e)}. Retrying automatically.`);
+      }
     }
   };
   const enable = async (release: string, nodeId?: string): Promise<string | null> => {

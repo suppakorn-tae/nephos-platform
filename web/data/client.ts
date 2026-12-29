@@ -946,7 +946,8 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       }
       const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
       if (!isPageOf(body, (item): item is CatalogRelease => object(item)
-        && typeof (item as { id?: unknown }).id === "string" && typeof (item as { version?: unknown }).version === "string")) {
+        && typeof item.id === "string" && typeof item.version === "string"
+        && (item.default_user == null || typeof item.default_user === "string"))) {
         throw new ApiError(0, requestId);
       }
       return body as ListCatalogReleasesOutput;

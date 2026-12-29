@@ -21,7 +21,7 @@ async function openPage(page, options = {}) {
     progress_pct: state === "running" ? 62 : undefined,
     error: state === "failed" ? { title: "Download failed", detail: options.failure, status: 500 } : undefined,
   });
-  await page.route("**/api/v1/**", route => {
+  await page.route("**/api/v1/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
@@ -52,7 +52,9 @@ async function openPage(page, options = {}) {
     }
     if (path.startsWith("/api/v1/operations/")) {
       polls.push(path);
-      return route.fulfill({ json: operation(polls.length === 1 ? "running" : "failed") });
+      const state = await (options.poll?.(polls.length) ?? (polls.length === 1 ? "running" : "failed"));
+      if (state === "unavailable") return route.fulfill({ status: 503, json: { title: "Operation temporarily unavailable" } });
+      return route.fulfill({ json: operation(state) });
     }
     return route.fulfill({ status: 404 });
   });
@@ -71,6 +73,7 @@ async function screenshot(page, name) {
 
 const triggerFor = (page, title) => page.getByRole("row", { name: title }).getByRole("button", { name: "Enable", exact: true });
 const storageFor = drawer => drawer.getByRole("combobox", { name: "Store the original on" });
+const defaultUserFor = drawer => drawer.locator("dt:text-is('Default user') + dd");
 
 test("A25 opens from the catalog with keyboard focus, both themes and a narrow layout", async ({ page }) => {
   const data = await openPage(page);
@@ -82,6 +85,7 @@ test("A25 opens from the catalog with keyboard focus, both themes and a narrow l
   const enable = drawer.getByRole("button", { name: "Enable" });
   await expect(cancel).toBeFocused();
   await expect(storage).toHaveValue("auto");
+  await expect(defaultUserFor(drawer)).toHaveText("debian");
   expect(data.destinationPages).toEqual([null, "more"]);
   for (const text of ["cloud.debian.example", "x86-64", "402 MiB", "Supported", "318 GiB",
     "Before the image becomes available"]) {
@@ -128,6 +132,8 @@ test("A25 opens from the catalog with keyboard focus, both themes and a narrow l
   await page.reload();
   await expect(trigger).toBeVisible();
   await expect(drawer).toHaveCount(0);
+  await triggerFor(page, /Ubuntu Server 24\.04 LTS/).click();
+  await expect(defaultUserFor(page.getByRole("alertdialog"))).toHaveText("Unavailable");
   expect(data.writes).toEqual([]);
 });
 
@@ -164,11 +170,50 @@ for (const [name, failure] of [
   });
 }
 
+test("A25 keeps tracking the accepted operation after a transient read failure", async ({ page }) => {
+  const running = Promise.withResolvers();
+  const terminal = Promise.withResolvers();
+  const data = await openPage(page, {
+    failure: "The publisher stopped responding during the download.",
+    poll: attempt => attempt === 1 ? "unavailable" : attempt === 2 ? running.promise : terminal.promise,
+  });
+  const row = page.getByRole("row", { name: /Debian 13/ });
+  const trigger = row.getByRole("button", { name: /enable/i });
+  await trigger.click();
+  const drawer = page.getByRole("alertdialog", { name: "Enable Debian 13" });
+  await drawer.getByRole("button", { name: "Enable" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(row).toContainText("Could not follow operation");
+  await expect(row).toContainText("Queued");
+  await expect(trigger).toBeDisabled({ timeout: 1500 });
+  await trigger.click({ force: true });
+  await expect(drawer).toHaveCount(0);
+  expect(data.writes).toHaveLength(1);
+
+  await row.getByRole("button", { name: "Debian 13" }).click();
+  const details = page.getByRole("dialog", { name: "Debian 13" });
+  await expect(details.getByText("Queued", { exact: true })).toBeVisible();
+  await screenshot(page, "A25-tracking-queued");
+  running.resolve("running");
+  await expect(details.getByText("Downloading 62%", { exact: true })).toBeVisible();
+  await screenshot(page, "A25-tracking-downloading");
+  await details.getByRole("button", { name: "Done" }).click();
+  await expect(trigger).toBeDisabled();
+  await expect(row).not.toContainText("Could not follow operation");
+
+  terminal.resolve("failed");
+  await expect(row).toContainText("Download failed");
+  await expect(trigger).toBeEnabled();
+  expect(data.polls).toEqual(Array(3).fill(`/api/v1/operations/${operationId}`));
+  expect(data.writes).toEqual([{ path: `${catalog}/${debian.id}/enable`, body: {}, key: expect.any(String) }]);
+});
+
 test("A25 preserves changed input when the owner's permission recheck denies the action", async ({ page }) => {
   const data = await openPage(page, { releases: [changedRelease] });
   await triggerFor(page, /Alpine Linux 3\.25/).click();
   const drawer = page.getByRole("alertdialog", { name: "Enable Alpine Linux 3.25" });
   const storage = storageFor(drawer);
+  await expect(defaultUserFor(drawer)).toHaveText("alpine-ci");
   await expect(drawer.getByText("arm64", { exact: true })).toBeVisible();
   await expect(drawer.getByText("Not supported", { exact: true })).toBeVisible();
   await expect(drawer.getByText("71 MiB", { exact: true })).toBeVisible();

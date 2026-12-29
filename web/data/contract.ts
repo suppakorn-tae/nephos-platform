@@ -909,6 +909,7 @@ export type CatalogRelease = {
   architecture: string;
   size_bytes: number;
   cloud_init: boolean;
+  default_user?: string | null;
   source_url: string;
   sha256: string;
   eol_at?: string | null;

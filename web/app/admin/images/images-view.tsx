@@ -191,7 +191,7 @@ export function ImagesView({ owner, upload }: {
                 </> : release && !owner.deniedEnable && <Button aria-haspopup="dialog"
                   onClick={event => { trigger.current = event.currentTarget; void owner.openEnable(release.id); }}
                   disabled={owner.busy[id] || release.retired}>
-                  {owner.notice[id] ? "Retry enable" : "Enable"}
+                  {owner.notice[id] && !owner.busy[id] ? "Retry enable" : "Enable"}
                 </Button>}
                 {owner.notice[id] && <small role="status">{owner.notice[id]}</small>}
               </td>
@@ -215,6 +215,7 @@ export function ImagesView({ owner, upload }: {
     {owner.enableDraft && <EnableImage
       release={owner.enableRelease}
       sourceHost={sourceUrl(owner.enableRelease?.source_url)?.hostname}
+      defaultUser={owner.enableRelease?.default_user}
       destinations={owner.enableDraft.destinations}
       destination={owner.enableDraft.destination}
       permitted={!owner.deniedRead && !owner.deniedEnable}
