@@ -56,9 +56,9 @@ test("A4 renders the issued inputs and clears all command controls in the expire
   const { AddNode } = module.exports;
   const idle = () => assert.fail("Rendering A4 cannot call an action");
   const render = (state, denied = false) => renderToStaticMarkup(createElement(AddNode, {
-    state, denied, onGenerate: idle, onCopy: idle, onClose: idle,
+    state, denied, onGenerate: idle, onCopy: idle, onBack: idle, onClose: idle,
   }));
-  const interactive = render({ kind: "ready", host, unattended: false, token: discovery });
+  const interactive = render({ kind: "ready", target: { host, devices: [] }, token: discovery });
   assert.match(interactive, /Run on juniper-04 to join ridge-lab \(192\.0\.2\.30\)\./);
   assert.ok(interactive.includes(`<pre><code>${discovery.command}</code></pre>`));
   assert.match(interactive, /One-time command<\/h3><time dateTime="2026-12-28T08:11:00Z"/i);
@@ -66,12 +66,12 @@ test("A4 renders the issued inputs and clears all command controls in the expire
   assert.match(interactive, /Choose and confirm it in the terminal/);
   assert.match(interactive, />Done</);
   assert.doesNotMatch(interactive, /--disk/);
-  const unattended = render({ kind: "ready", host: automationHost, unattended: true, token: automation });
+  const unattended = render({ kind: "ready", target: { host: automationHost, devices: disks }, token: automation });
   assert.match(unattended, /larch-edge-27 to join coastal-edge-test-cluster \(198\.51\.100\.104\)/);
   assert.deepEqual(unattended.match(/--disk [^\s<]+/g), disks.map(disk => `--disk ${disk}`));
   assert.match(unattended, /one storage pool per device/);
   assert.match(unattended, /without further confirmation/);
-  const expired = render({ kind: "expired" });
+  const expired = render({ kind: "expired", target: { host, devices: [] } });
   assert.match(expired, /Join token expired/);
   assert.doesNotMatch(expired, /FIXTURE_|Copy join command|<time/);
   const pending = render({ kind: "edit", pending: true });
@@ -376,7 +376,7 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   await expect(command).toHaveCount(0);
   await expect(copy).toHaveCount(0);
   await take("expired-light-390.png");
-  await done.click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
   await expect(entry).toBeFocused();
   assert.equal(writes.length, 5);
 

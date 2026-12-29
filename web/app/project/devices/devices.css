@@ -1,0 +1,113 @@
+/* C33 collection layout, using the dashboard's control and theme tokens. */
+.route-shell.c33 { padding-block-start: .375rem; overflow-wrap: anywhere; }
+.c33 nav, .c33 h1, .c33-panel header, .c33-tools, .c33-panel footer, .c33-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.c33 nav { color: var(--muted); font-size: var(--type-helper); }
+.route-shell.c33 h1 { margin-block: 0 .375rem; gap: .75rem; }
+.c33 h1 .services-menu-icon { width: 1.625rem; height: 1.625rem; }
+.c33-intro { color: var(--muted); margin: 0 0 .75rem; }
+.c33-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  margin-block-end: var(--panel-gap);
+}
+.c33-panel header, .c33-tools, .c33-panel footer {
+  justify-content: space-between;
+  padding: .625rem var(--panel-padding);
+}
+.c33-panel h2 { margin: 0; font-size: var(--type-panel-title); }
+.c33-panel h2 span, .c33-panel footer { color: var(--muted); font-weight: 400; }
+.c33-tools { padding-block-start: 0; flex-wrap: nowrap; }
+.c33-filter { position: relative; flex: 1; max-inline-size: 26.25rem; min-inline-size: 0; }
+.c33-filter svg { position: absolute; inset-inline-start: .625rem; inset-block-start: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
+.c33-filter input { inline-size: 100%; padding-inline-start: 2rem; }
+.c33-filter input::placeholder { color: var(--muted); opacity: 1; }
+.c33-columns { position: relative; }
+.c33-columns summary {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  min-width: var(--target-size);
+  min-height: var(--target-size);
+  color: var(--muted);
+}
+.c33-columns summary::-webkit-details-marker { display: none; }
+.c33-columns div {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 0;
+  min-inline-size: 9rem;
+  padding: .5rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+}
+.c33-columns label { display: flex; align-items: center; gap: .5rem; min-height: var(--target-size); }
+.c33-panel table { width: 100%; border-collapse: collapse; }
+.c33-panel thead { background: var(--surface-muted); font-size: var(--type-helper); }
+.c33-panel :is(th, td) {
+  padding: .375rem var(--panel-padding);
+  text-align: start;
+  vertical-align: middle;
+  border-block-start: 1px solid var(--line);
+}
+.c33-panel tbody tr[data-selected] { background: var(--accent-tint); }
+.c33-panel tbody th { width: 19.5%; }
+.c33-panel td[data-label="Kind"] { width: 7.5%; }
+.c33-panel td[data-label="Node"] { width: 9%; }
+.c33-panel td[data-label="Used by"] { width: 12%; }
+.c33-panel td.c33-row-action { text-align: end; }
+.c33-pci { display: block; color: var(--muted); font: 400 var(--type-code)/var(--leading-code) var(--font-code); }
+.c33 :is(.c33-link, .c33-sort, .c33-pagination .dashboard-button) {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.c33 .c33-link { color: var(--accent-text); font-weight: inherit; text-align: start; }
+.c33 .c33-row-action button { color: var(--muted); }
+.c33 .c33-link:hover { text-decoration: underline; }
+.c33 .c33-link .button-label { display: inline-flex; align-items: center; gap: .375rem; }
+.c33 .c33-device-name .button-label { display: block; }
+.c33-panel footer {
+  border-block-start: 1px solid var(--line);
+  font-size: var(--type-helper);
+  gap: .5rem 1rem;
+}
+.c33-pagination button, .c33-panel header button { min-inline-size: var(--target-size); }
+.c33-page {
+  padding: .25rem .625rem;
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  border-radius: var(--control-radius);
+}
+.c33-note { display: flex; align-items: baseline; gap: .625rem; color: var(--text); }
+.c33-note svg { align-self: flex-start; flex: none; margin-block-start: .1875rem; color: var(--info-text); }
+.c33 > .feedback-alert { padding-block: .625rem; border: 1px solid var(--info-text); }
+
+@media (min-width: 48rem) and (pointer: fine) {
+  .c33 :is(.form-field-control, .dashboard-button), .c33 .c33-columns summary {
+    min-height: var(--control-height);
+    padding-block: 0;
+  }
+  .c33-intro { margin-block-end: 1.125rem; }
+  .c33-panel header { padding-block: .75rem; }
+  .c33-panel header button, .c33-pagination button { min-inline-size: var(--control-height); padding-inline: .375rem; }
+  .c33 nav .c33-link { min-height: 0; min-width: 0; }
+  .c33-panel thead th { padding-block: .0625rem; }
+  .c33-panel tbody :is(th, td) { padding-block: .25rem; }
+  .c33-panel footer { padding-block: .375rem; }
+}
+@media (max-width: 47.999rem) {
+  .c33-panel :is(table, thead, tbody, tr) { display: block; }
+  .c33-panel thead th:not(:first-child) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; }
+  .c33-panel :is(tbody tr, thead) { border-block-start: 1px solid var(--line); }
+  .c33-panel :is(th, td), .c33-panel tbody th, .c33-panel td[data-label] { display: block; width: auto; border: 0; }
+  .c33-panel td[data-label] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .5rem; align-items: center; justify-items: start; }
+  .c33-panel td[data-label]::before { content: attr(data-label); color: var(--muted); }
+  .c33-panel td.c33-row-action { text-align: start; }
+}

@@ -25,6 +25,18 @@ function explain(error: unknown) {
   return error instanceof Error ? error.message : "Network settings are unavailable.";
 }
 
+function reservedRangeProblem({ cidr, label }: ReservedRangeCreate) {
+  if (!cidr) return "Enter a range.";
+  if (!label) return "Enter a label.";
+
+  const [address, prefix, extra] = cidr.split("/");
+  const octets = address.split(".");
+  const validAddress = octets.length === 4 && octets.every(octet => /^(0|[1-9]\d{0,2})$/.test(octet) && Number(octet) <= 255);
+  if (!validAddress || extra !== undefined || !/^(0|[1-9]\d?)$/.test(prefix ?? "") || Number(prefix) > 32) {
+    return "Enter an IPv4 range in CIDR format, such as 10.20.0.0/16.";
+  }
+}
+
 async function allPages<T>(read: (pageToken?: string) => Promise<{ items: T[]; next_page_token?: string | null }>) {
   const items: T[] = [];
   const seen = new Set<string>();
@@ -77,6 +89,7 @@ export function writeBlock(detail: Detail) {
 export function useNetworkSettings() {
   const [lists, setLists] = useState<Lists>();
   const [editor, setEditor] = useState<Editor>();
+  const [rangeDraft, setRangeDraft] = useState<ReservedRangeCreate>({ cidr: "", label: "" });
   const [poolDraft, setPoolDraft] = useState<IpPoolCreate>({
     name: "", subnet_cidr: "", range_start: "", range_end: "", bindings: [], is_default: false,
   });
@@ -100,6 +113,7 @@ export function useNetworkSettings() {
         identity.current = undefined;
         setLists(undefined);
         setEditor(undefined);
+        setRangeDraft({ cidr: "", label: "" });
         setNotice("");
         setError(explain(error));
       } else {
@@ -172,6 +186,7 @@ export function useNetworkSettings() {
   function open(target: Target) {
     if (!lists || !identity.current || inFlight.current) return;
     createAttempt.current = undefined;
+    if (target.kind === "add-range") setRangeDraft({ cidr: "", label: "" });
     if (target.kind === "add-pool") {
       setPoolDraft({ name: "", subnet_cidr: "", range_start: "", range_end: "", bindings: [], is_default: false });
     }
@@ -193,8 +208,16 @@ export function useNetworkSettings() {
 
   function submit(draft: Draft) {
     const detail = editor?.detail;
-    if (!editor || !detail || !identity.current || writeBlock(detail) || detail.kind === "review-range") return;
+    if (!editor || !detail || !identity.current || inFlight.current || writeBlock(detail) || detail.kind === "review-range") return;
     const { target } = editor;
+    if (detail.kind === "add-range" && "cidr" in draft) {
+      draft = { cidr: draft.cidr.trim(), label: draft.label.trim() };
+      const problem = reservedRangeProblem(draft);
+      if (problem) {
+        setEditor({ ...editor, problem });
+        return;
+      }
+    }
     void run(async signal => {
       setEditor({ target, detail, review: editor.review });
       await authorize(signal);
@@ -242,6 +265,6 @@ export function useNetworkSettings() {
     }, problem => setEditor({ target, detail, review: editor.review, problem }));
   }
 
-  return { lists, editor, busy, error, notice, poolDraft, setPoolDraft, open, submit, refresh, retryDetail,
+  return { lists, editor, busy, error, notice, rangeDraft, setRangeDraft, poolDraft, setPoolDraft, open, submit, refresh, retryDetail,
     close: () => { if (!inFlight.current) setEditor(undefined); } };
 }

@@ -1,0 +1,78 @@
+/* Composes the image drawer with byte progress and observed steps. */
+.download-progress .image-details-body { padding-block-start: 1.5rem; }
+.download-progress .image-details-footer { gap: .5rem; }
+.download-progress-meter { margin-block: 2.625rem 2.25rem; }
+.download-progress-meter > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+}
+.download-progress-meter progress {
+  display: block;
+  inline-size: 100%;
+  block-size: .375rem;
+  margin-block-start: .75rem;
+  accent-color: var(--accent);
+}
+.download-progress-meter progress[value] { appearance: none; border: 0; background: var(--line); }
+.download-progress-meter progress[value]::-webkit-progress-bar { background: var(--line); }
+.download-progress-meter progress[value]::-webkit-progress-value { background: var(--accent); }
+.download-progress-meter progress[value]::-moz-progress-bar { background: var(--accent); }
+.download-progress ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.download-progress li {
+  --step-tone: var(--text-secondary);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.375rem minmax(0, 1fr);
+  gap: .375rem;
+  align-items: start;
+  padding-block: .1875rem;
+}
+.download-progress li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: 1.75rem auto -.75rem .625rem;
+  border-inline-start: 2px solid var(--line);
+}
+.download-progress-step-number {
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  margin-block-start: .4375rem;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--step-tone);
+  font-weight: 600;
+}
+.download-progress-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .5rem;
+  padding: .5rem .375rem;
+  border-radius: var(--control-radius);
+}
+.download-progress-step > :nth-child(2) { color: var(--step-tone); }
+.download-progress-step > small { grid-column: 1 / -1; }
+.download-progress li[data-state="done"] { --step-tone: var(--success-text); }
+.download-progress li[data-state="done"]::before { border-color: var(--step-tone); }
+.download-progress li[data-state="running"] { --step-tone: var(--accent-text); --step-tint: var(--accent-tint); }
+.download-progress li[data-state="failed"] { --step-tone: var(--danger-text); --step-tint: var(--danger-tint); }
+.download-progress li:is([data-state="running"], [data-state="failed"]) .download-progress-step {
+  background: var(--step-tint);
+  font-weight: 600;
+}
+.download-progress li:is([data-state="running"], [data-state="done"], [data-state="failed"]) .download-progress-step-number {
+  border-color: var(--step-tone);
+  background: var(--step-tone);
+  color: var(--surface);
+}
+.download-progress .feedback-alert, .download-progress .download-progress-id { margin-block-start: 1rem; }
+.download-progress .image-details-note { margin-block-start: 1rem; }

@@ -33,8 +33,8 @@ test("A25 renders release information, automatic placement and drawer controls f
     assert.ok(html.includes(text), text);
   }
   assert.match(html, /<dt>Default user<\/dt><dd>debian<\/dd>/);
-  assert.match(html, /value="auto" selected="">Automatic/);
-  assert.match(html, /disabled=""[^>]*>atlas · Offline/);
+  assert.match(html, /aria-label="Store the original on: Automatic"/);
+  assert.match(html, /disabled=""[^>]*><span>atlas<\/span><span>Offline<\/span>/);
   assert.match(html, /aria-label="Close"/);
 });
 
@@ -47,8 +47,9 @@ test("A25 reflects changed metadata, preserved draft and lost permission", () =>
     "<dd>alpine-ci</dd>", "122 GiB", "Only administrators can enable images."]) {
     assert.ok(html.includes(text), text);
   }
-  assert.match(html, /<select[^>]*disabled=""/);
-  assert.ok(html.includes(`value="${cedar.id}" selected="">cedar`));
+  assert.match(html, /aria-label="Store the original on: cedar"[^>]*disabled=""/);
+  const selected = html.match(/<input[^>]*checked=""[^>]*>/)?.[0];
+  assert.ok(selected?.includes(`value="${cedar.id}"`));
   assert.doesNotMatch(html, />Enable<\/span>/);
   assert.match(html, />Cancel<\/span>/);
 });
@@ -57,4 +58,11 @@ test("A25 shows unavailable when the catalog omits the default user or reports n
   for (const defaultUser of [undefined, null]) {
     assert.match(render({ defaultUser }), /<dt>Default user<\/dt><dd>Unavailable<\/dd>/);
   }
+});
+
+test("A26 identifies an unavailable draft and blocks enabling until a valid destination is picked", () => {
+  const html = render({ destination: "removed-node" });
+  assert.match(html, /aria-label="Store the original on: Selected destination unavailable"/);
+  assert.doesNotMatch(html, /checked=""/);
+  assert.match(html, /<button[^>]*disabled=""[^>]*data-variant="primary"[^>]*><span[^>]*>Enable<\/span>/);
 });
