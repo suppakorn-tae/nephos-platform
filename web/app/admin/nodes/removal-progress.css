@@ -1,0 +1,64 @@
+/* A43 follows the operations drawer grid below the dashboard header. */
+.operations-drawer.removal-progress {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.removal-progress .operations-header { padding-block: 1rem .875rem; }
+.removal-progress .operations-body { padding-block-start: 1.5rem; }
+.removal-progress .operation-summary { gap: .625rem; }
+.removal-progress .operations-footer { flex-wrap: wrap; }
+.removal-progress .operations-footer [data-variant="primary"] { min-inline-size: 9rem; }
+.removal-steps { width: 100%; }
+.removal-steps h3 { margin-block-end: .625rem; }
+.removal-steps > p { margin: .625rem 0 0; color: var(--muted); }
+.removal-progress .operation-timeline > li {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .375rem;
+  padding-block: .4375rem;
+}
+.removal-progress .operation-timeline > li:not(:last-child)::before {
+  inset-block: 50% -50%;
+}
+.removal-progress .operation-step-number { border: 1px solid var(--control-border); }
+.removal-progress [data-state="done"] .operation-step-number { border-color: transparent; }
+.removal-step-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .625rem;
+  padding: .5rem .375rem;
+  border-radius: var(--panel-radius);
+}
+.removal-progress .operation-step-state { color: var(--text-secondary); white-space: nowrap; }
+.removal-progress [data-state="running"] .removal-step-label { background: var(--accent-tint); }
+.removal-progress [data-state="running"] .operation-step-state { color: var(--accent-text); }
+.removal-progress [data-state="running"] .operation-step-number { background: var(--accent-text); }
+.removal-progress [data-state="failed"] .removal-step-label { background: var(--danger-tint); }
+.removal-progress [data-state="failed"] .operation-step-state { color: var(--danger-text); }
+.removal-progress [data-state="failed"] .operation-step-number { background: var(--danger-text); }
+.removal-progress :is([data-state="running"], [data-state="failed"]) .operation-step-number {
+  border-color: transparent;
+  color: var(--surface);
+}
+.removal-progress :is([data-state="running"], [data-state="failed"]) .removal-step-label {
+  font-weight: var(--weight-semibold);
+}
+.removal-progress .removal-notice {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .625rem .75rem;
+  border-inline-start: 3px solid var(--info-text);
+  border-radius: 0;
+  color: var(--text);
+}
+.removal-progress .removal-notice[data-tone="error"] { border-color: var(--danger-text); }
+.removal-notice p { margin: .375rem 0 0; color: var(--text-secondary); }
+@media (width < 48rem) {
+  .operations-drawer.removal-progress { inset-block-start: 0; height: 100dvh; }
+  .removal-progress .operation-summary > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+@media (max-width: 48rem), (pointer: coarse) {
+  .removal-progress .dashboard-button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}

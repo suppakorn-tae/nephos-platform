@@ -52,6 +52,7 @@ export const operations = {
   listNodes: { method: "GET", url: "/api/v1/admin/nodes" },
   getNode: { method: "GET", url: "/api/v1/admin/nodes/{node}" },
   updateNode: { method: "PATCH", url: "/api/v1/admin/nodes/{node}" },
+  removeNode: { method: "DELETE", url: "/api/v1/admin/nodes/{node}" },
   createJoinToken: { method: "POST", url: "/api/v1/admin/join-tokens" },
   listSizes: { method: "GET", url: "/api/v1/sizes" },
   createSize: { method: "POST", url: "/api/v1/admin/sizes" },
@@ -840,6 +841,11 @@ export type UpdateNodeInput = {
   etag?: string;
 } & NodeUpdate;
 export type UpdateNodeOutput = Node;
+export type RemoveNodeInput = {
+  node: string;
+  etag?: string;
+};
+export type RemoveNodeOutput = Operation;
 export type JoinTokenCreate = {
   node_name?: string;
   disk_device?: string;
