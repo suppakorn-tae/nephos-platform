@@ -65,12 +65,19 @@ function applyFilter(page: SshKeyList, filter: string): SshKeyList {
 }
 
 // Delete problems become confirmation messages; a fieldless refusal keeps its safe title.
-function deleteFailure(error: unknown, keyId: string): SshKeysMutationFailure {
+function deleteFailure(error: unknown, keyId: string): NonNullable<SshKeysMutationFailure> {
   const violations = error instanceof ApiError ? error.violations : [];
+  const status = error instanceof ApiError ? error.status : undefined;
+  const forbidden = status === 403;
+  const message = status && status >= 500
+    ? "The SSH key could not be removed. Try again."
+    : readFailure(error).title;
   return {
     action: "delete",
     keyId,
-    messages: violations.length ? violations.map(violation => violation.message) : [readFailure(error).title],
+    forbidden,
+    messages: forbidden ? ["You don’t have permission to remove this SSH key."]
+      : violations.length ? violations.map(violation => violation.message) : [message],
   };
 }
 
@@ -219,28 +226,41 @@ export function useSshKeys() {
     })();
   }, [show]);
 
+  // This directory reads only the signed-in user's keys. Recheck the selected row and its
+  // current tag before sending the self-scoped write. The API enforces access on each request.
+  const canRemove = (key: SshKey) => state.kind === "ready" && !!key.etag
+    && state.page.items.some(row => row.id === key.id && row.etag === key.etag)
+    && !(state.mutationFailure?.forbidden && state.mutationFailure.keyId === key.id);
+
   // The conditional delete carries the row's etag; a 412 refreshes the list and asks for a
   // review before the next attempt instead of resubmitting automatically.
-  const remove = useCallback((key: SshKey) => {
-    void submitRemove(async () => {
+  async function remove(key: SshKey) {
+    if (!canRemove(key)) return true;
+    let close = false;
+    await submitRemove(async () => {
       setState(previous => previous.kind === "ready"
         ? { ...previous, pending: { action: "delete", keyId: key.id }, mutationFailure: null } : previous);
       try {
         await api.deleteSshKey({ key: key.id, etag: key.etag });
+        close = true;
         show({ tone: "success", message: "SSH key removed." });
         if (detailId.current === key.id) closeDetail();
         void load(current.current);
       } catch (error) {
         if (error instanceof ApiError && error.status === 412) {
+          close = true;
           setReviewNotice(true);
           void load(current.current);
           return;
         }
+        const failure = deleteFailure(error, key.id);
+        close = failure.forbidden;
         setState(previous => previous.kind === "ready"
-          ? { ...previous, pending: null, mutationFailure: deleteFailure(error, key.id) } : previous);
+          ? { ...previous, pending: null, mutationFailure: failure } : previous);
       }
     });
-  }, [closeDetail, load, show, submitRemove]);
+    return close;
+  }
 
   // G16: the add-key drawer state. The create keeps the drawer open on refusal so the mapped
   // violations stay beside the fields; success closes it and refreshes the directory.
@@ -292,6 +312,7 @@ export function useSshKeys() {
     onViewKey: openDetail,
     onCloseDetail: closeDetail,
     onCopyKey: copyKey,
+    canRemove,
     onRemove: remove,
     onRefresh: () => void load(current.current),
     onFilter: (value: string) => changeQuery({ filter: value }),

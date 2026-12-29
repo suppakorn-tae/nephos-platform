@@ -1,4 +1,6 @@
 // Exercises the G15 SSH keys route in a real browser against stubbed API reads.
+import { join } from "node:path";
+import process from "node:process";
 import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
 
@@ -113,7 +115,7 @@ async function openRoutedSshKeys(page, { rows, readStatus = 200 } = {}) {
         return route.fulfill({
           status: control.failDelete ?? 412,
           headers: { "Content-Type": "application/problem+json" },
-          body: JSON.stringify({ type: "about:blank", title: "Precondition Failed", status: 412 }),
+          body: JSON.stringify({ type: "about:blank", status: control.failDelete ?? 412 }),
         });
       }
       state.rows = state.rows.filter(entry => entry.id !== id);
@@ -331,6 +333,11 @@ test("Copy public key writes to the clipboard and announces once", async ({ page
   expect(await page.evaluate(() => globalThis.__copied)).toEqual([KEYS[0].public_key]);
 });
 
+async function captureRemove(page, name) {
+  const directory = process.env.G21_SCREENSHOTS_DIR;
+  if (directory) await page.screenshot({ path: join(directory, name + ".png"), animations: "disabled" });
+}
+
 test("remove confirms with impact, cancels on Escape and deletes with If-Match", async ({ page }) => {
   const { state } = await openRoutedSshKeys(page, { rows: KEYS });
   const kebab = page.getByRole("button", { name: "Actions for laptop" });
@@ -340,6 +347,14 @@ test("remove confirms with impact, cancels on Escape and deletes with If-Match",
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByRole("heading", { name: "Remove laptop from saved keys?" })).toBeVisible();
   await expect(dialog).toContainText("New Orbs will no longer offer this key.");
+  await expect(dialog).toContainText("Remove it from existing guests separately");
+  await expect(dialog.getByRole("button", { name: "Close confirmation" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Remove key" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Close confirmation" })).toBeFocused();
+  await captureRemove(page, "G21-confirmation");
   await expect(dialog.getByRole("button", { name: "Remove key" })).toHaveAttribute("data-variant", "destructive");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -362,6 +377,7 @@ test("a 412 refreshes the list and reviews before the retry", async ({ page }) =
   await expect(page.getByRole("heading", { name: /SSH keys \(3\)/ })).toBeVisible();
   // The stored key moved on elsewhere: the stale If-Match loses the race with a 412.
   state.rows[0].etag = '"key-9"';
+  state.rows[0].name = "travel laptop";
   await page.getByRole("button", { name: "Actions for laptop" }).click();
   await page.getByRole("menu", { name: "Actions for laptop" })
     .getByRole("menuitem", { name: "Remove key" }).click();
@@ -372,17 +388,116 @@ test("a 412 refreshes the list and reviews before the retry", async ({ page }) =
   expect(state.deletes).toHaveLength(1);
   expect(state.deletes[0].headers["if-match"]).toBe('"key-1"');
   await expect(page.getByRole("heading", { name: /SSH keys \(3\)/ })).toBeVisible();
+  await expect(rowOf(page, "travel laptop")).toBeVisible();
+  await captureRemove(page, "G21-412-review");
   await page.getByRole("button", { name: "Dismiss" }).click();
   await expect(notice).toBeHidden();
-  // The refreshed row carries the new tag, so the retry succeeds.
-  await page.getByRole("button", { name: "Actions for laptop" }).click();
-  await page.getByRole("menu", { name: "Actions for laptop" })
+  // The refreshed row carries the new name and tag, so a fresh confirmation can succeed.
+  await page.getByRole("button", { name: "Actions for travel laptop" }).click();
+  await page.getByRole("menu", { name: "Actions for travel laptop" })
     .getByRole("menuitem", { name: "Remove key" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove key" }).click();
+  await page.getByRole("alertdialog", { name: "Remove travel laptop from saved keys?" })
+    .getByRole("button", { name: "Remove key" }).click();
   await expect.poll(() => state.deletes.length).toBe(2);
   expect(state.deletes[1].headers["if-match"]).toBe('"key-9"');
   await expect(page.getByRole("heading", { name: /SSH keys \(2\)/ })).toBeVisible();
 });
+
+test("G21 preserves the selected key after failure and reload discards confirmation", async ({ page }) => {
+  const { state, control } = await openRoutedSshKeys(page, { rows: ALTERNATE });
+  control.failDelete = 503;
+  const trigger = page.getByRole("button", { name: "Actions for tablet" });
+  const dialog = page.getByRole("alertdialog", { name: "Remove tablet from saved keys?" });
+  const confirm = dialog.getByRole("button", { name: "Remove key" });
+  await trigger.click();
+  await page.getByRole("menuitem", { name: "Remove key" }).click();
+  expect(state.writes).toEqual([]);
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText("The SSH key could not be removed. Try again.");
+  await expect(confirm).toBeEnabled();
+  expect(state.deletes.map(deleteRequest => deleteRequest.id)).toEqual([ALTERNATE[0].id]);
+  await captureRemove(page, "G21-failure");
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.getByRole("menuitem", { name: "Remove key" }).click();
+  await expect(dialog).toBeVisible();
+  await page.reload();
+  await expect(trigger).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  expect(state.writes).toEqual(["DELETE"]);
+});
+
+test("G21 shows a permission refusal and disables removal for the affected key", async ({ page }) => {
+  const { state, control } = await openRoutedSshKeys(page, { rows: ALTERNATE });
+  control.failDelete = 403;
+  const trigger = page.getByRole("button", { name: "Actions for tablet" });
+  await trigger.click();
+  await page.getByRole("menuitem", { name: "Remove key" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Remove key" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("alert").filter({ hasText: "You don’t have permission to remove this SSH key." })).toBeVisible();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  const menu = page.getByRole("menu", { name: "Actions for tablet" });
+  await expect(menu.getByRole("menuitem", { name: "View key" })).toBeEnabled();
+  const remove = menu.getByRole("menuitem", { name: "Remove key" });
+  await expect(remove).toBeDisabled();
+  await remove.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  expect(state.deletes).toHaveLength(1);
+  await captureRemove(page, "G21-permission");
+});
+
+for (const [stateName, scheme, width, height] of [
+  ["light", "light", 1440, 900],
+  ["dark", "dark", 1440, 900],
+  ["narrow", "light", 320, 640],
+]) {
+  test(`G21 renders the ${stateName} confirmation within the viewport`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme });
+    const narrowName = "travel-laptop-key-with-a-long-name-for-a-narrow-confirmation";
+    const rows = width === 320 ? [{ ...KEYS[0], name: narrowName }] : KEYS;
+    const { state } = await openRoutedSshKeys(page, { rows });
+    const trigger = page.getByRole("button", { name: "Actions for " + rows[0].name });
+    await trigger.click();
+    await page.getByRole("menuitem", { name: "Remove key" }).click();
+    const dialog = page.getByRole("alertdialog", { name: `Remove ${rows[0].name} from saved keys?` });
+    await expect(dialog).toHaveCSS("background-color",
+      scheme === "light" ? "rgb(255, 255, 255)" : "rgb(28, 30, 33)");
+    const bounds = await dialog.boundingBox();
+    expect(bounds.x).toBeGreaterThan(0);
+    expect(bounds.x + bounds.width).toBeLessThan(width);
+    expect(await dialog.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(bounds.width);
+    for (const name of ["Cancel", "Remove key", "Close confirmation"]) {
+      await expect(dialog.getByRole("button", { name })).toBeInViewport();
+    }
+    if (stateName === "light") {
+      await page.evaluate(() => globalThis.document.fonts.ready);
+      const devTools = await page.context().newCDPSession(page);
+      await devTools.send("DOM.enable");
+      await devTools.send("CSS.enable");
+      const { root } = await devTools.send("DOM.getDocument");
+      for (const [selector, family] of [
+        [".ssh-key-remove-impact", "Inter Variable"],
+        [".ssh-keys-fingerprint", "IBM Plex Mono"],
+      ]) {
+        const { nodeId } = await devTools.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+        const { fonts } = await devTools.send("CSS.getPlatformFontsForNode", { nodeId });
+        expect(fonts.some(font => font.familyName === family && font.isCustomFont && font.glyphCount > 0), JSON.stringify({ selector, fonts })).toBe(true);
+      }
+      await devTools.detach();
+    }
+    await captureRemove(page, "G21-" + stateName);
+    await dialog.getByRole("button", { name: "Close confirmation" }).click();
+    await expect(trigger).toBeFocused();
+    expect(state.deletes).toEqual([]);
+  });
+}
 
 test("a routed read failure shows the error state and Retry reads again", async ({ page }) => {
   const { control } = await openRoutedSshKeys(page, { rows: KEYS, readStatus: 500 });

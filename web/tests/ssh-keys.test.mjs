@@ -72,7 +72,7 @@ function render(props = {}) {
     page, navigation, loading: false, detail: { kind: "closed" }, reviewNotice: false,
     addOpen: false, addPending: false, addFailure: null,
     onOpenAdd: inert, onCloseAdd: inert, onCreateKey: inert,
-    onViewKey: inert, onCloseDetail: inert, onCopyKey: inert, onRemove: inert,
+    onViewKey: inert, onCloseDetail: inert, onCopyKey: inert, canRemove: () => true, onRemove: inert,
     onFilter: inert, onSortChange: inert, onPageSize: inert,
     onRefresh: inert, onPreviousPage: inert, onNextPage: inert, onDismissReview: inert,
     ...props,
@@ -170,4 +170,14 @@ test("G20 only renders key details after an authorized read", () => {
     else assert.match(drawer, /req-g20/);
     assert.equal(drawer.includes(">Retry</span>"), detail.kind === "error");
   }
+});
+
+test("G21 uses the permission supplied for each row without opening or submitting on render", () => {
+  const markup = render({ canRemove: entry => entry.id === page.items[1].id });
+  const removeButtons = markup.match(/<button[^>]*class="[^"]*ssh-keys-menu-danger[^"]*"[^>]*>/g);
+  assert.equal(removeButtons.length, 3);
+  assert.match(removeButtons[0], /aria-disabled="true"/);
+  assert.doesNotMatch(removeButtons[1], /aria-disabled/);
+  assert.match(removeButtons[2], /aria-disabled="true"/);
+  assert.doesNotMatch(markup, /role="alertdialog"/);
 });
