@@ -1,4 +1,4 @@
-/* global document, innerWidth */
+/* global document, getComputedStyle, innerWidth */
 import process from "node:process";
 import { expect, test } from "@playwright/test";
 import { openPage, ubuntuImage } from "../fixtures/disable-image.mjs";
