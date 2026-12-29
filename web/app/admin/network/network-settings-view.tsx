@@ -4,6 +4,7 @@ import { Skeleton } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { AddIpPool } from "./add-ip-pool";
+import { AddReservedRange } from "./add-reserved-range";
 import { NetworkEditor } from "./network-editor";
 import type { Target, useNetworkSettings } from "./use-network-settings";
 import "./network-settings.css";
@@ -11,7 +12,7 @@ import "./network-settings.css";
 type Props = ReturnType<typeof useNetworkSettings>;
 const poolHeaders = ["Name", "Subnet", "Range", "Nodes that can serve it", "In use", "Default", "Actions"];
 
-export function NetworkSettingsView({ lists, editor, busy, error, notice, poolDraft, setPoolDraft,
+export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeDraft, setRangeDraft, poolDraft, setPoolDraft,
   open, submit, close, refresh, retryDetail }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
   const ranges = useRef<HTMLHeadingElement>(null);
@@ -127,9 +128,13 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, poolDr
       </section>
       <p className="network-help">A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted.</p>
     </>}
-    {editor?.target.kind === "add-pool"
-      ? <AddIpPool draft={poolDraft} nodes={editor.detail?.kind === "add-pool" ? editor.detail.nodes : undefined}
-          busy={busy} problem={editor.problem} onChange={setPoolDraft} onSubmit={submit} onClose={close} onRefresh={retryDetail} />
-      : editor && <NetworkEditor editor={editor} busy={busy} close={close} submit={submit} retryDetail={retryDetail} />}
+    {editor?.target.kind === "add-range" && <AddReservedRange draft={rangeDraft}
+      ready={editor.detail?.kind === "add-range"} busy={busy} problem={editor.problem}
+      onChange={setRangeDraft} onSubmit={submit} onClose={close} onRetry={retryDetail} />}
+    {editor?.target.kind === "add-pool" && <AddIpPool draft={poolDraft}
+      nodes={editor.detail?.kind === "add-pool" ? editor.detail.nodes : undefined}
+      busy={busy} problem={editor.problem} onChange={setPoolDraft} onSubmit={submit} onClose={close} onRefresh={retryDetail} />}
+    {editor && editor.target.kind !== "add-range" && editor.target.kind !== "add-pool" &&
+      <NetworkEditor editor={editor} busy={busy} close={close} submit={submit} retryDetail={retryDetail} />}
   </RouteShell>;
 }
