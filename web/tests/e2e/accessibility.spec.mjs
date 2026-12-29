@@ -157,8 +157,13 @@ for (const colorScheme of ["light", "dark"]) {
         await expect(liveRegions).toHaveText(["Interface saved."]);
         await expect(save).toBeFocused();
         const dismiss = notices.getByRole("button", { name: "Dismiss notification: Interface saved." });
-        for (const control of [field, trigger, dismiss]) {
+        for (const control of [field, trigger]) {
           await expectTabFocus(page, control, "Shift+Tab");
+          await expectFocusOutline(control, focusColor);
+        }
+        // Tab forward to stay inside the document at the first control.
+        for (const control of [field, save, dismiss]) {
+          await expectTabFocus(page, control);
           await expectFocusOutline(control, focusColor);
         }
         expect(await scan(page)).toEqual([]);
