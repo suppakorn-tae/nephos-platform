@@ -5,6 +5,7 @@ import type { Node, NodeList, NodeUpdate } from "../../../data/contract";
 import type { NodeCommand } from "./node-actions";
 import type { CertificateState } from "./node-certificate";
 import { useNodeEnrollment } from "./use-node-enrollment";
+import { useNodeRemoval } from "./use-node-removal";
 
 const api = createClient();
 type Navigation = { number: number; size: number; sort: string };
@@ -57,6 +58,7 @@ export function useNodes() {
   }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [adminAccount, setAdminAccount] = useState<string>();
   const [selected, setSelected] = useState<Node>();
   // Keep raw edits over the latest saved values, including input that cannot be sent in a PATCH.
   const [edits, setEdits] = useState<Partial<Draft>>({});
@@ -79,12 +81,14 @@ export function useNodes() {
       const session = await api.getSession(controller.signal);
       if (controller.signal.aborted) return;
       if (!session.is_admin) throw new ApiError(403);
+      setAdminAccount(session.account.id);
       const result = await api.listNodes({ page_size: nav.size, page_token: tokens.current[nav.number - 2], order_by: nav.sort }, controller.signal);
       if (controller.signal.aborted) return;
       current.current = nav; setNavigation(nav); setPage(result);
     } catch (e) {
       if (controller.signal.aborted) return;
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        setAdminAccount(undefined);
         detailRequest.current?.abort();
         closeCertificate();
         setSelected(undefined); setEdits({}); setNotice(""); setPending(false);
@@ -93,6 +97,11 @@ export function useNodes() {
     }
     finally { if (!controller.signal.aborted) setLoading(false); }
   }, [closeCertificate]);
+  const onRemoved = useCallback((nodeId: string) => {
+    setSelected(node => node?.id === nodeId ? undefined : node);
+    void load(current.current);
+  }, [load]);
+  const removal = useNodeRemoval(api, adminAccount, onRemoved);
   useEffect(() => {
     void load(initial);
     return () => { request.current?.abort(); detailRequest.current?.abort(); certificateRequest.current?.abort(); };
@@ -210,9 +219,39 @@ export function useNodes() {
       }
     } finally { busy.current = false; setSaving(undefined); }
   };
+  const canRemove = !!(adminAccount && selected?.etag && removal.blockingNode !== selected.id);
+  const remove = async (confirmation: string) => {
+    if (!canRemove || !adminAccount || !selected?.etag || selected.name !== confirmation || busy.current) return;
+    const signal = detailRequest.current?.signal;
+    busy.current = true;
+    try {
+      const operation = await api.removeNode({ node: selected.id, etag: selected.etag }, signal);
+      if (!signal?.aborted) removal.accepted(adminAccount, selected, operation);
+    } catch (e) {
+      if (signal?.aborted) return;
+      if (e instanceof ApiError && e.status === 412) {
+        try {
+          const fresh = await api.getNode({ node: selected.id }, signal);
+          if (signal?.aborted) return;
+          if (fresh.id !== selected.id || !fresh.etag) throw new Error();
+          setSelected(fresh);
+          setPage(old => old && ({ ...old, items: old.items.map(n => n.id === fresh.id ? fresh : n) }));
+          return "This node changed. Review its current name and confirm again.";
+        } catch {
+          if (signal?.aborted) return;
+          setSelected(old => old && ({ ...old, etag: undefined }));
+          return "Could not refresh the node. Close and reopen its details before trying again.";
+        }
+      }
+      return e instanceof ApiError && (e.status === 401 || e.status === 403)
+        ? "You do not have permission to remove this node."
+        : e instanceof ApiError && e.status === 409 ? e.detail || "The cluster blocked removal."
+        : "Could not confirm removal. Review the node’s current state before retrying.";
+    } finally { busy.current = false; }
+  };
   const change = (patch: Partial<Navigation>) => { tokens.current = []; void load({ ...current.current, ...patch, number: 1 }); };
   return { page, navigation, loading, error, selected, draft, pending: pending || !!saving, notice, fields, open, edit, save, enrollment,
-    saving, settingsNotice, editable, certificate, openCertificate, closeCertificate,
+    saving, settingsNotice, editable, certificate, openCertificate, closeCertificate, removal, canRemove, remove,
     changed: {
       control: !!(selected && draft && Object.keys(makePatch(selected, draft, "control")).length),
       cpu: !!(selected && draft && Object.keys(makePatch(selected, draft, "cpu")).length),
