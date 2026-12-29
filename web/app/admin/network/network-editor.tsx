@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
 import { Button } from "../../../components/ui/button";
-import type { IpPoolUpdate, ReservedRangeCreate } from "../../../data/contract";
+import type { IpPoolUpdate } from "../../../data/contract";
 import { writeBlock, type useNetworkSettings } from "./use-network-settings";
 
 type Owner = ReturnType<typeof useNetworkSettings>;
 const titles = {
-  "add-range": "Add reserved range",
   "review-range": "Range conflict",
   "remove-range": "Remove reservation",
   "edit-pool": "Edit IP pool",
@@ -15,7 +14,6 @@ const titles = {
   "delete-pool": "Delete IP pool",
 };
 const submitLabels = {
-  "add-range": "Add range",
   "remove-range": "Remove reservation",
   "edit-pool": "Save pool",
   "default-pool": "Make default",
@@ -31,7 +29,6 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
   const heading = useRef<HTMLHeadingElement>(null);
   const reviewNotice = useRef<HTMLParagraphElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
-  const [rangeDraft, setRangeDraft] = useState<ReservedRangeCreate>({ cidr: "", label: "" });
   const [poolDraft, setPoolDraft] = useState<IpPoolUpdate>({});
   const { target: { kind }, detail, review, problem } = editor;
   const pool = detail && "pool" in detail ? detail.pool : undefined;
@@ -55,13 +52,13 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
   useEffect(() => {
     if (busy) return;
     if (review) (reviewNotice.current ?? heading.current)?.focus();
-    else if (kind === "add-range" || kind === "edit-pool") firstField.current?.focus();
+    else if (kind === "edit-pool") firstField.current?.focus();
   }, [busy, kind, review]);
 
-  if (kind === "add-pool") return null;
+  if (kind === "add-range" || kind === "add-pool") return null;
 
   return <dialog ref={dialog} className="confirm-dialog network-editor"
-    data-layout={kind === "add-range" || kind === "edit-pool" ? "drawer" : undefined} aria-labelledby="network-editor-title"
+    data-layout={kind === "edit-pool" ? "drawer" : undefined} aria-labelledby="network-editor-title"
     onCancel={event => { event.preventDefault(); close(); }}>
     <h2 ref={heading} tabIndex={-1} id="network-editor-title" className="confirm-dialog-title">{titles[kind]}</h2>
     {busy && <p role="status">{detail ? "Working…" : "Loading current settings…"}</p>}
@@ -86,18 +83,8 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
     <form className="confirm-dialog-form" onSubmit={event => {
       event.preventDefault();
       if (busy || !detail || block || readOnly) return;
-      submit(kind === "add-range" ? { cidr: rangeDraft.cidr.trim(), label: rangeDraft.label.trim() } : patch);
+      submit(patch);
     }}>
-      {detail?.kind === "add-range" && <>
-        <FormField id="network-cidr" label="Range" hint="Enter an IPv4 range in CIDR form.">
-          {props => <input {...props} ref={firstField} required readOnly={busy} value={rangeDraft.cidr}
-            onChange={event => setRangeDraft({ ...rangeDraft, cidr: event.target.value })} />}
-        </FormField>
-        <FormField id="network-label" label="Label" hint="New VPCs cannot use this range. Existing overlapping VPCs keep running.">
-          {props => <input {...props} required readOnly={busy} value={rangeDraft.label}
-            onChange={event => setRangeDraft({ ...rangeDraft, label: event.target.value })} />}
-        </FormField>
-      </>}
       {kind === "edit-pool" && pool && poolFields.map(([field, label], index) =>
         <FormField key={field} id={`network-${field}`} label={label}>
           {props => <input {...props} ref={index === 0 ? firstField : undefined} required readOnly={busy}

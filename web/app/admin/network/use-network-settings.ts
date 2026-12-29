@@ -77,6 +77,7 @@ export function writeBlock(detail: Detail) {
 export function useNetworkSettings() {
   const [lists, setLists] = useState<Lists>();
   const [editor, setEditor] = useState<Editor>();
+  const [rangeDraft, setRangeDraft] = useState<ReservedRangeCreate>({ cidr: "", label: "" });
   const [poolDraft, setPoolDraft] = useState<IpPoolCreate>({
     name: "", subnet_cidr: "", range_start: "", range_end: "", bindings: [], is_default: false,
   });
@@ -100,6 +101,7 @@ export function useNetworkSettings() {
         identity.current = undefined;
         setLists(undefined);
         setEditor(undefined);
+        setRangeDraft({ cidr: "", label: "" });
         setNotice("");
         setError(explain(error));
       } else {
@@ -172,6 +174,7 @@ export function useNetworkSettings() {
   function open(target: Target) {
     if (!lists || !identity.current || inFlight.current) return;
     createAttempt.current = undefined;
+    if (target.kind === "add-range") setRangeDraft({ cidr: "", label: "" });
     if (target.kind === "add-pool") {
       setPoolDraft({ name: "", subnet_cidr: "", range_start: "", range_end: "", bindings: [], is_default: false });
     }
@@ -201,13 +204,14 @@ export function useNetworkSettings() {
       try {
         if ((detail.kind === "add-range" && "cidr" in draft)
           || (detail.kind === "add-pool" && "subnet_cidr" in draft)) {
-          const payload = JSON.stringify(draft);
+          const body = "cidr" in draft ? { cidr: draft.cidr.trim(), label: draft.label.trim() } : draft;
+          const payload = JSON.stringify(body);
           if (createAttempt.current?.payload !== payload) {
             createAttempt.current = { payload, key: crypto.randomUUID() };
           }
           const idempotency_key = createAttempt.current.key;
-          if ("cidr" in draft) await api.createReservedRange({ ...draft, idempotency_key }, signal);
-          else await api.createIpPool({ ...draft, idempotency_key }, signal);
+          if ("cidr" in body) await api.createReservedRange({ ...body, idempotency_key }, signal);
+          else await api.createIpPool({ ...body, idempotency_key }, signal);
         } else if ("range" in detail) {
           await api.deleteReservedRange({ range: detail.range.id, etag: detail.range.etag }, signal);
         } else if ("pool" in detail) {
@@ -242,6 +246,6 @@ export function useNetworkSettings() {
     }, problem => setEditor({ target, detail, review: editor.review, problem }));
   }
 
-  return { lists, editor, busy, error, notice, poolDraft, setPoolDraft, open, submit, refresh, retryDetail,
+  return { lists, editor, busy, error, notice, rangeDraft, setRangeDraft, poolDraft, setPoolDraft, open, submit, refresh, retryDetail,
     close: () => { if (!inFlight.current) setEditor(undefined); } };
 }
