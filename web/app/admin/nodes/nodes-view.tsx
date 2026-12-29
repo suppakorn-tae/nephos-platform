@@ -2,7 +2,6 @@
 import { useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { Alert } from "../../../components/feedback/alert";
-import { FormField } from "../../../components/forms/form-field";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
@@ -10,6 +9,7 @@ import type { Node } from "../../../data/contract";
 import { AddNode } from "./add-node";
 import { NodeActions } from "./node-actions";
 import type { NodeCommand } from "./node-actions";
+import { NodeSettings } from "./node-settings";
 import type { useNodes } from "./use-nodes";
 import "./nodes.css";
 
@@ -85,24 +85,14 @@ export function NodesView({ owner }: { owner: Owner }) {
       </header>
       {owner.notice && <Alert tone="info">{owner.notice}</Alert>}
       <dl><div><dt>Node ID</dt><dd>{node.id}</dd></div><div><dt>Joined</dt><dd>{date(node.joined_at)}</dd></div><div><dt>CPU threads</dt><dd>{node.cpu_threads}</dd></div><div><dt>RAM</dt><dd>{node.ram_mib} MiB</dd></div><div><dt>Disk device</dt><dd>{node.disk_device ?? "Unknown"}</dd></div><div><dt>Additional disks</dt><dd>{node.additional_disk_devices?.join(", ") || "None reported"}</dd></div><div><dt>Effective CPU overcommit</dt><dd>{node.effective_cpu_overcommit ?? "Unknown"}</dd></div></dl>
-      {command && owner.permitted.includes(command) && <div className="nodes-command" key={command}>
-        <h3 tabIndex={-1} ref={focusHeading}>{command === "settings" ? "Node settings" : command === "storage" ? "Storage pools" : "Node certificate"}</h3>
+      {command && command !== "settings" && owner.permitted.includes(command) && <div className="nodes-command" key={command}>
+        <h3 tabIndex={-1} ref={focusHeading}>{command === "storage" ? "Storage pools" : "Node certificate"}</h3>
         {command === "storage" && <Alert tone="error">Storage pools unavailable for this node.</Alert>}
         {command === "certificate" && <dl>
           <div><dt>Serial</dt><dd>{node.certificate?.serial || "Unknown"}</dd></div>
           <div><dt>Expires</dt><dd>{date(node.certificate?.not_after)}</dd></div>
           <div><dt>Renewal</dt><dd>{date(node.certificate?.renews_at)}</dd></div>
         </dl>}
-        {command === "settings" && <>
-          <p>Latest saved: preferred control {node.preferred_control == null ? "Unknown" : node.preferred_control ? "Yes" : "No"}; leader rank {node.leader_rank ?? "Unknown"}; CPU override {node.cpu_overcommit ?? "Inherited"}.</p>
-          <form onSubmit={e => { e.preventDefault(); void owner.save("control"); }}><h3>Control preferences</h3>
-            <FormField id="node-preferred_control" label="Preferred control" messages={owner.fields.preferred_control}>{props => <select {...props} value={String(draft.preferred_control)} onChange={e => owner.edit("preferred_control", e.target.value === "true")}><option value="true">Yes</option><option value="false">No</option></select>}</FormField>
-            <FormField id="node-leader_rank" label="Leader rank" hint="Lower rank leads first." messages={owner.fields.leader_rank}>{props => <input {...props} type="number" min="0" step="1" value={draft.leader_rank} onChange={e => owner.edit("leader_rank", e.target.value)} />}</FormField>
-            <Button type="submit" variant="primary" pending={owner.pending} pendingLabel="Saving…" disabled={!node.etag}>Save control preferences</Button></form>
-          <form onSubmit={e => { e.preventDefault(); void owner.save("cpu"); }}><h3>CPU overcommit</h3>
-            <FormField id="node-cpu_overcommit" label="CPU overcommit override" hint="Leave blank to inherit the cluster setting." messages={owner.fields.cpu_overcommit}>{props => <input {...props} type="number" min="1" step="any" value={draft.cpu_overcommit} onChange={e => owner.edit("cpu_overcommit", e.target.value)} />}</FormField>
-            <Button type="submit" variant="primary" pending={owner.pending} pendingLabel="Saving…" disabled={!node.etag}>Save CPU override</Button></form>
-        </>}
         <Button disabled={owner.pending} onClick={() => {
           setCommand(undefined);
           actionsTrigger.current?.focus();
@@ -110,6 +100,10 @@ export function NodesView({ owner }: { owner: Owner }) {
       </div>}
     </section>}
   </RouteShell>
+    {node && draft && command === "settings" && (owner.permitted.includes(command) || owner.settingsNotice) &&
+      <NodeSettings key={node.id} node={node} draft={draft} editable={owner.editable} changed={owner.changed}
+        saving={owner.saving} notice={owner.settingsNotice} fields={owner.fields} onEdit={owner.edit} onSave={owner.save}
+        onClose={() => { setCommand(undefined); actionsTrigger.current?.focus(); }} />}
     {enrollment.state && <AddNode state={enrollment.state} denied={enrollment.denied} onGenerate={enrollment.generate}
       onCopy={enrollment.copy} onClose={() => { enrollment.close(); enrollmentTrigger.current?.focus(); }} />}
   </>;
