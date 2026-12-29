@@ -256,9 +256,11 @@ async function openRoutedProfile(page, { me = ME, readStatus = 200, failPatch, f
       }
       state.me = { ...state.me, account: { ...state.me.account, ...body } };
       state.etag = '"me-' + ++state.revisions + '"';
-      return route.fulfill({
+      const response = {
         contentType: "application/json", headers: { ETag: state.etag }, body: JSON.stringify(state.me),
-      });
+      };
+      await control.delayPatchResponse;
+      return route.fulfill(response);
     }
     if (pathname === "/api/v1/me/password" && request.method() === "POST") {
       state.passwordChanges.push(JSON.parse(request.postData() ?? "{}"));
@@ -414,6 +416,58 @@ test("a delayed password refresh keeps newer Details and their ETag", async ({ p
   await expect.poll(() => state.patches.length).toBe(2);
   expect(state.patches[1].headers["if-match"]).toBe('"me-2"');
   expect(state.patches[1].body).toEqual({ email: "next@homelab.lan" });
+});
+
+test("a late Details response keeps the refreshed SSO policy and ETag", async ({ page }) => {
+  const me = {
+    ...SSO_ME,
+    account: { ...SSO_ME.account, sign_in: { has_password: true, has_sso: true, sso_only: false } },
+  };
+  const { state, control } = await openRoutedProfile(page, { me, failPassword: 409 });
+  const patchResponse = Promise.withResolvers();
+  control.delayPatchResponse = patchResponse.promise;
+  const details = detailsRegion(page);
+  const email = details.getByLabel(/Email/);
+  const zone = details.getByLabel("Time zone");
+  const save = details.getByRole("button", { name: "Save" });
+  await email.fill("saved@homelab.lan");
+  await zone.selectOption("Asia/Tokyo");
+  await save.click();
+  // The write committed with the old policy, but its snapshot is still in flight.
+  await expect.poll(() => state.etag).toBe('"me-2"');
+  state.me.account.sign_in.sso_only = true;
+  state.me.account.display_name = "Mai Chen (SSO required)";
+  state.etag = '"me-' + ++state.revisions + '"';
+
+  const password = passwordRegion(page);
+  await password.getByLabel("Current password").fill("synthetic-current");
+  await password.getByLabel("New password").fill("synthetic-password-1");
+  await password.getByLabel("Confirm password").fill("synthetic-password-1");
+  await password.getByRole("button", { name: "Change password" }).click();
+  const heading = page.getByRole("heading", { name: "Local password", exact: true });
+  const policy = page.getByText("Your administrator requires SSO for this account.");
+  await expect(heading).toBeFocused();
+  await expect(policy).toBeVisible();
+
+  patchResponse.resolve();
+  await expect(page.getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
+  await expect(policy).toBeVisible();
+  await expect(heading).toBeFocused();
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await expect(details.getByLabel("Display name")).toHaveValue("Mai Chen (SSO required)");
+  await expect(email).toHaveValue("saved@homelab.lan");
+  await expect(zone).toHaveValue("Asia/Tokyo");
+  if (process.env.PROFILE_SCREENSHOTS) {
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    await page.screenshot({ path: join(process.env.PROFILE_SCREENSHOTS, "g19-late-details-sso-required.png"), fullPage: true });
+  }
+
+  await email.fill("next@homelab.lan");
+  await save.click();
+  await expect.poll(() => state.patches.length).toBe(2);
+  expect(state.patches[1].headers["if-match"]).toBe('"me-3"');
+  expect(state.patches[1].body).toEqual({ email: "next@homelab.lan" });
+  expect(state.passwordChanges).toHaveLength(1);
 });
 
 test("Cancel clears the password draft and its messages without a request", async ({ page }) => {

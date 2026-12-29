@@ -170,8 +170,8 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
       setDraft({ ...fresh, zoneTouched: false });
       setDetailsErrors({});
       setDetailsMessages([]);
+      setInvalidFocus(null);
     }
-    setInvalidFocus(null);
     setState({ kind: "ready", me });
   }, []);
 
@@ -227,17 +227,29 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
     setInvalidFocus(null);
   }, []);
 
+  const refreshDetails = useCallback(async (preserveDetails = false) => {
+    const signal = AbortSignal.timeout(readDeadline);
+    let beforeRead;
+    let me;
+    do {
+      beforeRead = lastMe.current;
+      me = await api.getMe(signal);
+    } while (lastMe.current !== beforeRead);
+    signal.throwIfAborted();
+    applyMe(me, preserveDetails);
+  }, [applyMe]);
+
   // A 412 means the profile changed since this draft loaded: refresh, show the refreshed values
   // and let the user review before the next write. The retry then carries the fresh etag.
   const refreshAfterConflict = useCallback(async () => {
     try {
-      applyMe(await api.getMe());
+      await refreshDetails();
       setReviewNotice(true);
     } catch (error) {
       setReviewNotice(false);
       setState({ kind: "error", error });
     }
-  }, [applyMe]);
+  }, [refreshDetails]);
 
   const onSave = useCallback(() => {
     if (state.kind !== "ready") return;
@@ -262,10 +274,10 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
       // An untouched picker keeps a stored null zone; a touched one records the chosen zone.
       if (draft.zoneTouched && draft.timeZone !== (me.account.time_zone ?? "")) patch.time_zone = draft.timeZone;
       if (me.etag !== undefined) patch.etag = me.etag;
+      const beforeSave = lastMe.current;
+      let saved;
       try {
-        applyMe(await api.updateMe(patch));
-        setReviewNotice(false);
-        show({ tone: "success", message: "Profile saved." });
+        saved = await api.updateMe(patch);
       } catch (error) {
         if (error instanceof ApiError && error.status === 412) {
           await refreshAfterConflict();
@@ -279,9 +291,24 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
         setDetailsErrors(failure.fields ?? {});
         setDetailsMessages(failure.messages);
         setInvalidFocus(failure.invalidField ? { section: "details", field: failure.invalidField } : null);
+        return;
       }
+      setReviewNotice(false);
+      if (lastMe.current === beforeSave) {
+        applyMe(saved);
+      } else {
+        // A refresh completed during the write. Read after the save to reconcile its fields
+        // with the current policy and ETag without applying the delayed response's snapshot.
+        try {
+          await refreshDetails(true);
+        } catch {
+          setDetailsMessages(["Profile saved, but the latest details could not be loaded. Reload to see them."]);
+          return;
+        }
+      }
+      show({ tone: "success", message: "Profile saved." });
     });
-  }, [state, draft, submitSave, applyMe, refreshAfterConflict, show]);
+  }, [state, draft, submitSave, applyMe, refreshAfterConflict, refreshDetails, show]);
 
   const ready = state.kind === "ready" ? state : undefined;
   const account = ready?.me.account;
