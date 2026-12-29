@@ -9,7 +9,15 @@ type Navigation = { number: number; size: number };
 const initial = { number: 1, size: 25 };
 export type Field = "series" | "name" | "millivcpu" | "ram_mib";
 export type Draft = Record<Field, string>;
-type Surface = "create" | SizeAction;
+type Surface = "create-series" | "create-size" | SizeAction;
+const emptyDraft = { series: "", name: "", millivcpu: "", ram_mib: "", vcpu: "" };
+
+export function parseVcpu(value: string): string {
+  const parts = /^(\d+)(?:\.(\d{1,3}))?$/.exec(value);
+  if (!parts) return "";
+  const [, whole, fraction = ""] = parts;
+  return String(Number(whole) * 1000 + Number(fraction.padEnd(3, "0")));
+}
 export const draftOf = (size: Size): Draft => ({ series: size.series, name: size.name, millivcpu: String(size.millivcpu), ram_mib: String(size.ram_mib) });
 export function makePatch(size: Size, draft: Draft) {
   return { ...(Number(draft.millivcpu) !== size.millivcpu ? { millivcpu: Number(draft.millivcpu) } : {}),
@@ -27,7 +35,7 @@ export function useSizes() {
   const request = useRef<AbortController | null>(null); const busy = useRef(false); const key = useRef("");
   const [loading, setLoading] = useState(true); const [error, setError] = useState("");
   const [surface, setSurface] = useState<Surface>(); const [selected, setSelected] = useState<Size>();
-  const [draft, setDraft] = useState<Draft>({ series: "", name: "", millivcpu: "", ram_mib: "" });
+  const [draft, setDraft] = useState(emptyDraft);
   const [pending, setPending] = useState(false); const [notice, setNotice] = useState("");
   const [fields, setFields] = useState<Partial<Record<Field, string[]>>>({});
   const load = useCallback(async (navigation: Navigation) => {
@@ -43,22 +51,35 @@ export function useSizes() {
   }, []);
   useEffect(() => { void load(initial); return () => request.current?.abort(); }, [load]);
   const open = (kind: Surface, size?: Size) => {
-    if (!admin || (kind !== "create" && !size?.etag)) return;
-    setSurface(kind); setSelected(size); setDraft(size ? draftOf(size) : { series: "", name: "", millivcpu: "", ram_mib: "" });
-    setNotice(""); setFields({}); if (kind === "create") key.current = crypto.randomUUID();
+    if (!admin || busy.current || ((kind === "edit" || kind === "delete") && !size?.etag)) return;
+    setSurface(kind); setSelected(size); setDraft(size ? { ...emptyDraft, ...draftOf(size) } : emptyDraft);
+    setNotice(""); setFields({}); if (kind === "create-series" || kind === "create-size") key.current = crypto.randomUUID();
   };
-  const edit = (field: Field, value: string) => { setDraft(d => ({ ...d, [field]: value })); setFields(f => ({ ...f, [field]: undefined })); };
+  const edit = (field: Field | "vcpu", value: string) => {
+    setDraft(d => ({ ...d, [field]: value }));
+    setFields(f => ({ ...f, [field === "vcpu" ? "millivcpu" : field]: undefined }));
+  };
   const submit = async () => {
-    if (!admin || busy.current || !surface || (surface !== "create" && (!selected || !selected.etag))) return;
+    const creating = surface === "create-series" || surface === "create-size";
+    if (!admin || busy.current || !surface || (!creating && (!selected || !selected.etag))) return;
+    const values = surface === "create-size" ? { ...draft, millivcpu: parseVcpu(draft.vcpu) } : draft;
     if (surface === "delete" && selected && (selected.workload_count ?? 0) > 0) { setNotice(`Cannot delete ${selected.full_name}: ${selected.workload_count} workloads use this size.`); return; }
     if (surface !== "delete") {
-      const errors = validate(draft, surface === "create");
-      if (Object.keys(errors).length) { setFields(errors); document.getElementById(`size-${Object.keys(errors)[0]}`)?.focus(); return; }
+      const errors = validate(values, creating);
+      if (surface === "create-size" && errors.millivcpu) {
+        errors.millivcpu = ["Enter 0.001 to 4294967.295 vCPUs with up to 3 decimal places."];
+      }
+      const firstError = Object.keys(errors)[0];
+      if (firstError) {
+        setFields(errors);
+        if (surface !== "create-size") document.getElementById(`size-${firstError}`)?.focus();
+        return;
+      }
       if (surface === "edit" && selected && !Object.keys(makePatch(selected, draft)).length) { setNotice("No changes to save."); return; }
     }
     busy.current = true; setPending(true); setNotice(""); setFields({});
     try {
-      if (surface === "create") await api.createSize({ idempotency_key: key.current, series: draft.series, name: draft.name, millivcpu: Number(draft.millivcpu), ram_mib: Number(draft.ram_mib) });
+      if (creating) await api.createSize({ idempotency_key: key.current, series: values.series, name: values.name, millivcpu: Number(values.millivcpu), ram_mib: Number(values.ram_mib) });
       else if (surface === "edit" && selected) await api.updateSize({ size: selected.id, etag: selected.etag, ...makePatch(selected, draft) });
       else if (selected) await api.deleteSize({ size: selected.id, etag: selected.etag });
       await load(current.current);
@@ -74,7 +95,7 @@ export function useSizes() {
           if (["series", "name", "millivcpu", "ram_mib"].includes(field)) mapped[field] = [...(mapped[field] ?? []), violation.message]; else other.push(violation.message); }
         setFields(mapped); setNotice(["The server rejected these values. Review the highlighted fields.", ...other].join(" "));
         const first = (["series", "name", "millivcpu", "ram_mib"] as Field[]).find(field => mapped[field]);
-        if (first) requestAnimationFrame(() => document.getElementById(`size-${first}`)?.focus());
+        if (first && surface !== "create-size") requestAnimationFrame(() => document.getElementById(`size-${first}`)?.focus());
       } else if (e instanceof ApiError && e.status === 409) setNotice(surface === "delete" && selected ? `Cannot delete ${selected.full_name}: ${(selected.workload_count ?? 0) > 0 ? `${selected.workload_count} workloads use this size` : "the server reported a conflict; the size may be in use"}.` : "This size conflicts with an existing resource. Review your draft.");
       else setNotice(e instanceof ApiError && e.status === 403 ? "Only administrators can change sizes." : "The request could not be completed. Your draft is preserved.");
     } finally { busy.current = false; setPending(false); }
