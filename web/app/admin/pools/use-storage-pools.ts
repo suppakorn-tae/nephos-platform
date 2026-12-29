@@ -47,7 +47,7 @@ export function useStoragePools() {
     return () => request.current?.abort();
   }, [refresh]);
 
-  async function refreshForReview(pool: StoragePool, signal: AbortSignal) {
+  async function refreshForReview(pool: StoragePool, signal: AbortSignal, requireNewVersion: boolean) {
     try {
       await requireAdmin(signal);
       const seen = new Set<string | undefined>();
@@ -57,7 +57,8 @@ export function useStoragePools() {
         seen.add(pageToken);
         const page = await api.listStoragePools({ page_size: size, order_by: "name asc", page_token: pageToken }, signal);
         signal.throwIfAborted();
-        const fresh = page.items.find(item => item.id === pool.id && item.etag && item.etag !== pool.etag);
+        const fresh = page.items.find(item => item.id === pool.id && item.etag &&
+          (!requireNewVersion || item.etag !== pool.etag));
         if (fresh) {
           if (pageToken === token) setRead({ kind: "ready", page });
           return fresh;

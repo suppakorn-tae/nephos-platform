@@ -1,0 +1,25 @@
+.invalid-pool-limits .invalid-pool-body { padding-block-start: 1.625rem; }
+.invalid-pool-limits .pool-limits-summary { row-gap: 1.25rem; }
+.invalid-pool-limits .pool-limits-summary > div { grid-template-columns: minmax(6rem, 29%) minmax(0, 1fr); }
+.invalid-pool-limits .feedback-alert {
+  margin-block-start: 1.5rem;
+  border-inline-start: 3px solid var(--danger-text);
+  border-radius: 0;
+  padding: .625rem .75rem;
+  color: var(--text);
+}
+.invalid-pool-limits .feedback-alert h3 {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  font-size: var(--type-helper);
+}
+.invalid-pool-limits .feedback-alert h3 span { color: var(--danger-text); }
+.invalid-pool-limits section { margin-block-start: 2rem; }
+.invalid-pool-threshold { margin-block-start: 1.25rem; }
+.invalid-pool-threshold .pool-limits-track span { background: var(--danger-text); }
+.invalid-pool-threshold[data-tone="warning"] .pool-limits-track span { background: var(--warning-text); }
+.invalid-pool-limits .edit-user-footer .dashboard-button { min-inline-size: 5.5rem; padding-inline: 1rem; }
+@media (max-width: 33rem) {
+  .invalid-pool-limits .edit-user-header .dashboard-button { min-inline-size: var(--target-size); }
+}

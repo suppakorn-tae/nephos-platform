@@ -9,6 +9,11 @@ const timeout = 20_000;
 const fields = ["warn_pct", "block_pct", "disk_overcommit"] as const;
 export type Field = typeof fields[number];
 export type Draft = Record<Field, string>;
+export type PoolLimitsFailure =
+  | { kind: "order" }
+  | { kind: "threshold"; detail: string }
+  | { kind: "conflict"; detail?: string }
+  | { kind: "permission" };
 type Defaults = Record<Field, number | undefined>;
 type Messages = Partial<Record<Field, string[]>>;
 
@@ -52,11 +57,12 @@ function proposal(pool: StoragePool, draft: Draft, defaults?: Defaults) {
       messages[field] = ["The cluster default is unavailable."];
     }
   }
-  if (effective.warn_pct !== undefined && effective.block_pct !== undefined &&
-    effective.warn_pct >= effective.block_pct) {
+  const outOfOrder = effective.warn_pct !== undefined && effective.block_pct !== undefined &&
+    effective.warn_pct >= effective.block_pct;
+  if (outOfOrder) {
     messages.block_pct = ["The warning level must be lower than the block level."];
   }
-  return { patch, messages, ratio: effective.disk_overcommit, changed: Object.keys(patch).length > 0 };
+  return { patch, messages, effective, outOfOrder, changed: Object.keys(patch).length > 0 };
 }
 
 type Editor = {
@@ -67,11 +73,12 @@ type Editor = {
   requestId?: string;
   refused?: boolean;
   review?: boolean;
-  refreshRequired?: boolean;
+  refreshRequired?: "version" | "capacity";
+  failure?: PoolLimitsFailure;
 };
 
 type Refresh = () => Promise<StoragePoolList | undefined>;
-type RefreshForReview = (pool: StoragePool, signal: AbortSignal) => Promise<StoragePool | undefined>;
+type RefreshForReview = (pool: StoragePool, signal: AbortSignal, requireNewVersion: boolean) => Promise<StoragePool | undefined>;
 
 export function usePoolLimits(refresh: Refresh, refreshForReview: RefreshForReview, onSaved: (pool: StoragePool) => void) {
   const [editor, setEditor] = useState<Editor>();
@@ -135,10 +142,11 @@ export function usePoolLimits(refresh: Refresh, refreshForReview: RefreshForRevi
   async function refreshLimits(stale: Editor) {
     const { controller, signal } = beginRequest();
     const { pool, draft } = stale;
-    const refreshing = { ...stale, refreshRequired: true, review: false };
+    const refreshRequired = stale.refreshRequired ?? "version";
+    const refreshing = { ...stale, refreshRequired, review: false };
     setEditor({ ...refreshing, notice: "Refreshing the pool’s current limits…" });
     try {
-      const fresh = await refreshForReview(pool, signal);
+      const fresh = await refreshForReview(pool, signal, refreshRequired === "version");
       signal.throwIfAborted();
       if (!fresh) throw new Error("Pool version unavailable");
       const settings = await api.getSettings(signal);
@@ -151,9 +159,17 @@ export function usePoolLimits(refresh: Refresh, refreshForReview: RefreshForRevi
         if (field in patch || (messages[field] && draft[field] !== original[field])) rebased[field] = draft[field];
       }
       setEditor({ pool: fresh, draft: rebased, defaults: defaultsFor(fresh, settings), review: true,
-        notice: "This pool changed. Review the current limits and your draft before saving again." });
-    } catch {
-      if (!controller.signal.aborted) setEditor({ ...refreshing,
+        notice: refreshRequired === "capacity"
+          ? "Review the current limits, capacity and your draft before saving again."
+          : "This pool changed. Review the current limits and your draft before saving again." });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof ApiError && [401, 403].includes(error.status)) {
+        setEditor({ ...refreshing, refused: true, failure: { kind: "permission" }, requestId: error.requestId });
+        void refresh();
+        return;
+      }
+      setEditor({ ...refreshing,
         notice: "Current pool limits could not be refreshed. Refresh to review them before saving.",
       });
     }
@@ -165,7 +181,22 @@ export function usePoolLimits(refresh: Refresh, refreshForReview: RefreshForRevi
 
   const proposed = editor && proposal(editor.pool, editor.draft, editor.defaults);
   const canSave = !!(editor?.pool.etag && editor.defaults && !editor.refused && !editor.refreshRequired &&
-    proposed?.changed && !Object.keys(proposed.messages).length);
+    !editor.failure && proposed?.changed && !Object.keys(proposed.messages).length);
+
+  function reviewInvalid() {
+    if (!loading && !pending && proposed?.outOfOrder) {
+      setEditor(current => current && { ...current, failure: { kind: "order" } });
+    }
+  }
+
+  function returnToDraft() {
+    if (!editor?.failure || editor.refused || pending) return;
+    if (editor.failure.kind === "conflict") {
+      void runSubmit(() => refreshLimits({ ...editor, failure: undefined, refreshRequired: "capacity" }));
+    } else {
+      setEditor({ ...editor, failure: undefined });
+    }
+  }
 
   function submit() {
     const etag = editor?.pool.etag;
@@ -189,6 +220,7 @@ export function usePoolLimits(refresh: Refresh, refreshForReview: RefreshForRevi
           return;
         }
         const refused = error instanceof ApiError && [401, 403].includes(error.status);
+        let failure: PoolLimitsFailure | undefined;
         if (error instanceof ApiError) {
           const messages: Messages = {};
           for (const violation of error.violations) {
@@ -196,8 +228,13 @@ export function usePoolLimits(refresh: Refresh, refreshForReview: RefreshForRevi
             if (field) (messages[field] ??= []).push(violation.message);
           }
           setServerMessages(messages);
+          if (refused) failure = { kind: "permission" };
+          else if (error.status === 409) failure = { kind: "conflict", detail: error.detail };
+          else if ([400, 422].includes(error.status) && (messages.warn_pct || messages.block_pct)) {
+            failure = { kind: "threshold", detail: [...(messages.warn_pct ?? []), ...(messages.block_pct ?? [])].join(" ") };
+          }
         }
-        setEditor({ ...editor, review: false, refused,
+        setEditor({ ...editor, review: false, refused, failure,
           notice: refused ? "Administrator access is required to save pool limits."
             : (error instanceof ApiError && error.detail) || "Pool limits could not be saved. Your draft is preserved.",
           requestId: error instanceof ApiError ? error.requestId : undefined,
@@ -208,5 +245,7 @@ export function usePoolLimits(refresh: Refresh, refreshForReview: RefreshForRevi
   }
 
   return { editor, open, close, edit, submit, retryDefaults, retryRefresh, loading, pending, canSave,
-    ratio: proposed?.ratio, messages: { ...serverMessages, ...proposed?.messages } };
+    reviewInvalid: proposed?.outOfOrder && !loading && !pending && !editor?.refreshRequired && !editor?.refused
+      ? reviewInvalid : undefined,
+    returnToDraft, effective: proposed?.effective, messages: { ...serverMessages, ...proposed?.messages } };
 }
