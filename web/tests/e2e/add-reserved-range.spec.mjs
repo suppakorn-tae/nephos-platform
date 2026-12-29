@@ -1,7 +1,9 @@
 // Exercises A64 from the A19 entry point in the static export.
 import { join } from "node:path";
 import { env, stdout } from "node:process";
+import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
+import { build } from "esbuild";
 import { alternateDraft, mockReservedRanges, referenceDraft } from "../fixtures/reserved-ranges.mjs";
 
 const entry = page => page.getByRole("button", { name: "+ Add range", exact: true });
@@ -96,6 +98,75 @@ test("A64 opens by keyboard, keeps controls in view and exits without writing", 
   await page.reload();
   await expect(entry(page)).toBeEnabled();
   await expect(drawer(page)).toHaveCount(0);
+  expect(state.writes).toEqual([]);
+});
+
+test("A64 keeps invalid CIDRs in the drawer and sends a keyed write after correction", async ({ page }) => {
+  const state = await mockReservedRanges(page);
+  const alert = drawer(page).getByRole("alert");
+
+  async function reject(cidr) {
+    await open(page);
+    await fill(page, { ...alternateDraft, cidr });
+    await save(page).click();
+    await expect(alert).toHaveText("Enter an IPv4 range in CIDR format, such as 10.20.0.0/16.");
+    await expect(range(page)).toHaveValue(cidr);
+    await expect(label(page)).toHaveValue(alternateDraft.label);
+    expect(state.writes).toEqual([]);
+  }
+
+  for (const cidr of ["192.168.60.0", "192.168.256.0/24", "192.168.60.0/33", "2001:db8::/32"]) {
+    await reject(cidr);
+    await drawer(page).getByRole("button", { name: "Cancel" }).click();
+  }
+  await reject("not-a-cidr");
+  await screenshot(page, "invalid-input");
+
+  await range(page).fill(` ${alternateDraft.cidr} `);
+  await save(page).click();
+  await expect(drawer(page)).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: alternateDraft.label })).toBeVisible();
+  expect(state.writes).toEqual([{ body: alternateDraft, key: expect.stringMatching(/\S/) }]);
+});
+
+test("A64 owner rejects blank fields when called directly", async ({ page }) => {
+  // Call the owner without the drawer's disabled submit button.
+  const bundle = await build({
+    stdin: {
+      contents: `
+        import { createRoot } from "react-dom/client";
+        import { useNetworkSettings } from "./app/admin/network/use-network-settings";
+        function Fixture() {
+          const owner = useNetworkSettings();
+          return <>
+            <button disabled={!owner.lists || owner.busy} onClick={() => owner.open({ kind: "add-range" })}>Open</button>
+            <button disabled={!owner.editor?.detail || owner.busy}
+              onClick={() => owner.submit({ cidr: "   ", label: "Training" })}>Submit blank range</button>
+            <button disabled={!owner.editor?.detail || owner.busy}
+              onClick={() => owner.submit({ cidr: "172.22.0.0/20", label: "   " })}>Submit blank label</button>
+            {owner.editor?.problem && <p role="alert">{owner.editor.problem}</p>}
+          </>;
+        }
+        createRoot(document.getElementById("fixture")).render(<Fixture />);
+      `,
+      loader: "jsx",
+      resolveDir: fileURLToPath(new URL("../../", import.meta.url)),
+    },
+    bundle: true, jsx: "automatic", write: false,
+  });
+  await page.route("**/test-a64-owner.js", route => route.fulfill({
+    contentType: "text/javascript", body: bundle.outputFiles[0].text,
+  }));
+  await page.route("**/admin/network/", route => route.fulfill({
+    contentType: "text/html",
+    body: '<!doctype html><div id="fixture"></div><script defer src="/test-a64-owner.js"></script>',
+  }));
+  const state = await mockReservedRanges(page);
+  await page.getByRole("button", { name: "Open" }).click();
+  await page.getByRole("button", { name: "Submit blank range" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Enter a range.");
+  await page.getByRole("button", { name: "Submit blank label" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Enter a label.");
   expect(state.writes).toEqual([]);
 });
 

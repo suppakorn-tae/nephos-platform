@@ -25,6 +25,18 @@ function explain(error: unknown) {
   return error instanceof Error ? error.message : "Network settings are unavailable.";
 }
 
+function reservedRangeProblem({ cidr, label }: ReservedRangeCreate) {
+  if (!cidr) return "Enter a range.";
+  if (!label) return "Enter a label.";
+
+  const [address, prefix, extra] = cidr.split("/");
+  const octets = address.split(".");
+  const validAddress = octets.length === 4 && octets.every(octet => /^(0|[1-9]\d{0,2})$/.test(octet) && Number(octet) <= 255);
+  if (!validAddress || extra !== undefined || !/^(0|[1-9]\d?)$/.test(prefix ?? "") || Number(prefix) > 32) {
+    return "Enter an IPv4 range in CIDR format, such as 10.20.0.0/16.";
+  }
+}
+
 async function allPages<T>(read: (pageToken?: string) => Promise<{ items: T[]; next_page_token?: string | null }>) {
   const items: T[] = [];
   const seen = new Set<string>();
@@ -196,22 +208,29 @@ export function useNetworkSettings() {
 
   function submit(draft: Draft) {
     const detail = editor?.detail;
-    if (!editor || !detail || !identity.current || writeBlock(detail) || detail.kind === "review-range") return;
+    if (!editor || !detail || !identity.current || inFlight.current || writeBlock(detail) || detail.kind === "review-range") return;
     const { target } = editor;
+    if (detail.kind === "add-range" && "cidr" in draft) {
+      draft = { cidr: draft.cidr.trim(), label: draft.label.trim() };
+      const problem = reservedRangeProblem(draft);
+      if (problem) {
+        setEditor({ ...editor, problem });
+        return;
+      }
+    }
     void run(async signal => {
       setEditor({ target, detail, review: editor.review });
       await authorize(signal);
       try {
         if ((detail.kind === "add-range" && "cidr" in draft)
           || (detail.kind === "add-pool" && "subnet_cidr" in draft)) {
-          const body = "cidr" in draft ? { cidr: draft.cidr.trim(), label: draft.label.trim() } : draft;
-          const payload = JSON.stringify(body);
+          const payload = JSON.stringify(draft);
           if (createAttempt.current?.payload !== payload) {
             createAttempt.current = { payload, key: crypto.randomUUID() };
           }
           const idempotency_key = createAttempt.current.key;
-          if ("cidr" in body) await api.createReservedRange({ ...body, idempotency_key }, signal);
-          else await api.createIpPool({ ...body, idempotency_key }, signal);
+          if ("cidr" in draft) await api.createReservedRange({ ...draft, idempotency_key }, signal);
+          else await api.createIpPool({ ...draft, idempotency_key }, signal);
         } else if ("range" in detail) {
           await api.deleteReservedRange({ range: detail.range.id, etag: detail.range.etag }, signal);
         } else if ("pool" in detail) {
