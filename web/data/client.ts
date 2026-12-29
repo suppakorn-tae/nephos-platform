@@ -27,7 +27,7 @@ import type {
   DeleteSizeInput, DeleteSizeOutput,
   ListNodesInput, ListNodesOutput, GetNodeInput, GetNodeOutput, UpdateNodeInput, UpdateNodeOutput,
   CreateJoinTokenInput, CreateJoinTokenOutput,
-  ListStoragePoolsInput, ListStoragePoolsOutput, StoragePool,
+  ListStoragePoolsInput, ListStoragePoolsOutput, StoragePool, UpdateStoragePoolInput, UpdateStoragePoolOutput,
   UpdateClusterConfigInput, UpdateClusterConfigOutput,
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
   UpdateProjectInput, UpdateProjectOutput, DeleteProjectInput, DeleteProjectOutput,
@@ -870,6 +870,15 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         throw new ApiError(0, requestId);
       }
       return body;
+    },
+    async updateStoragePool({ pool, etag, ...patch }: UpdateStoragePoolInput, signal?: AbortSignal): Promise<UpdateStoragePoolOutput> {
+      const { url, method } = operations.updateStoragePool;
+      const { body, requestId, etag: savedEtag } = await request(url.replace("{pool}", encodeURIComponent(pool)), {
+        method, signal, headers: { "Content-Type": "application/merge-patch+json", "If-Match": etag },
+        body: JSON.stringify(patch),
+      });
+      if (!isStoragePool(body) || body.id !== pool) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? body : { ...body, etag: savedEtag };
     },
     listReservedRanges(input: ListReservedRangesInput = {}, signal?: AbortSignal): Promise<ListReservedRangesOutput> {
       return networkList(operations.listReservedRanges, input, isReservedRange, signal);
