@@ -17,18 +17,21 @@ type Toast = Notice & { id: number };
 const ToastContext = createContext<{ show: (notice: Notice) => void; clear: () => void } | null>(null);
 const ToastViewport = createContext<HTMLElement | null>(null);
 
-function ToastAnnouncement({ message, isError }: { message: string; isError: boolean }) {
-  const [announced, setAnnounced] = useState<{ message: string; isError: boolean }>();
+function ToastAnnouncement({ message, tone }: Pick<Notice, "message" | "tone">) {
+  const [announced, setAnnounced] = useState<Pick<Notice, "message" | "tone">>();
   useEffect(() => {
     // Let the empty live regions reach the accessibility tree before filling them.
     let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => setAnnounced({ message, isError }));
+      frame = requestAnimationFrame(() => setAnnounced({ message, tone }));
     });
     return () => cancelAnimationFrame(frame);
-  }, [isError, message]);
+  }, [message, tone]);
+
+  // Clear the region on an outcome change so identical text can be announced again.
+  const announcement = announced?.tone === tone && announced.message === message ? message : undefined;
   return <div className="visually-hidden">
-    <div role="status" aria-atomic="true">{announced && !announced.isError && announced.message}</div>
-    <div role="alert" aria-atomic="true">{announced?.isError && announced.message}</div>
+    <div role="status" aria-atomic="true">{tone !== "error" && announcement}</div>
+    <div role="alert" aria-atomic="true">{tone === "error" && announcement}</div>
   </div>;
 }
 
@@ -54,7 +57,7 @@ function ToastItem({ toast, dismiss, expire = dismiss, details, className, compa
     onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
     onFocus={() => setFocused(true)}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
-    {compact && <ToastAnnouncement message={toast.message} isError={toast.tone === "error"} />}
+    {compact && <ToastAnnouncement message={toast.message} tone={toast.tone} />}
     <div className={compact ? "toast-headline" : undefined}
       role={compact ? undefined : toast.tone === "error" ? "alert" : "status"} aria-atomic={compact ? undefined : true}>
       <strong>{toast.message}</strong>

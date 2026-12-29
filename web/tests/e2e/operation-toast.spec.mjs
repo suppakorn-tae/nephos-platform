@@ -135,10 +135,11 @@ test("T14 follows observed progress, announces each outcome once, and expires su
   await page.keyboard.press("Enter");
   expect(views).toEqual([pending.feedback.operation.id]);
 
-  const success = observed(0, "succeeded", "web-1 restarted", "Running again on hestia after 22 s.");
+  const success = observed(0, "succeeded", pending.feedback.message, "Running again on hestia after 22 s.");
   await page.evaluate(result => globalThis.observeToastAction(result), success);
   await expect(card).toHaveAttribute("data-tone", "success");
   await expect(view).toBeFocused();
+  await expect(notices.getByRole("status")).toBeEmpty();
   await page.clock.runFor(10000);
   await expect(notices.getByRole("status")).toHaveText(success.feedback.message);
   await page.evaluate(result => globalThis.observeToastAction(result), success);
@@ -205,7 +206,17 @@ test("T14 keeps failures, follows per-action permissions, and renders the three-
   const view = error.getByRole("button", { name: "View operation" });
   await view.focus();
   await notices.evaluate(el => { el.scrollTop = 0; });
-  await capture(page, "narrow-320");
+  await capture(page, "dark-320");
+  await capture(page, "dark-320-success", notices.locator('[data-tone="success"]'));
+  await capture(page, "dark-320-pending", notices.locator('[data-tone="info"]'));
+
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(error).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await notices.evaluate(el => { el.scrollTop = 0; });
+  await capture(page, "light-320");
+  await capture(page, "light-320-success", notices.locator('[data-tone="success"]'));
+  await capture(page, "light-320-pending", notices.locator('[data-tone="info"]'));
+  await notices.evaluate(el => { el.scrollTop = 0; });
 
   await page.evaluate(result => globalThis.observeToastAction(result), { ...failure, canView: false });
   await expect(view).toBeDisabled();
