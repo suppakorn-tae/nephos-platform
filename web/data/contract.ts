@@ -52,6 +52,7 @@ export const operations = {
   listNodes: { method: "GET", url: "/api/v1/admin/nodes" },
   getNode: { method: "GET", url: "/api/v1/admin/nodes/{node}" },
   updateNode: { method: "PATCH", url: "/api/v1/admin/nodes/{node}" },
+  createJoinToken: { method: "POST", url: "/api/v1/admin/join-tokens" },
   listSizes: { method: "GET", url: "/api/v1/sizes" },
   createSize: { method: "POST", url: "/api/v1/admin/sizes" },
   updateSize: { method: "PATCH", url: "/api/v1/admin/sizes/{size}" },
@@ -834,6 +835,25 @@ export type UpdateNodeInput = {
   etag?: string;
 } & NodeUpdate;
 export type UpdateNodeOutput = Node;
+export type JoinTokenCreate = {
+  node_name?: string;
+  disk_device?: string;
+  additional_disk_devices?: Array<string>;
+  ttl_s?: number;
+};
+export type JoinToken = {
+  id: string;
+  cluster_name: string;
+  vip_address: string;
+  token: string;
+  command: string;
+  ca_sha256?: string;
+  expires_at: string;
+};
+export type CreateJoinTokenInput = {
+  idempotency_key?: string;
+} & JoinTokenCreate;
+export type CreateJoinTokenOutput = JoinToken;
 export type Size = {
   id: string;
   series: string;

@@ -1,0 +1,70 @@
+.add-node-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+body:has(.add-node-drawer[open]) { overflow: hidden; }
+.add-node-drawer .edit-user-header button { color: var(--muted); font-size: 1.125rem; }
+.add-node-drawer .add-node-body { padding-block-start: 1.5rem; }
+.add-node-body .form-field :is(input, textarea) { inline-size: 100%; }
+.add-node-body textarea {
+  resize: vertical;
+  font: var(--type-code)/var(--leading-code) var(--font-code);
+}
+.add-node-automation {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: var(--target-size);
+  width: fit-content;
+}
+.add-node-command-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .25rem .75rem;
+  margin-block-end: .5rem;
+}
+.add-node-command-heading h3 { margin: 0; }
+.add-node-command-heading time { color: var(--muted); }
+.add-node-command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  padding: .375rem;
+  background: var(--header);
+  border: 1px solid var(--control-border);
+  color: var(--header-text);
+  border-radius: var(--control-radius);
+  --focus: var(--header-focus);
+}
+.add-node-drawer .add-node-command { margin-block-start: 0; }
+.add-node-command pre {
+  margin: 0;
+  padding: .375rem .5rem;
+  font: var(--type-code)/var(--leading-code) var(--font-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.add-node-command code { font: inherit; }
+.add-node-command .dashboard-button {
+  min-inline-size: var(--control-height);
+  padding: 0;
+  border-color: transparent;
+  color: var(--header-text);
+  background: transparent;
+  --surface-hover: var(--header-hover);
+}
+.add-node-command .button-label { display: grid; place-items: center; }
+.add-node-drawer :is(.add-node-guidance, .add-node-copy-status) {
+  margin-block-start: 1rem;
+  color: var(--text-secondary);
+  font-size: var(--type-helper);
+}
+.add-node-drawer .add-node-copy-status:empty { margin: 0; }
+@media (max-width: 48rem) {
+  .add-node-drawer { inset-block-start: 0; height: 100dvh; width: 100%; }
+}
+@media (max-width: 48rem), (pointer: coarse) {
+  .add-node-command .dashboard-button { min-inline-size: var(--target-size); }
+}
