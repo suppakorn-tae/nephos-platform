@@ -419,3 +419,48 @@ test("A57 preserves the draft on 403 and requires fresh permission before anothe
   assert.equal(writes.length, 2);
   assert.deepEqual(writes[1], writes[0]);
 });
+
+test("A57 keeps page 2 rows after a 403 aborts Previous", { skip: !evidence }, async t => {
+  const { promise: holdPrevious, resolve: releasePrevious } = Promise.withResolvers();
+  t.after(releasePrevious);
+  const { page, catalog, writes, trigger, drawer, add, fillDraft } = await mountCatalog(t);
+  const listUrl = `${origin}/api/v1/sizes?*`;
+  let delayFirstPage = false;
+  await page.route(listUrl, async route => {
+    const token = new URL(route.request().url()).searchParams.get("page_token");
+    if (token === "page-2") return route.fulfill({ json: { items: [alternateSize], total_size: 3 } });
+    if (delayFirstPage) {
+      delayFirstPage = false;
+      await holdPrevious;
+      return route.abort();
+    }
+    return route.fulfill({ json: { items: sizes, total_size: 3, next_page_token: "page-2" } });
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText("Page 2 · 3 total")).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: alternateSize.full_name })).toBeVisible();
+
+  delayFirstPage = true;
+  await Promise.all([
+    page.waitForRequest(listUrl),
+    page.getByRole("button", { name: "Previous", exact: true }).click(),
+  ]);
+  await expect(page.getByText("Loading sizes…")).toBeVisible();
+  await trigger.click();
+  await fillDraft(wholeDraft);
+  catalog.admin = false;
+  await add.click();
+  await expect(drawer.getByRole("alert")).toHaveText("Only administrators can change sizes.");
+  releasePrevious();
+
+  const check = drawer.getByRole("button", { name: "Check permission" });
+  await check.click();
+  await expect(check).toBeEnabled();
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("Page 2 · 3 total")).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: alternateSize.full_name })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: sizes[0].full_name })).toHaveCount(0);
+  await expect(trigger).toBeDisabled();
+  assert.equal(writes.length, 1);
+});

@@ -48,12 +48,13 @@ export function useSizes() {
   const [draft, setDraft] = useState(emptyDraft);
   const [pending, setPending] = useState(false); const [notice, setNotice] = useState("");
   const [fields, setFields] = useState<Partial<Record<Field, string[]>>>({});
-  const load = useCallback(async (navigation: Navigation) => {
+  const load = useCallback(async (navigation: Navigation, pageTokens = tokens.current) => {
     request.current?.abort(); const controller = new AbortController(); request.current = controller;
     setLoading(true); setError("");
     try {
-      const [session, result] = await Promise.all([api.getSession(controller.signal), api.listSizes({ page_size: navigation.size, page_token: tokens.current[navigation.number - 2], order_by: "name asc" }, controller.signal)]);
+      const [session, result] = await Promise.all([api.getSession(controller.signal), api.listSizes({ page_size: navigation.size, page_token: pageTokens[navigation.number - 2], order_by: "name asc" }, controller.signal)]);
       if (controller.signal.aborted) return;
+      tokens.current = pageTokens;
       setAdmin(session.is_admin); setPage(result); setNav(navigation); current.current = navigation;
       return result;
     } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Could not load sizes."); }
@@ -125,7 +126,15 @@ export function useSizes() {
   };
   return { page, admin, nav, loading, error, surface, selected, draft, pending, notice, fields, open, edit, submit,
     close, refresh: () => void load(current.current),
-    resize: (size: number) => { tokens.current = []; void load({ size, number: 1 }); },
-    previous: () => { if (current.current.number > 1) { tokens.current.pop(); void load({ ...current.current, number: current.current.number - 1 }); } },
-    next: () => { if (page?.next_page_token) { tokens.current.push(page.next_page_token); void load({ ...current.current, number: current.current.number + 1 }); } } };
+    resize: (size: number) => void load({ size, number: 1 }, []),
+    previous: () => {
+      if (current.current.number > 1) {
+        void load({ ...current.current, number: current.current.number - 1 }, tokens.current.slice(0, -1));
+      }
+    },
+    next: () => {
+      if (page?.next_page_token) {
+        void load({ ...current.current, number: current.current.number + 1 }, [...tokens.current, page.next_page_token]);
+      }
+    } };
 }
