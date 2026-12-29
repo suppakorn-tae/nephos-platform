@@ -6,7 +6,7 @@ import { mapProblem } from "../../../components/forms/validation";
 import { ApiError, createClient } from "../../../data/client";
 import type { ChangeMyPasswordInput, Me, Session, UpdateMeInput } from "../../../data/contract";
 import type {
-  ProfileDetailsField, ProfileInvalidFocus, ProfilePasswordField, ProfilePasswordDraft, ProfilePasswordMode,
+  ProfileDetailsDraft, ProfileDetailsField, ProfileInvalidFocus, ProfilePasswordField, ProfilePasswordDraft, ProfilePasswordMode,
   ProfileReadFailure,
 } from "./profile-view";
 
@@ -67,7 +67,7 @@ function browserZone() {
   }
 }
 
-function draftOf(me: Me): { email: string; timeZone: string } {
+function draftOf(me: Me): ProfileDetailsDraft {
   // A stored null zone falls back to the browser zone so the picker always shows a value.
   return { email: me.account.email ?? "", timeZone: me.account.time_zone ?? browserZone() };
 }
@@ -118,7 +118,7 @@ function failureOf<F extends string>(error: unknown, pointers: readonly string[]
 export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
   const { show } = useToasts();
   const [state, setState] = useState<State>({ kind: "loading" });
-  const [draft, setDraft] = useState(() => ({ email: "", timeZone: "UTC" }));
+  const [draft, setDraft] = useState(() => ({ email: "", timeZone: "UTC", zoneTouched: false }));
   const [passwordDraft, setPasswordDraft] = useState<ProfilePasswordDraft>(emptyPassword);
   const [detailsErrors, setDetailsErrors] = useState<Partial<Record<ProfileDetailsField, readonly string[]>>>({});
   const [detailsMessages, setDetailsMessages] = useState<readonly string[]>([]);
@@ -132,8 +132,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
   const [openSetup, setOpenSetup] = useState<VerifiedPasswordSetup>();
   const [rejectedSetup, setRejectedSetup] = useState<{ proof: VerifiedPasswordSetup; reason: string }>();
   const [sessionExpired, setSessionExpired] = useState(false);
-  const etag = useRef<string | undefined>(undefined);
-  const zoneTouched = useRef(false);
+  const lastMe = useRef<(Me & { etag?: string }) | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
   const passwordRequest = useRef<AbortController | null>(null);
   const [submitSave] = useState(() => createSubmitGuard(active => {
@@ -152,12 +151,26 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
     setInvalidFocus(focus);
   }, []);
 
-  const applyMe = useCallback((me: Me & { etag?: string }) => {
-    etag.current = me.etag;
-    zoneTouched.current = false;
-    setDraft(draftOf(me));
-    setDetailsErrors({});
-    setDetailsMessages([]);
+  const applyMe = useCallback((me: Me & { etag?: string }, preserveDetails = false) => {
+    const previousAccount = lastMe.current?.account;
+    lastMe.current = me;
+    const fresh = draftOf(me);
+    if (preserveDetails && previousAccount?.id === me.account.id) {
+      // A password refresh updates the account and ETag while retaining edited Details fields.
+      setDraft(previous => {
+        const emailEdited = previous.email !== (previousAccount.email ?? "");
+        const zoneEdited = previous.zoneTouched && previous.timeZone !== (previousAccount.time_zone ?? "");
+        return {
+          email: emailEdited ? previous.email : fresh.email,
+          timeZone: zoneEdited ? previous.timeZone : fresh.timeZone,
+          zoneTouched: zoneEdited && previous.timeZone !== me.account.time_zone,
+        };
+      });
+    } else {
+      setDraft({ ...fresh, zoneTouched: false });
+      setDetailsErrors({});
+      setDetailsMessages([]);
+    }
     setInvalidFocus(null);
     setState({ kind: "ready", me });
   }, []);
@@ -175,7 +188,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
       signal.throwIfAborted();
       setSession(observedSession);
       setSessionExpired(false);
-      applyMe(me);
+      applyMe(me, true);
       if (afterPasswordConflict) {
         setPasswordMessages(["Nephos could not save your password. Review the available sign-in options below."]);
         setInvalidFocus({ section: "password", field: "heading" });
@@ -195,8 +208,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
   }, [load]);
 
   const onEdit = useCallback((field: ProfileDetailsField, value: string) => {
-    if (field === "timeZone") zoneTouched.current = true;
-    setDraft(previous => ({ ...previous, [field]: value }));
+    setDraft(previous => ({ ...previous, [field]: value, zoneTouched: previous.zoneTouched || field === "timeZone" }));
     setDetailsErrors(previous => previous[field] ? { ...previous, [field]: [] } : previous);
     setDetailsMessages([]);
     setInvalidFocus(null);
@@ -242,8 +254,8 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
       const email = draft.email.trim();
       if (email !== (me.account.email ?? "")) patch.email = email || null;
       // An untouched picker keeps a stored null zone; a touched one records the chosen zone.
-      if (zoneTouched.current && draft.timeZone !== (me.account.time_zone ?? "")) patch.time_zone = draft.timeZone;
-      if (etag.current !== undefined) patch.etag = etag.current;
+      if (draft.zoneTouched && draft.timeZone !== (me.account.time_zone ?? "")) patch.time_zone = draft.timeZone;
+      if (me.etag !== undefined) patch.etag = me.etag;
       try {
         applyMe(await api.updateMe(patch));
         setReviewNotice(false);
@@ -380,12 +392,9 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
         if (passwordRequest.current === controller) passwordRequest.current = null;
       }
       if (controller.signal.aborted) return;
-      clearPassword();
+      if (setup) setRejectedSetup({ proof: setup, reason: verifySetup });
       show({ tone: "success", message: changeAllowed ? "Password changed." : "Password set." });
-      if (setup) {
-        setRejectedSetup({ proof: setup, reason: verifySetup });
-        await load();
-      }
+      await load();
     });
   };
 

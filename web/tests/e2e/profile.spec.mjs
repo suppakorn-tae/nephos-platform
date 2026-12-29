@@ -1,5 +1,7 @@
 // Exercises the G14 Profile screen in a real browser with the exported dashboard styles.
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import process from "node:process";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
@@ -218,11 +220,20 @@ async function openRoutedProfile(page, { me = ME, readStatus = 200, failPatch, f
   const control = { readStatus, failPatch, failPassword };
   const state = {
     me: JSON.parse(JSON.stringify(me)), etag: '"me-1"', revisions: 1,
-    patches: [], passwordChanges: [], reads: 0,
+    patches: [], passwordChanges: [], reads: 0, sessionReads: 0,
   };
   await page.route("**/api/**", route => {
     const request = route.request();
     const { pathname } = new URL(request.url());
+    if (pathname === "/api/v1/auth/session" && request.method() === "GET") {
+      state.sessionReads++;
+      return route.fulfill({
+        json: {
+          account: state.me.account, is_admin: state.me.account.is_admin, auth: "session",
+          expires_at: "2026-12-26T12:10:00Z", csrf_token: "synthetic-csrf",
+        },
+      });
+    }
     if (pathname === "/api/v1/me" && request.method() === "GET") {
       state.reads++;
       if (control.readStatus !== 200) {
@@ -264,13 +275,15 @@ async function openRoutedProfile(page, { me = ME, readStatus = 200, failPatch, f
   return { state, control };
 }
 
-test("the routed screen reads the profile once and never mutates on reload", async ({ page }) => {
+test("the routed screen reads the browser session and never mutates on reload", async ({ page }) => {
   const { state } = await openRoutedProfile(page, {});
   await expect(detailsRegion(page).getByLabel("Display name")).toHaveValue("Tae");
+  expect(state.sessionReads).toBe(1);
   expect(state.patches).toEqual([]);
   expect(state.passwordChanges).toEqual([]);
   await page.reload();
   await expect(detailsRegion(page).getByLabel("Display name")).toHaveValue("Tae");
+  expect(state.sessionReads).toBe(2);
   expect(state.patches).toEqual([]);
   expect(state.passwordChanges).toEqual([]);
 });
@@ -320,15 +333,27 @@ test("a 412 refreshes the profile and reviews before the retry", async ({ page }
   await expect(notice).toBeHidden();
 });
 
-test("a mismatched confirmation is rejected client-side and the change settles on 204", async ({ page }) => {
+test("a mismatch makes no request and a successful retry refreshes the account with the Details draft intact", async ({ page }) => {
   const { state } = await openRoutedProfile(page, {});
+  const details = detailsRegion(page);
+  await details.getByLabel(/Email/).fill("draft@example.test");
+  await details.getByLabel("Time zone").selectOption("Asia/Tokyo");
+  const initialReads = state.reads;
   const password = passwordRegion(page);
   await password.getByLabel("Current password").fill("synthetic-current");
   await password.getByLabel("New password").fill("synthetic-password-1");
   await password.getByLabel("Confirm password").fill("synthetic-password-2");
   await password.getByRole("button", { name: "Change password" }).click();
   await expect(password.getByText("The confirmation does not match. Enter the new password again.")).toBeVisible();
+  await expect(password.getByLabel("Confirm password")).toBeFocused();
   expect(state.passwordChanges).toEqual([]);
+  if (process.env.PROFILE_SCREENSHOTS) {
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    await page.screenshot({ path: join(process.env.PROFILE_SCREENSHOTS, "g19-routed-change-mismatch.png"), fullPage: true });
+  }
+
+  state.me.account.display_name = "Updated display name";
+  state.etag = '"me-2"';
   await password.getByLabel("Confirm password").fill("synthetic-password-1");
   await password.getByRole("button", { name: "Change password" }).click();
   await expect.poll(() => state.passwordChanges.length).toBe(1);
@@ -338,6 +363,17 @@ test("a mismatched confirmation is rejected client-side and the change settles o
   await expect(password.getByLabel("Current password")).toHaveValue("");
   await expect(password.getByLabel("Confirm password")).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Password changed." })).toBeVisible();
+  await expect(details.getByLabel("Display name")).toHaveValue("Updated display name");
+  await expect(details.getByLabel(/Email/)).toHaveValue("draft@example.test");
+  await expect(details.getByLabel("Time zone")).toHaveValue("Asia/Tokyo");
+  expect(state.reads).toBe(initialReads + 1);
+  expect(state.sessionReads).toBe(2);
+  expect(state.patches).toEqual([]);
+
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => state.patches.length).toBe(1);
+  expect(state.patches[0].headers["if-match"]).toBe('"me-2"');
+  expect(state.patches[0].body).toEqual({ email: "draft@example.test", time_zone: "Asia/Tokyo" });
 });
 
 test("Cancel clears the password draft and its messages without a request", async ({ page }) => {

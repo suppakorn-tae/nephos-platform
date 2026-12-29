@@ -54,7 +54,7 @@ async function fixtureAssets() {
 }
 
 async function openProfile(page, assets, {
-  account, proof, sessionExpiry = expiry, passwordStatus = 204, accountAfterConflict,
+  account, proof, sessionExpiry = expiry, passwordStatus = 204, accountAfterPassword,
 }) {
   const mutations = [];
   let currentAccount = account;
@@ -66,14 +66,13 @@ async function openProfile(page, assets, {
     if (request.method() !== "GET") {
       mutations.push({ pathname, body: request.postDataJSON(), csrf: request.headers()["x-csrf-token"] });
       if (pathname !== "/api/v1/me/password") return route.fulfill({ status: 404 });
-      if (passwordStatus === 409 && accountAfterConflict) currentAccount = accountAfterConflict;
+      if (accountAfterPassword) currentAccount = accountAfterPassword;
       if (passwordStatus !== 204) return route.fulfill({ status: passwordStatus });
-      currentAccount = { ...currentAccount, sign_in: { ...currentAccount.sign_in, has_password: true } };
       return route.fulfill({ status: 204 });
     }
     if (pathname === "/api/v1/me") return route.fulfill({ json: { ...meFixture, account: currentAccount } });
     if (pathname === "/api/v1/auth/session") return route.fulfill({
-      json: { account, expires_at: sessionExpiry, auth: "session", csrf_token: "fake-csrf", is_admin: false },
+      json: { account: currentAccount, expires_at: sessionExpiry, auth: "session", csrf_token: "fake-csrf", is_admin: false },
     });
     if (pathname === "/account/profile/") return route.fulfill({ contentType: "text/html", body: assets.html });
     if (pathname === "/fixture.js") return route.fulfill({ contentType: "text/javascript", body: assets.script });
@@ -250,8 +249,10 @@ test("G19 browser verification", { skip: !process.env.PROFILE_BROWSER }, async t
   await t.test("setup conflict refreshes the methods and opens change mode with empty fields", () => withPage(async page => {
     const mutations = await openProfile(page, assets, {
       account: sso, proof: verification, passwordStatus: 409,
-      accountAfterConflict: { ...sso, sign_in: { ...sso.sign_in, has_password: true } },
+      accountAfterPassword: { ...sso, time_zone: "Asia/Tokyo", sign_in: { ...sso.sign_in, has_password: true } },
     });
+    const email = page.getByLabel(/Email/);
+    await email.fill("draft@example.test");
     await beginSetup(page);
     await page.getByLabel("New password").fill(newPassword);
     await page.getByLabel("Confirm password").fill(newPassword);
@@ -261,6 +262,8 @@ test("G19 browser verification", { skip: !process.env.PROFILE_BROWSER }, async t
     await expect(page.getByLabel("Current password")).toHaveValue("");
     const next = page.getByLabel("New password");
     await expect(next).toHaveValue("");
+    await expect(email).toHaveValue("draft@example.test");
+    await expect(page.getByLabel("Time zone")).toHaveValue("Asia/Tokyo");
     await screenshot(page, "g19-setup-conflict-change-available");
     await next.fill(newPassword);
     await expect(page.getByLabel("Confirm password")).toHaveValue("");
@@ -274,8 +277,12 @@ test("G19 browser verification", { skip: !process.env.PROFILE_BROWSER }, async t
     const account = { ...sso, sign_in: { ...sso.sign_in, has_password: true } };
     const mutations = await openProfile(page, assets, {
       account, passwordStatus: 409,
-      accountAfterConflict: { ...account, sign_in: { ...account.sign_in, sso_only: true } },
+      accountAfterPassword: { ...account, sign_in: { ...account.sign_in, sso_only: true } },
     });
+    const email = page.getByLabel(/Email/);
+    const zone = page.getByLabel("Time zone");
+    await email.fill("draft@example.test");
+    await zone.selectOption("Asia/Tokyo");
     await page.getByLabel("Current password").fill("sample-current");
     await page.getByLabel("New password").fill(newPassword);
     await page.getByLabel("Confirm password").fill(newPassword);
@@ -284,12 +291,39 @@ test("G19 browser verification", { skip: !process.env.PROFILE_BROWSER }, async t
     await expect(page.getByRole("heading", { name: "Local password", exact: true })).toBeFocused();
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Change password" })).toHaveCount(0);
+    await expect(email).toHaveValue("draft@example.test");
+    await expect(zone).toHaveValue("Asia/Tokyo");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: "dark" });
     await screenshot(page, "g19-change-conflict-sso-required");
     assert.deepEqual(mutations, [{
       pathname: "/api/v1/me/password", csrf: "fake-csrf",
       body: { current_password: "sample-current", new_password: newPassword },
+    }]);
+  }));
+
+  await t.test("successful setup refreshes the account and keeps an unsaved time zone", () => withPage(async page => {
+    const mutations = await openProfile(page, assets, {
+      account: sso, proof: verification,
+      accountAfterPassword: { ...sso, email: "updated@example.test", sign_in: { ...sso.sign_in, has_password: true } },
+    });
+    const zone = page.getByLabel("Time zone");
+    await zone.selectOption("Asia/Tokyo");
+    await beginSetup(page);
+    await page.getByLabel("New password").fill(newPassword);
+    await page.getByLabel("Confirm password").fill(newPassword);
+    await page.getByRole("button", { name: "Set password", exact: true }).click();
+    await expect(page.getByText("Password set.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Change local password" })).toBeVisible();
+    await expect(page.getByLabel("Current password")).toHaveValue("");
+    await expect(page.getByLabel("New password")).toHaveValue("");
+    await expect(page.getByLabel("Confirm password")).toHaveCount(0);
+    await expect(page.getByLabel(/Email/)).toHaveValue("updated@example.test");
+    await expect(zone).toHaveValue("Asia/Tokyo");
+    await screenshot(page, "g19-setup-success-details-draft");
+    assert.deepEqual(mutations, [{
+      pathname: "/api/v1/me/password", csrf: "fake-csrf",
+      body: { first_password: true, new_password: newPassword },
     }]);
   }));
 
