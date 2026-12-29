@@ -57,7 +57,8 @@ export function useImages() {
       do { const page = await api.listCatalogReleases({ page_size: 100, page_token: token }, c.signal); allReleases.push(...page.items); token = page.next_page_token || undefined; } while (token);
       token = undefined;
       do { const page = await api.listAdminImages({ page_size: 100, page_token: token }, c.signal); allImages.push(...page.items); token = page.next_page_token || undefined; } while (token);
-      if (!c.signal.aborted) { setReleases(allReleases); setImages(allImages); setDeniedRead(false); }
+      if (c.signal.aborted) return;
+      setReleases(allReleases); setImages(allImages); setDeniedRead(false);
       return allImages;
     } catch (e) {
       if (!c.signal.aborted) {
