@@ -16,13 +16,15 @@ type Props = {
   confirmLabel: string;
   pendingLabel: string;
   destructive?: boolean;
+  confirmDisabled?: boolean;
+  children?: ReactNode;
   messages?: readonly string[];
   onConfirm: () => Promise<void>;
   onConfirmError: (error: unknown) => void;
 };
 
 export function ConfirmDialog({ trigger, open, onOpenChange, title, description, confirmLabel, pendingLabel,
-  destructive, messages = [], onConfirm, onConfirmError }: Props) {
+  destructive, confirmDisabled, children, messages = [], onConfirm, onConfirmError }: Props) {
   const [pending, setPending] = useState(false);
   const [submit] = useState(() => createSubmitGuard(setPending));
   return (
@@ -38,15 +40,16 @@ export function ConfirmDialog({ trigger, open, onOpenChange, title, description,
           <form className="confirm-dialog-form" onSubmit={event => {
             event.preventDefault();
             event.stopPropagation();
-            void submit(onConfirm).catch(onConfirmError);
+            if (!confirmDisabled) void submit(onConfirm).catch(onConfirmError);
           }}>
+            {children}
             <ValidationMessage messages={messages} scope="form" />
             <div className="confirm-dialog-actions">
               <AlertDialog.Cancel asChild>
                 <Button aria-disabled={pending}>Cancel</Button>
               </AlertDialog.Cancel>
               <Button type="submit" variant={destructive ? "destructive" : "primary"}
-                pending={pending} pendingLabel={pendingLabel}>{confirmLabel}</Button>
+                aria-disabled={confirmDisabled} pending={pending} pendingLabel={pendingLabel}>{confirmLabel}</Button>
             </div>
           </form>
         </AlertDialog.Content>

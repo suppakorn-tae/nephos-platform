@@ -75,7 +75,7 @@ function OperationSteps({ steps, timeline = false }: { steps: Operation["steps"]
   </ol>;
 }
 
-function OperationRecord({ operation }: { operation: Operation }) {
+export function OperationRecord({ operation }: { operation: Operation }) {
   return <>
     <h3 className="operation-name">{operationName(operation)} · {targetName(operation)}</h3>
     <OperationState operation={operation} />

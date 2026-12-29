@@ -1,9 +1,11 @@
 // Presents the node list, its selected details and entry points into node actions.
-import { useRef, useState } from "react";
-import type { MouseEvent } from "react";
+import { useId, useRef, useState } from "react";
+import type { MouseEvent, RefObject } from "react";
 import { Alert } from "../../../components/feedback/alert";
+import { FormField } from "../../../components/forms/form-field";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
+import { ConfirmDialog } from "../../../components/ui/confirm-dialog";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Node } from "../../../data/contract";
 import { AddNode } from "./add-node";
@@ -11,6 +13,7 @@ import { NodeActions } from "./node-actions";
 import type { NodeCommand } from "./node-actions";
 import { NodeCertificate } from "./node-certificate";
 import { NodeSettings } from "./node-settings";
+import { RemovalProgress } from "./removal-progress";
 import type { useNodes } from "./use-nodes";
 import "./nodes.css";
 
@@ -41,6 +44,38 @@ function Row({ node, open }: {
 }
 const focusHeading = (heading: HTMLHeadingElement | null) => heading?.focus();
 
+function RemoveNode({ node, canRemove, onRemove, trigger }: {
+  node: Node;
+  canRemove: boolean;
+  onRemove: Owner["remove"];
+  trigger: RefObject<HTMLButtonElement | null>;
+}) {
+  const field = useId();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  if (!node.etag && !open) return null;
+  return <ConfirmDialog open={open} onOpenChange={next => {
+    setOpen(next);
+    setName("");
+    setError("");
+  }} trigger={<Button ref={trigger} aria-disabled={!canRemove}>Remove node</Button>}
+    title={`Remove ${node.name}?`} destructive confirmLabel={`Remove ${node.name}`} pendingLabel="Requesting removal…"
+    description="Removal revokes the node’s certificate. It needs a new token to rejoin. Workloads and disks on the node are lost unless backed up."
+    confirmDisabled={!canRemove || name !== node.name} messages={error ? [error] : []}
+    onConfirm={async () => {
+      setError("");
+      const failure = await onRemove(name);
+      setName("");
+      if (failure) setError(failure);
+      else setOpen(false);
+    }} onConfirmError={() => setError("Could not confirm removal.")}>
+    <FormField id={field} label={`Type ${node.name} to confirm`}>
+      {control => <input {...control} autoComplete="off" value={name} onChange={event => setName(event.target.value)} />}
+    </FormField>
+  </ConfirmDialog>;
+}
+
 export function NodesView({ owner }: { owner: Owner }) {
   const [filter, setFilter] = useState(""); const [role, setRole] = useState("all");
   const [command, setCommand] = useState<NodeCommand>();
@@ -48,7 +83,10 @@ export function NodesView({ owner }: { owner: Owner }) {
   const commandOpener = useRef<HTMLButtonElement>(null);
   const actionsTrigger = useRef<HTMLButtonElement>(null);
   const enrollmentTrigger = useRef<HTMLButtonElement>(null);
-  const { page, navigation: nav, selected: node, draft, enrollment } = owner;
+  const nodesHeading = useRef<HTMLHeadingElement>(null);
+  const removeTrigger = useRef<HTMLButtonElement>(null);
+  const [showOperation, setShowOperation] = useState(false);
+  const { page, navigation: nav, selected: node, draft, enrollment, removal } = owner;
   const rows = page?.items.filter(n => n.name.toLowerCase().includes(filter.toLowerCase()) && (role === "all" || n.role === role)) ?? [];
   const openCommand = (next: NodeCommand | undefined, opener: HTMLButtonElement | null) => {
     commandOpener.current = opener;
@@ -60,7 +98,8 @@ export function NodesView({ owner }: { owner: Owner }) {
   };
   return <><RouteShell scope="public" className="nodes-main">
     <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> › Nodes</nav>
-    <div className="nodes-heading"><h1>Nodes</h1>
+    <div className="nodes-heading"><h1 ref={nodesHeading} tabIndex={-1}>Nodes</h1>
+      {removal.canReopen && <Button onClick={removal.reopen}>View removal progress</Button>}
       {page && <Button variant="primary" ref={enrollmentTrigger} aria-haspopup="dialog"
         aria-disabled={enrollment.denied} onClick={enrollment.open}>Add node</Button>}
     </div>
@@ -89,6 +128,7 @@ export function NodesView({ owner }: { owner: Owner }) {
     {node && draft && <section className="nodes-detail" aria-labelledby="node-detail-title">
       <header>
         <h2 id="node-detail-title" ref={focusHeading} tabIndex={-1}>{node.name} · Details</h2>
+        <RemoveNode key={`remove-${node.id}`} node={node} canRemove={owner.canRemove} onRemove={owner.remove} trigger={removeTrigger} />
         <NodeActions key={node.id} node={node} permitted={owner.permitted} triggerRef={actionsTrigger}
           onCommand={next => {
             if (!owner.permitted.includes(next)) return;
@@ -118,5 +158,13 @@ export function NodesView({ owner }: { owner: Owner }) {
         onClose={closeCommand} />}
     {enrollment.state && <AddNode state={enrollment.state} denied={enrollment.denied} onGenerate={enrollment.generate}
       onCopy={enrollment.copy} onClose={() => { enrollment.close(); enrollmentTrigger.current?.focus(); }} />}
+    {removal.state && <RemovalProgress state={removal.state} canViewOperation={removal.state.kind === "observed"}
+      readError={removal.readError} onRetry={removal.retry} onViewOperation={id => {
+        if (removal.state?.kind === "observed" && removal.state.operation.id === id) setShowOperation(true);
+      }} onBackToSummary={showOperation ? () => setShowOperation(false) : undefined} onClose={() => {
+        setShowOperation(false);
+        removal.close();
+        (removeTrigger.current ?? nodesHeading.current)?.focus();
+      }} />}
   </>;
 }

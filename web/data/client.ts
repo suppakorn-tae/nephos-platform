@@ -26,6 +26,7 @@ import type {
   ListSizesInput, ListSizesOutput, CreateSizeInput, CreateSizeOutput, UpdateSizeInput, UpdateSizeOutput,
   DeleteSizeInput, DeleteSizeOutput,
   ListNodesInput, ListNodesOutput, GetNodeInput, GetNodeOutput, UpdateNodeInput, UpdateNodeOutput,
+  RemoveNodeInput, RemoveNodeOutput,
   CreateJoinTokenInput, CreateJoinTokenOutput,
   ListStoragePoolsInput, ListStoragePoolsOutput, StoragePool, UpdateStoragePoolInput, UpdateStoragePoolOutput,
   UpdateClusterConfigInput, UpdateClusterConfigOutput,
@@ -1057,6 +1058,14 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         { method, signal, headers, body: JSON.stringify(body) });
       if (!isNode(saved)) throw new ApiError(0, requestId);
       return savedEtag === undefined ? saved : { ...saved, etag: savedEtag };
+    },
+    async removeNode(input: RemoveNodeInput & { etag: string }, signal?: AbortSignal): Promise<RemoveNodeOutput> {
+      const { url, method } = operations.removeNode;
+      const { body, requestId } = await request(url.replace("{node}", encodeURIComponent(input.node)),
+        { method, signal, headers: { "If-Match": input.etag } });
+      if (!isOperation(body) || body.kind !== "node.remove" || body.target.type !== "node"
+        || body.target.id !== input.node || body.project_id != null) throw new ApiError(0, requestId);
+      return body;
     },
     // A9 reads the cluster configuration with its tag; the tag only rides the ETag header.
     async getClusterConfig(signal?: AbortSignal): Promise<GetClusterConfigOutput & { etag?: string }> {
