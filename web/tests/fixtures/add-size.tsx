@@ -5,9 +5,10 @@ import { alternateSize, sizes } from "./sizes";
 export const fractionalDraft = { series: "c2", name: "slice", vcpu: "0.375", ram_mib: "768" };
 export const wholeDraft = { series: "edge3", name: "worker", vcpu: "4", ram_mib: "8192" };
 
-export function AddSizeFixture({ admin, alternate, unexpected }: {
+export function AddSizeFixture({ admin, alternate, notice = "", unexpected }: {
   admin: boolean;
   alternate?: boolean;
+  notice?: string;
   unexpected: () => never;
 }) {
   const items = alternate ? [alternateSize] : sizes;
@@ -16,7 +17,7 @@ export function AddSizeFixture({ admin, alternate, unexpected }: {
     nav: { number: 1, size: 25 }, admin, loading: false, error: "",
     surface: "create-size", selected: undefined,
     draft: { millivcpu: "", ...(alternate ? wholeDraft : fractionalDraft) },
-    fields: {}, pending: false, notice: "",
+    fields: {}, pending: false, notice,
     open: unexpected, edit: unexpected, submit: unexpected, close: unexpected,
     refresh: unexpected, resize: unexpected, previous: unexpected, next: unexpected,
   }} />;

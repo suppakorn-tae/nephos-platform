@@ -27,7 +27,9 @@ const controls = [
 
 export function AddSize({ draft, fields, pending, notice, onEdit, onClose, onSubmit }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const formNotice = useRef<HTMLDivElement>(null);
   const previousFields = useRef(fields);
+  const previousNotice = useRef(notice);
   useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -35,11 +37,14 @@ export function AddSize({ draft, fields, pending, notice, onEdit, onClose, onSub
   }, []);
 
   useLayoutEffect(() => {
+    const newNotice = notice && notice !== previousNotice.current;
+    previousNotice.current = notice;
     if (pending) return;
     const rejected = controls.find(({ field }) => fields[field]?.length && fields[field] !== previousFields.current[field]);
-    previousFields.current = fields;
     if (rejected) dialog.current?.querySelector<HTMLInputElement>(`#size-${rejected.field}`)?.focus();
-  }, [fields, pending]);
+    else if (newNotice) formNotice.current?.focus();
+    previousFields.current = fields;
+  }, [fields, notice, pending]);
 
   const millivcpu = Number(parseVcpu(draft.vcpu));
   const fractional = millivcpu > 0 && millivcpu <= 4294967295 && millivcpu % 1000 !== 0;
@@ -66,7 +71,7 @@ export function AddSize({ draft, fields, pending, notice, onEdit, onClose, onSub
         if (!pending) onSubmit();
       }}>
         <div className="edit-user-body add-size-body">
-          {notice && <Alert tone="error">{notice}</Alert>}
+          {notice && <div ref={formNotice} tabIndex={-1}><Alert tone="error">{notice}</Alert></div>}
           {controls.map(({ field, label, inputMode }) => {
             const draftField = field === "millivcpu" ? "vcpu" : field;
             return (

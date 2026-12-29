@@ -10,6 +10,7 @@ const initial = { number: 1, size: 25 };
 export type Field = "series" | "name" | "millivcpu" | "ram_mib";
 export type Draft = Record<Field, string>;
 type Surface = "create-series" | "create-size" | SizeAction;
+type CreateAttempt = { body: string; key: string };
 const emptyDraft = { series: "", name: "", millivcpu: "", ram_mib: "", vcpu: "" };
 
 export function parseVcpu(value: string): string {
@@ -29,10 +30,19 @@ export function validate(draft: Draft, create: boolean) {
   for (const field of ["millivcpu", "ram_mib"] as const) if (!/^\d+$/.test(draft[field]) || Number(draft[field]) < 1 || (!Number.isSafeInteger(Number(draft[field])) || (field === "millivcpu" && Number(draft[field]) > 4294967295))) errors[field] = [field === "millivcpu" ? "Enter a whole number between 1 and 4294967295." : "Enter a positive whole number."];
   return errors;
 }
+
+export function makeCreateAttempt(values: Draft, previous?: CreateAttempt) {
+  const payload = { series: values.series, name: values.name, millivcpu: Number(values.millivcpu), ram_mib: Number(values.ram_mib) };
+  const body = JSON.stringify(payload);
+  const key = previous?.body === body ? previous.key : crypto.randomUUID();
+  return { body, key, payload };
+}
+
 export function useSizes() {
   const [page, setPage] = useState<SizeList>(); const [admin, setAdmin] = useState(false);
   const [nav, setNav] = useState<Navigation>(initial); const current = useRef(initial); const tokens = useRef<string[]>([]);
-  const request = useRef<AbortController | null>(null); const busy = useRef(false); const key = useRef("");
+  const request = useRef<AbortController | null>(null); const busy = useRef(false);
+  const createAttempt = useRef<CreateAttempt | undefined>(undefined);
   const [loading, setLoading] = useState(true); const [error, setError] = useState("");
   const [surface, setSurface] = useState<Surface>(); const [selected, setSelected] = useState<Size>();
   const [draft, setDraft] = useState(emptyDraft);
@@ -53,7 +63,7 @@ export function useSizes() {
   const open = (kind: Surface, size?: Size) => {
     if (!admin || busy.current || ((kind === "edit" || kind === "delete") && !size?.etag)) return;
     setSurface(kind); setSelected(size); setDraft(size ? { ...emptyDraft, ...draftOf(size) } : emptyDraft);
-    setNotice(""); setFields({}); if (kind === "create-series" || kind === "create-size") key.current = crypto.randomUUID();
+    setNotice(""); setFields({}); createAttempt.current = undefined;
   };
   const edit = (field: Field | "vcpu", value: string) => {
     setDraft(d => ({ ...d, [field]: value }));
@@ -79,8 +89,11 @@ export function useSizes() {
     }
     busy.current = true; setPending(true); setNotice(""); setFields({});
     try {
-      if (creating) await api.createSize({ idempotency_key: key.current, series: values.series, name: values.name, millivcpu: Number(values.millivcpu), ram_mib: Number(values.ram_mib) });
-      else if (surface === "edit" && selected) await api.updateSize({ size: selected.id, etag: selected.etag, ...makePatch(selected, draft) });
+      if (creating) {
+        const { body, key, payload } = makeCreateAttempt(values, createAttempt.current);
+        createAttempt.current = { body, key };
+        await api.createSize({ ...payload, idempotency_key: key });
+      } else if (surface === "edit" && selected) await api.updateSize({ size: selected.id, etag: selected.etag, ...makePatch(selected, draft) });
       else if (selected) await api.deleteSize({ size: selected.id, etag: selected.etag });
       await load(current.current);
       setSurface(undefined); setSelected(undefined);
@@ -89,6 +102,9 @@ export function useSizes() {
         const result = await load(current.current); const fresh = result?.items.find(item => item.id === selected.id);
         setSelected(fresh ?? { ...selected, etag: undefined });
         setNotice(fresh?.etag ? "This size changed. Review the latest values and your draft before trying again." : "Could not refresh this size and its version. Close and reopen it before trying again.");
+      } else if (creating && e instanceof ApiError && e.status === 422 && e.code === "IDEMPOTENCY_KEY_REUSED") {
+        createAttempt.current = undefined;
+        setNotice("This request key was already used for different values. Review your draft and submit again.");
       } else if (e instanceof ApiError && e.status === 422) {
         const mapped: Partial<Record<Field, string[]>> = {}; const other: string[] = [];
         for (const violation of e.violations) { const field = violation.field?.split("/").pop() as Field;

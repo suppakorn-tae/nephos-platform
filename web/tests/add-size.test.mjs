@@ -1,6 +1,7 @@
 // Checks A57 render inputs and exercises the exported route when evidence is requested.
 /* global document, getComputedStyle */
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { env } from "node:process";
@@ -47,6 +48,9 @@ test("A57 renders supplied catalog, draft, availability and action permission", 
   assert.ok(whole.includes("Orbs require a whole number of vCPUs."));
   assert.ok(!whole.includes("Sparks and Cubes can use"));
 
+  const failure = render({ admin: true, notice: "Review your draft and submit again." });
+  assert.match(failure, /<div tabindex="-1"><div class="feedback-alert" data-tone="error"><div role="alert">Review your draft and submit again\./);
+
   const denied = render({ admin: false, alternate: true });
   assert.ok(denied.includes(alternateSize.full_name));
   assert.match(denied, /<button[^>]*disabled=""[^>]*><span class="button-label">Add size/);
@@ -59,40 +63,58 @@ const exportDir = new URL("../out/", import.meta.url);
 const mime = { html: "text/html", js: "application/javascript", css: "text/css", woff2: "font/woff2",
   svg: "image/svg+xml", png: "image/png" };
 
-test("A57 opens from A15, handles keyboard, layout, rejection, success and reload", { skip: !evidence }, async t => {
+async function mountCatalog(t, { beforeCreate } = {}) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
-  let admin = true;
-  let rows = sizes;
+  const catalog = { admin: true, rows: [...sizes], dropResponse: false };
   const writes = [];
+  const committed = new Map();
   const account = { id: sizes[0].id, kind: "local", username: "operator", display_name: "Test Operator" };
-  let releaseResponse;
-  const holdResponse = new Promise(resolve => { releaseResponse = resolve; });
-  t.after(releaseResponse);
+  const problem = (route, status, code, slug, title, fields = {}) => route.fulfill({
+    status, contentType: "application/problem+json", json: {
+      type: `https://nephos.dev/problems/${slug}`, title, status, code, ...fields,
+    },
+  });
   await page.route(`${origin}/**`, async route => {
     const request = route.request();
     const { pathname } = new URL(request.url());
     if (request.method() !== "GET" && pathname.startsWith("/api/")) {
+      assert.equal(pathname, "/api/v1/admin/sizes");
+      assert.equal(request.method(), "POST");
+      const key = request.headers()["idempotency-key"];
+      assert.match(key, /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i);
+      const rawBody = request.postData();
       const body = request.postDataJSON();
-      writes.push({ pathname, method: request.method(), body, key: request.headers()["idempotency-key"] });
-      if (writes.length === 1) {
-        await holdResponse;
-        return route.fulfill({ status: 422, contentType: "application/problem+json", json: {
-          violations: [{ field: "/ram_mib", code: "invalid", message: "RAM is unavailable." }],
-        } });
+      writes.push({ body, rawBody, key });
+      if (!catalog.admin) return problem(route, 403, "PERMISSION_DENIED", "permission-denied", "Permission Denied");
+      const replay = committed.get(key);
+      if (replay) {
+        if (replay.rawBody !== rawBody) {
+          return problem(route, 422, "IDEMPOTENCY_KEY_REUSED", "idempotency-key-reused", "Idempotency Key Reused");
+        }
+        return route.fulfill({ status: 201, json: replay.size });
       }
-      const created = { ...sizes[0], ...body, id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b04",
-        full_name: `${body.series}.${body.name}` };
-      rows = [...rows, created];
+      if (await beforeCreate?.(route, body, problem)) return;
+      const full_name = `${body.series}.${body.name}`;
+      if (catalog.rows.some(size => size.full_name === full_name)) {
+        return problem(route, 409, "ALREADY_EXISTS", "already-exists", "Already Exists");
+      }
+      const created = { ...body, id: randomUUID(), full_name, workload_count: 0, etag: '"v1"' };
+      committed.set(key, { rawBody, size: created });
+      catalog.rows.push(created);
+      if (catalog.dropResponse) {
+        catalog.dropResponse = false;
+        return route.abort("connectionreset");
+      }
       return route.fulfill({ status: 201, json: created });
     }
     if (pathname === "/api/v1/auth/session") {
-      return route.fulfill({ json: { auth: "session", is_admin: admin, expires_at: "2029-01-01T00:00:00Z", account } });
+      return route.fulfill({ json: { auth: "session", is_admin: catalog.admin, expires_at: "2029-01-01T00:00:00Z", account } });
     }
     if (pathname === "/api/v1/me") return route.fulfill({ json: { account } });
     if (pathname === "/api/v1/projects") return route.fulfill({ json: { items: [], total_size: 0 } });
-    if (pathname === "/api/v1/sizes") return route.fulfill({ json: { items: rows, total_size: rows.length } });
+    if (pathname === "/api/v1/sizes") return route.fulfill({ json: { items: catalog.rows, total_size: catalog.rows.length } });
     const file = pathname.endsWith("/") ? pathname + "index.html" : pathname;
     const contentType = mime[file.split(".").at(-1)];
     const body = contentType && await readFile(new URL(file.slice(1), exportDir)).catch(() => undefined);
@@ -102,15 +124,7 @@ test("A57 opens from A15, handles keyboard, layout, rejection, success and reloa
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `${evidence}/${name}.png` });
   };
-  await page.goto(`${origin}/admin/sizes/`);
-  await expect(page.getByText(sizes[0].full_name, { exact: true })).toBeVisible();
   const trigger = page.getByRole("button", { name: "Add size", exact: true });
-  await expect(trigger).toBeEnabled();
-  const filter = page.getByPlaceholder("Filter sizes");
-  await filter.fill("c2");
-  await trigger.focus();
-  await page.keyboard.press("Enter");
-
   const drawer = page.getByRole("dialog", { name: "Add size" });
   const close = drawer.getByRole("button", { name: "Close" });
   const cancel = drawer.getByRole("button", { name: "Cancel" });
@@ -119,6 +133,34 @@ test("A57 opens from A15, handles keyboard, layout, rejection, success and reloa
     drawer.getByLabel("Series", { exact: true }), drawer.getByLabel("Name", { exact: true }),
     drawer.getByLabel(/vCPU · up to 3 decimal places/), drawer.getByLabel("RAM (MiB)"),
   ];
+  const fillDraft = async draft => {
+    for (const [index, value] of Object.values(draft).entries()) await controls[index].fill(value);
+  };
+  const expectDraft = async draft => {
+    for (const [index, value] of Object.values(draft).entries()) await expect(controls[index]).toHaveValue(value);
+  };
+  await page.goto(`${origin}/admin/sizes/`);
+  await expect(page.getByText(sizes[0].full_name, { exact: true })).toBeVisible();
+  await expect(trigger).toBeEnabled();
+  return { page, catalog, writes, capture, trigger, drawer, close, cancel, add, controls, fillDraft, expectDraft };
+}
+
+test("A57 opens from A15, handles keyboard, layout, rejection, success and reload", { skip: !evidence }, async t => {
+  const { promise: holdResponse, resolve: releaseResponse } = Promise.withResolvers();
+  t.after(releaseResponse);
+  const { page, catalog, writes, capture, trigger, drawer, close, cancel, add, controls, fillDraft, expectDraft } =
+    await mountCatalog(t, { async beforeCreate(route, body, problem) {
+      if (body.ram_mib !== 8192) return false;
+      await holdResponse;
+      await problem(route, 422, "FAILED_PRECONDITION", "failed-precondition", "Failed Precondition", {
+        violations: [{ field: "/ram_mib", code: "FAILED_PRECONDITION", message: "RAM is unavailable." }],
+      });
+      return true;
+    } });
+  const filter = page.getByPlaceholder("Filter sizes");
+  await filter.fill("c2");
+  await trigger.focus();
+  await page.keyboard.press("Enter");
   await expect(close).toBeFocused();
   for (const input of controls) {
     await page.keyboard.press("Tab");
@@ -130,7 +172,7 @@ test("A57 opens from A15, handles keyboard, layout, rejection, success and reloa
   await page.keyboard.press("Tab");
   await expect(add).toBeFocused();
   await expect(drawer).toBeVisible();
-  for (const [index, value] of Object.values(fractionalDraft).entries()) await controls[index].fill(value);
+  await fillDraft(fractionalDraft);
   await expect(drawer.getByText(/Sparks and Cubes can use c2.slice/)).toBeVisible();
 
   const bounds = await drawer.boundingBox();
@@ -174,19 +216,19 @@ test("A57 opens from A15, handles keyboard, layout, rejection, success and reloa
   await trigger.click();
   await controls[0].fill(wholeDraft.series);
 
-  rows = [alternateSize];
-  admin = false;
+  catalog.rows = [alternateSize];
+  catalog.admin = false;
   await page.reload();
   await expect(page.getByText(alternateSize.full_name, { exact: true })).toBeVisible();
   await expect(trigger).toBeDisabled();
   await expect(drawer).toHaveCount(0);
   assert.deepEqual(writes, []);
 
-  admin = true;
+  catalog.admin = true;
   await page.reload();
   await expect(trigger).toBeEnabled();
   await trigger.click();
-  for (const [index, value] of Object.values(wholeDraft).entries()) await controls[index].fill(value);
+  await fillDraft(wholeDraft);
   await expect(drawer.getByText("Orbs require a whole number of vCPUs.")).toBeVisible();
   await controls[2].fill("4.0001");
   await add.click();
@@ -203,7 +245,7 @@ test("A57 opens from A15, handles keyboard, layout, rejection, success and reloa
   releaseResponse();
   await expect(drawer.getByText("RAM is unavailable.")).toBeVisible();
   await expect(controls[3]).toBeFocused();
-  for (const [index, value] of Object.values(wholeDraft).entries()) await expect(controls[index]).toHaveValue(value);
+  await expectDraft(wholeDraft);
   await capture("rejection-dark-1440");
 
   await controls[3].fill("4096");
@@ -213,13 +255,120 @@ test("A57 opens from A15, handles keyboard, layout, rejection, success and reloa
   await expect(page.getByText("edge3.worker", { exact: true })).toBeVisible();
   assert.equal(writes.length, 2);
   for (const [index, ram_mib] of [8192, 4096].entries()) {
-    assert.equal(writes[index].pathname, "/api/v1/admin/sizes");
-    assert.equal(writes[index].method, "POST");
-    assert.ok(writes[index].key);
     assert.deepEqual(writes[index].body, { series: "edge3", name: "worker", millivcpu: 4000, ram_mib });
   }
+  assert.notEqual(writes[0].key, writes[1].key);
   await page.reload();
   await expect(page.getByText("edge3.worker", { exact: true })).toBeVisible();
   await expect(drawer).toHaveCount(0);
   assert.equal(writes.length, 2);
+});
+
+test("A57 replays a lost response with the same bytes and rotates the key on explicit edited retries", { skip: !evidence }, async t => {
+  const { page, catalog, writes, capture, trigger, drawer, add, controls, fillDraft, expectDraft } = await mountCatalog(t);
+  const alert = drawer.getByRole("alert");
+  const wasLost = /The request could not be completed\. Your draft is preserved\./;
+  const getSize = name => catalog.rows.find(size => size.full_name === name);
+
+  await trigger.click();
+  await fillDraft(fractionalDraft);
+  catalog.dropResponse = true;
+  await add.click();
+  await expect(alert).toHaveText(wasLost);
+  await expectDraft(fractionalDraft);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await capture("lost-response-light-320");
+  const original = getSize("c2.slice");
+  assert.ok(original);
+  assert.equal(writes.length, 1);
+
+  await controls[2].fill("00.375");
+  await controls[3].fill("0768");
+  assert.equal(writes.length, 1);
+  await add.click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByText("c2.slice", { exact: true })).toBeVisible();
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[1], writes[0]);
+  assert.deepEqual(catalog.rows.filter(size => size.full_name === "c2.slice"), [original]);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await trigger.click();
+  await fillDraft(wholeDraft);
+  catalog.dropResponse = true;
+  await add.click();
+  await expect(alert).toHaveText(wasLost);
+  await expectDraft(wholeDraft);
+  assert.equal(writes.length, 3);
+  assert.notEqual(writes[2].key, writes[0].key);
+
+  const edited = { ...wholeDraft, ram_mib: "4096" };
+  await fillDraft(edited);
+  assert.equal(writes.length, 3);
+  await add.click();
+  await expect(alert).toHaveText(/This size conflicts with an existing resource/);
+  await expectDraft(edited);
+  await capture("edited-retry-conflict-light-1440");
+  assert.equal(writes.length, 4);
+  assert.notEqual(writes[3].key, writes[2].key);
+  assert.deepEqual(writes[3].body, { ...writes[2].body, ram_mib: 4096 });
+  assert.equal(getSize("edge3.worker").ram_mib, 8192);
+
+  await controls[1].fill("worker2");
+  assert.equal(writes.length, 4);
+  await add.click();
+  await expect(drawer).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  assert.equal(writes.length, 5);
+  assert.notEqual(writes[4].key, writes[3].key);
+  assert.equal(getSize("edge3.worker2").ram_mib, 4096);
+
+  await page.reload();
+  await expect(page.getByText("edge3.worker2", { exact: true })).toBeVisible();
+  await expect(drawer).toHaveCount(0);
+  assert.equal(writes.length, 5);
+
+  await trigger.click();
+  const collisionDraft = { ...wholeDraft, name: "worker3" };
+  await fillDraft(collisionDraft);
+  // Force the next generated UUID to match an earlier committed request.
+  await page.evaluate(key => {
+    const generate = globalThis.crypto.randomUUID;
+    globalThis.crypto.randomUUID = () => {
+      globalThis.crypto.randomUUID = generate;
+      return key;
+    };
+  }, writes[2].key);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await add.click();
+  await expect(alert).toHaveText("This request key was already used for different values. Review your draft and submit again.");
+  await expect(drawer.locator('[tabindex="-1"]').filter({ hasText: "This request key was already used" })).toBeFocused();
+  await expect(drawer.locator('[aria-invalid="true"]')).toHaveCount(0);
+  await expectDraft(collisionDraft);
+  await expect(add).toBeEnabled();
+  await capture("key-reuse-dark-320");
+  assert.equal(writes.length, 6);
+  assert.equal(writes[5].key, writes[2].key);
+  assert.equal(getSize("edge3.worker3"), undefined);
+  await page.keyboard.press("Tab");
+  await expect(controls[0]).toBeFocused();
+
+  await add.click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByText("edge3.worker3", { exact: true })).toBeVisible();
+  assert.equal(writes.length, 7);
+  assert.equal(writes[6].rawBody, writes[5].rawBody);
+  assert.notEqual(writes[6].key, writes[5].key);
+
+  await trigger.click();
+  await fillDraft({ ...wholeDraft, name: "worker4" });
+  catalog.dropResponse = true;
+  await add.click();
+  await expect(alert).toHaveText(wasLost);
+  assert.equal(writes.length, 8);
+  await page.reload();
+  await expect(page.getByText("edge3.worker4", { exact: true })).toBeVisible();
+  await expect(drawer).toHaveCount(0);
+  assert.equal(writes.length, 8);
 });
