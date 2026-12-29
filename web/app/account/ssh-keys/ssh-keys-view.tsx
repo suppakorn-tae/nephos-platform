@@ -1,7 +1,7 @@
 // Renders G15: the self SSH key directory with filter, sort, paging, the G27 row actions,
 // the G16 add-key drawer, the G20 detail drawer and the G21 remove confirmation.
 // Typed props and callbacks only; the owner supplies every read and mutation.
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
@@ -19,12 +19,11 @@ export type SshKeysReadFailure = { title: string; instruction: string; requestId
 export type SshKeysPending = { action: "delete"; keyId: string } | null;
 /** Owner-mapped messages for the remove confirmation whose key matches; keeps the dialog on failure. */
 export type SshKeysMutationFailure = { action: "delete"; keyId: string; messages: readonly string[] } | null;
-/** One key plus its concurrency tag; the drawer renders it and the delete sends the tag back. */
-export type SshKeyDetail = SshKey & { etag?: string };
 export type SshKeyDetailState =
   | { kind: "closed" }
-  | { kind: "loading"; key: SshKey }
-  | { kind: "ready"; key: SshKeyDetail }
+  | { kind: "loading" }
+  | { kind: "ready"; key: SshKey }
+  | { kind: "denied"; failure: SshKeysReadFailure }
   | { kind: "error"; key: SshKey; failure: SshKeysReadFailure };
 
 export type SshKeysViewProps = {
@@ -176,8 +175,6 @@ function ConfirmAnchor({ label }: { label: string }) {
   return <button type="button" tabIndex={-1} className="visually-hidden" aria-label={label} />;
 }
 
-const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
 // G20: the right-hand detail drawer. It takes focus on open and hands it back on exit.
 function SshKeyDetailDrawer({ detail, onClose, onRetry }: {
   detail: Exclude<SshKeyDetailState, { kind: "closed" }>;
@@ -185,78 +182,69 @@ function SshKeyDetailDrawer({ detail, onClose, onRetry }: {
   onRetry: (key: SshKey) => void;
 }) {
   const id = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const footerCloseRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogRef.current?.focus();
-    return () => {
-      if (previous?.isConnected) previous.focus();
-    };
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
   }, []);
 
-  // Only visible, enabled controls take part in the trap while the drawer is open.
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
-      return;
-    }
+  // Wrap between the two Close controls, with Retry in normal tab order when it is present.
+  function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key !== "Tab") return;
-    const controls = [...(dialogRef.current?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])]
-      .filter(element => !element.hasAttribute("disabled") && element.getClientRects().length > 0);
-    if (controls.length === 0) return;
-    const first = controls[0];
-    const last = controls[controls.length - 1];
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || active === dialogRef.current)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    const [from, to] = event.shiftKey ? [closeRef, footerCloseRef] : [footerCloseRef, closeRef];
+    if (event.target !== from.current) return;
+    event.preventDefault();
+    to.current?.focus();
   }
 
-  return <>
-    <div className="ssh-keys-overlay" aria-hidden="true" onClick={onClose} />
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}
-      tabIndex={-1} className="ssh-keys-drawer" onKeyDown={onKeyDown}>
+  return <dialog ref={dialogRef} aria-labelledby={`${id}-title`}
+      className="ssh-keys-drawer ssh-keys-detail" onKeyDown={onKeyDown}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
       <header className="ssh-keys-drawer-header">
         <div>
           <h2 id={`${id}-title`}>SSH key details</h2>
           <p className="ssh-keys-drawer-subtitle">Personal SSH keys</p>
         </div>
-        <button type="button" className="ssh-keys-drawer-close" aria-label="Close" onClick={onClose}>
+        <Button ref={closeRef} className="ssh-keys-drawer-close" aria-label="Close details" onClick={onClose}>
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M2.5 2.5l9 9M11.5 2.5l-9 9" stroke="currentColor" strokeWidth="1.5"
               strokeLinecap="round" />
           </svg>
-        </button>
+        </Button>
       </header>
       <div className="ssh-keys-drawer-body">
         {detail.kind === "loading" && <Skeleton label="Loading SSH key…" />}
+        {detail.kind === "denied" && <ErrorState {...detail.failure} />}
         {detail.kind === "error" && <ErrorState {...detail.failure}
-          action={<Button onClick={() => onRetry(detail.key)}>Retry</Button>} />}
+          action={<Button onClick={() => {
+            closeRef.current?.focus();
+            onRetry(detail.key);
+          }}>Retry</Button>} />}
         {detail.kind === "ready" && <>
           <dl className="ssh-keys-rows">
             <dt>Name</dt><dd data-strong="true">{detail.key.name}</dd>
             <dt>Key type</dt><dd>{detail.key.type ?? "Unknown"}</dd>
             <dt>Fingerprint</dt><dd className="ssh-keys-fingerprint">{detail.key.fingerprint}</dd>
             <dt>Added</dt><dd>{addedLabel(detail.key.created_at)}</dd>
-            <dt>Last used</dt><dd>{lastUsedLabel(detail.key.last_used_at, new Date())}</dd>
+            <dt>Last used</dt><dd>{detail.key.last_used_at
+              ? <time dateTime={detail.key.last_used_at}>{lastUsedLabel(detail.key.last_used_at, new Date())}</time>
+              : "Never"}</dd>
           </dl>
-          <section className="ssh-keys-next" aria-labelledby={`${id}-next`}>
-            <h3 id={`${id}-next`}>Next step</h3>
+          <div className="ssh-keys-next">
+            <h3>Next step</h3>
             <p>This key is available when you create an Orb. Nephos keeps only the public key.</p>
-          </section>
+          </div>
         </>}
       </div>
       <footer className="ssh-keys-drawer-footer">
-        <Button onClick={onClose}>Close</Button>
+        <Button ref={footerCloseRef} onClick={onClose}>Close</Button>
       </footer>
-    </div>
-  </>;
+  </dialog>;
 }
 
 export function SshKeysView({
