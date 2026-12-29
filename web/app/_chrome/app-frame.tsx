@@ -2,7 +2,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "../../components/app-shell";
 import { SignedOut } from "../../components/feedback/signed-out";
 import { createSubmitGuard } from "../../components/forms/submit-guard";
@@ -26,6 +26,18 @@ function goToSignIn() {
   window.location.replace("/sign-in/");
 }
 
+function recoverSession() {
+  const { pathname, search } = window.location;
+  const params = new URLSearchParams({ return_to: pathname + search });
+  window.location.replace(`/sign-in/?${params}`);
+}
+
+const SessionRecoveryContext = createContext<(error: unknown) => void>(() => {});
+
+export function useSessionRecovery() {
+  return useContext(SessionRecoveryContext);
+}
+
 export function SharedChrome({ account, projectId, menu, project, notifications, children }: {
   account?: Account; projectId: string | null; menu: ReactNode; project?: ReactNode;
   notifications?: ReactNode; children: ReactNode;
@@ -36,6 +48,9 @@ export function SharedChrome({ account, projectId, menu, project, notifications,
   const [signOutError, setSignOutError] = useState<string>();
   const [signedOut, setSignedOut] = useState(false);
   const [submitSignOut] = useState(() => createSubmitGuard(setSignOutPending));
+  const reportReadFailure = useCallback((error: unknown) => {
+    if (sessionEnded(error)) setSignedOut(true);
+  }, []);
   const accountId = account?.id;
   useEffect(() => {
     const preference = document.documentElement.dataset.theme;
@@ -104,9 +119,9 @@ export function SharedChrome({ account, projectId, menu, project, notifications,
       onNavigate={destination => {
         if (destination !== "administration" || account.is_admin) router.push(accountPaths[destination]);
       }} />}>
-    {children}
+    <SessionRecoveryContext value={reportReadFailure}>{children}</SessionRecoveryContext>
   </AppShell>
-    {signedOut && <SignedOut onSignIn={goToSignIn} />}
+    {signedOut && <SignedOut onSignIn={recoverSession} />}
   </>;
 }
 

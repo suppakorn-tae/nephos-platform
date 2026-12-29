@@ -166,6 +166,34 @@ test("SSO follows current config and the provider callback opens unselected Proj
   expect([starts, callbacks]).toEqual([1, 1]);
 });
 
+test("G1 falls back to Projects for unsafe local and SSO return destinations", async ({ page }) => {
+  let writes = 0;
+  await projectsFixtures(page, "local");
+  await page.route("**/api/v1/auth/config", route => route.fulfill({ json: config }));
+  await page.route("**/api/v1/auth/login", route => {
+    writes++;
+    expect(route.request().postDataJSON()).toEqual(loginFixture.input);
+    return route.fulfill({ json: loginFixture.output });
+  });
+  await page.route(/\/api\/v1\/auth\/oidc\/authorize\?/, route => {
+    expect(new URL(route.request().url()).searchParams.get("return_to")).toBe("/projects/");
+    return route.fulfill({ body: "Provider fixture" });
+  });
+
+  await page.goto(`/sign-in/?${new URLSearchParams({ return_to: "//elsewhere.invalid/" })}`);
+  const { username, password, signIn, sso } = controls(page);
+  await username.fill(loginFixture.input.username);
+  await password.fill(loginFixture.input.password);
+  await signIn.click();
+  await expectUnselectedProjects(page);
+  expect(writes).toBe(1);
+
+  await page.goto(`/sign-in/?${new URLSearchParams({ return_to: "/api/v1/auth/logout" })}`);
+  await sso.click();
+  await expect(page).toHaveURL(/\/api\/v1\/auth\/oidc\/authorize\?return_to=%2Fprojects%2F$/);
+  expect(writes).toBe(1);
+});
+
 test("local sign-in remains available during an auth config failure and retry", async ({ page }) => {
   let reads = 0;
   await page.route("**/api/v1/auth/config", route => ++reads === 1
