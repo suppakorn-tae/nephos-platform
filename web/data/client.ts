@@ -12,6 +12,7 @@ import type {
   Image, AdminImage, ImageDestination, CatalogRelease, Page, Operation, Recipe, Device,
   ListDevicesInput, ListDevicesOutput, UpdateDeviceInput, UpdateDeviceOutput,
   AdminIpPool, ReservedRange, ListReservedRangesInput, ListReservedRangesOutput,
+  HostInterface, ListNodeInterfacesInput, ListNodeInterfacesOutput, CreateIpPoolInput, CreateIpPoolOutput,
   ListAdminIpPoolsInput, ListAdminIpPoolsOutput, GetReservedRangeInput, GetReservedRangeOutput,
   GetIpPoolInput, GetIpPoolOutput, CreateReservedRangeInput, CreateReservedRangeOutput,
   DeleteReservedRangeInput, DeleteReservedRangeOutput, UpdateIpPoolInput, UpdateIpPoolOutput,
@@ -267,6 +268,12 @@ function isReservedRange(value: unknown): value is ReservedRange {
     && typeof value.label === "string" && timestamp(value.created_at)
     && (value.conflicting_vpcs === undefined
       || (Array.isArray(value.conflicting_vpcs) && value.conflicting_vpcs.every(isNetworkRef)));
+}
+
+function isHostInterface(value: unknown): value is HostInterface {
+  return object(value) && typeof value.name === "string" && typeof value.link_up === "boolean"
+    && (value.vlan_id === undefined || (typeof value.vlan_id === "number"
+      && Number.isInteger(value.vlan_id) && value.vlan_id >= 1 && value.vlan_id <= 4094));
 }
 
 function isAdminIpPool(value: unknown): value is AdminIpPool {
@@ -537,7 +544,7 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
     }
   }
 
-  async function networkList<T>(operation: typeof operations.listReservedRanges | typeof operations.listAdminIpPools,
+  async function networkList<T>(operation: { url: string; method: "GET" },
     input: ListReservedRangesInput, guard: (item: unknown) => item is T, signal?: AbortSignal) {
     const { url, method } = operation;
     const params = new URLSearchParams();
@@ -875,6 +882,18 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
     },
     listAdminIpPools(input: ListAdminIpPoolsInput = {}, signal?: AbortSignal): Promise<ListAdminIpPoolsOutput> {
       return networkList(operations.listAdminIpPools, input, isAdminIpPool, signal);
+    },
+    listNodeInterfaces({ node, ...query }: ListNodeInterfacesInput, signal?: AbortSignal): Promise<ListNodeInterfacesOutput> {
+      const { url, method } = operations.listNodeInterfaces;
+      return networkList({ method, url: url.replace("{node}", encodeURIComponent(node)) }, query, isHostInterface, signal);
+    },
+    async createIpPool({ idempotency_key, ...body }: CreateIpPoolInput, signal?: AbortSignal): Promise<CreateIpPoolOutput> {
+      const { url, method } = operations.createIpPool;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: created, requestId, etag } = await request(url, { method, signal, headers, body: JSON.stringify(body) });
+      if (!isAdminIpPool(created)) throw new ApiError(0, requestId);
+      return etag === undefined ? created : { ...created, etag };
     },
     async getIpPool({ ip_pool }: GetIpPoolInput, signal?: AbortSignal): Promise<GetIpPoolOutput> {
       const { url, method } = operations.getIpPool;

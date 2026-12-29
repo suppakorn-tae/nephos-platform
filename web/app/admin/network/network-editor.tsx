@@ -58,6 +58,8 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
     else if (kind === "add-range" || kind === "edit-pool") firstField.current?.focus();
   }, [busy, kind, review]);
 
+  if (kind === "add-pool") return null;
+
   return <dialog ref={dialog} className="confirm-dialog network-editor"
     data-layout={kind === "add-range" || kind === "edit-pool" ? "drawer" : undefined} aria-labelledby="network-editor-title"
     onCancel={event => { event.preventDefault(); close(); }}>
