@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, createClient, validId } from "../../../data/client";
 import type { AuditEvent, ClusterStatus, EventEnvelope, ProjectSummary } from "../../../data/contract";
+import { useSessionRecovery } from "../../_chrome/app-frame";
 import type {
   DashboardPanel, DashboardPanelFailure, DashboardRole, DashboardSelection, DashboardStream,
 } from "./dashboard-view";
@@ -58,6 +59,7 @@ function isClusterStatusEvent(value: unknown): value is ClusterStatus {
 
 export function useProjectDashboard() {
   const router = useRouter();
+  const reportReadFailure = useSessionRecovery();
   const projectId = useSearchParams().get("project") ?? "";
   const selected = validId(projectId);
   const selection: DashboardSelection = selected ? { kind: "selected", projectId } : { kind: "missing" };
@@ -92,11 +94,12 @@ export function useProjectDashboard() {
       setActivity(notice ? { kind: "value", value: value.recent_activity ?? [], notice } : { kind: "value", value: value.recent_activity ?? [] });
     } catch (error) {
       if (signal.aborted) return;
+      reportReadFailure(error);
       const failure = readFailure(error, "project summary");
       setSummary({ kind: "failed", failure });
       setActivity({ kind: "failed", failure });
     }
-  }, [projectId]);
+  }, [projectId, reportReadFailure]);
 
   const loadCluster = useCallback(async () => {
     if (!validId(projectId)) return;
@@ -114,9 +117,10 @@ export function useProjectDashboard() {
       setCluster({ kind: "value", value });
     } catch (error) {
       if (signal.aborted) return;
+      reportReadFailure(error);
       setCluster({ kind: "failed", failure: readFailure(error, "cluster status") });
     }
-  }, [projectId]);
+  }, [projectId, reportReadFailure]);
 
   // cluster.status frames refresh the cluster panel live; change frames mark reads stale
   // so the user decides when to refetch instead of the stream driving writes or loops.
@@ -150,9 +154,10 @@ export function useProjectDashboard() {
       });
     }).catch(error => {
       if (signal.aborted) return;
+      reportReadFailure(error);
       setStream({ kind: "down", failure: readFailure(error, "event stream") });
     });
-  }, [projectId]);
+  }, [projectId, reportReadFailure]);
 
   useEffect(() => {
     if (!validId(projectId)) return;

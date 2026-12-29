@@ -4,9 +4,9 @@ import { createSubmitGuard } from "../../components/forms/submit-guard";
 import { mapProblem } from "../../components/forms/validation";
 import { ApiError, createClient, startOidcUrl } from "../../data/client";
 import type { GetAuthConfigOutput, LoginInput } from "../../data/contract";
+import { signInDestination } from "./return-destination";
 import type { SignInFormProps } from "./sign-in-form";
 
-const projectsPath = "/projects/";
 const emptyDraft: LoginInput = { username: "", password: "" };
 const client = createClient();
 
@@ -118,16 +118,17 @@ export function useSignIn() {
       setFieldErrors({});
       setInvalidFocus(undefined);
       try {
+        const destination = signInDestination(window.location);
         if (action === "sso") {
           // The provider navigates directly to the API callback, which sets the session and redirects.
           navigating.current = true;
-          window.location.assign(startOidcUrl({ return_to: projectsPath }));
+          window.location.assign(startOidcUrl({ return_to: destination }));
           setDraft(previous => ({ ...previous, password: "" }));
           return;
         }
         await client.login(draft);
         navigating.current = true;
-        window.location.replace(projectsPath);
+        window.location.replace(destination);
         setDraft(emptyDraft);
       } catch (error) {
         navigating.current = false;
