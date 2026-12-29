@@ -4,6 +4,7 @@ import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { DeviceAssignment } from "./device-assignment";
+import { DeviceInUse } from "./device-in-use";
 import type { useDevices } from "./use-devices";
 import "./devices.css";
 
@@ -27,11 +28,13 @@ export function DevicesView({ owner }: { owner: Owner }) {
     </section>}
     <p>One Orb per device. An Orb with a device can't move off its node.</p>
   </RouteShell>
-  {owner.admin && owner.selected && <DeviceAssignment
+  {owner.admin && owner.selected && (owner.inUse ? <DeviceInUse
+    device={owner.selected} detail={owner.inUse.detail} onClose={owner.close}
+  /> : <DeviceAssignment
     device={owner.selected} draft={owner.draft} projects={owner.projects}
     loadingProjects={owner.loadingProjects} pending={owner.pending} canSave={owner.canSave}
     notice={owner.notice} review={owner.review} fields={owner.fields} invalidField={owner.invalidField}
     onEdit={owner.edit} onSubmit={owner.submit} onClose={owner.close}
-  />}
+  />)}
   </>;
 }
