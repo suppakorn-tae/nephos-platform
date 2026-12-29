@@ -73,6 +73,9 @@ test("A4 renders the issued inputs and clears all command controls in the expire
   const expired = render({ kind: "expired" });
   assert.match(expired, /Join token expired/);
   assert.doesNotMatch(expired, /FIXTURE_|Copy join command|<time/);
+  const pending = render({ kind: "edit", pending: true });
+  assert.match(pending, /<button(?=[^>]*disabled="")(?=[^>]*aria-label="Close")/);
+  assert.match(pending, /<button[^>]*disabled=""[^>]*><span[^>]*>Cancel<\/span>/);
   const denied = render({ kind: "edit", error: "Administrator access required." }, true);
   assert.match(denied, /role="alert">Administrator access required/);
   assert.match(denied, /<button(?=[^>]*type="submit")(?=[^>]*aria-disabled="true")[^>]*><span[^>]*>Generate join command/);
@@ -173,6 +176,17 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   await expect(dialog.getByRole("button", { name: "Generating…" })).toHaveAttribute("aria-busy", "true");
   await page.keyboard.press("Enter");
   await take("pending-1440.png");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await take("pending-escape-1440.png");
+  for (const label of ["Close", "Cancel"]) {
+    const button = dialog.getByRole("button", { name: label, exact: true });
+    await expect(button).toBeDisabled();
+    await button.click({ force: true });
+    await expect(dialog).toBeVisible();
+    await expect(name).toHaveValue(host);
+    await take(`pending-${label.toLowerCase()}-1440.png`);
+  }
   release();
   await expect(ready).toBeFocused();
   assert.equal(writes.length, 1);
@@ -220,6 +234,11 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   const light = await dialog.evaluate(element => getComputedStyle(element).backgroundColor);
   await page.emulateMedia({ colorScheme: "dark" });
   assert.notEqual(await dialog.evaluate(element => getComputedStyle(element).backgroundColor), light);
+  const surface = dialog.locator(".add-node-command");
+  await expect(surface).toHaveCSS("border-top-style", "solid");
+  await expect(surface).toHaveCSS("border-top-width", "1px");
+  assert.notEqual(await surface.evaluate(element => getComputedStyle(element).borderTopColor),
+    await dialog.evaluate(element => getComputedStyle(element).backgroundColor));
   await take("dark-1440.png");
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
@@ -260,7 +279,7 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   await expect(devices).toHaveValue(disks.join("\n"));
   await expect(dialog).not.toContainText("FIXTURE_PRIVATE_RESPONSE");
   assert.equal(writes.length, 2);
-  await take("failed-1440.png");
+  await take("failed-409-1440.png");
 
   fixture.status = 201;
   fixture.response = automation;

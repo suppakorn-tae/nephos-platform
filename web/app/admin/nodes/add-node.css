@@ -33,6 +33,7 @@ body:has(.add-node-drawer[open]) { overflow: hidden; }
   align-items: start;
   padding: .375rem;
   background: var(--header);
+  border: 1px solid var(--control-border);
   color: var(--header-text);
   border-radius: var(--control-radius);
   --focus: var(--header-focus);

@@ -59,6 +59,7 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
   };
 
   const dismiss = () => {
+    if (pending) return;
     dialog.current?.close();
     onClose();
   };
@@ -91,7 +92,7 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
           Run on {state.host} to join {state.token.cluster_name} ({state.token.vip_address}).
         </p>}
       </div>
-      <Button aria-label="Close" onClick={dismiss}><span aria-hidden="true">×</span></Button>
+      <Button disabled={pending} aria-label="Close" onClick={dismiss}><span aria-hidden="true">×</span></Button>
     </header>
     {editing ? <form className="edit-user-form" onSubmit={submit} noValidate>
       <div className="edit-user-body add-node-body">
@@ -111,7 +112,7 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
         {!state.error && state.requestId && <p>Request ID {state.requestId}.</p>}
       </div>
       <footer className="edit-user-footer">
-        <Button onClick={dismiss}>Cancel</Button>
+        <Button disabled={pending} onClick={dismiss}>Cancel</Button>
         <Button type="submit" variant="primary" pending={pending ?? false} pendingLabel="Generating…"
           aria-disabled={denied}>Generate join command</Button>
       </footer>
