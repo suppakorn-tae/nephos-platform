@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, createClient } from "../../../data/client";
-import type { AdminImage, CatalogRelease, Operation } from "../../../data/contract";
+import type { AdminImage, CatalogRelease, ImageDestinationList, Operation } from "../../../data/contract";
+import type { EnableDestinations } from "./enable-image";
+import { automaticDestination, destinationValue, resolveDestination } from "./enable-image-storage";
 
 const api = createClient();
+const pollInterval = 1000;
 export type Row = { release?: CatalogRelease; image?: AdminImage };
 export function joinImages(releases: CatalogRelease[], images: AdminImage[]): Row[] {
   const grouped = new Map<string, AdminImage[]>();
@@ -32,13 +35,20 @@ export function useImages() {
   const [deniedRefresh, setDeniedRefresh] = useState(false);
   const [deniedRead, setDeniedRead] = useState(false);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const [enableDraft, setEnableDraft] = useState<{
+    releaseId: string;
+    destinations: EnableDestinations;
+    destination: string;
+    pending: boolean;
+    error?: string;
+  }>();
   const controllers = useRef(new Map<string, AbortController>());
   const read = useRef<AbortController | null>(null);
+  const placementRead = useRef<AbortController | null>(null);
   const keys = useRef<Record<string, string>>({});
   const inFlight = useRef(new Set<string>());
   const load = useCallback(async () => {
     read.current?.abort();
-    controllers.current.forEach(c => c.abort()); controllers.current.clear(); setBusy({});
     const c = new AbortController(); read.current = c;
     setLoading(true); setError("");
     try {
@@ -47,7 +57,7 @@ export function useImages() {
       do { const page = await api.listCatalogReleases({ page_size: 100, page_token: token }, c.signal); allReleases.push(...page.items); token = page.next_page_token || undefined; } while (token);
       token = undefined;
       do { const page = await api.listAdminImages({ page_size: 100, page_token: token }, c.signal); allImages.push(...page.items); token = page.next_page_token || undefined; } while (token);
-      if (!c.signal.aborted) { setReleases(allReleases); setImages(allImages); setOperations({}); }
+      if (!c.signal.aborted) { setReleases(allReleases); setImages(allImages); setDeniedRead(false); }
       return allImages;
     } catch (e) {
       if (!c.signal.aborted) {
@@ -64,18 +74,45 @@ export function useImages() {
     }
     finally { if (!c.signal.aborted) setLoading(false); }
   }, []);
-  useEffect(() => { void load(); const active = controllers.current; return () => { read.current?.abort(); active.forEach(c => c.abort()); }; }, [load]);
+  useEffect(() => {
+    void load();
+    const active = controllers.current;
+    return () => {
+      read.current?.abort();
+      placementRead.current?.abort();
+      active.forEach(c => c.abort());
+    };
+  }, [load]);
   const note = (id: string, text: string) => setNotice(old => ({ ...old, [id]: text }));
   const track = async (release: string, operation: Operation, c: AbortController) => {
     let op = operation;
+    let delay = pollInterval;
+    setOperations(old => ({ ...old, [release]: operation }));
     while (!c.signal.aborted) {
-      setOperations(old => ({ ...old, [release]: op }));
       if (op.state === "succeeded") { Object.keys(keys.current).filter(k => k.startsWith(`${release}:`)).forEach(k => delete keys.current[k]); await load(); return; }
       if (op.state === "failed" || op.state === "cancelled") { Object.keys(keys.current).filter(k => k.startsWith(`${release}:`)).forEach(k => delete keys.current[k]); note(release, op.error?.detail || op.error?.title || `Download ${op.state}.`); return; }
-      await new Promise<void>(resolve => { const timer = setTimeout(resolve, 1000); c.signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true }); });
+      await new Promise<void>(resolve => {
+        const done = () => {
+          clearTimeout(timer);
+          c.signal.removeEventListener("abort", done);
+          resolve();
+        };
+        const timer = setTimeout(done, delay);
+        c.signal.addEventListener("abort", done, { once: true });
+      });
       if (c.signal.aborted) return;
-      try { op = await api.getOperation({ operation: op.id }, c.signal); }
-      catch (e) { if (!c.signal.aborted) note(release, `Could not follow operation: ${message(e)}. Refresh to check its status.`); return; }
+      try {
+        const next = await api.getOperation({ operation: operation.id }, c.signal);
+        if (c.signal.aborted) return;
+        op = next;
+        setOperations(old => ({ ...old, [release]: next }));
+        if (delay > pollInterval) note(release, "");
+        delay = pollInterval;
+      } catch (e) {
+        if (c.signal.aborted) return;
+        delay = Math.min(delay * 2, 30_000);
+        note(release, `Could not follow operation: ${message(e)}. Retrying automatically.`);
+      }
     }
   };
   const enable = async (release: string, nodeId?: string): Promise<string | null> => {
@@ -84,16 +121,91 @@ export function useImages() {
     const c = new AbortController(); controllers.current.get(release)?.abort(); controllers.current.set(release, c);
     const keyId = `${release}:${nodeId ?? "automatic"}`;
     const key = keys.current[keyId] ??= crypto.randomUUID();
+    let accepted = false;
+    const finish = () => {
+      controllers.current.delete(release);
+      inFlight.current.delete(release);
+      if (!c.signal.aborted) setBusy(old => ({ ...old, [release]: false }));
+    };
     try {
+      if (!(await api.getSession(c.signal)).is_admin) {
+        setDeniedEnable(true);
+        return "Only administrators can enable images.";
+      }
       const op = await api.enableImageRelease({ release, idempotency_key: key, ...(nodeId ? { node_id: nodeId } : {}) }, c.signal);
-      void track(release, op, c).finally(() => { inFlight.current.delete(release); if (!c.signal.aborted) setBusy(old => ({ ...old, [release]: false })); });
+      accepted = true;
+      void track(release, op, c).finally(finish);
       return null;
     } catch (e) {
-      inFlight.current.delete(release); if (!c.signal.aborted) setBusy(old => ({ ...old, [release]: false }));
-      if (e instanceof ApiError && e.status === 403) { setDeniedEnable(true); return "Could not enable image: Request failed (HTTP 403)."; }
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        setDeniedEnable(true);
+        return `Could not enable image: ${message(e)}.`;
+      }
       return `Could not enable image: ${e instanceof ApiError && e.violations.length ? e.violations.map(v => v.message).join(" ") : message(e)}. Retry to use the same request.`;
+    } finally {
+      if (!accepted) finish();
     }
   };
+  const enableRelease = releases?.find(release => release.id === enableDraft?.releaseId);
+  const canEnableRelease = !deniedRead && !deniedEnable;
+
+  async function openEnable(releaseId: string) {
+    if (!canEnableRelease || inFlight.current.has(releaseId)
+      || !releases?.some(release => release.id === releaseId && !release.retired)) return;
+    placementRead.current?.abort();
+    const controller = new AbortController();
+    placementRead.current = controller;
+    setEnableDraft({ releaseId, destinations: { kind: "loading" }, destination: "", pending: false });
+    try {
+      const items: ImageDestinationList["items"] = [];
+      let token: string | undefined;
+      do {
+        const page = await api.listImageDestinations({ page_size: 100, page_token: token }, controller.signal);
+        items.push(...page.items);
+        token = page.next_page_token || undefined;
+      } while (token && !controller.signal.aborted);
+      if (controller.signal.aborted) return;
+      const preferred = automaticDestination(items);
+      setEnableDraft({
+        releaseId, destinations: { kind: "ready", result: { items, total_size: items.length } },
+        destination: preferred?.location === "nas" ? "nas" : preferred ? "auto" : "", pending: false,
+      });
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) setDeniedEnable(true);
+      setEnableDraft({
+        releaseId, destinations: { kind: "error", message: `Could not load image destinations: ${message(e)}.` },
+        destination: "", pending: false,
+      });
+    }
+  }
+
+  function changeEnableDestination(destination: string) {
+    setEnableDraft(current => current && !current.pending && current.destinations.kind === "ready"
+      && resolveDestination(current.destinations.result.items, destination)
+      ? { ...current, destination, error: undefined } : current);
+  }
+
+  function closeEnable() {
+    placementRead.current?.abort();
+    setEnableDraft(undefined);
+  }
+
+  async function submitEnable() {
+    if (!canEnableRelease || !enableRelease || enableRelease.retired || !enableDraft || enableDraft.pending
+      || enableDraft.destinations.kind !== "ready" || inFlight.current.has(enableRelease.id)) return false;
+    const { destination, destinations } = enableDraft;
+    const selected = resolveDestination(destinations.result.items, destination);
+    if (!selected) return false;
+    setEnableDraft({ ...enableDraft, pending: true, error: undefined });
+    const rejection = await enable(enableRelease.id, destination !== "auto" && selected.location === "node"
+      ? destinationValue(selected) : undefined);
+    if (rejection) {
+      setEnableDraft(current => current && { ...current, pending: false, error: rejection });
+      return false;
+    }
+    return true;
+  }
   const toggle = async (image: AdminImage, enabled: boolean) => {
     if (!image.etag || inFlight.current.has(image.id)) return;
     inFlight.current.add(image.id); setBusy(old => ({ ...old, [image.id]: true })); note(image.id, ""); setDraft(old => ({ ...old, [image.id]: enabled }));
@@ -119,5 +231,6 @@ export function useImages() {
     }
     finally { inFlight.current.delete("refresh"); setBusy(old => ({ ...old, refresh: false })); }
   };
-  return { releases, images, loading, error, notice, draft, operations, busy, deniedEnable, deniedRefresh, deniedRead, load, enable, toggle, refresh };
+  return { releases, images, loading, error, notice, draft, operations, busy, deniedEnable, deniedRefresh, deniedRead,
+    load, toggle, refresh, enableDraft, enableRelease, openEnable, closeEnable, changeEnableDestination, submitEnable };
 }

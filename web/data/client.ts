@@ -873,8 +873,10 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
     },
     async updateStoragePool({ pool, etag, ...patch }: UpdateStoragePoolInput, signal?: AbortSignal): Promise<UpdateStoragePoolOutput> {
       const { url, method } = operations.updateStoragePool;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
       const { body, requestId, etag: savedEtag } = await request(url.replace("{pool}", encodeURIComponent(pool)), {
-        method, signal, headers: { "Content-Type": "application/merge-patch+json", "If-Match": etag },
+        method, signal, headers,
         body: JSON.stringify(patch),
       });
       if (!isStoragePool(body) || body.id !== pool) throw new ApiError(0, requestId);
@@ -946,7 +948,8 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       }
       const { body, requestId } = await request(params.size ? `${url}?${params}` : url, { method, signal });
       if (!isPageOf(body, (item): item is CatalogRelease => object(item)
-        && typeof (item as { id?: unknown }).id === "string" && typeof (item as { version?: unknown }).version === "string")) {
+        && typeof item.id === "string" && typeof item.version === "string"
+        && (item.default_user == null || typeof item.default_user === "string"))) {
         throw new ApiError(0, requestId);
       }
       return body as ListCatalogReleasesOutput;
