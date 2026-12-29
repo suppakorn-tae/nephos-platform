@@ -8,13 +8,19 @@ type Validation = { name: string[]; disks: string[] };
 
 const issuanceDeadlineMs = 30_000;
 const uncertainIssuance = "Could not confirm token issuance. An unused token may remain valid until it expires. Generate again to request a fresh token.";
+const inactiveAdministrator = "You need an active administrator session to generate a join command.";
 
 const refusalMessages: Partial<Record<number, string>> = {
-  401: "You need an active administrator session to generate a join command.",
-  403: "You need an active administrator session to generate a join command.",
+  401: inactiveAdministrator,
+  403: inactiveAdministrator,
   404: "The join command endpoint is unavailable.",
   429: "Too many requests. Wait before generating a join command again.",
 };
+
+function isAuthorizationFailure(error: unknown) {
+  return error instanceof ApiError
+    && (error.status === 401 || (error.status === 403 && error.code !== "CSRF_MISMATCH"));
+}
 
 export type Enrollment =
   | { kind: "edit"; pending?: boolean; error?: string; validation?: Validation; requestId?: string }
@@ -48,7 +54,7 @@ function rejectedDraft(error: ApiError, draft: JoinTokenCreate): Enrollment | un
     error: formError ? "The server rejected the request. Review your draft before generating again." : undefined };
 }
 
-export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "createJoinToken">, allowed: boolean) {
+export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "createJoinToken" | "getSession">, allowed: boolean) {
   const [state, setState] = useState<Enrollment>();
   const [denied, setDenied] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -91,11 +97,12 @@ export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "cr
     const controller = new AbortController();
     request.current = controller;
     setState({ kind: "edit", pending: true });
+    let timeoutState: Enrollment = { kind: "edit", error: uncertainIssuance };
     const deadline = window.setTimeout(() => {
       if (controller.signal.aborted || request.current !== controller) return;
       controller.abort();
       request.current = null;
-      setState({ kind: "edit", error: uncertainIssuance });
+      setState(timeoutState);
     }, issuanceDeadlineMs);
     try {
       const { command, cluster_name, vip_address, ca_sha256, expires_at } = await api.createJoinToken({
@@ -109,12 +116,35 @@ export function useNodeEnrollment(api: Pick<ReturnType<typeof createClient>, "cr
     } catch (error) {
       if (controller.signal.aborted) return;
       const failure = error instanceof ApiError ? error : undefined;
+      if (failure?.status === 403 && failure.code === "CSRF_MISMATCH") {
+        const refreshFailed = "Could not refresh your session. Generate the join command again to retry.";
+        timeoutState = { kind: "edit", requestId: failure.requestId, error: refreshFailed };
+        let message = refreshFailed;
+        try {
+          const session = await api.getSession(controller.signal);
+          if (controller.signal.aborted) return;
+          if (!session.is_admin) {
+            setDenied(true);
+            message = inactiveAdministrator;
+          } else if (session.csrf_token) {
+            message = "Your session was refreshed. Generate the join command again.";
+          }
+        } catch (refreshError) {
+          if (controller.signal.aborted) return;
+          if (isAuthorizationFailure(refreshError)) {
+            setDenied(true);
+            message = inactiveAdministrator;
+          }
+        }
+        setState({ ...timeoutState, error: message });
+        return;
+      }
       const rejection = failure && rejectedDraft(failure, draft);
       if (rejection) {
         setState(rejection);
         return;
       }
-      if (failure?.status === 401 || failure?.status === 403) setDenied(true);
+      if (isAuthorizationFailure(failure)) setDenied(true);
       // A 409 can be a replay marker. Transport and server failures can also leave issuance unknown.
       const refusal = failure && refusalMessages[failure.status];
       setState({ kind: "edit", requestId: failure?.requestId, error: refusal ?? uncertainIssuance });

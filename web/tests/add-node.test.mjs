@@ -70,6 +70,7 @@ test("A4 renders the issued inputs and clears all command controls in the expire
   assert.match(unattended, /larch-edge-27 to join coastal-edge-test-cluster \(198\.51\.100\.104\)/);
   assert.deepEqual(unattended.match(/--disk [^\s<]+/g), disks.map(disk => `--disk ${disk}`));
   assert.match(unattended, /one storage pool per device/);
+  assert.match(unattended, /without further confirmation/);
   const expired = render({ kind: "expired" });
   assert.match(expired, /Join token expired/);
   assert.doesNotMatch(expired, /FIXTURE_|Copy join command|<time/);
@@ -106,7 +107,8 @@ async function openFixture(t) {
     await page.screenshot({ path: join(evidence, name), animations: "disabled" });
   };
 
-  const fixture = { admin: true, status: 201, response: discovery, problem: { detail: "FIXTURE_PRIVATE_RESPONSE" } };
+  const fixture = { admin: true, csrf, sessionReads: 0,
+    status: 201, response: discovery, problem: { detail: "FIXTURE_PRIVATE_RESPONSE" } };
   const writes = [];
   await page.route("http://localhost/**", async route => {
     const request = route.request();
@@ -124,7 +126,10 @@ async function openFixture(t) {
         status: fixture.status, contentType: "application/problem+json", json: fixture.problem,
       });
     }
-    if (pathname === "/api/v1/auth/session") return route.fulfill({ json: session(fixture.admin) });
+    if (pathname === "/api/v1/auth/session") {
+      fixture.sessionReads++;
+      return route.fulfill({ json: { ...session(fixture.admin), csrf_token: fixture.csrf } });
+    }
     if (pathname === "/api/v1/admin/nodes") return route.fulfill({ json: nodes });
     return route.fulfill({ status: 404 });
   });
@@ -157,6 +162,7 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   await expect(name).toBeFocused();
   await expect(generate).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: "Select disks for automation" })).not.toBeChecked();
+  await expect(dialog.getByText(/asks you to confirm before initialization/)).toBeVisible();
   await expect(command).toHaveCount(0);
   await take("edit-light-1440.png");
   await name.fill("Invalid host");
@@ -240,6 +246,9 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   assert.notEqual(await surface.evaluate(element => getComputedStyle(element).borderTopColor),
     await dialog.evaluate(element => getComputedStyle(element).backgroundColor));
   await take("dark-1440.png");
+  await page.setViewportSize({ width: 320, height: 900 });
+  await take("dark-320.png");
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -262,6 +271,8 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
 
   await open(automationHost);
   await dialog.getByRole("checkbox", { name: "Select disks for automation" }).check();
+  await expect(dialog.getByText(/initializes the selected disks without further confirmation/)).toBeVisible();
+  await expect(dialog.getByText(/asks you to confirm before initialization/)).toHaveCount(0);
   const devices = dialog.getByRole("textbox", { name: "Device paths" });
   await devices.fill(disks.join("\n"));
   await take("automation-edit-dark-1440.png");
@@ -343,6 +354,7 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
   assert.equal(writes.length, 5);
 
   fixture.status = 403;
+  fixture.problem = { code: "PERMISSION_DENIED" };
   await open(host);
   await generate.press("Enter");
   await expect(dialog.getByRole("alert")).toContainText("administrator session");
@@ -365,6 +377,47 @@ test("A4 follows explicit issuance, focus, themes, expiry, reload and authorizat
     assert.equal(write.csrf, csrf);
     assert.match(write.key, /^[\da-f-]{36}$/);
   }
+});
+
+test("A4 refreshes a stale CSRF token and waits for an explicit retry with the same draft", browserOptions, async t => {
+  const { page, take, fixture, writes } = await openFixture(t);
+  const entry = page.getByRole("button", { name: "Add node", exact: true });
+  await entry.press("Enter");
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+  const automationChoice = dialog.getByRole("checkbox", { name: "Select disks for automation" });
+  const devices = dialog.getByRole("textbox", { name: "Device paths" });
+  const generate = dialog.getByRole("button", { name: "Generate join command" });
+  await name.fill(automationHost);
+  await automationChoice.check();
+  await devices.fill(disks.join("\n"));
+  const initialReads = fixture.sessionReads;
+  fixture.csrf = "fixture-refreshed-csrf";
+  fixture.status = 403;
+  fixture.problem = { code: "CSRF_MISMATCH", request_id: "fixture-csrf-mismatch" };
+  await generate.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("Your session was refreshed. Generate the join command again.");
+  await expect(dialog.getByRole("alert")).toContainText("Request ID fixture-csrf-mismatch.");
+  await expect(generate).toBeEnabled();
+  await expect(name).toHaveValue(automationHost);
+  await expect(automationChoice).toBeChecked();
+  await expect(devices).toHaveValue(disks.join("\n"));
+  await expect(dialog.locator("pre")).toHaveCount(0);
+  assert.equal(fixture.sessionReads, initialReads + 1);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].csrf, csrf);
+  await take("csrf-retry-light-1440.png");
+
+  fixture.status = 201;
+  fixture.response = automation;
+  await generate.press("Enter");
+  await expect(dialog.getByRole("heading", { name: "Join command ready" })).toBeFocused();
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1].csrf, fixture.csrf);
+  assert.notEqual(writes[1].key, writes[0].key);
+  assert.deepEqual(writes[1].body, writes[0].body);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(entry).toBeEnabled();
 });
 
 test("A4 preserves rejected drafts and focuses visible server validation errors", browserOptions, async t => {

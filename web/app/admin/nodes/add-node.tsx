@@ -107,7 +107,9 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
             value={name} onBlur={() => setNameTouched(true)}
             onChange={event => { setName(event.target.value); setClearedName(validation?.name); }} />}
         </FormField>
-        <p>Strata discovers storage on the new node and asks you to confirm before initialization.</p>
+        <p>{automation
+          ? "Strata initializes the selected disks without further confirmation when you run the join command."
+          : "Strata discovers storage on the new node and asks you to confirm before initialization."}</p>
         <label className="add-node-automation"><input type="checkbox" checked={automation} disabled={pending}
           onChange={event => { setAutomation(event.target.checked); clearDisks(); }} /> Select disks for automation</label>
         {automation && <FormField id="add-node-disks" label="Device paths" hint="Enter one disk or partition path per line, in pool order."
@@ -141,7 +143,7 @@ export function AddNode({ state, denied, onGenerate, onCopy, onClose }: Props) {
             </Button>
           </div>
           <p className="add-node-guidance">{state.unattended
-            ? "Strata verifies the selected devices before initializing one storage pool per device."
+            ? "Strata verifies the selected devices and initializes one storage pool per device without further confirmation."
             : "Strata discovers storage on the new node. Choose and confirm it in the terminal before initialization."}</p>
           <p role="status" className="add-node-copy-status">{state.copyStatus}</p>
         </> : <Alert tone="warning">Close this drawer and use Add node to generate a fresh command.</Alert>}
