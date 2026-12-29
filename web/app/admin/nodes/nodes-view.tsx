@@ -117,6 +117,7 @@ export function NodesView({ owner }: { owner: Owner }) {
         saving={owner.saving} notice={owner.settingsNotice} fields={owner.fields} onEdit={owner.edit} onSave={owner.save}
         onClose={closeCommand} />}
     {enrollment.state && <AddNode state={enrollment.state} denied={enrollment.denied} onGenerate={enrollment.generate}
-      onCopy={enrollment.copy} onClose={() => { enrollment.close(); enrollmentTrigger.current?.focus(); }} />}
+      onCopy={enrollment.copy} onBack={enrollment.back}
+      onClose={() => { enrollment.close(); enrollmentTrigger.current?.focus(); }} />}
   </>;
 }
