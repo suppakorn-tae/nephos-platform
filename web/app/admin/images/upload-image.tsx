@@ -4,7 +4,7 @@ import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
 import { ValidationMessage } from "../../../components/forms/validation-message";
 import { Button } from "../../../components/ui/button";
-import type { ImageDestinationList } from "../../../data/contract";
+import type { ImageCreate, ImageDestinationList } from "../../../data/contract";
 import { formatSpace } from "./enable-image";
 import "../users/_edit-user/edit-user.css";
 import "./upload-image.css";
@@ -14,10 +14,7 @@ type OptionalField = typeof optionalFields[number];
 type MetadataField = "name" | OptionalField;
 export type UploadDraft = Record<MetadataField, string> & { destination: string; file: File | null };
 
-// The dashboard bindings do not include createImage yet. This is the upload form's
-// subset of ImageCreate, with the binary body for uploadImageFile passed separately.
-type UploadMetadata = { name: string; location: "nas" | "node"; node_id?: string } &
-  Partial<Record<OptionalField, string>>;
+export type UploadMetadata = Pick<ImageCreate, MetadataField | "location" | "node_id">;
 
 export type UploadImageProps = {
   draft: UploadDraft;
@@ -28,6 +25,9 @@ export type UploadImageProps = {
   canCreateImage: boolean;
   canUploadImageFile: boolean;
   pending: boolean;
+  metadataLocked?: boolean;
+  submitBlocked?: boolean;
+  operationId?: string;
   error?: string;
   nameErrors?: readonly string[];
   onDraftChange: (draft: UploadDraft) => void;
@@ -37,6 +37,7 @@ export type UploadImageProps = {
 
 export function UploadImage({
   draft, listImageDestinations, canCreateImage, canUploadImageFile, pending, error, nameErrors,
+  metadataLocked, submitBlocked, operationId,
   onDraftChange, onUpload, onClose,
 }: UploadImageProps) {
   const id = useId();
@@ -78,8 +79,8 @@ export function UploadImage({
   });
   const selected = choices.find(choice => choice.value === draft.destination);
   const automatic = draft.destination === "auto";
-  const canSubmit = permitted && !pending && draft.file && draft.name.trim() &&
-    (automatic ? preferredNode : selected?.available);
+  const canSubmit = permitted && !pending && !submitBlocked && draft.file && draft.name.trim() &&
+    (metadataLocked || (automatic ? preferredNode : selected?.available));
   const storageHint = automatic && preferredNode
     ? `${hasNas ? "" : "No NAS configured. "}${preferredNode.node?.name}: ${formatSpace(preferredNode.free_bytes)}.`
     : selected?.hint;
@@ -112,6 +113,7 @@ export function UploadImage({
         {error && <div ref={feedback} tabIndex={-1}>
           <ValidationMessage scope="form" messages={[error]} />
         </div>}
+        {operationId && <p role="status">Operation ID <code>{operationId}</code></p>}
         <fieldset disabled={!permitted || pending} className="upload-image-fields">
           <FormField id={`${id}-file`} label="Image file">
             {control => <div className="upload-image-file">
@@ -121,32 +123,32 @@ export function UploadImage({
                   ? `${draft.file.size} bytes`
                   : formatSpace(draft.file.size).replace(" free", "")}</small>}
               </div>
-              <input type="file" ref={fileInput} hidden onChange={event => {
+              <input type="file" ref={fileInput} hidden disabled={!!operationId} onChange={event => {
                 const file = event.target.files?.[0];
                 if (file) onDraftChange({ ...draft, file });
                 event.target.value = "";
               }} />
-              <Button id={control.id} ref={chooseFile} disabled={!permitted || pending}
+              <Button id={control.id} ref={chooseFile} disabled={!permitted || pending || !!operationId}
                 aria-label="Choose file" aria-describedby={`${id}-file-summary`}
                 onClick={() => fileInput.current?.click()}>Choose file</Button>
             </div>}
           </FormField>
           <FormField id={`${id}-name`} label="Image name" hint="Use a unique name for this image." messages={nameErrors}>
-            {control => <input {...control} ref={name} required value={draft.name}
+            {control => <input {...control} ref={name} required readOnly={metadataLocked} value={draft.name}
               onChange={event => onDraftChange({ ...draft, name: event.target.value })} />}
           </FormField>
           <div className="upload-image-version">
             <FormField id={`${id}-family`} label="Family">
-              {control => <input {...control} value={draft.family}
+              {control => <input {...control} readOnly={metadataLocked} value={draft.family}
                 onChange={event => onDraftChange({ ...draft, family: event.target.value })} />}
             </FormField>
             <FormField id={`${id}-version`} label="Version">
-              {control => <input {...control} value={draft.version}
+              {control => <input {...control} readOnly={metadataLocked} value={draft.version}
                 onChange={event => onDraftChange({ ...draft, version: event.target.value })} />}
             </FormField>
           </div>
           <FormField id={`${id}-user`} label="Default user (optional)" hint="Used in SSH connection instructions.">
-            {control => <input {...control} value={draft.default_user}
+            {control => <input {...control} readOnly={metadataLocked} value={draft.default_user}
               onChange={event => onDraftChange({ ...draft, default_user: event.target.value })} />}
           </FormField>
           <section className="upload-image-storage" aria-labelledby={`${id}-storage`}>
@@ -155,7 +157,7 @@ export function UploadImage({
             {listImageDestinations.kind === "error" && <Alert tone="error">{listImageDestinations.message}</Alert>}
             {listImageDestinations.kind === "ready" && <FormField id={`${id}-destination`} label="Store the original on"
               hint={storageHint ?? (choices.some(choice => choice.available) ? undefined : "No image destinations are available.")}>
-              {control => <select {...control} value={automatic || selected ? draft.destination : ""}
+              {control => <select {...control} disabled={metadataLocked} value={automatic || selected ? draft.destination : ""}
                 onChange={event => onDraftChange({ ...draft, destination: event.target.value })}>
                 <option value="" disabled>Choose a destination</option>
                 {!!preferredNode && <option value="auto">Automatic</option>}
@@ -174,7 +176,7 @@ export function UploadImage({
       <footer className="edit-user-footer">
         <Button aria-disabled={pending} onClick={onClose}>Cancel</Button>
         <Button type="submit" variant="primary" aria-disabled={!canSubmit}
-          pending={pending} pendingLabel="Uploading…">Upload</Button>
+          pending={pending} pendingLabel={operationId ? "Importing…" : "Uploading…"}>{operationId ? "Check status" : "Upload"}</Button>
       </footer>
     </form>
   </dialog>;

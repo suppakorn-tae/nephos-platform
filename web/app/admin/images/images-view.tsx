@@ -6,7 +6,7 @@ import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { joinImages, type Row, type useImages } from "./use-images";
 import { EnableImage, names } from "./enable-image";
-import { UploadImage, type UploadImageProps } from "./upload-image";
+import { UploadImage, type UploadImageProps, type UploadMetadata } from "./upload-image";
 import type { CatalogRelease, Operation } from "../../../data/contract";
 import "./images.css";
 
@@ -28,7 +28,10 @@ function rowStatus({ release, image }: Row, operation?: Operation) {
 
 export function ImagesView({ owner, upload }: {
   owner: ReturnType<typeof useImages>;
-  upload?: Omit<UploadImageProps, "onClose"> & { onOpen: () => void; onClose: () => void };
+  upload?: Omit<UploadImageProps, "onUpload"> & {
+    onOpen: () => void;
+    onUpload: (metadata: UploadMetadata, file: File) => Promise<boolean>;
+  };
 }) {
   const [filter, setFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -62,6 +65,14 @@ export function ImagesView({ owner, upload }: {
       const target = trigger.current;
       if (target?.isConnected && !target.disabled) target.focus();
       else (refreshButton.current ?? heading.current)?.focus();
+    });
+  }
+
+  function closeUpload() {
+    setUploadOpen(false);
+    upload?.onClose();
+    requestAnimationFrame(() => {
+      (uploadTrigger.current?.disabled ? heading.current : uploadTrigger.current)?.focus();
     });
   }
 
@@ -163,12 +174,8 @@ export function ImagesView({ owner, upload }: {
     </>}
     {owner.releases && selected && <EnableImage release={selected} enable={owner.enable}
       denied={owner.deniedEnable} onClose={closeEnable} />}
-    {upload && uploadOpen && <UploadImage {...upload} onClose={() => {
-      setUploadOpen(false);
-      upload.onClose();
-      requestAnimationFrame(() => {
-        (uploadTrigger.current?.disabled ? heading.current : uploadTrigger.current)?.focus();
-      });
+    {upload && uploadOpen && <UploadImage {...upload} onClose={closeUpload} onUpload={async (metadata, file) => {
+      if (await upload.onUpload(metadata, file)) closeUpload();
     }} />}
   </RouteShell>;
 }

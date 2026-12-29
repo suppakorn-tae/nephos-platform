@@ -1,54 +1,100 @@
 // Verifies U16-A29 through the Images entry with the exported dashboard styles.
 import { Buffer } from "node:buffer";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
-import { fileURLToPath, URL } from "node:url";
+import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
-import { build } from "esbuild";
 
 const evidence = process.env.A29_EVIDENCE_DIR;
 const mib = 1048576;
+const id = value => `0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b${String(value).padStart(2, "0")}`;
+const timestamp = "2026-12-26T12:00:00Z";
+const account = { id: id(10), username: "admin", display_name: "Lab Admin", kind: "local" };
+const cluster = { quorum: "holds", voters_up: 1, voters: 1, nodes_up: 1, nodes: 2, status: "degraded",
+  down: [{ node: { id: id(20), name: "cedar" }, since: timestamp }] };
+const releases = [
+  ["ubuntu", "24.04 LTS", 612], ["ubuntu", "22.04 LTS", 598], ["debian", "13", 402],
+  ["rocky", "10", 540], ["alpine", "3.22", 58], ["fedora", "43", 470], ["almalinux", "9", 515],
+].map(([family, version, size], index) => ({
+  id: id(index + 1), family, version, size_bytes: size * mib,
+  architecture: "x86_64", cloud_init: true, sha256: "a".repeat(64), refreshed_at: timestamp,
+  source_url: "https://example.invalid/image", image_id: null, enabled: false, state: null, retired: false,
+}));
+const image = { id: id(23), name: "research seed", location: "nas", size_bytes: mib, state: "ready",
+  enabled: false, uploaded_at: timestamp, etag: '"v1"', linked_orbs: 0 };
+const operation = (id, kind, state) => ({ id, kind, state, target: { type: "image", id: image.id },
+  steps: [], created_by: { name: account.display_name, kind: "account" }, created_at: timestamp });
+const create = operation(id(24), "image.create", "queued");
+const transfer = operation(id(25), "image.upload", "queued");
 
-test("A29 renders the owner draft, guards submission and preserves it after rejection", async ({ page }) => {
-  const html = await readFile(new URL("../../out/admin/images/index.html", import.meta.url), "utf8");
-  const styles = html.match(/<link\b(?=[^>]*\brel="stylesheet")[^>]*>/g);
-  expect(styles).toBeTruthy();
-  const fixture = await build({
-    entryPoints: [fileURLToPath(new URL("../fixtures/upload-image.tsx", import.meta.url))],
-    bundle: true, write: false, jsx: "automatic", loader: { ".css": "empty" },
-    define: { "process.env.NODE_ENV": '"production"' },
-    plugins: [{
-      name: "fixture-router",
-      setup(bundle) {
-        bundle.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "navigation", namespace: "fixture" }));
-        bundle.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
-          contents: "export const usePathname = () => '/admin/images/'; export const useRouter = () => ({}); export const useSearchParams = () => new URLSearchParams();",
-        }));
-      },
-    }],
+test("A29 on the exported Images page preserves rejected input and uploads bytes after create", async ({ page }) => {
+  let alternate = false;
+  let admin = true;
+  let imported = false;
+  const creates = [];
+  const uploads = [];
+  const tracked = [];
+  const unexpected = [];
+  const first = Promise.withResolvers();
+  const list = items => ({ items, total_size: items.length });
+  const problem = (route, status, body) => route.fulfill({
+    status, contentType: "application/problem+json", body: JSON.stringify(body),
   });
-  await page.route("**/a29-fixture.js", route => route.fulfill({
-    contentType: "text/javascript", body: fixture.outputFiles[0].text,
-  }));
-  await page.route("**/a29-fixture/**", route => route.fulfill({
-    contentType: "text/html",
-    body: `<!doctype html><html lang="en"><head><meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>A29 Upload image fixture</title>${styles.join("")}
-      <script defer src="/a29-fixture.js"></script></head><body><div id="fixture"></div></body></html>`,
-  }));
-  const requests = [];
-  await page.route("**/api/**", route => {
-    requests.push(route.request().method());
+
+  await page.route("**/api/v1/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace("/api/v1", "");
+    const method = request.method();
+    const headers = request.headers();
+    if (method === "GET") {
+      if (path === "/auth/session") return route.fulfill({ json: {
+        account, is_admin: admin, expires_at: "2027-12-01T00:00:00Z", csrf_token: "test-csrf", auth: "session",
+      } });
+      if (path === "/me") return route.fulfill({ json: {
+        account: { ...account, is_admin: admin, created_at: timestamp },
+        can_create_projects: true, project_limit: { created_projects: 0, over_limit: false },
+      } });
+      if (path === "/cluster/status") return route.fulfill({ json: cluster });
+      if (!admin && path.startsWith("/admin/")) return problem(route, 403, { title: "Admin only" });
+      if (path === "/admin/cluster") return route.fulfill({ json: { status: cluster, capacity: {} } });
+      if (path === "/admin/image-catalog") return route.fulfill({ json: list(releases) });
+      if (path === "/admin/images") return route.fulfill({ json: list(imported ? [image] : []) });
+      if (path === "/admin/image-destinations") {
+        return route.fulfill({ json: list(alternate ? [
+          { location: "nas", node: null, available: true, recommended: true, free_bytes: 82 * 1073741824 },
+          { location: "node", node: { id: id(20), name: "cedar" }, available: false, recommended: false, reason: "Offline" },
+        ] : [
+          { location: "node", node: { id: id(21), name: "forge-1" }, available: true, recommended: true,
+            free_bytes: 318 * 1073741824 },
+        ]) });
+      }
+      const op = [create, transfer].find(candidate => path === `/operations/${candidate.id}`);
+      if (op) {
+        const priorReads = tracked.filter(id => id === op.id).length;
+        tracked.push(op.id);
+        const state = op.id === transfer.id && !priorReads ? "running" : "succeeded";
+        if (op.id === transfer.id && state === "succeeded") imported = true;
+        return route.fulfill({ json: { ...op, state } });
+      }
+    }
+    if (method === "POST" && path === "/admin/images") {
+      creates.push({ body: request.postDataJSON(), key: headers["idempotency-key"], csrf: headers["x-csrf-token"] });
+      if (creates.length === 1) {
+        await first.promise;
+        return problem(route, 422, { violations: [{ field: "/name", code: "conflict",
+          message: "That image name is already in use." }] });
+      }
+      return route.fulfill({ status: 202, json: { operation: create, resource: { ...image, state: "uploading" } } });
+    }
+    if (method === "PUT" && path === `/admin/images/${image.id}/file`) {
+      uploads.push({ body: request.postDataBuffer(), type: headers["content-type"], csrf: headers["x-csrf-token"] });
+      return route.fulfill({ status: 202, json: transfer });
+    }
+    unexpected.push(`${method} ${path}`);
     return route.abort();
   });
-  const submissions = [];
-  const first = Promise.withResolvers();
-  await page.exposeFunction("submitImage", (metadata, file) => {
-    submissions.push({ metadata, file });
-    return submissions.length === 1 ? first.promise : null;
-  });
+
   if (evidence) await mkdir(evidence, { recursive: true });
   const screenshot = async name => {
     if (evidence) await page.screenshot({ path: join(evidence, name), animations: "disabled" });
@@ -58,7 +104,7 @@ test("A29 renders the owner draft, guards submission and preserves it after reje
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   const browserErrors = [];
   page.on("pageerror", error => browserErrors.push(error.message));
-  await page.goto("/a29-fixture/");
+  await page.goto("/admin/images/");
   const entry = page.getByRole("button", { name: "Upload image" });
   const drawer = page.getByRole("dialog", { name: "Upload image" });
   const choose = drawer.getByRole("button", { name: "Choose file" });
@@ -71,6 +117,7 @@ test("A29 renders the owner draft, guards submission and preserves it after reje
   const cancel = drawer.getByRole("button", { name: "Cancel" });
 
   await expect(entry).toBeEnabled();
+  await expect(page.getByRole("table", { name: "Image catalog" })).toBeVisible();
   await entry.press("Enter");
   await expect(choose).toBeFocused();
   await page.keyboard.press("Tab");
@@ -84,7 +131,8 @@ test("A29 renders the owner draft, guards submission and preserves it after reje
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
   await expect(entry).toBeFocused();
-  expect(submissions).toEqual([]);
+  expect(creates).toEqual([]);
+  expect(uploads).toEqual([]);
 
   await entry.press("Enter");
   const chooser = page.waitForEvent("filechooser");
@@ -138,42 +186,58 @@ test("A29 renders the owner draft, guards submission and preserves it after reje
   await pending.press("Enter");
   await page.keyboard.press("Escape");
   await expect(drawer).toBeVisible();
-  expect(submissions).toEqual([{
-    metadata: { name: "lab-base-1", family: "lab-base", version: "1.0", default_user: "lab", location: "node" },
-    file: { name: "lab.raw", size: 8 * mib },
+  expect(creates).toEqual([{
+    body: { name: "lab-base-1", family: "lab-base", version: "1.0", default_user: "lab", location: "node" },
+    key: expect.stringMatching(/^[a-f0-9-]{36}$/), csrf: "test-csrf",
   }]);
-  first.resolve("That image name is already in use.");
+  first.resolve();
   await expect(name).toBeFocused();
   await expect(name).toHaveValue("lab-base-1");
   await expect(name).toHaveAccessibleDescription(/That image name is already in use/);
   await expect(drawer.getByText("lab.raw")).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await drawer.locator(".upload-image-body").evaluate(element => { element.scrollTop = 0; });
+  await screenshot("A29-rejected-light-1440.png");
   await cancel.click();
   await expect(entry).toBeFocused();
+  expect(uploads).toEqual([]);
+
+  alternate = true;
   await page.reload();
   await expect(entry).toBeEnabled();
+  await expect(page.getByRole("table", { name: "Image catalog" })).toBeVisible();
   await expect(drawer).toHaveCount(0);
-  expect(submissions).toHaveLength(1);
-
-  await page.goto("/a29-fixture/?alternate");
+  expect(creates).toHaveLength(1);
   await entry.click();
   await expect(destination).toHaveValue("nas");
   await expect(destination).toHaveAccessibleDescription("82 GiB free");
   await expect(destination.getByRole("option", { name: "cedar · Offline" })).toBeDisabled();
+  const bytes = Buffer.from([0x00, 0xff, 0x7f, 0x80]);
   await drawer.locator('input[type="file"]').setInputFiles({
-    name: "seed.qcow2", mimeType: "application/octet-stream", buffer: Buffer.alloc(mib),
+    name: "seed.qcow2", mimeType: "application/octet-stream", buffer: bytes,
   });
-  await name.fill("research seed");
+  await name.fill(image.name);
   await upload.click();
-  await expect(page.getByRole("status").filter({ hasText: "Import operation accepted" })).toBeVisible();
-  expect(submissions[1]).toEqual({
-    metadata: { name: "research seed", location: "nas" },
-    file: { name: "seed.qcow2", size: mib },
+  await expect(drawer.getByRole("status").filter({ hasText: transfer.id })).toBeVisible();
+  await expect(drawer).toHaveCount(0);
+  await expect(entry).toBeFocused();
+  await expect(page.getByRole("row", { name: /research seed/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Enabled research seed/ })).not.toBeChecked();
+  expect(creates[1]).toEqual({
+    body: { name: image.name, location: "nas" }, key: expect.stringMatching(/^[a-f0-9-]{36}$/), csrf: "test-csrf",
   });
+  expect(uploads).toEqual([{ body: bytes, type: "application/octet-stream", csrf: "test-csrf" }]);
+  expect(tracked.filter(id => id === create.id)).toHaveLength(1);
+  expect(tracked.filter(id => id === transfer.id)).toHaveLength(2);
 
-  await page.goto("/a29-fixture/?alternate&denied");
+  admin = false;
+  await page.reload();
+  await expect(page.getByText("Only administrators can manage images.")).toBeVisible();
   await expect(entry).toBeDisabled();
   await expect(drawer).toHaveCount(0);
-  expect(submissions).toHaveLength(2);
-  expect(requests).toEqual([]);
+  expect(creates).toHaveLength(2);
+  expect(uploads).toHaveLength(1);
+  expect(unexpected).toEqual([]);
   expect(browserErrors).toEqual([]);
 });
