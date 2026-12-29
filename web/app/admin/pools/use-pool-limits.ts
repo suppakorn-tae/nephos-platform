@@ -71,8 +71,9 @@ type Editor = {
 };
 
 type Refresh = () => Promise<StoragePoolList | undefined>;
+type RefreshForReview = (pool: StoragePool, signal: AbortSignal) => Promise<StoragePool | undefined>;
 
-export function usePoolLimits(refresh: Refresh, refreshForReview: Refresh, onSaved: (pool: StoragePool) => void) {
+export function usePoolLimits(refresh: Refresh, refreshForReview: RefreshForReview, onSaved: (pool: StoragePool) => void) {
   const [editor, setEditor] = useState<Editor>();
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
@@ -89,11 +90,8 @@ export function usePoolLimits(refresh: Refresh, refreshForReview: Refresh, onSav
     return { controller, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]) };
   }
 
-  async function open(pool: StoragePool) {
-    if (!pool.etag || editor) return;
+  async function loadDefaults(pool: StoragePool) {
     const { controller, signal } = beginRequest();
-    setEditor({ pool, draft: draftFor(pool) });
-    setServerMessages({});
     setLoading(true);
     try {
       const settings = await api.getSettings(signal);
@@ -101,12 +99,25 @@ export function usePoolLimits(refresh: Refresh, refreshForReview: Refresh, onSav
       setEditor(current => current && { ...current, defaults: defaultsFor(pool, settings) });
     } catch (error) {
       if (!controller.signal.aborted) setEditor(current => current && { ...current,
-        notice: "Pool defaults could not be loaded. Close and reopen to try again.",
+        notice: "Pool defaults could not be loaded. Retry to continue with your draft.",
         requestId: error instanceof ApiError ? error.requestId : undefined,
       });
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
+  }
+
+  function open(pool: StoragePool) {
+    if (!pool.etag || editor) return;
+    setEditor({ pool, draft: draftFor(pool) });
+    setServerMessages({});
+    void loadDefaults(pool);
+  }
+
+  function retryDefaults() {
+    if (!editor || editor.defaults || loading) return;
+    setEditor(current => current && { ...current, notice: undefined, requestId: undefined });
+    void loadDefaults(editor.pool);
   }
 
   function close() {
@@ -127,9 +138,8 @@ export function usePoolLimits(refresh: Refresh, refreshForReview: Refresh, onSav
     const refreshing = { ...stale, refreshRequired: true, review: false };
     setEditor({ ...refreshing, notice: "Refreshing the pool’s current limits…" });
     try {
-      const page = await refreshForReview();
+      const fresh = await refreshForReview(pool, signal);
       signal.throwIfAborted();
-      const fresh = page?.items.find(item => item.id === pool.id && item.etag && item.etag !== pool.etag);
       if (!fresh) throw new Error("Pool version unavailable");
       const settings = await api.getSettings(signal);
       signal.throwIfAborted();
@@ -197,6 +207,6 @@ export function usePoolLimits(refresh: Refresh, refreshForReview: Refresh, onSav
     });
   }
 
-  return { editor, open, close, edit, submit, retryRefresh, loading, pending, canSave,
+  return { editor, open, close, edit, submit, retryDefaults, retryRefresh, loading, pending, canSave,
     ratio: proposed?.ratio, messages: { ...serverMessages, ...proposed?.messages } };
 }

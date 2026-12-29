@@ -33,6 +33,7 @@ type Props = {
   onEdit: (field: Field, value: string) => void;
   onSubmit: () => void;
   onClose: () => void;
+  onRetryDefaults?: () => void;
   onRefresh?: () => void;
 };
 
@@ -74,7 +75,7 @@ function CapacityPreview({ pool, ratio }: { pool: StoragePool; ratio?: number })
 
 export function PoolLimits({
   pool, draft, defaults, ratio, messages, loading, pending, canSave, review, notice, requestId,
-  onEdit, onSubmit, onClose, onRefresh,
+  onEdit, onSubmit, onClose, onRetryDefaults, onRefresh,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
@@ -121,8 +122,9 @@ export function PoolLimits({
         <dl className="pool-limits-summary"><dt>Pool</dt><dd>{pool.name} · {pool.node.name}</dd></dl>
         {loading && <p role="status">Loading pool defaults…</p>}
         {notice && <div ref={feedback} tabIndex={-1}>
-          <Alert tone={review || (onRefresh && pending) ? "warning" : "error"} action={onRefresh &&
-            <Button onClick={onRefresh} pending={pending} pendingLabel="Refreshing…">Refresh current limits</Button>}>
+          <Alert tone={review || (onRefresh && pending) ? "warning" : "error"} action={onRetryDefaults
+            ? <Button onClick={() => { firstField.current?.focus(); onRetryDefaults(); }}>Retry loading defaults</Button>
+            : onRefresh && <Button onClick={onRefresh} pending={pending} pendingLabel="Refreshing…">Refresh current limits</Button>}>
             <p>{notice}</p>
             {requestId && <p>Request ID {requestId}</p>}
             {review && !pending && <dl className="pool-limits-summary">

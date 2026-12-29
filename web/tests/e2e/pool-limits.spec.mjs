@@ -1,6 +1,7 @@
 // Exercises A46 from the A8 entry action on the production static export.
 import process from "node:process";
 import { join } from "node:path";
+import { URL } from "node:url";
 import { test, expect } from "@playwright/test";
 
 const gib = 1024 ** 3;
@@ -45,14 +46,18 @@ async function mockApi(page, state) {
   } }));
   await page.route("**/api/v1/cluster/status", route => route.fulfill({ json: status }));
   await page.route("**/api/v1/admin/cluster", route => route.fulfill({ json: { status, capacity: {} } }));
-  await page.route("**/api/v1/admin/settings", route => state.refreshFailure === "settings"
-    ? route.fulfill({ status: 503, json: {} })
-    : route.fulfill({ json: {
-      placement: { disk_overcommit: state.ratio }, pools: { warn_pct: 80, block_pct: 90 },
-    } }));
+  await page.route("**/api/v1/admin/settings", async route => {
+    await state.settingsReady;
+    return state.refreshFailure === "settings"
+      ? route.fulfill({ status: 503, headers: { "X-Request-Id": "settings-503" }, json: {} })
+      : route.fulfill({ json: {
+        placement: { disk_overcommit: state.ratio }, pools: { warn_pct: 80, block_pct: 90 },
+      } });
+  });
   await page.route("**/api/v1/admin/storage-pools?*", route => state.refreshFailure === "pools"
     ? route.fulfill({ status: 503, json: {} })
-    : route.fulfill({ json: { items: state.rows, total_size: state.rows.length } }));
+    : route.fulfill({ json: state.list?.(new URL(route.request().url()).searchParams.get("page_token"))
+      ?? { items: state.rows, total_size: state.rows.length } }));
   await page.route("**/api/v1/admin/storage-pools/*", route => {
     const request = route.request();
     const headers = request.headers();
@@ -68,6 +73,12 @@ function editor(page) {
     dialog, warn: dialog.getByLabel("Warn at (%)"), block: dialog.getByLabel("Block new disks at (%)"),
     ratio: dialog.getByLabel("Disk overcommit (×)"), save: dialog.getByRole("button", { name: "Save limits" }),
   };
+}
+
+async function capture(page, name) {
+  if (!process.env.POOL_LIMITS_SCREENSHOTS) return;
+  await page.evaluate(() => globalThis.document.fonts.ready);
+  await page.screenshot({ path: join(process.env.POOL_LIMITS_SCREENSHOTS, `A46-${name}.png`), animations: "disabled" });
 }
 
 for (const { name, theme, width, height } of [
@@ -141,6 +152,97 @@ for (const { name, theme, width, height } of [
     await expect(entry).toBeVisible();
     await expect(dialog).toBeHidden();
     expect(state.writes).toEqual([]);
+  });
+
+  test(`U13-A46 retries the initial defaults read with the same draft in ${name}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height });
+    const initial = Promise.withResolvers();
+    const state = { admin: true, rows: fixtures, ratio: 2, writes: [],
+      settingsReady: initial.promise, refreshFailure: "settings" };
+    await mockApi(page, state);
+    await page.goto("/admin/pools/");
+    await page.getByRole("button", { name: /Edit pool limits for amber-thin/ }).click();
+    const { dialog, warn, block, ratio, save } = editor(page);
+    await expect(dialog.getByText("Loading pool defaults…")).toBeVisible();
+    await warn.fill("75");
+    await expect(save).toBeDisabled();
+    initial.resolve();
+
+    await expect(dialog.getByRole("alert")).toContainText("Request ID settings-503");
+    await expect(warn).toHaveValue("75");
+    await block.fill("88");
+    await expect(save).toBeDisabled();
+    await capture(page, `defaults-failed-${name}`);
+
+    const retry = Promise.withResolvers();
+    state.settingsReady = retry.promise;
+    state.refreshFailure = undefined;
+    const retryButton = dialog.getByRole("button", { name: "Retry loading defaults" });
+    await retryButton.focus();
+    await page.keyboard.press("Enter");
+    await expect(warn).toBeFocused();
+    await expect(dialog.getByText("Loading pool defaults…")).toBeVisible();
+    await ratio.fill("1.5");
+    await expect(save).toBeDisabled();
+    retry.resolve();
+    await expect(save).toBeEnabled();
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await expect(warn).toHaveValue("75");
+    await expect(block).toHaveValue("88");
+    await expect(ratio).toHaveValue("1.5");
+    expect(state.writes).toEqual([]);
+  });
+
+  test(`U13-A46 finds a pool that moved to another page after a conflict in ${name}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height });
+    const startsOnSecondPage = theme === "dark";
+    const fresh = { ...primary, etag: '"pool-v2"', block_pct: 85, effective_block_pct: 85 };
+    const decoy = { ...fixtures[1], name: primary.name, etag: '"other-pool"' };
+    const reads = [];
+    let moved = false;
+    const state = { admin: true, ratio: 2, writes: [], list(token) {
+      reads.push(token);
+      const poolOnSecondPage = startsOnSecondPage !== moved;
+      const currentPool = moved ? fresh : primary;
+      return { items: [poolOnSecondPage === Boolean(token) ? currentPool : decoy], total_size: 2,
+        next_page_token: token ? null : moved ? "after-change" : "original" };
+    }, save(route) {
+      if (this.writes.length === 1) {
+        moved = true;
+        return route.fulfill({ status: 412, json: {} });
+      }
+      return route.fulfill({ json: { ...fresh, warn_pct: 75, effective_warn_pct: 75 }, headers: { etag: '"pool-v3"' } });
+    } };
+    await mockApi(page, state);
+    await page.goto("/admin/pools/");
+    const next = page.getByRole("button", { name: "Next page" });
+    const previous = page.getByRole("button", { name: "Previous page" });
+    if (startsOnSecondPage) await next.click();
+    const entry = page.getByRole("button", { name: "Edit pool limits for amber-thin on forge-1" });
+    await entry.click();
+    const { dialog, warn, block, save } = editor(page);
+    await warn.fill("75");
+    const readCount = reads.length;
+    await save.click();
+    await expect(dialog.getByText("This pool changed. Review the current limits and your draft before saving again.")).toBeVisible();
+    await expect(warn).toHaveValue("75");
+    await expect(block).toHaveValue("85");
+    await expect(save).toBeEnabled();
+    expect(reads.slice(readCount)).toEqual(startsOnSecondPage ? [null] : [null, "after-change"]);
+    expect(state.writes.map(({ etag }) => etag)).toEqual(['"pool-v1"']);
+    await capture(page, `moved-pool-review-${name}`);
+
+    await save.click();
+    await expect(dialog).toBeHidden();
+    await expect(entry).toBeFocused();
+    if (startsOnSecondPage) await expect(previous).toBeEnabled();
+    else await expect(previous).toBeDisabled();
+    expect(state.writes.map(({ etag, body }) => ({ etag, body }))).toEqual([
+      { etag: '"pool-v1"', body: { warn_pct: 75 } },
+      { etag: '"pool-v2"', body: { warn_pct: 75 } },
+    ]);
   });
 }
 

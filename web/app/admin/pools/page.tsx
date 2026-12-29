@@ -31,7 +31,7 @@ export default function StoragePoolsPage() {
       nodes: () => router.push("/admin/nodes/"),
       edit: pool.etag ? (selectedPool, trigger) => {
         entry.current = trigger;
-        void limits.open(selectedPool);
+        limits.open(selectedPool);
       } : undefined,
     };
   }
@@ -40,6 +40,7 @@ export default function StoragePoolsPage() {
     {editor && <PoolLimits {...editor} ratio={limits.ratio} messages={limits.messages}
       loading={limits.loading} pending={limits.pending} canSave={limits.canSave}
       onEdit={limits.edit} onSubmit={limits.submit} onClose={limits.close}
+      onRetryDefaults={!editor.defaults && editor.notice ? limits.retryDefaults : undefined}
       onRefresh={editor.refreshRequired ? limits.retryRefresh : undefined} />}
   </PoolsView>;
 }
