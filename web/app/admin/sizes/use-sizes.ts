@@ -49,8 +49,22 @@ export function useSizes() {
   const [draft, setDraft] = useState(emptyDraft);
   const [pending, setPending] = useState(false); const [notice, setNotice] = useState("");
   const [reviewingEdit, setReviewingEdit] = useState(false);
+  const [previousRemoval, setPreviousRemoval] = useState<Size>();
   const [fields, setFields] = useState<Partial<Record<Field, string[]>>>({});
   const canEditSize = admin && !loading && !error && !!selected?.etag;
+  const removeBlockedReason = selected && surface === "delete" ? removalBlock(selected) : undefined;
+
+  function removalBlock(size: Size) {
+    if (!admin) return "Only administrators can delete sizes.";
+    if (loading) return "Checking the catalog and permissions…";
+    if (error || !size.etag) return "Could not verify this size and its version. Close and refresh the catalog before trying again.";
+    const currentSize = page?.items.find(item => item.id === size.id);
+    if (currentSize?.etag !== size.etag || currentSize?.workload_count !== size.workload_count) {
+      return "This size changed. Close and reopen it to review the latest values.";
+    }
+    if (size.workload_count == null) return "Size usage is unavailable. Close and refresh the catalog before trying again.";
+    if (size.workload_count > 0) return `Cannot delete ${size.full_name}: ${size.workload_count} workloads use this size.`;
+  }
   const load = useCallback(async (navigation: Navigation, pageTokens = tokens.current) => {
     request.current?.abort(); const controller = new AbortController(); request.current = controller;
     setLoading(true); setError("");
@@ -67,7 +81,7 @@ export function useSizes() {
   const open = (kind: Surface, size?: Size) => {
     if (!admin || busy.current || ((kind === "edit" || kind === "delete") && !size?.etag)) return;
     setSurface(kind); setSelected(size); setDraft(size ? { ...draftOf(size), vcpu: displayVcpu(size) } : emptyDraft);
-    setNotice(""); setFields({}); setReviewingEdit(false); createKeys.current.clear();
+    setNotice(""); setFields({}); setReviewingEdit(false); setPreviousRemoval(undefined); createKeys.current.clear();
   };
   const close = () => {
     setSurface(undefined); setSelected(undefined); setNotice(""); createKeys.current.clear();
@@ -80,9 +94,9 @@ export function useSizes() {
     const creating = surface === "create-series" || surface === "create-size";
     if (!admin || busy.current || !surface || (!creating && (!selected || !selected.etag))) return;
     if (surface === "edit" && !canEditSize) return;
+    if (surface === "delete" && removeBlockedReason) return;
     const decimalCpu = surface === "create-size" || surface === "edit";
     const values = decimalCpu ? { ...draft, millivcpu: parseVcpu(draft.vcpu) } : draft;
-    if (surface === "delete" && selected && (selected.workload_count ?? 0) > 0) { setNotice(`Cannot delete ${selected.full_name}: ${selected.workload_count} workloads use this size.`); return; }
     if (surface !== "delete") {
       const errors = validate(values, creating);
       if (decimalCpu && errors.millivcpu) {
@@ -107,7 +121,7 @@ export function useSizes() {
       await load(current.current);
       close();
     } catch (e) {
-      if ((surface === "create-size" || surface === "edit") && e instanceof ApiError && e.status === 403) {
+      if (surface !== "create-series" && e instanceof ApiError && e.status === 403) {
         // A read started before the rejection cannot confirm permission after it.
         request.current?.abort();
         setLoading(false); setError(""); setAdmin(false);
@@ -126,9 +140,17 @@ export function useSizes() {
             });
           }
         }
-        setNotice(fresh?.etag ? "This size changed. Review the latest values and your draft before trying again."
-          : surface === "edit" ? "Could not refresh this size and its version. Close the editor and refresh the catalog before trying again."
-          : "Could not refresh this size and its version. Close and reopen it before trying again.");
+        if (surface === "delete") {
+          setPreviousRemoval(fresh?.etag ? selected : undefined);
+        } else {
+          setNotice(fresh?.etag ? "This size changed. Review the latest values and your draft before trying again."
+            : "Could not refresh this size and its version. Close the editor and refresh the catalog before trying again.");
+        }
+      } else if (surface === "delete" && selected) {
+        setNotice(e instanceof ApiError && e.status === 409
+          ? `Cannot delete ${selected.full_name}: the server reported a conflict and the size may be in use.`
+          : "Could not delete this size. Close and refresh the catalog to check its current state.");
+        setSelected({ ...selected, etag: undefined });
       } else if (attempt && e instanceof ApiError && e.status === 422 && e.code === "IDEMPOTENCY_KEY_REUSED") {
         createKeys.current.delete(attempt.body);
         setNotice("This request key was already used for different values. Review your draft and submit again.");
@@ -139,11 +161,12 @@ export function useSizes() {
         setFields(mapped); setNotice(["The server rejected these values. Review the highlighted fields.", ...other].join(" "));
         const first = (["series", "name", "millivcpu", "ram_mib"] as Field[]).find(field => mapped[field]);
         if (first && !decimalCpu) requestAnimationFrame(() => document.getElementById(`size-${first}`)?.focus());
-      } else if (e instanceof ApiError && e.status === 409) setNotice(surface === "delete" && selected ? `Cannot delete ${selected.full_name}: ${(selected.workload_count ?? 0) > 0 ? `${selected.workload_count} workloads use this size` : "the server reported a conflict; the size may be in use"}.` : "This size conflicts with an existing resource. Review your draft.");
+      } else if (e instanceof ApiError && e.status === 409) setNotice("This size conflicts with an existing resource. Review your draft.");
       else setNotice(e instanceof ApiError && e.status === 403 ? "Only administrators can change sizes." : "The request could not be completed. Your draft is preserved.");
     } finally { busy.current = false; setPending(false); }
   };
-  return { page, admin, nav, loading, error, surface, selected, draft, pending, notice, fields, canEditSize, reviewingEdit, open, edit, submit,
+  return { page, admin, nav, loading, error, surface, selected, draft, pending, notice, fields, canEditSize, reviewingEdit,
+    removeBlockedReason, previousRemoval, open, edit, submit,
     close, refresh: () => void load(current.current),
     resize: (size: number) => void load({ size, number: 1 }, []),
     previous: () => {

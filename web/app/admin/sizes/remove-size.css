@@ -1,0 +1,37 @@
+.confirm-dialog.remove-size-dialog {
+  margin: 0;
+  padding: 0;
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.remove-size-dialog:not([open]) { display: none; }
+.remove-size-dialog::backdrop { background: var(--overlay); }
+.remove-size-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+  padding-inline-end: calc(var(--gutter) + 2rem);
+}
+.remove-size-header > svg { margin-block-start: .25rem; color: var(--danger-text); }
+.remove-size-header .dashboard-button {
+  position: absolute;
+  inset-block-start: calc(var(--gutter) - .625rem);
+  inset-inline-end: .5rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+.remove-size-dialog .confirm-dialog-description { padding: 1.25rem var(--gutter); }
+.remove-size-feedback { margin: 0 var(--gutter) var(--panel-padding); }
+.remove-size-feedback dl { margin-block: .75rem; }
+.remove-size-feedback dt { font-weight: 600; }
+.remove-size-feedback dd { margin: 0 0 .5rem; }
+.remove-size-actions { border-block-start: 1px solid var(--line); padding: .5rem var(--gutter); }
+.remove-size-actions [data-variant="destructive"] { min-width: min(100%, 7.75rem); }

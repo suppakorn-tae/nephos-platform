@@ -7,6 +7,7 @@ import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { AddSize } from "./add-size";
 import { EditSize } from "./edit-size";
+import { RemoveSize } from "./remove-size";
 import { SizeActions } from "./size-actions";
 import type { Field, useSizes } from "./use-sizes";
 import "./sizes.css";
@@ -16,15 +17,12 @@ export const formatRam = (mib: number) => mib >= 1024 && mib % 1024 === 0 ? `${m
 export function SizesView({ owner }: { owner: Owner }) {
   const [filter, setFilter] = useState(""); const [series, setSeries] = useState("");
   const actionTrigger = useRef<HTMLButtonElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
   const filterInput = useRef<HTMLInputElement>(null);
   const selectedId = owner.selected?.id;
   useLayoutEffect(() => {
     const trigger = actionTrigger.current;
     if (!trigger) return;
-    if (owner.surface) {
-      if (owner.surface === "create-series" || owner.surface === "delete") closeButton.current?.focus();
-    } else {
+    if (!owner.surface) {
       actionTrigger.current = null;
       if (trigger.isConnected && !trigger.disabled) trigger.focus();
       else filterInput.current?.focus();
@@ -85,14 +83,16 @@ export function SizesView({ owner }: { owner: Owner }) {
       pending={owner.pending} canSubmit={owner.canEditSize} reviewing={owner.reviewingEdit}
       notice={editNotice || (owner.error ? "Could not confirm permission. Close the editor and refresh the catalog." : "")}
       onEdit={owner.edit} onClose={owner.close} onSubmit={owner.submit} />}
-    {(owner.surface === "create-series" || owner.surface === "delete") && <section className="sizes-detail" aria-labelledby="size-detail-title"
-      onKeyDown={event => {
-        if (event.key === "Escape" && actionTrigger.current && !owner.pending) owner.close();
-      }}><header><h2 id="size-detail-title">{owner.surface === "create-series" ? "Add size" : `Delete ${owner.selected?.full_name}`}</h2><Button ref={closeButton} onClick={owner.close} disabled={owner.pending}>Close</Button></header>
+    {owner.surface === "delete" && owner.selected && <RemoveSize target={owner.selected}
+      impact="This size will disappear from the catalog. Existing allocations stay unchanged."
+      pending={owner.pending} blockedReason={owner.removeBlockedReason} failure={owner.notice}
+      previous={owner.previousRemoval} onClose={owner.close} onConfirm={owner.submit} />}
+    {owner.surface === "create-series" && <section className="sizes-detail" aria-labelledby="size-detail-title">
+      <header><h2 id="size-detail-title">Add size</h2><Button onClick={owner.close} disabled={owner.pending}>Close</Button></header>
       {owner.notice && <Alert tone="info">{owner.notice}</Alert>}
-      {owner.surface === "delete" ? <><p>This size will disappear from the catalog. Existing allocations stay unchanged.</p><Button variant="destructive" disabled={!owner.selected?.etag} pending={owner.pending} pendingLabel="Deleting…" onClick={() => void owner.submit()}>Delete size</Button></> : <form noValidate onSubmit={e => { e.preventDefault(); void owner.submit(); }}>
+      <form noValidate onSubmit={e => { e.preventDefault(); void owner.submit(); }}>
         {(["series", "name", "millivcpu", "ram_mib"] as const satisfies readonly Field[]).map(field => <FormField key={field} id={`size-${field}`} label={{ series: "Series", name: "Name", millivcpu: "CPU (millicpu)", ram_mib: "RAM (MiB)" }[field]} messages={owner.fields[field]}>{props => <input {...props} type={field === "series" || field === "name" ? "text" : "number"} min={field === "millivcpu" || field === "ram_mib" ? 1 : undefined} step={1} value={owner.draft[field]} onChange={e => owner.edit(field, e.target.value)} />}</FormField>)}
-        <Button type="submit" variant="primary" pending={owner.pending} pendingLabel="Saving…">Create size</Button></form>}
+        <Button type="submit" variant="primary" pending={owner.pending} pendingLabel="Saving…">Create size</Button></form>
     </section>}
   </RouteShell>;
 }

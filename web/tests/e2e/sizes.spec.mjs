@@ -53,7 +53,7 @@ test("catalog, create, stale edit and in-use refusal", async ({ page }) => {
   await expect(editor).toHaveCount(0);
   await expect(page.getByText("2 GiB")).toBeVisible();
   expect(patches).toEqual(['"v1"', '"v2"'].map(tag => ({ body: { ram_mib: 2048 }, tag, mediaType: "application/merge-patch+json" })));
-  await page.getByRole("button", { name: "Delete z2.small" }).click(); await page.getByRole("button", { name: "Delete size", exact: true }).click(); await expect(page.getByText(/3 workloads use this size/)).toBeVisible(); expect(deletes).toBe(0);
+  await page.getByRole("button", { name: "Delete z2.small" }).click(); await expect(page.getByRole("button", { name: "Delete size", exact: true })).toBeDisabled(); await expect(page.getByText(/3 workloads use this size/)).toBeVisible(); expect(deletes).toBe(0);
   await page.screenshot({ path: "/tmp/dex-forge/runs/U14-A15/in-use.png", fullPage: true }); await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; }); await page.screenshot({ path: "/tmp/dex-forge/runs/U14-A15/dark-1440.png", fullPage: true }); await page.setViewportSize({ width: 320, height: 900 }); await page.screenshot({ path: "/tmp/dex-forge/runs/U14-A15/narrow-320.png", fullPage: true }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
