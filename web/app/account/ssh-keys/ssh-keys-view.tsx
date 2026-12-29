@@ -1,7 +1,7 @@
 // Renders G15: the self SSH key directory with filter, sort, paging, the G27 row actions,
 // the G16 add-key drawer, the G20 detail drawer and the G21 remove confirmation.
 // Typed props and callbacks only; the owner supplies every read and mutation.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
@@ -10,6 +10,7 @@ import { Button } from "../../../components/ui/button.tsx";
 import type { SshKey, SshKeyList } from "../../../data/contract.ts";
 import { RemoveSshKeyView } from "./remove-ssh-key-view.tsx";
 import { AddSshKeyView, type SshKeyAddDraft, type SshKeyAddFailure } from "./add-ssh-key-view.tsx";
+import { SshKeyActions } from "./ssh-key-actions.tsx";
 import "./ssh-keys.css";
 
 export type SshKeysSort = "name-asc" | "name-desc";
@@ -45,6 +46,8 @@ export type SshKeysViewProps = {
   onCloseAdd: () => void;
   /** Emitted with the validated G16 draft; the owner sends createSshKey. */
   onCreateKey: (draft: SshKeyAddDraft) => void;
+  canView: (key: SshKey) => boolean;
+  canCopy: (key: SshKey) => boolean;
   onViewKey: (key: SshKey) => void;
   onCloseDetail: () => void;
   onCopyKey: (key: SshKey) => void;
@@ -88,45 +91,11 @@ function lastUsedLabel(value: string | null | undefined, now: Date) {
   return days > 0 && days <= 6 ? days + " days ago" : addedLabel(value);
 }
 
-function kebabIcon() {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
-  </svg>;
-}
-
-type MenuTarget = { key: SshKey; trigger: HTMLButtonElement; panel: HTMLDivElement } | null;
-
-type RowProps = {
+function SshKeyRow({ entry, now, actions }: {
   entry: SshKey;
   now: Date;
-  pending: SshKeysPending;
-  rowTriggers: RefObject<Record<string, HTMLButtonElement | null>>;
-  onOpenMenu: (menu: MenuTarget) => void;
-  onViewKey: (key: SshKey) => void;
-  onCopyKey: (key: SshKey) => void;
-  canRemove: boolean;
-  onRemoveTarget: (key: SshKey) => void;
-};
-
-// One row of the directory: identity, readings and its G27 action menu.
-function SshKeyRow({ entry, now, pending, rowTriggers, onOpenMenu, onViewKey, onCopyKey, canRemove, onRemoveTarget }: RowProps) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuId = "ssh-keys-row-menu-" + entry.id;
-  // hidePopover lands its toggle event late; the flag stops that close from stealing focus
-  // back to the trigger after a dialog or drawer has already taken it.
-  const actClose = useRef(false);
-
-  // Opening a dialog or the drawer hands focus over to it; the row trigger stays the restore target.
-  function act(run: () => void) {
-    actClose.current = true;
-    trigger.current?.focus();
-    panel.current?.hidePopover();
-    setMenuOpen(false);
-    run();
-  }
-
+  actions: Omit<ComponentProps<typeof SshKeyActions>, "name">;
+}) {
   return <li>
     <div><span className="ssh-keys-label" aria-hidden="true">Name</span><strong>{entry.name}</strong></div>
     <div><span className="ssh-keys-label" aria-hidden="true">Type</span>
@@ -137,43 +106,7 @@ function SshKeyRow({ entry, now, pending, rowTriggers, onOpenMenu, onViewKey, on
       <time dateTime={entry.created_at}>{addedLabel(entry.created_at)}</time></div>
     <div><span className="ssh-keys-label" aria-hidden="true">Last used</span>
       <time dateTime={entry.last_used_at ?? undefined}>{lastUsedLabel(entry.last_used_at, now)}</time></div>
-    <div className="ssh-keys-row-actions">
-      <Button ref={node => { trigger.current = node; rowTriggers.current[entry.id] = node; }}
-        className="ssh-keys-row-menu-trigger" aria-label={"Actions for " + entry.name}
-        aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} popoverTarget={menuId}
-        disabled={pending?.keyId === entry.id && !!pending}
-        onClick={() => onOpenMenu({ key: entry, trigger: trigger.current!, panel: panel.current! })}>
-        {kebabIcon()}
-      </Button>
-      <div id={menuId} ref={panel} className="ssh-keys-row-menu" popover="auto" role="menu"
-        aria-label={"Actions for " + entry.name}
-        onToggle={event => {
-          const opened = event.newState === "open";
-          setMenuOpen(opened);
-          if (opened) {
-            const rect = trigger.current?.getBoundingClientRect();
-            const menu = panel.current;
-            if (rect && menu) {
-              const below = rect.bottom + 4;
-              const top = below + menu.offsetHeight <= window.innerHeight - 8
-                ? below
-                : Math.max(8, rect.top - menu.offsetHeight - 4);
-              menu.style.setProperty("--menu-top", top + "px");
-              menu.style.setProperty("--menu-left", Math.max(8, rect.right - 200) + "px");
-            }
-            panel.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
-          } else if (actClose.current) {
-            actClose.current = false;
-          } else {
-            trigger.current?.focus();
-          }
-        }}>
-        <Button role="menuitem" onClick={() => act(() => onViewKey(entry))}>View key</Button>
-        <Button role="menuitem" onClick={() => act(() => onCopyKey(entry))}>Copy public key</Button>
-        <Button role="menuitem" className="ssh-keys-menu-danger" aria-disabled={!canRemove}
-          onClick={() => act(() => onRemoveTarget(entry))}>Remove key</Button>
-      </div>
-    </div>
+    <SshKeyActions name={entry.name} {...actions} />
   </li>;
 }
 
@@ -252,38 +185,32 @@ function SshKeyDetailDrawer({ detail, onClose, onRetry }: {
 export function SshKeysView({
   page, navigation, loading, failure = null, reviewNotice, pending = null, mutationFailure = null,
   detail, addOpen, addPending = false, addFailure = null, onOpenAdd, onCloseAdd, onCreateKey,
-  onViewKey, onCloseDetail, onCopyKey, canRemove, onRemove, onFilter, onSortChange, onPageSize,
+  canView, canCopy, onViewKey, onCloseDetail, onCopyKey, canRemove, onRemove, onFilter, onSortChange, onPageSize,
   onRefresh, onPreviousPage, onNextPage, onDismissReview,
 }: SshKeysViewProps) {
   const [removeTarget, setRemoveTarget] = useState<SshKey | null>(null);
-  const [menu, setMenu] = useState<MenuTarget>(null);
-  const rowTriggers = useRef<Record<string, HTMLButtonElement | null>>({});
+  const removeTrigger = useRef<HTMLButtonElement>(null);
   const addTrigger = useRef<HTMLButtonElement>(null);
   const reviewTrigger = useRef<HTMLButtonElement>(null);
   const now = new Date();
 
-  // Outside pointerdown dismisses the row menu without stealing item clicks.
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (menu.panel.contains(target) || menu.trigger.contains(target)) return;
-      menu.panel.hidePopover();
-      setMenu(null);
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [menu]);
-
-  function openRemove(key: SshKey) {
-    if (canRemove(key)) setRemoveTarget(key);
+  function openRemove(key: SshKey, trigger: HTMLButtonElement) {
+    if (!canRemove(key)) return;
+    removeTrigger.current = trigger;
+    setRemoveTarget(key);
   }
 
-  function closeRemove(key: SshKey) {
+  function closeRemove() {
+    const trigger = removeTrigger.current;
+    const rowActions = trigger?.closest(".ssh-keys-row-actions");
+    removeTrigger.current = null;
     setRemoveTarget(null);
-    // Restore after Radix removes its focus trap. A refreshed list can replace the row.
+    // Restore after Radix removes its focus trap. Refusal or a refresh can remove the trigger.
     setTimeout(() => {
-      (rowTriggers.current[key.id] ?? reviewTrigger.current ?? addTrigger.current)?.focus();
+      const next = trigger?.isConnected ? trigger
+        : (rowActions?.isConnected ? rowActions.querySelector<HTMLButtonElement>("button") : null)
+          ?? reviewTrigger.current ?? addTrigger.current;
+      next?.focus();
     }, 0);
   }
 
@@ -294,8 +221,6 @@ export function SshKeysView({
   return <RouteShell scope="public" className="ssh-keys-main">
     <header className="ssh-keys-header">
       <h1>SSH keys</h1>
-      {/* G16 opens from this entry; the owner owns the createSshKey mutation. */}
-      <Button ref={addTrigger} variant="primary" onClick={onOpenAdd}>+ Add SSH key</Button>
     </header>
     <p>Public keys you can put on new Orbs. Nephos never stores a private key.</p>
     {reviewNotice && <Alert tone="warning"
@@ -310,6 +235,7 @@ export function SshKeysView({
     <section aria-label="SSH keys">
       <div className="panel-heading">
         <h2>SSH keys{page && <span> ({page.total_size})</span>}</h2>
+        <Button ref={addTrigger} variant="primary" onClick={onOpenAdd}>+ Add SSH key</Button>
       </div>
       <div className="tools">
         <div className="filter">
@@ -336,9 +262,11 @@ export function SshKeysView({
           <span>Type</span><span>Fingerprint</span><span>Added</span><span>Last used</span><span />
         </div>
         <ul role="list" aria-label="SSH keys">
-          {items.map(key => <SshKeyRow key={key.id} entry={key} now={now} pending={pending}
-            rowTriggers={rowTriggers} onOpenMenu={setMenu} onViewKey={onViewKey} onCopyKey={onCopyKey}
-            canRemove={canRemove(key)} onRemoveTarget={openRemove} />)}
+          {items.map(key => <SshKeyRow key={key.id} entry={key} now={now} actions={{
+            onView: canView(key) ? () => onViewKey(key) : undefined,
+            onCopy: canCopy(key) ? () => onCopyKey(key) : undefined,
+            onRemove: canRemove(key) ? trigger => openRemove(key, trigger) : undefined,
+          }} />)}
         </ul>
       </> : <EmptyState
         message={navigation.filter ? "No keys match this filter." : "No SSH keys yet."}
@@ -367,9 +295,9 @@ export function SshKeysView({
       impact="New Orbs will no longer offer this key. Remove it from existing guests separately if you want to revoke access there."
       pending={pending?.keyId === removeTarget.id}
       messages={mutationFailure?.keyId === removeTarget.id ? mutationFailure.messages : undefined}
-      onClose={() => closeRemove(removeTarget)}
+      onClose={closeRemove}
       onConfirm={async () => {
-        if (!canRemove(removeTarget) || await onRemove(removeTarget)) closeRemove(removeTarget);
+        if (!canRemove(removeTarget) || await onRemove(removeTarget)) closeRemove();
       }} />}
   </RouteShell>;
 }

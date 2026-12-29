@@ -8,7 +8,7 @@ import { joinImages, type Row, type useImages } from "./use-images";
 import { EnableImage, names } from "./enable-image";
 import { ImageDetails } from "./image-details";
 import { UploadImage, type UploadImageProps, type UploadMetadata } from "./upload-image";
-import type { CatalogRelease, Operation } from "../../../data/contract";
+import type { Operation } from "../../../data/contract";
 import "./images.css";
 
 export const size = (bytes: number) => `${Math.round(bytes / 1048576)} MiB`;
@@ -48,7 +48,6 @@ export function ImagesView({ owner, upload }: {
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
-  const [selected, setSelected] = useState<CatalogRelease | null>(null);
   const [details, setDetails] = useState<DetailSelection | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -59,7 +58,7 @@ export function ImagesView({ owner, upload }: {
   const firstImage = owner.images.length === 0;
   const rows = joinImages(owner.releases ?? [], owner.images).map(row => {
     const { release, image } = row;
-    const name = image?.name || names[release?.family ?? ""] || release?.family || "Image";
+    const name = image?.name || (release && (names[release.family] || release.family)) || "Image";
     const version = image?.version || release?.version || "—";
     const key = image ? `image:${image.id}` : `release:${release?.id}`;
     const title = version === "—" ? name : `${name} ${version}`;
@@ -84,7 +83,7 @@ export function ImagesView({ owner, upload }: {
 
   function closeDrawer() {
     const target = details ? detailTrigger.current : trigger.current;
-    setSelected(null);
+    if (owner.enableDraft) owner.closeEnable();
     setDetails(null);
     requestAnimationFrame(() => {
       if (target?.isConnected && !target.disabled) target.focus();
@@ -190,9 +189,9 @@ export function ImagesView({ owner, upload }: {
                     disabled={!image.etag || owner.busy[id]}>Save intended setting</Button>}
                   {!image.etag && <small>Version unavailable. Refresh before editing.</small>}
                 </> : release && !owner.deniedEnable && <Button aria-haspopup="dialog"
-                  onClick={event => { trigger.current = event.currentTarget; setSelected(release); }}
+                  onClick={event => { trigger.current = event.currentTarget; void owner.openEnable(release.id); }}
                   disabled={owner.busy[id] || release.retired}>
-                  {owner.notice[id] ? "Retry enable" : "Enable"}
+                  {owner.notice[id] && !owner.busy[id] ? "Retry enable" : "Enable"}
                 </Button>}
                 {owner.notice[id] && <small role="status">{owner.notice[id]}</small>}
               </td>
@@ -213,8 +212,18 @@ export function ImagesView({ owner, upload }: {
         ? <p>No images downloaded yet. Enable a version or import your own image.</p>
         : <p>The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed.</p>}
     </>}
-    {owner.releases && selected && <EnableImage release={selected} enable={owner.enable}
-      denied={owner.deniedEnable} onClose={closeDrawer} />}
+    {owner.enableDraft && <EnableImage
+      release={owner.enableRelease}
+      sourceHost={sourceUrl(owner.enableRelease?.source_url)?.hostname}
+      defaultUser={owner.enableRelease?.default_user}
+      destinations={owner.enableDraft.destinations}
+      destination={owner.enableDraft.destination}
+      permitted={!owner.deniedRead && !owner.deniedEnable}
+      pending={owner.enableDraft.pending}
+      error={owner.enableDraft.error}
+      onDestinationChange={owner.changeEnableDestination}
+      onEnable={async () => { if (await owner.submitEnable()) closeDrawer(); }}
+      onClose={closeDrawer} />}
     {details && <ImageDetails onClose={closeDrawer} copyFeedback={detailRow ? details.copyFeedback : undefined}
       details={detailRow && {
         title: detailRow.title,

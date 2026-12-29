@@ -172,9 +172,10 @@ test("A39 on Node details follows its commands, focus, theme and viewport", {
 
     const back = detail.getByRole("button", { name: "Back to node details" });
     await items.last().click();
-    await expect(detail.getByRole("heading", { name: "Node certificate" })).toBeFocused();
-    await expect(detail.getByText("QUARTZ-42")).toBeVisible();
-    await back.click();
+    const certificate = page.getByRole("dialog", { name: "Node certificate" });
+    await expect(certificate.getByRole("heading", { name: "Node certificate" })).toBeFocused();
+    await expect(certificate.getByText("23 Sept 2027")).toBeVisible();
+    await certificate.getByRole("button", { name: "Close", exact: true }).click();
     await expect(trigger).toBeFocused();
     await trigger.click();
     await items.first().click();
@@ -212,7 +213,7 @@ test("A39 on Node details follows its commands, focus, theme and viewport", {
     await page.reload();
     await expect(page.locator("main").getByRole("alert")).toContainText("Only administrators can view nodes.");
     await expect(page.getByRole("button", { name: /Actions for/ })).toHaveCount(0);
-    assert.equal(requests.filter(request => request.pathname === `/api/v1/admin/nodes/${id}`).length, 2);
+    assert.equal(requests.filter(request => request.pathname === `/api/v1/admin/nodes/${id}`).length, 3);
     assert.deepEqual([...new Set(requests.map(request => request.method))], ["GET"]);
   } finally {
     await browser.close();

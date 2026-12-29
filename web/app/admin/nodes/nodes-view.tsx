@@ -9,6 +9,7 @@ import type { Node } from "../../../data/contract";
 import { AddNode } from "./add-node";
 import { NodeActions } from "./node-actions";
 import type { NodeCommand } from "./node-actions";
+import { NodeCertificate } from "./node-certificate";
 import { NodeSettings } from "./node-settings";
 import type { useNodes } from "./use-nodes";
 import "./nodes.css";
@@ -89,23 +90,28 @@ export function NodesView({ owner }: { owner: Owner }) {
       <header>
         <h2 id="node-detail-title" ref={focusHeading} tabIndex={-1}>{node.name} · Details</h2>
         <NodeActions key={node.id} node={node} permitted={owner.permitted} triggerRef={actionsTrigger}
-          onCommand={next => { if (owner.permitted.includes(next)) openCommand(next, actionsTrigger.current); }} />
+          onCommand={next => {
+            if (!owner.permitted.includes(next)) return;
+            openCommand(next, actionsTrigger.current);
+            if (next === "certificate") void owner.openCertificate();
+          }} />
         <Button onClick={() => { owner.close(); detailOpener.current?.focus(); }} disabled={owner.pending}>Close</Button>
       </header>
       {owner.notice && <Alert tone="info">{owner.notice}</Alert>}
       <dl><div><dt>Node ID</dt><dd>{node.id}</dd></div><div><dt>Joined</dt><dd>{date(node.joined_at)}</dd></div><div><dt>CPU threads</dt><dd>{node.cpu_threads}</dd></div><div><dt>RAM</dt><dd>{node.ram_mib} MiB</dd></div><div><dt>Disk device</dt><dd>{node.disk_device ?? "Unknown"}</dd></div><div><dt>Additional disks</dt><dd>{node.additional_disk_devices?.join(", ") || "None reported"}</dd></div><div><dt>Effective CPU overcommit</dt><dd>{node.effective_cpu_overcommit ?? "Unknown"}</dd></div></dl>
-      {command && command !== "settings" && owner.permitted.includes(command) && <div className="nodes-command" key={command}>
-        <h3 tabIndex={-1} ref={focusHeading}>{command === "storage" ? "Storage pools" : "Node certificate"}</h3>
-        {command === "storage" && <Alert tone="error">Storage pools unavailable for this node.</Alert>}
-        {command === "certificate" && <dl>
-          <div><dt>Serial</dt><dd>{node.certificate?.serial || "Unknown"}</dd></div>
-          <div><dt>Expires</dt><dd>{date(node.certificate?.not_after)}</dd></div>
-          <div><dt>Renewal</dt><dd>{date(node.certificate?.renews_at)}</dd></div>
-        </dl>}
+      {command === "storage" && owner.permitted.includes(command) && <div className="nodes-command" key={command}>
+        <h3 tabIndex={-1} ref={focusHeading}>Storage pools</h3>
+        <Alert tone="error">Storage pools unavailable for this node.</Alert>
         <Button disabled={owner.pending} onClick={closeCommand}>Back to node details</Button>
       </div>}
     </section>}
   </RouteShell>
+    {command === "certificate" && owner.certificate &&
+      <NodeCertificate state={owner.certificate} onRetry={owner.openCertificate} onClose={() => {
+        owner.closeCertificate();
+        closeCommand();
+        if (!node) detailOpener.current?.focus();
+      }} />}
     {node && draft && command === "settings" && (owner.permitted.includes(command) || owner.settingsNotice) &&
       <NodeSettings key={node.id} node={node} draft={draft} editable={owner.editable} changed={owner.changed}
         saving={owner.saving} notice={owner.settingsNotice} fields={owner.fields} onEdit={owner.edit} onSave={owner.save}
