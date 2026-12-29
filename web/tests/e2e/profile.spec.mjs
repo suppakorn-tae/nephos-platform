@@ -1,5 +1,7 @@
 // Exercises the G14 Profile screen in a real browser with the exported dashboard styles.
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import process from "node:process";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
@@ -105,7 +107,7 @@ test("the profile view renders the G14 layout from typed inputs", async ({ page 
   await expect(password.getByLabel("New password")).toBeVisible();
   await expect(password.getByLabel("New password")).toHaveAttribute("placeholder", "At least 12 characters");
   await expect(password.getByLabel("Confirm password")).toHaveCount(0);
-  await expect(password.getByText("SSO accounts change their password with the provider.")).toBeVisible();
+  await expect(password.getByText("SSO accounts change their password with the provider.")).toHaveCount(0);
   await expect(password.getByRole("button", { name: "Change password" })).toHaveAttribute("data-variant", "default");
   // G18: Cancel sits beside the submit and is inert while the draft is empty.
   await expect(password.getByRole("button", { name: "Cancel" })).toHaveAttribute("aria-disabled", "true");
@@ -218,11 +220,21 @@ async function openRoutedProfile(page, { me = ME, readStatus = 200, failPatch, f
   const control = { readStatus, failPatch, failPassword };
   const state = {
     me: JSON.parse(JSON.stringify(me)), etag: '"me-1"', revisions: 1,
-    patches: [], passwordChanges: [], reads: 0,
+    patches: [], passwordChanges: [], reads: 0, sessionReads: 0,
   };
-  await page.route("**/api/**", route => {
+  await page.route("**/api/**", async route => {
     const request = route.request();
     const { pathname } = new URL(request.url());
+    if (pathname === "/api/v1/auth/session" && request.method() === "GET") {
+      state.sessionReads++;
+      await control.delaySession;
+      return route.fulfill({
+        json: {
+          account: state.me.account, is_admin: state.me.account.is_admin, auth: "session",
+          expires_at: "2026-12-26T12:10:00Z", csrf_token: "synthetic-csrf",
+        },
+      });
+    }
     if (pathname === "/api/v1/me" && request.method() === "GET") {
       state.reads++;
       if (control.readStatus !== 200) {
@@ -235,6 +247,7 @@ async function openRoutedProfile(page, { me = ME, readStatus = 200, failPatch, f
     if (pathname === "/api/v1/me" && request.method() === "PATCH") {
       const body = JSON.parse(request.postData() ?? "{}");
       state.patches.push({ body, headers: request.headers() });
+      await control.delayPatch;
       if (control.failPatch) {
         return route.fulfill({
           status: control.failPatch, headers: { "Content-Type": "application/problem+json" },
@@ -243,9 +256,11 @@ async function openRoutedProfile(page, { me = ME, readStatus = 200, failPatch, f
       }
       state.me = { ...state.me, account: { ...state.me.account, ...body } };
       state.etag = '"me-' + ++state.revisions + '"';
-      return route.fulfill({
+      const response = {
         contentType: "application/json", headers: { ETag: state.etag }, body: JSON.stringify(state.me),
-      });
+      };
+      await control.delayPatchResponse;
+      return route.fulfill(response);
     }
     if (pathname === "/api/v1/me/password" && request.method() === "POST") {
       state.passwordChanges.push(JSON.parse(request.postData() ?? "{}"));
@@ -264,13 +279,15 @@ async function openRoutedProfile(page, { me = ME, readStatus = 200, failPatch, f
   return { state, control };
 }
 
-test("the routed screen reads the profile once and never mutates on reload", async ({ page }) => {
+test("the routed screen reads the browser session and never mutates on reload", async ({ page }) => {
   const { state } = await openRoutedProfile(page, {});
   await expect(detailsRegion(page).getByLabel("Display name")).toHaveValue("Tae");
+  expect(state.sessionReads).toBe(1);
   expect(state.patches).toEqual([]);
   expect(state.passwordChanges).toEqual([]);
   await page.reload();
   await expect(detailsRegion(page).getByLabel("Display name")).toHaveValue("Tae");
+  expect(state.sessionReads).toBe(2);
   expect(state.patches).toEqual([]);
   expect(state.passwordChanges).toEqual([]);
 });
@@ -320,15 +337,27 @@ test("a 412 refreshes the profile and reviews before the retry", async ({ page }
   await expect(notice).toBeHidden();
 });
 
-test("a mismatched confirmation is rejected client-side and the change settles on 204", async ({ page }) => {
+test("a mismatch makes no request and a successful retry refreshes the account with the Details draft intact", async ({ page }) => {
   const { state } = await openRoutedProfile(page, {});
+  const details = detailsRegion(page);
+  await details.getByLabel(/Email/).fill("draft@example.test");
+  await details.getByLabel("Time zone").selectOption("Asia/Tokyo");
+  const initialReads = state.reads;
   const password = passwordRegion(page);
   await password.getByLabel("Current password").fill("synthetic-current");
   await password.getByLabel("New password").fill("synthetic-password-1");
   await password.getByLabel("Confirm password").fill("synthetic-password-2");
   await password.getByRole("button", { name: "Change password" }).click();
   await expect(password.getByText("The confirmation does not match. Enter the new password again.")).toBeVisible();
+  await expect(password.getByLabel("Confirm password")).toBeFocused();
   expect(state.passwordChanges).toEqual([]);
+  if (process.env.PROFILE_SCREENSHOTS) {
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    await page.screenshot({ path: join(process.env.PROFILE_SCREENSHOTS, "g19-routed-change-mismatch.png"), fullPage: true });
+  }
+
+  state.me.account.display_name = "Updated display name";
+  state.etag = '"me-2"';
   await password.getByLabel("Confirm password").fill("synthetic-password-1");
   await password.getByRole("button", { name: "Change password" }).click();
   await expect.poll(() => state.passwordChanges.length).toBe(1);
@@ -338,7 +367,146 @@ test("a mismatched confirmation is rejected client-side and the change settles o
   await expect(password.getByLabel("Current password")).toHaveValue("");
   await expect(password.getByLabel("Confirm password")).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Password changed." })).toBeVisible();
+  await expect(details.getByLabel("Display name")).toHaveValue("Updated display name");
+  await expect(details.getByLabel(/Email/)).toHaveValue("draft@example.test");
+  await expect(details.getByLabel("Time zone")).toHaveValue("Asia/Tokyo");
+  expect(state.reads).toBe(initialReads + 1);
+  expect(state.sessionReads).toBe(2);
+  expect(state.patches).toEqual([]);
+
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => state.patches.length).toBe(1);
+  expect(state.patches[0].headers["if-match"]).toBe('"me-2"');
+  expect(state.patches[0].body).toEqual({ email: "draft@example.test", time_zone: "Asia/Tokyo" });
 });
+
+test("a delayed password refresh keeps newer Details and their ETag", async ({ page }) => {
+  const me = {
+    ...SSO_ME,
+    account: { ...SSO_ME.account, sign_in: { has_password: true, has_sso: true, sso_only: false } },
+  };
+  const { state, control } = await openRoutedProfile(page, { me });
+  const password = passwordRegion(page);
+  await password.getByLabel("Current password").fill("synthetic-current");
+  await expect(password.getByText("SSO accounts change their password with the provider.")).toHaveCount(0);
+  await password.getByLabel("New password").fill("synthetic-password-1");
+  await password.getByLabel("Confirm password").fill("synthetic-password-1");
+
+  const patch = Promise.withResolvers();
+  const session = Promise.withResolvers();
+  control.delayPatch = patch.promise;
+  control.delaySession = session.promise;
+  const details = detailsRegion(page);
+  const save = details.getByRole("button", { name: "Save" });
+  await details.getByLabel(/Email/).fill("saved@homelab.lan");
+  await details.getByLabel("Time zone").selectOption("Europe/Berlin");
+  await save.click();
+  await expect.poll(() => state.patches.length).toBe(1);
+  await password.getByRole("button", { name: "Change password" }).click();
+  await expect.poll(() => state.sessionReads).toBe(2);
+  patch.resolve();
+  await expect(page.getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
+  state.me.account.display_name = "Updated after save";
+  session.resolve();
+  await expect(details.getByLabel("Display name")).toHaveValue("Updated after save");
+  await expect(details.getByLabel(/Email/)).toHaveValue("saved@homelab.lan");
+  await expect(details.getByLabel("Time zone")).toHaveValue("Europe/Berlin");
+  await details.getByLabel(/Email/).fill("next@homelab.lan");
+  await save.click();
+  await expect.poll(() => state.patches.length).toBe(2);
+  expect(state.patches[1].headers["if-match"]).toBe('"me-2"');
+  expect(state.patches[1].body).toEqual({ email: "next@homelab.lan" });
+});
+
+test("a late Details response keeps the refreshed SSO policy, ETag and email", async ({ page }) => {
+  await checkLateDetailsResponse(page);
+});
+
+test("a late Details response keeps the original email explicitly restored after the policy refresh", async ({ page }) => {
+  await checkLateDetailsResponse(page, true);
+});
+
+async function checkLateDetailsResponse(page, restoreOriginalEmail = false) {
+  const originalEmail = "original@example.test";
+  const otherTabEmail = "other-tab@example.test";
+  const me = {
+    ...SSO_ME,
+    account: {
+      ...SSO_ME.account, email: originalEmail, sign_in: { has_password: true, has_sso: true, sso_only: false },
+    },
+  };
+  const { state, control } = await openRoutedProfile(page, { me, failPassword: 409 });
+  const patchResponse = Promise.withResolvers();
+  control.delayPatchResponse = patchResponse.promise;
+  const details = detailsRegion(page);
+  const email = details.getByLabel(/Email/);
+  const zone = details.getByLabel("Time zone");
+  const save = details.getByRole("button", { name: "Save" });
+  if (!restoreOriginalEmail) await email.fill("saved@example.test");
+  await zone.selectOption("Asia/Tokyo");
+  await save.click();
+  // The write committed with the old policy, but its snapshot is still in flight.
+  await expect.poll(() => state.etag).toBe('"me-2"');
+  expect(state.patches[0].body).toEqual(restoreOriginalEmail
+    ? { time_zone: "Asia/Tokyo" }
+    : { email: "saved@example.test", time_zone: "Asia/Tokyo" });
+  await zone.selectOption("Europe/Berlin");
+  state.me.account.email = otherTabEmail;
+  state.me.account.sign_in.sso_only = true;
+  state.me.account.display_name = "Mai Chen (SSO required)";
+  state.etag = '"me-' + ++state.revisions + '"';
+
+  const password = passwordRegion(page);
+  await password.getByLabel("Current password").fill("synthetic-current");
+  await password.getByLabel("New password").fill("synthetic-password-1");
+  await password.getByLabel("Confirm password").fill("synthetic-password-1");
+  await password.getByRole("button", { name: "Change password" }).click();
+  const heading = page.getByRole("heading", { name: "Local password", exact: true });
+  const policy = page.getByText("Your administrator requires SSO for this account.");
+  await expect(heading).toBeFocused();
+  await expect(policy).toBeVisible();
+  if (restoreOriginalEmail) {
+    await expect(email).toHaveValue(otherTabEmail);
+    await email.fill(originalEmail);
+  }
+
+  patchResponse.resolve();
+  const savedNotice = page.getByRole("status").filter({ hasText: "Profile saved." });
+  await expect(savedNotice).toBeVisible();
+  await expect(policy).toBeVisible();
+  if (!restoreOriginalEmail) await expect(heading).toBeFocused();
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await expect(details.getByLabel("Display name")).toHaveValue("Mai Chen (SSO required)");
+  const expectedEmail = restoreOriginalEmail ? originalEmail : otherTabEmail;
+  await expect(email).toHaveValue(expectedEmail);
+  await expect(zone).toHaveValue("Europe/Berlin");
+  expect(state.patches).toHaveLength(1);
+  expect(state.me.account.email).toBe(otherTabEmail);
+  if (process.env.PROFILE_SCREENSHOTS) {
+    // Let the toast clear before it can cover the form at the narrow viewport.
+    await page.clock.fastForward(6500);
+    await expect(savedNotice).toBeHidden();
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    const stateName = restoreOriginalEmail ? "restored-email-draft" : "refreshed-email";
+    for (const scheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const [width, height] of [[1440, 900], [320, 640]]) {
+        await page.setViewportSize({ width, height });
+        const name = `g19-${stateName}-${width}-${scheme}.png`;
+        await page.screenshot({ path: join(process.env.PROFILE_SCREENSHOTS, name), fullPage: true, animations: "disabled" });
+      }
+    }
+  }
+
+  await save.click();
+  await expect.poll(() => state.patches.length).toBe(2);
+  expect(state.patches[1].headers["if-match"]).toBe('"me-3"');
+  expect(state.patches[1].body).toEqual(restoreOriginalEmail
+    ? { email: originalEmail, time_zone: "Europe/Berlin" }
+    : { time_zone: "Europe/Berlin" });
+  await expect.poll(() => state.me.account.email).toBe(expectedEmail);
+  expect(state.passwordChanges).toHaveLength(1);
+}
 
 test("Cancel clears the password draft and its messages without a request", async ({ page }) => {
   const { state } = await openRoutedProfile(page, {});
