@@ -1,9 +1,11 @@
+// Renders the A15 size catalog and mounts its action surfaces.
 import { useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
+import { AddSize } from "./add-size";
 import { SizeActions } from "./size-actions";
 import type { Field, useSizes } from "./use-sizes";
 import "./sizes.css";
@@ -20,7 +22,7 @@ export function SizesView({ owner }: { owner: Owner }) {
     const trigger = actionTrigger.current;
     if (!trigger) return;
     if (owner.surface) {
-      closeButton.current?.focus();
+      if (owner.surface !== "create-size") closeButton.current?.focus();
     } else {
       actionTrigger.current = null;
       if (trigger.isConnected && !trigger.disabled) trigger.focus();
@@ -28,9 +30,9 @@ export function SizesView({ owner }: { owner: Owner }) {
     }
   }, [owner.surface, selectedId]);
 
-  function openCreate() {
+  function openSeries() {
     actionTrigger.current = null;
-    owner.open("create");
+    owner.open("create-series");
   }
 
   const rows = owner.page?.items.filter(size => size.full_name.toLowerCase().includes(filter.toLowerCase()) && (!series || size.series === series)) ?? [];
@@ -38,7 +40,17 @@ export function SizesView({ owner }: { owner: Owner }) {
   const disabledReason = !owner.admin ? "Only administrators can change sizes." : "This size has no version; refresh before changing it.";
   return <RouteShell scope="public" className="sizes-main">
     <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> › Sizes</nav>
-    <div className="sizes-title"><h1>Sizes</h1><div><Button disabled={!owner.admin} title={!owner.admin ? disabledReason : undefined} onClick={openCreate}>Add series</Button> <Button variant="primary" disabled={!owner.admin} title={!owner.admin ? disabledReason : undefined} onClick={openCreate}>Add size</Button></div></div>
+    <div className="sizes-title">
+      <h1>Sizes</h1>
+      <div>
+        <Button disabled={!owner.admin} title={!owner.admin ? disabledReason : undefined} onClick={openSeries}>Add series</Button>{" "}
+        <Button variant="primary" disabled={!owner.admin} title={!owner.admin ? disabledReason : undefined}
+          onClick={event => {
+            actionTrigger.current = event.currentTarget;
+            owner.open("create-size");
+          }}>Add size</Button>
+      </div>
+    </div>
     <p>Orbs use whole vCPUs. Fractional sizes are available only to Sparks and Cubes.</p>
     {!owner.admin && !owner.loading && <p>{disabledReason}</p>}
     {owner.loading && <p role="status">Loading sizes…</p>}
@@ -63,15 +75,19 @@ export function SizesView({ owner }: { owner: Owner }) {
       <footer><label>Rows per page <select value={owner.nav.size} onChange={e => owner.resize(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
     </section>}
     <p>Editing a size leaves existing allocations unchanged.</p>
-    {owner.surface && <section className="sizes-detail" aria-labelledby="size-detail-title"
+    {owner.surface === "create-size" && <AddSize draft={owner.draft} fields={owner.fields}
+      pending={owner.pending} canSubmit={owner.admin} checkingPermission={owner.loading} onCheckPermission={owner.refresh}
+      notice={owner.admin ? owner.notice : owner.error ? "Could not confirm permission." : disabledReason} onEdit={owner.edit}
+      onClose={owner.close} onSubmit={owner.submit} />}
+    {owner.surface && owner.surface !== "create-size" && <section className="sizes-detail" aria-labelledby="size-detail-title"
       onKeyDown={event => {
         if (event.key === "Escape" && actionTrigger.current && !owner.pending) owner.close();
-      }}><header><h2 id="size-detail-title">{owner.surface === "create" ? "Add size" : owner.surface === "edit" ? `Edit ${owner.selected?.full_name}` : `Delete ${owner.selected?.full_name}`}</h2><Button ref={closeButton} onClick={owner.close} disabled={owner.pending}>Close</Button></header>
+      }}><header><h2 id="size-detail-title">{owner.surface === "create-series" ? "Add size" : owner.surface === "edit" ? `Edit ${owner.selected?.full_name}` : `Delete ${owner.selected?.full_name}`}</h2><Button ref={closeButton} onClick={owner.close} disabled={owner.pending}>Close</Button></header>
       {owner.notice && <Alert tone="info">{owner.notice}</Alert>}
       {owner.surface === "delete" ? <><p>This size will disappear from the catalog. Existing allocations stay unchanged.</p><Button variant="destructive" disabled={!owner.selected?.etag} pending={owner.pending} pendingLabel="Deleting…" onClick={() => void owner.submit()}>Delete size</Button></> : <form noValidate onSubmit={e => { e.preventDefault(); void owner.submit(); }}>
         {owner.surface === "edit" && <p>Latest saved: {owner.selected?.millivcpu} millicpu, {owner.selected?.ram_mib} MiB. Existing allocations stay unchanged.</p>}
-        {([...(owner.surface === "create" ? ["series", "name"] : []), "millivcpu", "ram_mib"] as Field[]).map(field => <FormField key={field} id={`size-${field}`} label={{ series: "Series", name: "Name", millivcpu: "CPU (millicpu)", ram_mib: "RAM (MiB)" }[field]} messages={owner.fields[field]}>{props => <input {...props} type={field === "series" || field === "name" ? "text" : "number"} min={field === "millivcpu" || field === "ram_mib" ? 1 : undefined} step={1} value={owner.draft[field]} onChange={e => owner.edit(field, e.target.value)} />}</FormField>)}
-        <Button type="submit" variant="primary" disabled={owner.surface === "edit" && !owner.selected?.etag} pending={owner.pending} pendingLabel="Saving…">{owner.surface === "create" ? "Create size" : "Save size"}</Button></form>}
+        {([...(owner.surface === "create-series" ? ["series", "name"] : []), "millivcpu", "ram_mib"] as Field[]).map(field => <FormField key={field} id={`size-${field}`} label={{ series: "Series", name: "Name", millivcpu: "CPU (millicpu)", ram_mib: "RAM (MiB)" }[field]} messages={owner.fields[field]}>{props => <input {...props} type={field === "series" || field === "name" ? "text" : "number"} min={field === "millivcpu" || field === "ram_mib" ? 1 : undefined} step={1} value={owner.draft[field]} onChange={e => owner.edit(field, e.target.value)} />}</FormField>)}
+        <Button type="submit" variant="primary" disabled={owner.surface === "edit" && !owner.selected?.etag} pending={owner.pending} pendingLabel="Saving…">{owner.surface === "create-series" ? "Create size" : "Save size"}</Button></form>}
     </section>}
   </RouteShell>;
 }
