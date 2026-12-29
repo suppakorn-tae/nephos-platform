@@ -419,9 +419,21 @@ test("a delayed password refresh keeps newer Details and their ETag", async ({ p
 });
 
 test("a late Details response keeps the refreshed SSO policy, ETag and email", async ({ page }) => {
+  await checkLateDetailsResponse(page);
+});
+
+test("a late Details response keeps the original email explicitly restored after the policy refresh", async ({ page }) => {
+  await checkLateDetailsResponse(page, true);
+});
+
+async function checkLateDetailsResponse(page, restoreOriginalEmail = false) {
+  const originalEmail = "original@example.test";
+  const otherTabEmail = "other-tab@example.test";
   const me = {
     ...SSO_ME,
-    account: { ...SSO_ME.account, sign_in: { has_password: true, has_sso: true, sso_only: false } },
+    account: {
+      ...SSO_ME.account, email: originalEmail, sign_in: { has_password: true, has_sso: true, sso_only: false },
+    },
   };
   const { state, control } = await openRoutedProfile(page, { me, failPassword: 409 });
   const patchResponse = Promise.withResolvers();
@@ -430,13 +442,16 @@ test("a late Details response keeps the refreshed SSO policy, ETag and email", a
   const email = details.getByLabel(/Email/);
   const zone = details.getByLabel("Time zone");
   const save = details.getByRole("button", { name: "Save" });
-  await email.fill("saved@homelab.lan");
+  if (!restoreOriginalEmail) await email.fill("saved@example.test");
   await zone.selectOption("Asia/Tokyo");
   await save.click();
   // The write committed with the old policy, but its snapshot is still in flight.
   await expect.poll(() => state.etag).toBe('"me-2"');
+  expect(state.patches[0].body).toEqual(restoreOriginalEmail
+    ? { time_zone: "Asia/Tokyo" }
+    : { email: "saved@example.test", time_zone: "Asia/Tokyo" });
   await zone.selectOption("Europe/Berlin");
-  state.me.account.email = "other-tab@homelab.lan";
+  state.me.account.email = otherTabEmail;
   state.me.account.sign_in.sso_only = true;
   state.me.account.display_name = "Mai Chen (SSO required)";
   state.etag = '"me-' + ++state.revisions + '"';
@@ -450,27 +465,48 @@ test("a late Details response keeps the refreshed SSO policy, ETag and email", a
   const policy = page.getByText("Your administrator requires SSO for this account.");
   await expect(heading).toBeFocused();
   await expect(policy).toBeVisible();
+  if (restoreOriginalEmail) {
+    await expect(email).toHaveValue(otherTabEmail);
+    await email.fill(originalEmail);
+  }
 
   patchResponse.resolve();
-  await expect(page.getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
+  const savedNotice = page.getByRole("status").filter({ hasText: "Profile saved." });
+  await expect(savedNotice).toBeVisible();
   await expect(policy).toBeVisible();
-  await expect(heading).toBeFocused();
+  if (!restoreOriginalEmail) await expect(heading).toBeFocused();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
   await expect(details.getByLabel("Display name")).toHaveValue("Mai Chen (SSO required)");
-  await expect(email).toHaveValue("other-tab@homelab.lan");
+  const expectedEmail = restoreOriginalEmail ? originalEmail : otherTabEmail;
+  await expect(email).toHaveValue(expectedEmail);
   await expect(zone).toHaveValue("Europe/Berlin");
+  expect(state.patches).toHaveLength(1);
+  expect(state.me.account.email).toBe(otherTabEmail);
   if (process.env.PROFILE_SCREENSHOTS) {
+    // Let the toast clear before it can cover the form at the narrow viewport.
+    await page.clock.fastForward(6500);
+    await expect(savedNotice).toBeHidden();
     await page.evaluate(() => globalThis.document.fonts.ready);
-    await page.screenshot({ path: join(process.env.PROFILE_SCREENSHOTS, "g19-late-details-sso-required.png"), fullPage: true });
+    const stateName = restoreOriginalEmail ? "restored-email-draft" : "refreshed-email";
+    for (const scheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const [width, height] of [[1440, 900], [320, 640]]) {
+        await page.setViewportSize({ width, height });
+        const name = `g19-${stateName}-${width}-${scheme}.png`;
+        await page.screenshot({ path: join(process.env.PROFILE_SCREENSHOTS, name), fullPage: true, animations: "disabled" });
+      }
+    }
   }
 
   await save.click();
   await expect.poll(() => state.patches.length).toBe(2);
   expect(state.patches[1].headers["if-match"]).toBe('"me-3"');
-  expect(state.patches[1].body).toEqual({ time_zone: "Europe/Berlin" });
-  expect(state.me.account.email).toBe("other-tab@homelab.lan");
+  expect(state.patches[1].body).toEqual(restoreOriginalEmail
+    ? { email: originalEmail, time_zone: "Europe/Berlin" }
+    : { time_zone: "Europe/Berlin" });
+  await expect.poll(() => state.me.account.email).toBe(expectedEmail);
   expect(state.passwordChanges).toHaveLength(1);
-});
+}
 
 test("Cancel clears the password draft and its messages without a request", async ({ page }) => {
   const { state } = await openRoutedProfile(page, {});

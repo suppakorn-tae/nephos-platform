@@ -36,7 +36,7 @@ type State = { kind: "loading" } | { kind: "error"; error: unknown }
 
 type DetailsDraft = ProfileDetailsDraft & { zoneTouched: boolean };
 type DetailsSubmission = {
-  accountId: Me["account"]["id"];
+  base: Me;
   draft: DetailsDraft;
   edits: Partial<ProfileDetailsDraft>;
 };
@@ -166,7 +166,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
     const previousAccount = lastMe.current?.account;
     lastMe.current = me;
     const fresh = draftOf(me);
-    if (submission?.accountId === me.account.id) {
+    if (submission?.base.account.id === me.account.id) {
       const { email = fresh.email, timeZone = fresh.timeZone } = submission.edits;
       setDraft({ email, timeZone, zoneTouched: submission.edits.timeZone !== undefined && timeZone !== me.account.time_zone });
     } else if (preserveDetails && previousAccount?.id === me.account.id) {
@@ -229,10 +229,12 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
 
   const onEdit = useCallback((field: ProfileDetailsField, value: string) => {
     const submission = pendingDetails.current;
-    if (submission && submission.accountId === lastMe.current?.account.id) {
-      // Record user edits separately from the draft updates applied by a concurrent refresh.
-      const changed = value !== submission.draft[field] || (field === "timeZone" && !submission.draft.zoneTouched);
-      submission.edits[field] = changed ? value : undefined;
+    const current = lastMe.current;
+    if (submission && submission.base.account.id === current?.account.id) {
+      // A refresh can show a different value, so restoring the submitted value can be a new edit.
+      const reverted = current === submission.base && value === submission.draft[field]
+        && (field !== "timeZone" || submission.draft.zoneTouched);
+      submission.edits[field] = reverted ? undefined : value;
     }
     setDraft(previous => ({ ...previous, [field]: value, zoneTouched: previous.zoneTouched || field === "timeZone" }));
     setDetailsErrors(previous => previous[field] ? { ...previous, [field]: [] } : previous);
@@ -294,8 +296,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
       // An untouched picker keeps a stored null zone; a touched one records the chosen zone.
       if (draft.zoneTouched && draft.timeZone !== (me.account.time_zone ?? "")) patch.time_zone = draft.timeZone;
       if (me.etag !== undefined) patch.etag = me.etag;
-      const beforeSave = lastMe.current;
-      const submission: DetailsSubmission = { accountId: me.account.id, draft, edits: {} };
+      const submission: DetailsSubmission = { base: me, draft, edits: {} };
       pendingDetails.current = submission;
       let saved;
       try {
@@ -316,7 +317,7 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
         return;
       }
       setReviewNotice(false);
-      if (lastMe.current === beforeSave) {
+      if (lastMe.current === me) {
         applyMe(saved);
       } else {
         // A refresh completed during the write. Read after the save to reconcile its fields
