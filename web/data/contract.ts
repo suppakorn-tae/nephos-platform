@@ -1128,8 +1128,15 @@ export type ListStoragePoolsInput = {
   node?: string;
 };
 export type ListStoragePoolsOutput = StoragePoolList;
-export type StoragePoolUpdate = Pick<StoragePool, "warn_pct" | "block_pct" | "disk_overcommit">;
-export type UpdateStoragePoolInput = StoragePoolUpdate & { pool: string; etag: string };
+export type StoragePoolUpdate = {
+  disk_overcommit?: number | null;
+  warn_pct?: number | null;
+  block_pct?: number | null;
+};
+export type UpdateStoragePoolInput = {
+  pool: string;
+  etag?: string;
+} & StoragePoolUpdate;
 export type UpdateStoragePoolOutput = StoragePool;
 export type ReservedRange = {
   id: string;

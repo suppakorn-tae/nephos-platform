@@ -177,6 +177,8 @@ def generate(doc):
         ("/admin/devices/{device}", "patch", "200"),
         # A8 supplies the storage pools for A45 row actions.
         ("/admin/storage-pools", "get", "200"),
+        # A46 pool thresholds: the conditional threshold edit beside the A8 list.
+        ("/admin/storage-pools/{pool}", "patch", "200"),
         # A19 network settings: the admin lists, versioned details and actions.
         ("/admin/reserved-ranges", "get", "200"),
         ("/admin/reserved-ranges/{range}", "get", "200"),

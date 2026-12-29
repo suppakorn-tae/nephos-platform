@@ -873,8 +873,10 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
     },
     async updateStoragePool({ pool, etag, ...patch }: UpdateStoragePoolInput, signal?: AbortSignal): Promise<UpdateStoragePoolOutput> {
       const { url, method } = operations.updateStoragePool;
+      const headers: Record<string, string> = { "Content-Type": "application/merge-patch+json" };
+      if (etag !== undefined) headers["If-Match"] = etag;
       const { body, requestId, etag: savedEtag } = await request(url.replace("{pool}", encodeURIComponent(pool)), {
-        method, signal, headers: { "Content-Type": "application/merge-patch+json", "If-Match": etag },
+        method, signal, headers,
         body: JSON.stringify(patch),
       });
       if (!isStoragePool(body) || body.id !== pool) throw new ApiError(0, requestId);
