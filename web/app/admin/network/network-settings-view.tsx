@@ -6,10 +6,22 @@ import { Button } from "../../../components/ui/button";
 import { AddIpPool } from "./add-ip-pool";
 import { AddReservedRange } from "./add-reserved-range";
 import { NetworkEditor } from "./network-editor";
+import { RangeConflict, type RangeConflictState } from "./range-conflict";
 import type { Target, useNetworkSettings } from "./use-network-settings";
 import "./network-settings.css";
 
 type Props = ReturnType<typeof useNetworkSettings>;
+
+// Maps the owner's review-range editor onto the A65 drawer states. The owner
+// keeps API calls, access checks and focus return outside this component.
+function conflictState(editor: NonNullable<Props["editor"]>, lists: Props["lists"]): RangeConflictState {
+  const { detail, problem, target } = editor;
+  if (target.kind !== "review-range") return { kind: "loading", name: "the reserved range" };
+  if (detail?.kind === "review-range") return { kind: "ready", range: detail.range };
+  if (problem) return { kind: "error", message: problem };
+  const name = lists?.ranges.find(range => range.id === target.id)?.cidr ?? "the reserved range";
+  return { kind: "loading", name };
+}
 const poolHeaders = ["Name", "Subnet", "Range", "Nodes that can serve it", "In use", "Default", "Actions"];
 
 export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeDraft, setRangeDraft, poolDraft, setPoolDraft,
@@ -134,7 +146,9 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
     {editor?.target.kind === "add-pool" && <AddIpPool draft={poolDraft}
       nodes={editor.detail?.kind === "add-pool" ? editor.detail.nodes : undefined}
       busy={busy} problem={editor.problem} onChange={setPoolDraft} onSubmit={submit} onClose={close} onRefresh={retryDetail} />}
-    {editor && editor.target.kind !== "add-range" && editor.target.kind !== "add-pool" &&
+    {editor?.target.kind === "review-range" &&
+      <RangeConflict state={conflictState(editor, lists)} onClose={close} onRetry={retryDetail} />}
+    {editor && !["add-range", "add-pool", "review-range"].includes(editor.target.kind) &&
       <NetworkEditor editor={editor} busy={busy} close={close} submit={submit} retryDetail={retryDetail} />}
   </RouteShell>;
 }
