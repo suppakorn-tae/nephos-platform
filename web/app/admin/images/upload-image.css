@@ -44,6 +44,19 @@
 }
 .upload-image-body > .feedback-alert[data-tone="info"] p { margin-block-start: .375rem; }
 .upload-image-drawer .edit-user-footer { padding-block: .75rem; }
+.upload-image-progress {
+  display: grid;
+  flex-basis: 100%;
+  min-inline-size: 0;
+  gap: .25rem;
+  margin-block-end: .25rem;
+}
+.upload-image-progress progress {
+  inline-size: 100%;
+  accent-color: var(--accent);
+}
+.upload-image-progress p { color: var(--muted); font-size: var(--type-helper); }
+.upload-image-progress code { font: var(--type-code)/var(--leading-code) var(--font-code); }
 @media (max-width: 32.5rem) {
   .upload-image-drawer { inset-block-start: 0; height: 100dvh; }
   .upload-image-version { grid-template-columns: minmax(0, 1fr); }

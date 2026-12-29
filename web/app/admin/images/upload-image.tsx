@@ -4,7 +4,7 @@ import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
 import { ValidationMessage } from "../../../components/forms/validation-message";
 import { Button } from "../../../components/ui/button";
-import type { ImageCreate, ImageDestinationList } from "../../../data/contract";
+import type { ImageCreate, ImageDestinationList, Operation } from "../../../data/contract";
 import { formatSpace } from "./enable-image";
 import "../users/_edit-user/edit-user.css";
 import "./upload-image.css";
@@ -27,7 +27,7 @@ export type UploadImageProps = {
   pending: boolean;
   metadataLocked?: boolean;
   submitBlocked?: boolean;
-  operationId?: string;
+  operation?: Pick<Operation, "id" | "progress_pct">;
   error?: string;
   nameErrors?: readonly string[];
   onDraftChange: (draft: UploadDraft) => void;
@@ -37,7 +37,7 @@ export type UploadImageProps = {
 
 export function UploadImage({
   draft, listImageDestinations, canCreateImage, canUploadImageFile, pending, error, nameErrors,
-  metadataLocked, submitBlocked, operationId,
+  metadataLocked, submitBlocked, operation,
   onDraftChange, onUpload, onClose,
 }: UploadImageProps) {
   const id = useId();
@@ -47,6 +47,10 @@ export function UploadImage({
   const name = useRef<HTMLInputElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const permitted = canCreateImage && canUploadImageFile;
+  const operationId = operation?.id;
+  const progress = operation?.progress_pct;
+  const hasProgress = typeof progress === "number" && progress >= 0 && progress <= 100;
+  const showProgress = pending && !submitBlocked;
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -113,7 +117,6 @@ export function UploadImage({
         {error && <div ref={feedback} tabIndex={-1}>
           <ValidationMessage scope="form" messages={[error]} />
         </div>}
-        {operationId && <p role="status">Operation ID <code>{operationId}</code></p>}
         <fieldset disabled={!permitted || pending} className="upload-image-fields">
           <FormField id={`${id}-file`} label="Image file">
             {control => <div className="upload-image-file">
@@ -174,6 +177,15 @@ export function UploadImage({
         </Alert>
       </div>
       <footer className="edit-user-footer">
+        {(showProgress || operationId) && <div className="upload-image-progress" role="status">
+          {showProgress && <>
+            <label htmlFor={`${id}-progress`}>
+              {operationId ? "Image import progress" : "Image upload progress"}{hasProgress && ` · ${progress}%`}
+            </label>
+            <progress id={`${id}-progress`} max={100} value={hasProgress ? progress : undefined} />
+          </>}
+          {operationId && <p>Operation ID <code>{operationId}</code></p>}
+        </div>}
         <Button aria-disabled={pending} onClick={onClose}>Cancel</Button>
         <Button type="submit" variant="primary" aria-disabled={!canSubmit}
           pending={pending} pendingLabel={operationId ? "Importing…" : "Uploading…"}>{operationId ? "Check status" : "Upload"}</Button>

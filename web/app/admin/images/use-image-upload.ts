@@ -28,7 +28,7 @@ export function useImageUpload(reloadImages: () => Promise<unknown>) {
   const [nameErrors, setNameErrors] = useState<string[]>();
   const [metadataLocked, setMetadataLocked] = useState(false);
   const [submitBlocked, setSubmitBlocked] = useState(false);
-  const [operationId, setOperationId] = useState<string>();
+  const [operation, setOperation] = useState<Operation>();
   const read = useRef<AbortController | null>(null);
   const write = useRef<AbortController | null>(null);
   const attempt = useRef<Attempt | null>(null);
@@ -55,7 +55,7 @@ export function useImageUpload(reloadImages: () => Promise<unknown>) {
     setNameErrors(undefined);
     setMetadataLocked(false);
     setSubmitBlocked(false);
-    setOperationId(undefined);
+    setOperation(undefined);
   }
 
   async function onOpen() {
@@ -116,7 +116,7 @@ export function useImageUpload(reloadImages: () => Promise<unknown>) {
       phase = "upload";
       const created = current.created;
       if (created.operation.state === "failed" || created.operation.state === "cancelled") {
-        setOperationId(created.operation.id);
+        setOperation(created.operation);
         setSubmitBlocked(true);
         setError(created.operation.error?.detail || `Image creation ${created.operation.state}.`);
         return false;
@@ -124,18 +124,21 @@ export function useImageUpload(reloadImages: () => Promise<unknown>) {
       current.uploaded ??= await api.uploadImageFile({ image: created.resource.id }, file, signal);
 
       phase = "track";
-      const uploaded = current.uploaded;
-      setOperationId(uploaded.id);
-      let operations = created.operation.id === uploaded.id ? [uploaded] : [created.operation, uploaded];
+      setOperation(current.uploaded);
+      let operations = created.operation.id === current.uploaded.id
+        ? [current.uploaded] : [created.operation, current.uploaded];
       while (operations.some(operation => !terminal(operation))) {
         await new Promise(resolve => setTimeout(resolve, 1000));
         signal.throwIfAborted();
         operations = await Promise.all(operations.map(operation => terminal(operation) ? operation
           : api.getOperation({ operation: operation.id }, signal)));
+        signal.throwIfAborted();
+        current.uploaded = operations[operations.length - 1];
+        setOperation(current.uploaded);
       }
       const failure = operations.find(operation => operation.state !== "succeeded");
       if (failure) {
-        setOperationId(failure.id);
+        setOperation(failure);
         setSubmitBlocked(true);
         setError(failure.error?.detail || failure.error?.title || `Image import ${failure.state}.`);
         return false;
@@ -162,6 +165,6 @@ export function useImageUpload(reloadImages: () => Promise<unknown>) {
 
   return {
     draft, listImageDestinations: destinations, canCreateImage: admin, canUploadImageFile: admin,
-    pending, error, nameErrors, metadataLocked, submitBlocked, operationId, onDraftChange, onOpen, onClose, onUpload,
+    pending, error, nameErrors, metadataLocked, submitBlocked, operation, onDraftChange, onOpen, onClose, onUpload,
   };
 }

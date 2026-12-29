@@ -37,6 +37,9 @@ test("A29 on the exported Images page preserves rejected input and uploads bytes
   const tracked = [];
   const unexpected = [];
   const first = Promise.withResolvers();
+  const startImport = Promise.withResolvers();
+  const advanceImport = Promise.withResolvers();
+  const finishImport = Promise.withResolvers();
   const list = items => ({ items, total_size: items.length });
   const problem = (route, status, body) => route.fulfill({
     status, contentType: "application/problem+json", body: JSON.stringify(body),
@@ -73,9 +76,19 @@ test("A29 on the exported Images page preserves rejected input and uploads bytes
       if (op) {
         const priorReads = tracked.filter(id => id === op.id).length;
         tracked.push(op.id);
-        const state = op.id === transfer.id && !priorReads ? "running" : "succeeded";
-        if (op.id === transfer.id && state === "succeeded") imported = true;
-        return route.fulfill({ json: { ...op, state } });
+        if (op.id === transfer.id) {
+          if (priorReads === 0) {
+            await startImport.promise;
+            return route.fulfill({ json: { ...op, state: "running", progress_pct: 0 } });
+          }
+          if (priorReads === 1) {
+            await advanceImport.promise;
+            return route.fulfill({ json: { ...op, state: "running", progress_pct: 62 } });
+          }
+          await finishImport.promise;
+          imported = true;
+        }
+        return route.fulfill({ json: { ...op, state: "succeeded" } });
       }
     }
     if (method === "POST" && path === "/admin/images") {
@@ -152,10 +165,13 @@ test("A29 on the exported Images page preserves rejected input and uploads bytes
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("DOM.enable");
   await cdp.send("CSS.enable");
-  const { root } = await cdp.send("DOM.getDocument");
-  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".upload-image-drawer h2" });
-  const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
-  expect(fonts.some(font => font.familyName.startsWith("Inter") && font.isCustomFont && font.glyphCount > 0)).toBe(true);
+  const expectFont = async (selector, family) => {
+    const { root } = await cdp.send("DOM.getDocument");
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+    expect(fonts.some(font => font.familyName.startsWith(family) && font.isCustomFont && font.glyphCount > 0)).toBe(true);
+  };
+  await expectFont(".upload-image-drawer h2", "Inter");
   const [panel, file, familyBox, versionBox, actions] = await Promise.all(
     [drawer, choose, family, version, upload].map(control => control.boundingBox()));
   expect(panel.x + panel.width).toBe(1440);
@@ -175,6 +191,8 @@ test("A29 on the exported Images page preserves rejected input and uploads bytes
   }
   expect((await version.boundingBox()).y).toBeGreaterThan((await family.boundingBox()).y);
   await screenshot("A29-dark-320.png");
+  await page.emulateMedia({ colorScheme: "light" });
+  await screenshot("A29-light-320.png");
   await guidance.scrollIntoViewIfNeeded();
   await expect(guidance).toBeInViewport({ ratio: 1 });
   await expect(upload).toBeInViewport({ ratio: 1 });
@@ -182,6 +200,10 @@ test("A29 on the exported Images page preserves rejected input and uploads bytes
   await upload.press("Enter");
   const pending = drawer.getByRole("button", { name: "Uploading…" });
   await expect(pending).toHaveAttribute("aria-busy", "true");
+  const progress = drawer.getByRole("progressbar");
+  await expect(progress).toHaveAccessibleName("Image upload progress");
+  await expect(progress).not.toHaveAttribute("value", /./);
+  await expect(progress).toBeInViewport({ ratio: 1 });
   await expect(pending).toBeFocused();
   await pending.press("Enter");
   await page.keyboard.press("Escape");
@@ -220,6 +242,26 @@ test("A29 on the exported Images page preserves rejected input and uploads bytes
   await name.fill(image.name);
   await upload.click();
   await expect(drawer.getByRole("status").filter({ hasText: transfer.id })).toBeVisible();
+  await expect(progress).toHaveAccessibleName("Image import progress");
+  await expect(progress).not.toHaveAttribute("value", /./);
+  startImport.resolve();
+  await expect(progress).toHaveAccessibleName("Image import progress · 0%");
+  await expect(progress).toHaveAttribute("value", "0");
+  advanceImport.resolve();
+  await expect(progress).toHaveAccessibleName("Image import progress · 62%");
+  await expect(progress).toHaveAttribute("value", "62");
+  await page.evaluate(() => globalThis.document.fonts.ready);
+  await expectFont(".upload-image-progress code", "IBM Plex Mono");
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(progress).toBeInViewport({ ratio: 1 });
+    await expect(drawer.getByRole("button", { name: "Importing…" })).toBeInViewport({ ratio: 1 });
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      await screenshot(`A29-progress-${colorScheme}-${width}.png`);
+    }
+  }
+  finishImport.resolve();
   await expect(drawer).toHaveCount(0);
   await expect(entry).toBeFocused();
   await expect(page.getByRole("row", { name: /research seed/ })).toBeVisible();
@@ -229,7 +271,7 @@ test("A29 on the exported Images page preserves rejected input and uploads bytes
   });
   expect(uploads).toEqual([{ body: bytes, type: "application/octet-stream", csrf: "test-csrf" }]);
   expect(tracked.filter(id => id === create.id)).toHaveLength(1);
-  expect(tracked.filter(id => id === transfer.id)).toHaveLength(2);
+  expect(tracked.filter(id => id === transfer.id)).toHaveLength(3);
 
   admin = false;
   await page.reload();
