@@ -1,4 +1,4 @@
-// Owns same-origin JSON requests, cancellation and response checks for the static dashboard.
+// Owns same-origin requests, cancellation and response checks for the static dashboard.
 import { operations } from "./contract.ts";
 import type {
   AdminProject, AdminUser, ChangeMyPasswordInput, ChangeMyPasswordOutput, CreateUserInput, CreateUserOutput,
@@ -21,6 +21,7 @@ import type {
   ListCatalogReleasesInput, ListCatalogReleasesOutput, RefreshImageCatalogInput, RefreshImageCatalogOutput,
   EnableImageReleaseInput, EnableImageReleaseOutput, ListImageDestinationsInput, ListImageDestinationsOutput,
   ListAdminImagesInput, ListAdminImagesOutput, UpdateImageInput, UpdateImageOutput, DeleteImageInput, DeleteImageOutput,
+  CreateImageInput, CreateImageOutput, UploadImageFileInput, UploadImageFileOutput,
   ListSizesInput, ListSizesOutput, CreateSizeInput, CreateSizeOutput, UpdateSizeInput, UpdateSizeOutput,
   DeleteSizeInput, DeleteSizeOutput,
   ListNodesInput, ListNodesOutput, GetNodeInput, GetNodeOutput, UpdateNodeInput, UpdateNodeOutput,
@@ -953,6 +954,29 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         throw new ApiError(0, requestId);
       }
       return body as ListImageDestinationsOutput;
+    },
+    async createImage(input: CreateImageInput,
+      signal?: AbortSignal): Promise<CreateImageOutput & { resource: { id: string } }> {
+      const { url, method } = operations.createImage;
+      const { idempotency_key, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: accepted, requestId } = await request(url, { method, signal, headers, body: JSON.stringify(body) });
+      if (!object(accepted) || !isOperation(accepted.operation) || !object(accepted.resource)
+        || Array.isArray(accepted.resource) || !validId(accepted.resource.id)
+        || (accepted.generated_private_key != null && typeof accepted.generated_private_key !== "string")) {
+        throw new ApiError(0, requestId);
+      }
+      return { operation: accepted.operation, resource: { ...accepted.resource, id: accepted.resource.id },
+        generated_private_key: accepted.generated_private_key };
+    },
+    async uploadImageFile(input: UploadImageFileInput, file: Blob, signal?: AbortSignal): Promise<UploadImageFileOutput> {
+      const { url, method } = operations.uploadImageFile;
+      const headers = { "Content-Type": "application/octet-stream" };
+      const { body: accepted, requestId } = await request(url.replace("{image}", encodeURIComponent(input.image)),
+        { method, signal, headers, body: file });
+      if (!isOperation(accepted)) throw new ApiError(0, requestId);
+      return accepted;
     },
     async listAdminImages(input: ListAdminImagesInput = {}, signal?: AbortSignal): Promise<ListAdminImagesOutput> {
       const { url, method } = operations.listAdminImages;

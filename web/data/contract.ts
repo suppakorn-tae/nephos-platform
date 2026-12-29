@@ -62,6 +62,8 @@ export const operations = {
   enableImageRelease: { method: "POST", url: "/api/v1/admin/image-catalog/{release}/enable" },
   listImageDestinations: { method: "GET", url: "/api/v1/admin/image-destinations" },
   listAdminImages: { method: "GET", url: "/api/v1/admin/images" },
+  createImage: { method: "POST", url: "/api/v1/admin/images" },
+  uploadImageFile: { method: "PUT", url: "/api/v1/admin/images/{image}/file" },
   updateImage: { method: "PATCH", url: "/api/v1/admin/images/{image}" },
   deleteImage: { method: "DELETE", url: "/api/v1/admin/images/{image}" },
   listRecipes: { method: "GET", url: "/api/v1/recipes" },
@@ -989,6 +991,31 @@ export type ListAdminImagesInput = {
   order_by?: string;
 };
 export type ListAdminImagesOutput = AdminImageList;
+export type ImageCreate = {
+  name: string;
+  family?: string;
+  version?: string;
+  description?: string;
+  default_user?: string;
+  source_url?: string;
+  location: "nas" | "node";
+  node_id?: string;
+};
+export type CreateResult = {
+  operation: Operation;
+  resource: {
+    [key: string]: unknown;
+  };
+  generated_private_key?: string | null;
+};
+export type CreateImageInput = {
+  idempotency_key?: string;
+} & ImageCreate;
+export type CreateImageOutput = CreateResult;
+export type UploadImageFileInput = {
+  image: string;
+};
+export type UploadImageFileOutput = Operation;
 export type ImageUpdate = {
   enabled?: boolean;
   family?: string;

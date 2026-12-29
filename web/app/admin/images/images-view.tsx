@@ -1,3 +1,4 @@
+// Renders the Images catalog and its available entry actions.
 import { useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { RouteShell } from "../../../components/route-shell";
@@ -6,6 +7,7 @@ import { StatusBadge } from "../../../components/ui/status-badge";
 import { joinImages, type Row, type useImages } from "./use-images";
 import { EnableImage, names } from "./enable-image";
 import { ImageDetails } from "./image-details";
+import { UploadImage, type UploadImageProps, type UploadMetadata } from "./upload-image";
 import type { CatalogRelease, Operation } from "../../../data/contract";
 import "./images.css";
 
@@ -35,15 +37,23 @@ function rowStatus({ release, image }: Row, operation?: Operation) {
   };
 }
 
-export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
+export function ImagesView({ owner, upload }: {
+  owner: ReturnType<typeof useImages>;
+  upload?: Omit<UploadImageProps, "onUpload"> & {
+    onOpen: () => void;
+    onUpload: (metadata: UploadMetadata, file: File) => Promise<boolean>;
+  };
+}) {
   const [filter, setFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [selected, setSelected] = useState<CatalogRelease | null>(null);
   const [details, setDetails] = useState<DetailSelection | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const detailTrigger = useRef<HTMLButtonElement>(null);
+  const uploadTrigger = useRef<HTMLButtonElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstImage = owner.images.length === 0;
@@ -70,6 +80,7 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
   const catalogSha = detailRow?.release?.sha256;
   const checksum = installedSha || catalogSha;
   const verified = detailRow?.image?.state === "ready" && installedSha && installedSha === catalogSha;
+  const canOpenUpload = !!upload && upload.canCreateImage && upload.canUploadImageFile;
 
   function closeDrawer() {
     const target = details ? detailTrigger.current : trigger.current;
@@ -92,17 +103,35 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
     setDetails(current => current && current === details ? { ...current, copyFeedback } : current);
   }
 
+  function closeUpload() {
+    setUploadOpen(false);
+    upload?.onClose();
+    requestAnimationFrame(() => {
+      (uploadTrigger.current?.disabled ? heading.current : uploadTrigger.current)?.focus();
+    });
+  }
+
   return <RouteShell scope="public" className="images-main">
     <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> <span aria-hidden="true">›</span> Images</nav>
     <div className="images-heading">
       <h1 ref={heading} tabIndex={-1}>Images</h1>
       <div className="images-source-actions">
         <Button disabled aria-describedby="images-source-unavailable">Import URL</Button>
-        <Button disabled aria-describedby="images-source-unavailable">Upload image</Button>
+        <Button ref={uploadTrigger} disabled={!canOpenUpload} aria-haspopup={canOpenUpload ? "dialog" : undefined}
+          aria-describedby={canOpenUpload ? undefined : "images-source-unavailable"}
+          onClick={() => {
+            if (!canOpenUpload) return;
+            upload.onOpen();
+            setUploadOpen(true);
+          }}>Upload image</Button>
       </div>
     </div>
     <p>Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running.</p>
-    <p id="images-source-unavailable" className="images-unavailable">Upload and URL import are not available yet.</p>
+    <p id="images-source-unavailable" className="images-unavailable">
+      {canOpenUpload ? "URL import is not available yet." : upload
+        ? "Upload requires administrator permission. URL import is not available yet."
+        : "Upload and URL import are not available yet."}
+    </p>
     {owner.loading && !owner.releases && <p role="status">Loading images…</p>}
     {owner.error && <Alert tone="error">
       <p>{owner.releases ? `Could not reload images: ${owner.error}. Showing the last verified list.` : owner.error}</p>
@@ -200,5 +229,8 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
       }}
       onViewSource={source ? () => { window.open(source.href, "_blank", "noopener,noreferrer"); } : undefined}
       onCopySha256={checksum ? copySha256 : undefined} />}
+    {upload && uploadOpen && <UploadImage {...upload} onClose={closeUpload} onUpload={async (metadata, file) => {
+      if (await upload.onUpload(metadata, file)) closeUpload();
+    }} />}
   </RouteShell>;
 }
