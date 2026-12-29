@@ -3,17 +3,18 @@ import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
-import type { Field, useRecipes } from "./use-recipes";
+import { AddRecipe } from "./add-recipe";
+import { recipePermissionMessage, type useRecipes } from "./use-recipes";
 import "./recipes.css";
 
 type Owner = ReturnType<typeof useRecipes>;
 export function RecipesView({ owner }: { owner: Owner }) {
   const [filter, setFilter] = useState("");
   const rows = owner.page?.items.filter(recipe => `${recipe.name} ${recipe.title}`.toLowerCase().includes(filter.toLowerCase())) ?? [];
-  const reason = "Only administrators can change recipes.";
+  const reason = recipePermissionMessage;
   return <RouteShell scope="public" className="recipes-main">
     <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> › Recipes</nav>
-    <div className="recipes-title"><h1>Recipes</h1><Button variant="primary" disabled={!owner.admin} title={!owner.admin ? reason : undefined} onClick={() => void owner.open("create")}>Add recipe</Button></div>
+    <div className="recipes-title"><h1>Recipes</h1><Button variant="primary" aria-disabled={!owner.admin} title={!owner.admin ? reason : undefined} onClick={() => void owner.open("create")}>Add recipe</Button></div>
     <p>Software users can add when they create an Orb. Nephos ships these six; one file per recipe lists the versions it installs.</p>
     {!owner.admin && !owner.loading && <p>{reason}</p>}
     {owner.loading && <p role="status">Loading recipes…</p>}
@@ -26,14 +27,16 @@ export function RecipesView({ owner }: { owner: Owner }) {
       {!rows.length && <p className="recipes-empty">{filter ? "No recipes match on this page." : "No recipes on this page."}</p>}
       <footer><label>Rows per page <select value={owner.nav.size} onChange={e => owner.resize(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
     </section>}
-    {owner.surface && <section className="recipes-detail" aria-labelledby="recipe-detail-title"><header><div><h2 id="recipe-detail-title">{owner.surface === "create" ? "Add recipe" : owner.surface === "edit" ? `${owner.selected?.name}.recipe` : `Delete ${owner.selected?.title}`}</h2>{owner.surface === "edit" && <p>Edit the versions this recipe can install.</p>}</div><Button onClick={owner.close} disabled={owner.pending}>Close</Button></header>
+    {owner.surface === "create" && <AddRecipe draft={owner.draft} fields={owner.fields} canSubmit={owner.admin}
+      pending={owner.pending} notice={owner.notice} onEdit={owner.edit} onClose={owner.close}
+      onSubmit={() => void owner.submit()} />}
+    {(owner.surface === "edit" || owner.surface === "delete") && <section className="recipes-detail" aria-labelledby="recipe-detail-title"><header><div><h2 id="recipe-detail-title">{owner.surface === "edit" ? `${owner.selected?.name}.recipe` : `Delete ${owner.selected?.title}`}</h2>{owner.surface === "edit" && <p>Edit the versions this recipe can install.</p>}</div><Button onClick={owner.close} disabled={owner.pending}>Close</Button></header>
       {owner.notice && <Alert tone="info">{owner.notice}</Alert>}
       {owner.surface === "delete" ? <><p>Remove this recipe from the catalog?</p><Button variant="destructive" disabled={!owner.etag} pending={owner.pending} pendingLabel="Deleting…" onClick={() => void owner.submit()}>Delete recipe</Button></> : <form noValidate onSubmit={e => { e.preventDefault(); void owner.submit(); }}>
-        {owner.surface === "create" && (["name", "title", "vendor"] as Field[]).map(field => <FormField key={field} id={`recipe-${field}`} label={{ name: "Name", title: "Title", vendor: "PCI vendor (optional)", file: "Recipe file" }[field]} messages={owner.fields[field]}>{props => <input {...props} value={owner.draft[field]} onChange={e => owner.edit(field, e.target.value)} />}</FormField>)}
         {owner.latest !== undefined && <details open><summary>Latest saved file</summary><pre>{owner.latest}</pre></details>}
         <FormField id="recipe-file" label="Recipe file" messages={owner.fields.file}>{props => <textarea {...props} rows={12} value={owner.draft.file} disabled={owner.pending} onChange={e => owner.edit("file", e.target.value)} />}</FormField>
         {owner.surface === "edit" && <p>Orbs keep the version they were created with.</p>}
-        <div className="recipes-actions"><Button type="button" disabled={owner.pending} onClick={owner.close}>Cancel</Button><Button type="submit" variant="primary" disabled={owner.surface === "edit" && !owner.etag} pending={owner.pending} pendingLabel="Saving…">{owner.surface === "create" ? "Create recipe" : "Save"}</Button></div></form>}
+        <div className="recipes-actions"><Button type="button" disabled={owner.pending} onClick={owner.close}>Cancel</Button><Button type="submit" variant="primary" disabled={!owner.etag} pending={owner.pending} pendingLabel="Saving…">Save</Button></div></form>}
     </section>}
   </RouteShell>;
 }
