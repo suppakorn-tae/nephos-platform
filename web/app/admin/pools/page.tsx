@@ -15,12 +15,13 @@ export default function StoragePoolsPage() {
   const owner = useStoragePools();
   const router = useRouter();
   const entry = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const limits = usePoolLimits(owner.refresh, owner.refreshForReview, owner.replace);
   const { editor } = limits;
 
   useLayoutEffect(() => {
     if (!editor && entry.current) {
-      entry.current.focus();
+      (entry.current.isConnected ? entry.current : heading.current)?.focus();
       entry.current = null;
     }
   }, [editor]);
@@ -37,7 +38,11 @@ export default function StoragePoolsPage() {
     };
   }
 
-  return <PoolsView owner={owner} commandsFor={commandsFor}>
+  return <PoolsView read={owner.read} rows={owner.rows} filters={owner.filters} cursor={owner.cursor}
+    defaultsHref={owner.read.kind === "ready" ? "/admin/placement/" : undefined}
+    headingRef={heading} commandsFor={commandsFor}
+    onFilter={owner.setFilter} onNode={owner.setNode} onRefresh={owner.refresh}
+    onResize={owner.resize} onPrevious={owner.previous} onNext={owner.next}>
     {editor?.failure ? <InvalidPoolLimits failure={editor.failure}
       warning={limits.effective?.warn_pct} block={limits.effective?.block_pct}
       savedWarning={editor.pool.warn_pct ?? editor.pool.effective_warn_pct}

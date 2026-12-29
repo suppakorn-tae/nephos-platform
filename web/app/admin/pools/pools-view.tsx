@@ -1,12 +1,11 @@
-// The A8 host renders the list response and passes permitted commands to A45.
-import { useState, type ReactNode } from "react";
+// A8 renders the owner's scoped list and passes permitted commands to A45.
+import type { ReactNode, Ref } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { RouteShell } from "../../../components/route-shell.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { StatusBadge } from "../../../components/ui/status-badge.tsx";
-import type { StoragePool } from "../../../data/contract";
+import type { ListStoragePoolsOutput, StoragePool } from "../../../data/contract";
 import { PoolActions, type PoolCommands } from "./pool-actions.tsx";
-import type { useStoragePools } from "./use-storage-pools";
 import "./pools.css";
 
 const gib = 1024 ** 3;
@@ -61,26 +60,36 @@ function PoolRow({ pool, permitted }: { pool: StoragePool; permitted: PoolComman
   </tr>;
 }
 
-export function PoolsView({ owner, commandsFor, children }: {
-  owner: ReturnType<typeof useStoragePools>;
+type PoolsViewProps = {
+  read: { kind: "loading" } | { kind: "ready"; page: ListStoragePoolsOutput } |
+    { kind: "failed"; status?: number; requestId?: string };
+  rows: readonly StoragePool[];
+  filters: { text: string; node: string; nodes: readonly [id: string, name: string][]; active: boolean };
+  cursor: { size: number; offset: number; pageNumber: number; hasNext: boolean };
+  defaultsHref?: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  onFilter: (text: string) => void;
+  onNode: (node: string) => void;
+  onRefresh: () => void;
+  onResize: (size: number) => void;
+  onPrevious: () => void;
+  onNext: () => void;
   commandsFor: (pool: StoragePool) => PoolCommands;
   children?: ReactNode;
-}) {
-  const { read, size, pageNumber, refresh, resize, previous, next } = owner;
-  const [filter, setFilter] = useState("");
-  const [node, setNode] = useState("");
+};
+
+export function PoolsView({ read, rows, filters, cursor, defaultsHref, headingRef, commandsFor, children,
+  onFilter, onNode, onRefresh, onResize, onPrevious, onNext }: PoolsViewProps) {
+  const { size, offset, pageNumber, hasNext } = cursor;
   const page = read.kind === "ready" ? read.page : undefined;
-  const nodes = new Map(page?.items.map(pool => [pool.node.id, pool.node.name]));
-  const activeNode = nodes.has(node) ? node : "";
-  const query = filter.trim().toLowerCase();
-  const rows = page?.items.filter(pool => pool.name.toLowerCase().includes(query) && (!activeNode || pool.node.id === activeNode)) ?? [];
-  const offset = (pageNumber - 1) * size;
 
   return <RouteShell scope="public" className="pools-main">
-    <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a><span aria-hidden="true">›</span>Storage pools</nav>
+    <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a><span aria-hidden="true">›</span>
+      <span aria-current="page">Storage pools</span>
+    </nav>
     <header className="pools-title">
-      <h1>Storage pools</h1>
-      {page && <a className="dashboard-button pools-defaults" href="/admin/placement/">Edit defaults</a>}
+      <h1 ref={headingRef} tabIndex={-1}>Storage pools</h1>
+      {page && defaultsHref && <a className="dashboard-button pools-defaults" href={defaultsHref}>Edit defaults</a>}
     </header>
     <p>Each disk must fit in one pool. The block threshold applies even when promised space remains.</p>
     {read.kind === "loading" && <Skeleton label="Loading storage pools…" />}
@@ -88,22 +97,28 @@ export function PoolsView({ owner, commandsFor, children }: {
       ? <ErrorState title="Storage pool access was refused." instruction="Sign in with a cluster administrator account."
         requestId={read.requestId} />
       : <ErrorState title="Storage pools could not be loaded." instruction="Try again to refresh the list."
-        requestId={read.requestId} action={<Button onClick={refresh}>Retry</Button>} />)}
+        requestId={read.requestId} action={<Button onClick={onRefresh}>Retry</Button>} />)}
     {page && <>
       <section className="pools-panel" aria-labelledby="pools-heading">
         <header className="pools-panel-header">
           <div className="pools-toolbar">
             <h2 id="pools-heading">Pools <span>({page.total_size})</span></h2>
-            <Button className="pool-icon-button pools-refresh" onClick={refresh} aria-label="Refresh storage pools">
+            <Button className="pool-icon-button pools-refresh" onClick={onRefresh} aria-label="Refresh storage pools">
               <span aria-hidden="true">↻</span>
             </Button>
           </div>
           <div className="pools-filters">
-            <input aria-label="Filter pools on this page" placeholder="Filter pools" type="search"
-              value={filter} onChange={event => setFilter(event.target.value)} />
-            <select aria-label="Filter by node on this page" value={activeNode} onChange={event => setNode(event.target.value)}>
+            <div className="pools-search">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
+              </svg>
+              <input aria-label="Filter pools on this page" placeholder="Filter pools" type="search"
+                value={filters.text} onChange={event => onFilter(event.target.value)} />
+            </div>
+            <select aria-label="Filter by node on this page" value={filters.node} onChange={event => onNode(event.target.value)}>
               <option value="">Node</option>
-              {[...nodes].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              {filters.nodes.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           </div>
         </header>
@@ -117,18 +132,18 @@ export function PoolsView({ owner, commandsFor, children }: {
           </tr></thead>
           <tbody role="rowgroup">{rows.map(pool => <PoolRow key={pool.id} pool={pool} permitted={commandsFor(pool)} />)}</tbody>
         </table>
-        {!rows.length && <EmptyState message={query || activeNode ? "No pools match these filters on this page." : "No storage pools."} />}
+        {!rows.length && <EmptyState message={filters.active ? "No pools match these filters on this page." : "No storage pools."} />}
         <footer className="pools-footer">
-          <label>Rows per page <select value={size} onChange={event => { setNode(""); resize(Number(event.target.value)); }}>
+          <label>Rows per page <select value={size} onChange={event => onResize(Number(event.target.value))}>
             {[10, 25, 50, 100].map(choice => <option key={choice}>{choice}</option>)}
           </select></label>
           <div>
             <span>{page.items.length ? `${offset + 1}–${offset + page.items.length} of ${page.total_size}` : `0 of ${page.total_size}`}</span>
             <Button className="pool-icon-button" aria-label="Previous page" disabled={pageNumber === 1}
-              onClick={() => { setNode(""); previous(); }}>‹</Button>
+              onClick={onPrevious}>‹</Button>
             <span aria-current="page">{pageNumber}</span>
-            <Button className="pool-icon-button" aria-label="Next page" disabled={!page.next_page_token}
-              onClick={() => { setNode(""); next(); }}>›</Button>
+            <Button className="pool-icon-button" aria-label="Next page" disabled={!hasNext}
+              onClick={onNext}>›</Button>
           </div>
         </footer>
       </section>
