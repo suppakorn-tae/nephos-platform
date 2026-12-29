@@ -35,7 +35,6 @@ async function mount(page, read) {
   const writes = [];
   const reads = [];
   let admin = true;
-  await page.clock.setFixedTime(new Date(certificateClock));
   await page.route("**/api/v1/**", route => {
     const request = route.request();
     const { pathname } = new URL(request.url());
@@ -71,6 +70,7 @@ async function openCertificate(page, listName, detailsName) {
 }
 
 test("A41 opens by keyboard, preserves node details and fits both themes and mobile", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(certificateClock));
   const { dialog, reads, writes } = await mount(page, (route, path) => {
     expect(path).toBe(nodePath(validNode));
     return route.fulfill({ json: validNode, headers: { ETag: '"cedar"' } });
@@ -126,7 +126,33 @@ test("A41 opens by keyboard, preserves node details and fits both themes and mob
   expect(writes).toEqual([]);
 });
 
+test("A41 changes from Valid to Expired while the drawer stays open", async ({ page }) => {
+  const expiresAt = Date.parse(validNode.certificate.not_after);
+  await page.clock.install({ time: expiresAt - 2000 });
+  await page.clock.pauseAt(expiresAt - 1000);
+  const { dialog, reads, writes } = await mount(page, (route, path) => {
+    expect(path).toBe(nodePath(validNode));
+    return route.fulfill({ json: validNode });
+  });
+  await openCertificate(page, "cedar", validNode.name);
+  const close = dialog.getByRole("button", { name: "Close", exact: true });
+  await expect(dialog.getByText("Valid", { exact: true })).toBeVisible();
+  await close.focus();
+
+  await page.clock.runFor(999);
+  await expect(dialog.getByText("Valid", { exact: true })).toBeVisible();
+  await capture(page, "transition-valid");
+  await page.clock.runFor(1);
+  await expect(dialog.getByText("Expired", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/The certificate expired on 10 Feb 2027/)).toBeVisible();
+  await expect(close).toBeFocused();
+  expect(reads).toEqual([nodePath(validNode), nodePath(validNode)]);
+  expect(writes).toEqual([]);
+  await capture(page, "transition-expired");
+});
+
 test("A41 loads, retries a failed read, shows expiry and clears details after access is lost", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(certificateClock));
   const { promise: pending, resolve: finishPending } = Promise.withResolvers();
   let readsForNode = 0;
   const { dialog, reads, writes, revoke } = await mount(page, async (route, path) => {

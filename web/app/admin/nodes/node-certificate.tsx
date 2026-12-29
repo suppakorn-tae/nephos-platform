@@ -1,5 +1,5 @@
 // A41 presents the certificate read owned by Node details.
-import { useId, useLayoutEffect, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
@@ -24,8 +24,28 @@ function CertificateDate({ value }: { value?: string }) {
 }
 
 function CertificateDetails({ node, checkedAt }: Pick<Extract<CertificateState, { kind: "ready" }>, "node" | "checkedAt">) {
+  const [now, setNow] = useState(checkedAt);
   const expires = Date.parse(node.certificate?.not_after ?? "");
-  const expired = expires <= checkedAt;
+  const expired = expires <= now;
+
+  useEffect(() => {
+    if (!Number.isFinite(expires)) return;
+    let timeout: number | undefined;
+    const checkExpiry = () => {
+      window.clearTimeout(timeout);
+      const now = Date.now();
+      setNow(now);
+      const remaining = expires - now;
+      if (remaining > 0) timeout = window.setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
+    };
+    checkExpiry();
+    document.addEventListener("visibilitychange", checkExpiry);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", checkExpiry);
+    };
+  }, [expires]);
+
   return <>
     <dl className="node-certificate-fields">
       <dt>Node</dt><dd><strong>{node.name}</strong></dd>
