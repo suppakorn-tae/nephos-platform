@@ -107,7 +107,7 @@ test("the profile view renders the G14 layout from typed inputs", async ({ page 
   await expect(password.getByLabel("New password")).toBeVisible();
   await expect(password.getByLabel("New password")).toHaveAttribute("placeholder", "At least 12 characters");
   await expect(password.getByLabel("Confirm password")).toHaveCount(0);
-  await expect(password.getByText("SSO accounts change their password with the provider.")).toBeVisible();
+  await expect(password.getByText("SSO accounts change their password with the provider.")).toHaveCount(0);
   await expect(password.getByRole("button", { name: "Change password" })).toHaveAttribute("data-variant", "default");
   // G18: Cancel sits beside the submit and is inert while the draft is empty.
   await expect(password.getByRole("button", { name: "Cancel" })).toHaveAttribute("aria-disabled", "true");
@@ -222,11 +222,12 @@ async function openRoutedProfile(page, { me = ME, readStatus = 200, failPatch, f
     me: JSON.parse(JSON.stringify(me)), etag: '"me-1"', revisions: 1,
     patches: [], passwordChanges: [], reads: 0, sessionReads: 0,
   };
-  await page.route("**/api/**", route => {
+  await page.route("**/api/**", async route => {
     const request = route.request();
     const { pathname } = new URL(request.url());
     if (pathname === "/api/v1/auth/session" && request.method() === "GET") {
       state.sessionReads++;
+      await control.delaySession;
       return route.fulfill({
         json: {
           account: state.me.account, is_admin: state.me.account.is_admin, auth: "session",
@@ -246,6 +247,7 @@ async function openRoutedProfile(page, { me = ME, readStatus = 200, failPatch, f
     if (pathname === "/api/v1/me" && request.method() === "PATCH") {
       const body = JSON.parse(request.postData() ?? "{}");
       state.patches.push({ body, headers: request.headers() });
+      await control.delayPatch;
       if (control.failPatch) {
         return route.fulfill({
           status: control.failPatch, headers: { "Content-Type": "application/problem+json" },
@@ -374,6 +376,44 @@ test("a mismatch makes no request and a successful retry refreshes the account w
   await expect.poll(() => state.patches.length).toBe(1);
   expect(state.patches[0].headers["if-match"]).toBe('"me-2"');
   expect(state.patches[0].body).toEqual({ email: "draft@example.test", time_zone: "Asia/Tokyo" });
+});
+
+test("a delayed password refresh keeps newer Details and their ETag", async ({ page }) => {
+  const me = {
+    ...SSO_ME,
+    account: { ...SSO_ME.account, sign_in: { has_password: true, has_sso: true, sso_only: false } },
+  };
+  const { state, control } = await openRoutedProfile(page, { me });
+  const password = passwordRegion(page);
+  await password.getByLabel("Current password").fill("synthetic-current");
+  await expect(password.getByText("SSO accounts change their password with the provider.")).toHaveCount(0);
+  await password.getByLabel("New password").fill("synthetic-password-1");
+  await password.getByLabel("Confirm password").fill("synthetic-password-1");
+
+  const patch = Promise.withResolvers();
+  const session = Promise.withResolvers();
+  control.delayPatch = patch.promise;
+  control.delaySession = session.promise;
+  const details = detailsRegion(page);
+  const save = details.getByRole("button", { name: "Save" });
+  await details.getByLabel(/Email/).fill("saved@homelab.lan");
+  await details.getByLabel("Time zone").selectOption("Europe/Berlin");
+  await save.click();
+  await expect.poll(() => state.patches.length).toBe(1);
+  await password.getByRole("button", { name: "Change password" }).click();
+  await expect.poll(() => state.sessionReads).toBe(2);
+  patch.resolve();
+  await expect(page.getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
+  state.me.account.display_name = "Updated after save";
+  session.resolve();
+  await expect(details.getByLabel("Display name")).toHaveValue("Updated after save");
+  await expect(details.getByLabel(/Email/)).toHaveValue("saved@homelab.lan");
+  await expect(details.getByLabel("Time zone")).toHaveValue("Europe/Berlin");
+  await details.getByLabel(/Email/).fill("next@homelab.lan");
+  await save.click();
+  await expect.poll(() => state.patches.length).toBe(2);
+  expect(state.patches[1].headers["if-match"]).toBe('"me-2"');
+  expect(state.patches[1].body).toEqual({ email: "next@homelab.lan" });
 });
 
 test("Cancel clears the password draft and its messages without a request", async ({ page }) => {

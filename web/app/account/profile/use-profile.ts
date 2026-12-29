@@ -183,8 +183,14 @@ export function useProfile(verifiedSetup?: VerifiedPasswordSetup) {
     request.current = controller;
     setState({ kind: "loading" });
     try {
-      const me = await api.getMe(signal);
+      let beforeRead = lastMe.current;
+      let me = await api.getMe(signal);
       const observedSession = await api.getSession(signal);
+      // A Details save may have committed while either read was in flight.
+      while (lastMe.current !== beforeRead) {
+        beforeRead = lastMe.current;
+        me = await api.getMe(signal);
+      }
       signal.throwIfAborted();
       setSession(observedSession);
       setSessionExpired(false);

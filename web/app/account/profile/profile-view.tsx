@@ -206,7 +206,6 @@ export function ProfileView({
                 disabled={passwordDisabled || passwordPending} value={passwordDraft.confirm}
                 onChange={event => onEditPassword("confirm", event.target.value)} />}
             </FormField>}
-            {!setup && <p className="profile-note">SSO accounts change their password with the provider.</p>}
             <div className="profile-footer">
               {setup && <Button aria-disabled={passwordPending} onClick={onCancelPassword}>Cancel</Button>}
               <Button type="submit" pending={passwordPending} pendingLabel={setup ? "Setting…" : "Changing…"}

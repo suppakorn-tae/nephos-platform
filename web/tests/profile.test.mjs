@@ -86,7 +86,7 @@ test("the profile view renders the G14 identity, details and password cards", ()
   assert.match(zone, /value="Asia\/Bangkok"/);
   assert.match(markup, /Asia\/Bangkok \(UTC\+7\)/);
   assert.match(markup, /Nephos stores times in UTC and shows them in this zone\./);
-  assert.match(markup, /SSO accounts change their password with the provider\./);
+  assert.doesNotMatch(markup, /SSO accounts change their password with the provider\./);
   assert.match(markup, /Change picture/);
   assert.match(buttonOf(markup, ">Save<"), /data-variant="primary"/);
   assert.match(buttonOf(markup, ">Change password<"), /data-variant="default"/);
