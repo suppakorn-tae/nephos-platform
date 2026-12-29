@@ -149,6 +149,8 @@ def generate(doc):
         ("/admin/nodes", "get", "200"),
         ("/admin/nodes/{node}", "get", "200"),
         ("/admin/nodes/{node}", "patch", "200"),
+        # A4 shows the one-time enrollment command from the initial reply.
+        ("/admin/join-tokens", "post", "201"),
         # A15 sizes: the self catalogue plus the admin create, edit and delete.
         ("/sizes", "get", "200"),
         ("/admin/sizes", "post", "201"),

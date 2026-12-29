@@ -36,6 +36,7 @@ export function useDevices() {
   const [projects, setProjects] = useState<Project[]>([]); const [projectsReady, setProjectsReady] = useState(false); const [pending, setPending] = useState(false); const [notice, setNotice] = useState("");
   const [loadingProjects, setLoadingProjects] = useState(false);
   const [review, setReview] = useState(false);
+  const [inUse, setInUse] = useState<{ detail?: string }>();
   const [invalidField, setInvalidField] = useState<Field>();
   const [fields, setFields] = useState<Partial<Record<Field, string[]>>>({});
   const refuse = useCallback((message: string) => {
@@ -62,6 +63,7 @@ export function useDevices() {
     projectRequest.current?.abort();
     const controller = new AbortController();
     projectRequest.current = controller;
+    setInUse(undefined);
     setSelected(device); setDraft(draftFor(device)); setNotice(device.etag ? "" : "This device has no version. Refresh before saving."); setFields({}); setInvalidField(undefined); setReview(false); setProjects([]); setProjectsReady(false); setLoadingProjects(true);
     try { const all: Project[] = []; let token: string | undefined; const seen = new Set<string>();
       do { const result = await api.listProjects({ page_size: 100, page_token: token, order_by: "name asc" }, controller.signal); all.push(...result.items); token = result.next_page_token || undefined; if (token && seen.has(token)) throw new Error("Repeated project cursor"); if (token) seen.add(token); } while (token);
@@ -77,8 +79,7 @@ export function useDevices() {
   const submit = async () => {
     if (!selected?.etag || !canSave || busy.current || pending) return;
     if (attachedRefusal(selected, draft)) {
-      setReview(false);
-      setNotice("RESOURCE_IN_USE: This device is attached to a workload and its assignment cannot be changed.");
+      setInUse({});
       return;
     }
     const patch = changes(selected, draft);
@@ -104,6 +105,8 @@ export function useDevices() {
       } else if (e instanceof ApiError && e.status === 403) {
         request.current?.abort(); setLoading(false);
         refuse(`Only administrators can change devices. ${e.detail || e.code || e.violations.map(v => v.message).join(" ") || "Access denied."}`);
+      } else if (e instanceof ApiError && e.status === 409 && e.code === "RESOURCE_IN_USE") {
+        setInUse({ detail: e.detail || e.violations.map(v => v.message).join(" ") });
       } else if (e instanceof ApiError && e.status === 409) setNotice(e.detail || e.code || e.violations.map(v => v.message).join(" ") || "The server refused this assignment (HTTP 409). Refresh and review the device.");
       else setNotice(e instanceof Error ? e.message : "Could not save. Your draft is preserved.");
     } finally { busy.current = false; setPending(false); }
@@ -114,7 +117,7 @@ export function useDevices() {
     projectRequest.current?.abort();
     setSelected(undefined);
   };
-  return { page, admin, refused, nav, nodes, loading, error, selected, draft, projects, loadingProjects, pending, canSave, notice, review, fields, invalidField, open, edit, submit,
+  return { page, admin, refused, nav, nodes, loading, error, selected, draft, projects, loadingProjects, pending, canSave, notice, review, inUse, fields, invalidField, open, edit, submit,
     close, refresh: () => void load(current.current),
     filterNode: (node: string) => { tokens.current = []; void load({ ...current.current, number: 1, node }); },
     resize: (size: number) => { tokens.current = []; void load({ ...current.current, size, number: 1 }); },

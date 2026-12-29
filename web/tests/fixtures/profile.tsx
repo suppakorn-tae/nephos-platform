@@ -63,6 +63,7 @@ function Profile() {
     detailsMessages={state.detailsMessages}
     savePending={state.savePending}
     reviewNotice={state.reviewNotice}
+    passwordMode={{ kind: "change", allowed: initial.me.account.kind === "local" }}
     passwordDraft={passwordDraft}
     passwordErrors={state.passwordErrors}
     passwordMessages={state.passwordMessages}
@@ -78,6 +79,11 @@ function Profile() {
       window.profileEvents.push({ event: "editPassword", field });
     }}
     onChangePassword={() => window.profileEvents.push({ event: "changePassword", draft: passwordDraft })}
+    onOpenPasswordSetup={() => {}}
+    onCancelPassword={() => {
+      setPasswordDraft({ current: "", next: "", confirm: "" });
+      setState(previous => ({ ...previous, passwordErrors: {}, passwordMessages: [], invalidFocus: null }));
+    }}
     onRefresh={() => window.profileEvents.push({ event: "refresh" })}
     onDismissReview={() => {
       setState(previous => ({ ...previous, reviewNotice: false }));

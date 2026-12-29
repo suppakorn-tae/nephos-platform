@@ -7,6 +7,7 @@ import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Node } from "../../../data/contract";
+import { AddNode } from "./add-node";
 import { NodeActions } from "./node-actions";
 import type { NodeCommand } from "./node-actions";
 import type { useNodes } from "./use-nodes";
@@ -44,10 +45,15 @@ export function NodesView({ owner }: { owner: Owner }) {
   const [command, setCommand] = useState<NodeCommand>();
   const detailOpener = useRef<HTMLButtonElement>(null);
   const actionsTrigger = useRef<HTMLButtonElement>(null);
-  const { page, navigation: nav, selected: node, draft } = owner;
+  const enrollmentTrigger = useRef<HTMLButtonElement>(null);
+  const { page, navigation: nav, selected: node, draft, enrollment } = owner;
   const rows = page?.items.filter(n => n.name.toLowerCase().includes(filter.toLowerCase()) && (role === "all" || n.role === role)) ?? [];
-  return <RouteShell scope="public" className="nodes-main">
-    <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> › Nodes</nav><h1>Nodes</h1>
+  return <><RouteShell scope="public" className="nodes-main">
+    <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> › Nodes</nav>
+    <div className="nodes-heading"><h1>Nodes</h1>
+      {page && <Button variant="primary" ref={enrollmentTrigger} aria-haspopup="dialog"
+        aria-disabled={enrollment.denied} onClick={enrollment.open}>Add node</Button>}
+    </div>
     <p>Allocation includes stopped workloads. Live usage is unavailable while a node is down.</p>
     {owner.loading && <p role="status">Loading nodes…</p>}
     {owner.error && <Alert tone="error">Could not load nodes. {owner.error} <Button onClick={owner.refresh}>Retry</Button></Alert>}
@@ -103,5 +109,8 @@ export function NodesView({ owner }: { owner: Owner }) {
         }}>Back to node details</Button>
       </div>}
     </section>}
-  </RouteShell>;
+  </RouteShell>
+    {enrollment.state && <AddNode state={enrollment.state} denied={enrollment.denied} onGenerate={enrollment.generate}
+      onCopy={enrollment.copy} onClose={() => { enrollment.close(); enrollmentTrigger.current?.focus(); }} />}
+  </>;
 }

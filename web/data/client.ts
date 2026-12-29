@@ -25,6 +25,7 @@ import type {
   ListSizesInput, ListSizesOutput, CreateSizeInput, CreateSizeOutput, UpdateSizeInput, UpdateSizeOutput,
   DeleteSizeInput, DeleteSizeOutput,
   ListNodesInput, ListNodesOutput, GetNodeInput, GetNodeOutput, UpdateNodeInput, UpdateNodeOutput,
+  CreateJoinTokenInput, CreateJoinTokenOutput,
   ListStoragePoolsInput, ListStoragePoolsOutput, StoragePool,
   UpdateClusterConfigInput, UpdateClusterConfigOutput,
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
@@ -76,6 +77,13 @@ export function validId(value: unknown): value is string {
 
 function timestamp(value: unknown) {
   return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
+function isJoinToken(value: unknown): value is CreateJoinTokenOutput {
+  return object(value) && validId(value.id) && timestamp(value.expires_at)
+    && [value.token, value.command, value.cluster_name, value.vip_address]
+      .every(field => typeof field === "string" && field.trim().length > 0)
+    && (value.ca_sha256 === undefined || typeof value.ca_sha256 === "string");
 }
 
 function isPage(value: unknown): value is ListProjectsOutput {
@@ -728,6 +736,15 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       if (!object(body) || !Array.isArray((body as Record<string, unknown>).items)
         || !(body as { items: unknown[] }).items.every(isNode)) throw new ApiError(0, requestId);
       return body as ListNodesOutput;
+    },
+    async createJoinToken(input: CreateJoinTokenInput, signal?: AbortSignal): Promise<CreateJoinTokenOutput> {
+      const { url, method } = operations.createJoinToken;
+      const { idempotency_key, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: created, requestId } = await request(url, { method, signal, headers, body: JSON.stringify(body) });
+      if (!isJoinToken(created)) throw new ApiError(0, requestId);
+      return created;
     },
     async listSizes(input: ListSizesInput = {}, signal?: AbortSignal): Promise<ListSizesOutput> {
       const { url, method } = operations.listSizes;
