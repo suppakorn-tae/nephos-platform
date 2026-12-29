@@ -26,7 +26,7 @@
   .devices-main td[data-label="Actions"] button { width: 100%; }
 }
 
-/* A62 sits below the top bar and shares the existing drawer shell. */
+/* A62 and A63 sit below the top bar in the existing drawer shell. */
 .device-assignment.edit-user-drawer {
   inset-block-start: var(--top-bar-height);
   height: calc(100dvh - var(--top-bar-height));
@@ -60,3 +60,12 @@
 @media (max-width: 33rem) {
   .device-assignment-summary { grid-template-columns: minmax(0, 5rem) minmax(0, 1fr); }
 }
+
+.device-in-use .feedback-alert {
+  border-inline-start: .1875rem solid var(--danger-text);
+  border-radius: 0;
+  color: var(--text);
+  padding: .625rem .75rem 1.25rem;
+}
+.device-in-use .feedback-alert h3 span { color: var(--danger-text); }
+.device-in-use .edit-user-footer button:first-child { min-inline-size: 5.5rem; }

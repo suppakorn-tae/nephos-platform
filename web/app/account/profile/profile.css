@@ -1,5 +1,6 @@
 /* Composes the G14 profile cards on the shared dashboard layout and controls. */
 .profile-main { max-width: 72rem; padding: 2rem var(--gutter); }
+.profile-main.profile-setup { max-width: 90rem; }
 .profile-main * { box-sizing: border-box; }
 .profile-header h1 { margin: 0; }
 .profile-subtitle { margin: .25rem 0 0; color: var(--text-secondary); }
@@ -13,6 +14,7 @@
 .profile-review { grid-column: 1 / -1; }
 @media (min-width: 64rem) {
   .profile-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .profile-setup .profile-grid { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
 }
 .profile-panel {
   display: flex;
@@ -44,6 +46,8 @@
 .profile-optional { color: var(--muted); font-weight: 400; font-size: var(--type-helper); }
 .profile-note { margin: 0; color: var(--muted); font-size: var(--type-helper); line-height: var(--leading-helper); }
 .profile-alert { margin: 0; }
+.profile-setup-note { display: grid; gap: .5rem; justify-items: start; }
+.profile-password-form { display: flex; flex: 1; flex-direction: column; gap: var(--panel-gap); }
 /* The footer pins to the card bottom so both cards keep their divider aligned.
    The password card pairs its submit with Cancel, so the row wraps and spaces. */
 .profile-footer {

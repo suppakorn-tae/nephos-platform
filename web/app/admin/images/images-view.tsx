@@ -5,10 +5,21 @@ import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { joinImages, type Row, type useImages } from "./use-images";
 import { EnableImage, names } from "./enable-image";
+import { ImageDetails } from "./image-details";
 import type { CatalogRelease, Operation } from "../../../data/contract";
 import "./images.css";
 
 export const size = (bytes: number) => `${Math.round(bytes / 1048576)} MiB`;
+
+type DetailSelection = ({ imageId: string } | { releaseId: string }) & {
+  copyFeedback?: "copied" | "failed";
+};
+
+function sourceUrl(value?: string) {
+  if (!value || !URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  if ((url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password) return url;
+}
 
 function rowStatus({ release, image }: Row, operation?: Operation) {
   if (operation?.state === "queued") return { label: "Queued", progress: operation.progress_pct };
@@ -30,7 +41,9 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [selected, setSelected] = useState<CatalogRelease | null>(null);
+  const [details, setDetails] = useState<DetailSelection | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const detailTrigger = useRef<HTMLButtonElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstImage = owner.images.length === 0;
@@ -38,7 +51,9 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
     const { release, image } = row;
     const name = image?.name || names[release?.family ?? ""] || release?.family || "Image";
     const version = image?.version || release?.version || "—";
-    return { ...row, name, version, status: rowStatus(row, release && owner.operations[release.id]) };
+    const key = image ? `image:${image.id}` : `release:${release?.id}`;
+    const title = version === "—" ? name : `${name} ${version}`;
+    return { ...row, key, name, version, title, status: rowStatus(row, release && owner.operations[release.id]) };
   });
   const statuses = [...new Set(rows.map(row => row.status.label))];
   const activeStatus = statuses.includes(statusFilter) ? statusFilter : "";
@@ -47,14 +62,34 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
     (!activeStatus || status.label === activeStatus) &&
     [name, version, release?.family, image?.family].some(value => value?.toLowerCase().includes(search)));
   const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / perPage)));
+  const detailRow = !details || owner.deniedRead ? undefined : rows.find(({ release, image }) =>
+    "imageId" in details ? image?.id === details.imageId
+      : (release?.id ?? image?.release_id) === details.releaseId);
+  const source = sourceUrl(detailRow?.release?.source_url);
+  const installedSha = detailRow?.image?.sha256;
+  const catalogSha = detailRow?.release?.sha256;
+  const checksum = installedSha || catalogSha;
+  const verified = detailRow?.image?.state === "ready" && installedSha && installedSha === catalogSha;
 
-  function closeEnable() {
+  function closeDrawer() {
+    const target = details ? detailTrigger.current : trigger.current;
     setSelected(null);
+    setDetails(null);
     requestAnimationFrame(() => {
-      const target = trigger.current;
       if (target?.isConnected && !target.disabled) target.focus();
       else (refreshButton.current ?? heading.current)?.focus();
     });
+  }
+
+  async function copySha256() {
+    if (!checksum || owner.deniedRead) return;
+    let copyFeedback: DetailSelection["copyFeedback"] = "copied";
+    try {
+      await navigator.clipboard.writeText(checksum);
+    } catch {
+      copyFeedback = "failed";
+    }
+    setDetails(current => current && current === details ? { ...current, copyFeedback } : current);
   }
 
   return <RouteShell scope="public" className="images-main">
@@ -96,14 +131,20 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
         <table aria-label="Image catalog">
           <thead><tr>{["Image", "Version", "Size", "Cached on", "Orbs", "Status", "Enabled"].map(label =>
             <th key={label} scope="col">{label}</th>)}</tr></thead>
-          <tbody>{filtered.slice((current - 1) * perPage, current * perPage).map(({ release, image, name, version, status }) => {
+          <tbody>{filtered.slice((current - 1) * perPage, current * perPage).map(({ release, image, key, name, version, title, status }) => {
             const id = image?.id ?? release!.id;
             const intended = image && owner.draft[image.id];
             const tone = status.label === "Ready" ? "success" : /failed/i.test(status.label) ? "error"
               : status.label === "Available" || status.label === "Retired" ? "neutral" : "warning";
 
-            return <tr key={id}>
-              <th scope="row" data-label="Image">{name}</th>
+            return <tr key={key}>
+              <th scope="row" data-label="Image">
+                <Button ref={key === detailRow?.key ? detailTrigger : undefined}
+                  className="image-details-link" aria-label={title} aria-haspopup="dialog"
+                  onClick={() => setDetails(image ? { imageId: image.id } : { releaseId: release!.id })}>
+                  {name}
+                </Button>
+              </th>
               <td data-label="Version">{version}</td>
               <td data-label="Size">{size(image?.size_bytes ?? release!.size_bytes)}</td>
               <td data-label="Cached on">{image?.cached_on?.map(node => node.name).join(", ") || "—"}</td>
@@ -144,6 +185,20 @@ export function ImagesView({ owner }: { owner: ReturnType<typeof useImages> }) {
         : <p>The catalog refreshes daily. A node drops its cached copy when its last linked disk is removed.</p>}
     </>}
     {owner.releases && selected && <EnableImage release={selected} enable={owner.enable}
-      denied={owner.deniedEnable} onClose={closeEnable} />}
+      denied={owner.deniedEnable} onClose={closeDrawer} />}
+    {details && <ImageDetails onClose={closeDrawer} copyFeedback={detailRow ? details.copyFeedback : undefined}
+      details={detailRow && {
+        title: detailRow.title,
+        status: detailRow.status.progress == null ? detailRow.status.label
+          : `${detailRow.status.label} ${detailRow.status.progress}%`,
+        downloadSize: size(detailRow.release?.size_bytes ?? detailRow.image!.size_bytes),
+        release: detailRow.release,
+        image: detailRow.image,
+        sourceHost: source?.hostname,
+        checksumStatus: verified ? "Verified at download" : installedSha ? "Recorded checksum"
+          : catalogSha ? "Catalog checksum" : "Unavailable",
+      }}
+      onViewSource={source ? () => { window.open(source.href, "_blank", "noopener,noreferrer"); } : undefined}
+      onCopySha256={checksum ? copySha256 : undefined} />}
   </RouteShell>;
 }
