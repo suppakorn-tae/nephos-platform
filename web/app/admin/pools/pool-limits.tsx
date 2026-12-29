@@ -35,6 +35,7 @@ type Props = {
   onClose: () => void;
   onRetryDefaults?: () => void;
   onRefresh?: () => void;
+  onReviewInvalid?: () => void;
 };
 
 function formatDifference(bytes: number, divisor: number) {
@@ -75,7 +76,7 @@ function CapacityPreview({ pool, ratio }: { pool: StoragePool; ratio?: number })
 
 export function PoolLimits({
   pool, draft, defaults, ratio, messages, loading, pending, canSave, review, notice, requestId,
-  onEdit, onSubmit, onClose, onRetryDefaults, onRefresh,
+  onEdit, onSubmit, onClose, onRetryDefaults, onRefresh, onReviewInvalid,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
@@ -138,6 +139,7 @@ export function PoolLimits({
         </div>}
         {field("warn_pct")}
         {field("block_pct")}
+        {onReviewInvalid && <Button onClick={onReviewInvalid}>Review invalid limits</Button>}
         <dl className="pool-limits-summary"><dt>Current use</dt><dd>{usage === undefined ? "Unknown" : percent.format(usage)}</dd></dl>
         <p>The warning level must be lower than the block level. Existing workloads continue running.</p>
         <div className="pool-limits-ratio">
