@@ -178,9 +178,10 @@ test("A39 on Node details follows its commands, focus, theme and viewport", {
     await expect(trigger).toBeFocused();
     await trigger.click();
     await items.first().click();
-    await expect(detail.getByRole("heading", { name: "Node settings", exact: true })).toBeFocused();
-    await expect(detail.getByLabel("Leader rank")).toHaveValue("2");
-    await back.click();
+    const settings = page.getByRole("dialog", { name: "Node settings", exact: true });
+    await expect(settings.getByRole("heading", { name: "Node settings", exact: true })).toBeFocused();
+    await expect(settings.getByLabel("Leader rank")).toHaveValue("2");
+    await settings.getByRole("button", { name: "Close", exact: true }).click();
     await expect(trigger).toBeFocused();
     await trigger.click();
     await items.nth(1).click();

@@ -1,4 +1,4 @@
-// Owns same-origin JSON requests, cancellation and response checks for the static dashboard.
+// Owns same-origin requests, cancellation and response checks for the static dashboard.
 import { operations } from "./contract.ts";
 import type {
   AdminProject, AdminUser, ChangeMyPasswordInput, ChangeMyPasswordOutput, CreateUserInput, CreateUserOutput,
@@ -12,6 +12,7 @@ import type {
   Image, AdminImage, ImageDestination, CatalogRelease, Page, Operation, Recipe, Device,
   ListDevicesInput, ListDevicesOutput, UpdateDeviceInput, UpdateDeviceOutput,
   AdminIpPool, ReservedRange, ListReservedRangesInput, ListReservedRangesOutput,
+  HostInterface, ListNodeInterfacesInput, ListNodeInterfacesOutput, CreateIpPoolInput, CreateIpPoolOutput,
   ListAdminIpPoolsInput, ListAdminIpPoolsOutput, GetReservedRangeInput, GetReservedRangeOutput,
   GetIpPoolInput, GetIpPoolOutput, CreateReservedRangeInput, CreateReservedRangeOutput,
   DeleteReservedRangeInput, DeleteReservedRangeOutput, UpdateIpPoolInput, UpdateIpPoolOutput,
@@ -21,11 +22,12 @@ import type {
   ListCatalogReleasesInput, ListCatalogReleasesOutput, RefreshImageCatalogInput, RefreshImageCatalogOutput,
   EnableImageReleaseInput, EnableImageReleaseOutput, ListImageDestinationsInput, ListImageDestinationsOutput,
   ListAdminImagesInput, ListAdminImagesOutput, UpdateImageInput, UpdateImageOutput, DeleteImageInput, DeleteImageOutput,
+  CreateImageInput, CreateImageOutput, UploadImageFileInput, UploadImageFileOutput,
   ListSizesInput, ListSizesOutput, CreateSizeInput, CreateSizeOutput, UpdateSizeInput, UpdateSizeOutput,
   DeleteSizeInput, DeleteSizeOutput,
   ListNodesInput, ListNodesOutput, GetNodeInput, GetNodeOutput, UpdateNodeInput, UpdateNodeOutput,
   CreateJoinTokenInput, CreateJoinTokenOutput,
-  ListStoragePoolsInput, ListStoragePoolsOutput, StoragePool,
+  ListStoragePoolsInput, ListStoragePoolsOutput, StoragePool, UpdateStoragePoolInput, UpdateStoragePoolOutput,
   UpdateClusterConfigInput, UpdateClusterConfigOutput,
   AccountSummaryList, AddMemberInput, AddMemberOutput, CreateProjectInput, CreateProjectOutput,
   UpdateProjectInput, UpdateProjectOutput, DeleteProjectInput, DeleteProjectOutput,
@@ -266,6 +268,12 @@ function isReservedRange(value: unknown): value is ReservedRange {
     && typeof value.label === "string" && timestamp(value.created_at)
     && (value.conflicting_vpcs === undefined
       || (Array.isArray(value.conflicting_vpcs) && value.conflicting_vpcs.every(isNetworkRef)));
+}
+
+function isHostInterface(value: unknown): value is HostInterface {
+  return object(value) && typeof value.name === "string" && typeof value.link_up === "boolean"
+    && (value.vlan_id === undefined || (typeof value.vlan_id === "number"
+      && Number.isInteger(value.vlan_id) && value.vlan_id >= 1 && value.vlan_id <= 4094));
 }
 
 function isAdminIpPool(value: unknown): value is AdminIpPool {
@@ -536,7 +544,7 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
     }
   }
 
-  async function networkList<T>(operation: typeof operations.listReservedRanges | typeof operations.listAdminIpPools,
+  async function networkList<T>(operation: { url: string; method: "GET" },
     input: ListReservedRangesInput, guard: (item: unknown) => item is T, signal?: AbortSignal) {
     const { url, method } = operation;
     const params = new URLSearchParams();
@@ -863,6 +871,15 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
       }
       return body;
     },
+    async updateStoragePool({ pool, etag, ...patch }: UpdateStoragePoolInput, signal?: AbortSignal): Promise<UpdateStoragePoolOutput> {
+      const { url, method } = operations.updateStoragePool;
+      const { body, requestId, etag: savedEtag } = await request(url.replace("{pool}", encodeURIComponent(pool)), {
+        method, signal, headers: { "Content-Type": "application/merge-patch+json", "If-Match": etag },
+        body: JSON.stringify(patch),
+      });
+      if (!isStoragePool(body) || body.id !== pool) throw new ApiError(0, requestId);
+      return savedEtag === undefined ? body : { ...body, etag: savedEtag };
+    },
     listReservedRanges(input: ListReservedRangesInput = {}, signal?: AbortSignal): Promise<ListReservedRangesOutput> {
       return networkList(operations.listReservedRanges, input, isReservedRange, signal);
     },
@@ -874,6 +891,18 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
     },
     listAdminIpPools(input: ListAdminIpPoolsInput = {}, signal?: AbortSignal): Promise<ListAdminIpPoolsOutput> {
       return networkList(operations.listAdminIpPools, input, isAdminIpPool, signal);
+    },
+    listNodeInterfaces({ node, ...query }: ListNodeInterfacesInput, signal?: AbortSignal): Promise<ListNodeInterfacesOutput> {
+      const { url, method } = operations.listNodeInterfaces;
+      return networkList({ method, url: url.replace("{node}", encodeURIComponent(node)) }, query, isHostInterface, signal);
+    },
+    async createIpPool({ idempotency_key, ...body }: CreateIpPoolInput, signal?: AbortSignal): Promise<CreateIpPoolOutput> {
+      const { url, method } = operations.createIpPool;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: created, requestId, etag } = await request(url, { method, signal, headers, body: JSON.stringify(body) });
+      if (!isAdminIpPool(created)) throw new ApiError(0, requestId);
+      return etag === undefined ? created : { ...created, etag };
     },
     async getIpPool({ ip_pool }: GetIpPoolInput, signal?: AbortSignal): Promise<GetIpPoolOutput> {
       const { url, method } = operations.getIpPool;
@@ -953,6 +982,29 @@ export function createClient(send: typeof fetch = globalThis.fetch.bind(globalTh
         throw new ApiError(0, requestId);
       }
       return body as ListImageDestinationsOutput;
+    },
+    async createImage(input: CreateImageInput,
+      signal?: AbortSignal): Promise<CreateImageOutput & { resource: { id: string } }> {
+      const { url, method } = operations.createImage;
+      const { idempotency_key, ...body } = input;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idempotency_key !== undefined) headers["Idempotency-Key"] = idempotency_key;
+      const { body: accepted, requestId } = await request(url, { method, signal, headers, body: JSON.stringify(body) });
+      if (!object(accepted) || !isOperation(accepted.operation) || !object(accepted.resource)
+        || Array.isArray(accepted.resource) || !validId(accepted.resource.id)
+        || (accepted.generated_private_key != null && typeof accepted.generated_private_key !== "string")) {
+        throw new ApiError(0, requestId);
+      }
+      return { operation: accepted.operation, resource: { ...accepted.resource, id: accepted.resource.id },
+        generated_private_key: accepted.generated_private_key };
+    },
+    async uploadImageFile(input: UploadImageFileInput, file: Blob, signal?: AbortSignal): Promise<UploadImageFileOutput> {
+      const { url, method } = operations.uploadImageFile;
+      const headers = { "Content-Type": "application/octet-stream" };
+      const { body: accepted, requestId } = await request(url.replace("{image}", encodeURIComponent(input.image)),
+        { method, signal, headers, body: file });
+      if (!isOperation(accepted)) throw new ApiError(0, requestId);
+      return accepted;
     },
     async listAdminImages(input: ListAdminImagesInput = {}, signal?: AbortSignal): Promise<ListAdminImagesOutput> {
       const { url, method } = operations.listAdminImages;

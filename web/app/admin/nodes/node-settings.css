@@ -1,0 +1,25 @@
+/* A40 uses the existing drawer frame and dashboard form tokens. */
+.edit-user-drawer.node-settings-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.node-settings-body { padding-block: 1.5rem; }
+.node-settings-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 8.25rem) minmax(0, 1fr);
+  gap: 1rem;
+  margin-block: 0;
+}
+.node-settings-identity dt, .node-settings-review dt, .node-settings-ratio { color: var(--muted); }
+.node-settings-identity dd, .node-settings-review dd { margin: 0; font-weight: 600; }
+.node-settings-review { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: .75rem 0 0; }
+.node-settings-body form { display: grid; gap: var(--panel-gap); }
+.node-settings-body form + form { border-block-start: 1px solid var(--line); padding-block-start: var(--panel-gap); }
+.node-settings-body .form-field-control { inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+.node-settings-body form > button { justify-self: end; min-inline-size: 8rem; }
+.node-settings-body .node-settings-ratio { margin-block-start: -.625rem; }
+@media (width < 48rem) {
+  .edit-user-drawer.node-settings-drawer { inset-block-start: 0; height: 100dvh; }
+  .node-settings-identity { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .node-settings-drawer .dashboard-button, .node-settings-drawer .form-field-control { min-block-size: 2.75rem; }
+}

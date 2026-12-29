@@ -1,44 +1,46 @@
+// Connects A8 pool commands to the A46 limits editor and its owner.
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "../../../components/ui/button";
 import type { StoragePool } from "../../../data/contract";
 import type { PoolCommands } from "./pool-actions";
+import { PoolLimits } from "./pool-limits";
 import { PoolsView } from "./pools-view";
+import { usePoolLimits } from "./use-pool-limits";
 import { useStoragePools } from "./use-storage-pools";
 
 export default function StoragePoolsPage() {
   const owner = useStoragePools();
   const router = useRouter();
-  const dialog = useRef<HTMLDialogElement>(null);
   const entry = useRef<HTMLButtonElement>(null);
-  const [selected, setSelected] = useState<StoragePool>();
+  const limits = usePoolLimits(owner.refresh, owner.refreshForReview, owner.replace);
+  const { editor } = limits;
+
+  useLayoutEffect(() => {
+    if (!editor && entry.current) {
+      entry.current.focus();
+      entry.current = null;
+    }
+  }, [editor]);
 
   function commandsFor(pool: StoragePool): PoolCommands {
     if (owner.read.kind !== "ready") return {};
     return {
       refresh: owner.refresh,
       nodes: () => router.push("/admin/nodes/"),
-      // A46 owns the editor and the explicit updateStoragePool submission.
       edit: pool.etag ? (selectedPool, trigger) => {
         entry.current = trigger;
-        setSelected(selectedPool);
-        dialog.current?.showModal();
+        limits.open(selectedPool);
       } : undefined,
     };
   }
 
   return <PoolsView owner={owner} commandsFor={commandsFor}>
-    <dialog ref={dialog} className="pool-command-dialog" aria-labelledby="pool-command-heading"
-      onClose={() => {
-        setSelected(undefined);
-        entry.current?.focus();
-      }}>
-      <h2 id="pool-command-heading">Pool limits unavailable</h2>
-      <p>{selected?.name} · {selected?.node.name}</p>
-      <p>The pool limits editor is unavailable.</p>
-      <form method="dialog"><Button type="submit">Close</Button></form>
-    </dialog>
+    {editor && <PoolLimits {...editor} ratio={limits.ratio} messages={limits.messages}
+      loading={limits.loading} pending={limits.pending} canSave={limits.canSave}
+      onEdit={limits.edit} onSubmit={limits.submit} onClose={limits.close}
+      onRetryDefaults={!editor.defaults && editor.notice ? limits.retryDefaults : undefined}
+      onRefresh={editor.refreshRequired ? limits.retryRefresh : undefined} />}
   </PoolsView>;
 }

@@ -62,6 +62,8 @@ export const operations = {
   enableImageRelease: { method: "POST", url: "/api/v1/admin/image-catalog/{release}/enable" },
   listImageDestinations: { method: "GET", url: "/api/v1/admin/image-destinations" },
   listAdminImages: { method: "GET", url: "/api/v1/admin/images" },
+  createImage: { method: "POST", url: "/api/v1/admin/images" },
+  uploadImageFile: { method: "PUT", url: "/api/v1/admin/images/{image}/file" },
   updateImage: { method: "PATCH", url: "/api/v1/admin/images/{image}" },
   deleteImage: { method: "DELETE", url: "/api/v1/admin/images/{image}" },
   listRecipes: { method: "GET", url: "/api/v1/recipes" },
@@ -72,9 +74,12 @@ export const operations = {
   listDevices: { method: "GET", url: "/api/v1/admin/devices" },
   updateDevice: { method: "PATCH", url: "/api/v1/admin/devices/{device}" },
   listStoragePools: { method: "GET", url: "/api/v1/admin/storage-pools" },
+  updateStoragePool: { method: "PATCH", url: "/api/v1/admin/storage-pools/{pool}" },
   listReservedRanges: { method: "GET", url: "/api/v1/admin/reserved-ranges" },
   getReservedRange: { method: "GET", url: "/api/v1/admin/reserved-ranges/{range}" },
   listAdminIpPools: { method: "GET", url: "/api/v1/admin/ip-pools" },
+  listNodeInterfaces: { method: "GET", url: "/api/v1/admin/nodes/{node}/interfaces" },
+  createIpPool: { method: "POST", url: "/api/v1/admin/ip-pools" },
   getIpPool: { method: "GET", url: "/api/v1/admin/ip-pools/{ip_pool}" },
   createReservedRange: { method: "POST", url: "/api/v1/admin/reserved-ranges" },
   deleteReservedRange: { method: "DELETE", url: "/api/v1/admin/reserved-ranges/{range}" },
@@ -989,6 +994,31 @@ export type ListAdminImagesInput = {
   order_by?: string;
 };
 export type ListAdminImagesOutput = AdminImageList;
+export type ImageCreate = {
+  name: string;
+  family?: string;
+  version?: string;
+  description?: string;
+  default_user?: string;
+  source_url?: string;
+  location: "nas" | "node";
+  node_id?: string;
+};
+export type CreateResult = {
+  operation: Operation;
+  resource: {
+    [key: string]: unknown;
+  };
+  generated_private_key?: string | null;
+};
+export type CreateImageInput = {
+  idempotency_key?: string;
+} & ImageCreate;
+export type CreateImageOutput = CreateResult;
+export type UploadImageFileInput = {
+  image: string;
+};
+export type UploadImageFileOutput = Operation;
 export type ImageUpdate = {
   enabled?: boolean;
   family?: string;
@@ -1097,6 +1127,9 @@ export type ListStoragePoolsInput = {
   node?: string;
 };
 export type ListStoragePoolsOutput = StoragePoolList;
+export type StoragePoolUpdate = Pick<StoragePool, "warn_pct" | "block_pct" | "disk_overcommit">;
+export type UpdateStoragePoolInput = StoragePoolUpdate & { pool: string; etag: string };
+export type UpdateStoragePoolOutput = StoragePool;
 export type ReservedRange = {
   id: string;
   cidr: string;
@@ -1144,6 +1177,34 @@ export type ListAdminIpPoolsInput = {
   order_by?: string;
 };
 export type ListAdminIpPoolsOutput = AdminIpPoolList;
+export type HostInterface = {
+  name: string;
+  link_up: boolean;
+  vlan_id?: number;
+};
+export type HostInterfaceList = Page & {
+  items: Array<HostInterface>;
+};
+export type ListNodeInterfacesInput = {
+  node: string;
+} & {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+};
+export type ListNodeInterfacesOutput = HostInterfaceList;
+export type IpPoolCreate = {
+  name: string;
+  subnet_cidr: string;
+  range_start: string;
+  range_end: string;
+  bindings: Array<PoolBinding>;
+  is_default?: boolean;
+};
+export type CreateIpPoolInput = {
+  idempotency_key?: string;
+} & IpPoolCreate;
+export type CreateIpPoolOutput = AdminIpPool;
 export type GetIpPoolInput = {
   ip_pool: string;
 };

@@ -80,3 +80,94 @@
   .network-row-actions > div { display: flex; justify-content: flex-start; }
   .network-row-actions .dashboard-button { min-height: var(--target-size); }
 }
+
+.network-editor.add-ip-pool {
+  inset: var(--top-bar-height) 0 0 auto;
+  translate: none;
+  width: min(100%, 32.5rem);
+  max-width: none;
+  height: calc(100dvh - var(--top-bar-height));
+  max-height: none;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  border-radius: 0;
+}
+.add-ip-pool-header, .add-ip-pool-body, .add-ip-pool-footer { padding: var(--panel-padding) var(--gutter); }
+.add-ip-pool-header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  border-block-end: 1px solid var(--line);
+}
+.add-ip-pool-header p { grid-column: 1 / -1; color: var(--text-secondary); }
+.add-ip-pool-close.dashboard-button {
+  min-height: var(--control-height);
+  min-width: var(--control-height);
+  margin: -.25rem -.5rem -.25rem 0;
+  padding: 0;
+  border-color: transparent;
+  color: var(--muted);
+}
+.add-ip-pool-form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+.add-ip-pool-body { display: grid; align-content: start; gap: 1.125rem; overflow-y: auto; }
+.add-ip-pool-body .form-field { gap: .25rem; }
+.add-ip-pool-body .form-field-control { min-height: var(--control-height); padding: .25rem .625rem; }
+.add-ip-pool-body .add-ip-pool-address { font: var(--type-code)/var(--leading-code) var(--font-code); }
+.add-ip-pool-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--panel-gap);
+}
+.add-ip-pool-interfaces {
+  display: grid;
+  gap: .5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.add-ip-pool-interfaces legend { padding: 0; margin-block-end: .25rem; }
+.add-ip-pool-interfaces :is(.form-field, .add-ip-pool-node) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
+  gap: .75rem;
+  min-height: var(--control-height);
+}
+.add-ip-pool-interfaces .form-field > .form-field-label { font-weight: normal; }
+.add-ip-pool-node .form-field-hint { padding-inline: .625rem; }
+.add-ip-pool-interfaces > p:last-of-type { margin-block-start: .5rem; }
+.add-ip-pool-interfaces > button { justify-self: start; }
+.add-ip-pool-default { display: flex; align-items: center; gap: .625rem; min-height: var(--target-size); margin-block-start: .625rem; }
+.add-ip-pool-default input {
+  appearance: none;
+  display: grid;
+  align-items: center;
+  width: 2rem;
+  height: 1.125rem;
+  margin: 0;
+  padding: .125rem;
+  border-radius: 1rem;
+  background: var(--control-border);
+}
+.add-ip-pool-default input:checked { background: var(--accent); justify-items: end; }
+.add-ip-pool-default input::before { content: ""; width: .875rem; height: .875rem; border-radius: 50%; background: var(--surface); }
+.add-ip-pool-footer { border-block-start: 1px solid var(--line); padding-block: .875rem; }
+.add-ip-pool-footer .dashboard-button { min-height: var(--control-height); padding-block: .25rem; }
+
+@media (max-width: 48rem) {
+  .network-editor.add-ip-pool { inset-block-start: 0; height: 100dvh; }
+}
+@media (max-width: 48rem), (pointer: coarse) {
+  .add-ip-pool-close.dashboard-button, .add-ip-pool-body .form-field-control,
+  .add-ip-pool-footer .dashboard-button { min-height: var(--target-size); }
+}
+@media (max-width: 30rem) {
+  .add-ip-pool-range, .add-ip-pool-interfaces :is(.form-field, .add-ip-pool-node) { grid-template-columns: minmax(0, 1fr); }
+  .add-ip-pool-node .form-field-hint { padding-inline: 0; }
+}

@@ -1,0 +1,49 @@
+/* Positions the A46 drawer and separates the physical reading from the logical capacity preview. */
+.pool-limits.edit-user-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+  max-height: calc(100dvh - var(--top-bar-height));
+}
+.pool-limits::backdrop { inset-block-start: var(--top-bar-height); }
+.pool-limits-body { padding-block-start: 1.5rem; }
+.pool-limits-body > * + * { margin-block-start: 1.5rem; }
+.pool-limits-body > .form-field + .form-field,
+.pool-limits-body > .form-field + .pool-limits-summary { margin-block-start: .875rem; }
+.pool-limits-body > .form-field input, .pool-limits-ratio .form-field-control { inline-size: 100%; }
+.pool-limits-body .form-field { gap: .375rem; }
+.pool-limits-body .form-field-label { font-size: var(--type-helper); }
+.pool-limits-summary:first-child { margin: 0; }
+.pool-limits-summary, .pool-limits-summary > div {
+  display: grid;
+  grid-template-columns: minmax(5rem, 29%) minmax(0, 1fr);
+  gap: .25rem .625rem;
+}
+.pool-limits-summary > div { grid-column: 1 / -1; }
+.pool-limits-summary dd { margin: 0; }
+.pool-limits-summary dt, .pool-limits-body p { color: var(--text-secondary); }
+.pool-limits-body .feedback-alert dl { margin-block-start: .75rem; }
+.pool-limits-ratio { border-block-start: 1px solid var(--line); padding-block-start: 1.5rem; }
+.pool-limits-ratio > p { margin-block-start: .625rem; }
+.pool-limits-capacity { margin-block-start: 2.5rem; }
+.pool-limits-capacity-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .5rem;
+}
+.pool-limits-capacity-label span { color: var(--text-secondary); }
+.pool-limits-track { block-size: .625rem; margin-block: .5rem .625rem; background: var(--line); }
+.pool-limits-track span { display: block; block-size: 100%; background: var(--accent); }
+.pool-limits-track[data-over="true"] span { background: var(--warning-text); }
+@media (min-width: 33rem) and (pointer: fine) {
+  .pool-limits .edit-user-footer { padding-block: .8125rem; }
+  .pool-limits :is(.form-field-control, .dashboard-button) {
+    min-height: var(--control-height);
+    padding-block: .3125rem;
+  }
+}
+@media (max-width: 33rem) {
+  .pool-limits .edit-user-header button { min-inline-size: var(--target-size); }
+  .pool-limits-body > * + * { margin-block-start: 1rem; }
+  .pool-limits-capacity { margin-block-start: 1.25rem; }
+}

@@ -3,6 +3,7 @@ import { Alert } from "../../../components/feedback/alert";
 import { Skeleton } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
+import { AddIpPool } from "./add-ip-pool";
 import { NetworkEditor } from "./network-editor";
 import type { Target, useNetworkSettings } from "./use-network-settings";
 import "./network-settings.css";
@@ -10,7 +11,8 @@ import "./network-settings.css";
 type Props = ReturnType<typeof useNetworkSettings>;
 const poolHeaders = ["Name", "Subnet", "Range", "Nodes that can serve it", "In use", "Default", "Actions"];
 
-export function NetworkSettingsView({ lists, editor, busy, error, notice, open, submit, close, refresh, retryDetail }: Props) {
+export function NetworkSettingsView({ lists, editor, busy, error, notice, poolDraft, setPoolDraft,
+  open, submit, close, refresh, retryDetail }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
   const ranges = useRef<HTMLHeadingElement>(null);
   const pools = useRef<HTMLHeadingElement>(null);
@@ -89,7 +91,7 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, open, 
       <section className="network-panel" aria-labelledby="ip-pools">
         <header>
           <h2 ref={pools} id="ip-pools" tabIndex={-1}>Pseudo public IP pools <span>({lists.pools.length})</span></h2>
-          <Button aria-disabled="true" title="Adding IP pools is unavailable">+ Add pool</Button>
+          <Button aria-disabled={busy} onClick={event => begin(event, { kind: "add-pool" }, pools.current)}>+ Add pool</Button>
         </header>
         {lists.pools.length ? <table aria-labelledby="ip-pools" role="table">
           <thead role="rowgroup"><tr role="row">
@@ -125,6 +127,9 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, open, 
       </section>
       <p className="network-help">A node can only answer for a pool on a network it is plugged into. New Orbs use the default pool unless they pick another. A pool with addresses in use can’t be deleted.</p>
     </>}
-    {editor && <NetworkEditor editor={editor} busy={busy} close={close} submit={submit} retryDetail={retryDetail} />}
+    {editor?.target.kind === "add-pool"
+      ? <AddIpPool draft={poolDraft} nodes={editor.detail?.kind === "add-pool" ? editor.detail.nodes : undefined}
+          busy={busy} problem={editor.problem} onChange={setPoolDraft} onSubmit={submit} onClose={close} onRefresh={retryDetail} />
+      : editor && <NetworkEditor editor={editor} busy={busy} close={close} submit={submit} retryDetail={retryDetail} />}
   </RouteShell>;
 }

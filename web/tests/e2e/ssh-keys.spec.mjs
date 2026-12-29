@@ -52,7 +52,7 @@ const focusedLabel = page => page.evaluate(() => {
 // Stubs the whole API surface the G15 owner layer calls and records every read and mutation.
 async function openRoutedSshKeys(page, { rows, readStatus = 200 } = {}) {
   const control = { readStatus, failDelete: undefined };
-  const state = { rows: rows.map(row => ({ ...row })), deletes: [], reads: 0, details: [], queries: [] };
+  const state = { rows: rows.map(row => ({ ...row })), deletes: [], reads: 0, details: [], queries: [], writes: [] };
   // The clipboard is stubbed so the copy announcement stays deterministic in headless Chromium.
   await page.addInitScript(() => {
     globalThis.__copied = [];
@@ -61,10 +61,13 @@ async function openRoutedSshKeys(page, { rows, readStatus = 200 } = {}) {
       value: { writeText: async text => { globalThis.__copied.push(text); } },
     });
   });
-  await page.route("**/api/**", route => {
+  await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
     const { pathname } = url;
+    if (pathname.startsWith("/api/v1/me/ssh-keys") && request.method() !== "GET") {
+      state.writes.push(request.method());
+    }
     if (pathname === "/api/v1/me/ssh-keys" && request.method() === "GET") {
       state.reads++;
       state.queries.push(url.searchParams);
@@ -85,7 +88,13 @@ async function openRoutedSshKeys(page, { rows, readStatus = 200 } = {}) {
     if (pathname.startsWith("/api/v1/me/ssh-keys/") && request.method() === "GET") {
       const id = decodeURIComponent(pathname.split("/").pop());
       state.details.push(id);
-      const row = state.rows.find(entry => entry.id === id);
+      await control.detailGate;
+      if (control.detailStatus) {
+        return route.fulfill({
+          status: control.detailStatus, headers: { "X-Request-Id": "req-g20" }, json: {},
+        });
+      }
+      const row = control.detailResponse ?? state.rows.find(entry => entry.id === id);
       if (!row) {
         return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
       }
@@ -202,13 +211,16 @@ test("rows per page and cursor paging emit their owner callbacks", async ({ page
 
 test("View key opens the G20 drawer from getSshKey and Escape restores focus", async ({ page }) => {
   const { state } = await openRoutedSshKeys(page, { rows: KEYS });
-  await page.getByRole("button", { name: "Actions for laptop" }).click();
+  const trigger = page.getByRole("button", { name: "Actions for laptop" });
+  await trigger.press("Enter");
   const menu = page.getByRole("menu", { name: "Actions for laptop" });
   await expect(menu.getByRole("menuitem", { name: "View key" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Copy public key" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Remove key" })).toBeVisible();
-  await menu.getByRole("menuitem", { name: "View key" }).click();
-  const drawer = page.getByRole("dialog");
+  const entry = menu.getByRole("menuitem", { name: "View key" });
+  await expect(entry).toBeFocused();
+  await entry.press("Enter");
+  const drawer = page.getByRole("dialog", { name: "SSH key details" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("heading", { name: "SSH key details" })).toBeVisible();
   await expect(drawer.getByText("Personal SSH keys")).toBeVisible();
@@ -219,10 +231,96 @@ test("View key opens the G20 drawer from getSshKey and Escape restores focus", a
   await expect(drawer.getByText("2 Oct 2026")).toBeVisible();
   await expect(drawer.getByText("Today")).toBeVisible();
   await expect(drawer.getByText("This key is available when you create an Orb. Nephos keeps only the public key.")).toBeVisible();
+  const headerClose = drawer.getByRole("button", { name: "Close details" });
+  const footerClose = drawer.getByRole("button", { name: "Close", exact: true });
+  await expect(headerClose).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(footerClose).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(headerClose).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(footerClose).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
-  await expect.poll(() => focusedLabel(page)).toBe("Actions for laptop");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await entry.click();
+  await expect(drawer.getByText("laptop", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(trigger).toBeVisible();
+  await expect(drawer).toBeHidden();
+  expect(state.details).toEqual([KEYS[0].id, KEYS[0].id]);
+  expect(state.writes).toEqual([]);
 });
+
+test("G20 follows the detail read through loading, retry, updated values and denied access", async ({ page }) => {
+  const { state, control } = await openRoutedSshKeys(page, { rows: ALTERNATE });
+  const trigger = page.getByRole("button", { name: "Actions for backup" });
+  const entry = page.getByRole("menuitem", { name: "View key" });
+  const drawer = page.getByRole("dialog", { name: "SSH key details" });
+  const footerClose = drawer.getByRole("button", { name: "Close", exact: true });
+  const retry = drawer.getByRole("button", { name: "Retry" });
+  const gate = Promise.withResolvers();
+  control.detailGate = gate.promise;
+  control.detailStatus = 500;
+  await trigger.click();
+  await entry.click();
+  await expect(drawer.getByRole("status")).toHaveText("Loading SSH key…");
+  await expect(drawer.locator("dl")).toBeHidden();
+  gate.resolve();
+  await expect(drawer.getByRole("alert")).toContainText("Couldn’t load SSH key details.");
+  await expect(drawer.getByText("req-g20")).toBeVisible();
+  await expect(retry).toBeVisible();
+  control.detailStatus = undefined;
+  control.detailResponse = { ...ALTERNATE[1], name: "backup-updated", fingerprint: "SHA256:updated",
+    type: "rsa 4096", created_at: "2026-09-10T09:00:00Z", last_used_at: null };
+  await retry.click();
+  await expect(drawer.getByRole("button", { name: "Close details" })).toBeFocused();
+  for (const value of ["backup-updated", "SHA256:updated", "rsa 4096", "10 Sep 2026", "Never"]) {
+    await expect(drawer.getByText(value, { exact: true })).toBeVisible();
+  }
+  await footerClose.click();
+  await expect(trigger).toBeFocused();
+  for (const status of [403, 404]) {
+    control.detailStatus = status;
+    await trigger.click();
+    await entry.click();
+    await expect(drawer.getByRole("alert")).toContainText("This SSH key is unavailable.");
+    await expect(drawer.locator("dl")).toBeHidden();
+    await expect(retry).toBeHidden();
+    await footerClose.click();
+    await expect(trigger).toBeFocused();
+  }
+  expect(state.details).toEqual(Array(4).fill(ALTERNATE[1].id));
+  expect(state.writes).toEqual([]);
+});
+
+for (const colorScheme of ["light", "dark"]) {
+  test("G20 fits desktop and 320px in " + colorScheme, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    const { control } = await openRoutedSshKeys(page, { rows: KEYS });
+    const fingerprint = "SHA256:" + "u".repeat(43);
+    control.detailResponse = { ...KEYS[0], fingerprint };
+    await page.getByRole("button", { name: "Actions for laptop" }).click();
+    await page.getByRole("menuitem", { name: "View key" }).click();
+    const drawer = page.getByRole("dialog", { name: "SSH key details" });
+    const fingerprintValue = drawer.getByText(fingerprint, { exact: true });
+    await expect(fingerprintValue).toBeVisible();
+    await expect(drawer).toHaveCSS("background-color",
+      colorScheme === "light" ? "rgb(255, 255, 255)" : "rgb(28, 30, 33)");
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect(drawer).toHaveCSS("width", Math.min(520, width) + "px");
+      const bounds = await drawer.boundingBox();
+      expect(bounds.y + bounds.height).toBe(640);
+      expect(await page.locator("html").evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(width);
+      expect(await fingerprintValue.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(
+        await fingerprintValue.evaluate(el => el.clientWidth),
+      );
+      await expect(drawer.getByRole("button", { name: "Close", exact: true })).toBeInViewport();
+    }
+  });
+}
 
 test("Copy public key writes to the clipboard and announces once", async ({ page }) => {
   await openRoutedSshKeys(page, { rows: KEYS });

@@ -136,3 +136,38 @@ test("a later page with a cursor enables both paging buttons", () => {
   assert.match(later, /26–42 of 42/);
   assert.equal((footerOf(later).match(/aria-disabled="true"/g) ?? []).length, 0);
 });
+
+test("G20 renders the selected key's detail response and keeps a read-only action set", () => {
+  const selected = { ...page.items[2], name: "deployment", type: undefined, last_used_at: null,
+    fingerprint: "SHA256:changedFingerprint", public_key: "ssh-rsa synthetic-public-key" };
+  const drawer = render({ detail: { kind: "ready", key: selected } }).match(/<dialog[\s\S]*?<\/dialog>/)?.[0];
+  assert.ok(drawer);
+  assert.match(drawer, /SSH key details/);
+  assert.match(drawer, /<dt>Name<\/dt><dd[^>]*>deployment<\/dd>/);
+  assert.match(drawer, /<dt>Key type<\/dt><dd>Unknown<\/dd>/);
+  assert.match(drawer, /<dt>Fingerprint<\/dt><dd[^>]*>SHA256:changedFingerprint<\/dd>/);
+  assert.match(drawer, /<dt>Added<\/dt><dd>1 Sep 2026<\/dd>/);
+  assert.match(drawer, /<dt>Last used<\/dt><dd>Never<\/dd>/);
+  assert.match(drawer, /Next step/);
+  assert.equal(drawer.match(/<button\b/g)?.length, 2);
+  assert.match(drawer, /aria-label="Close details"/);
+  assert.match(drawer, />Close<\/span>/);
+  assert.doesNotMatch(drawer, /synthetic-public-key/);
+});
+
+test("G20 only renders key details after an authorized read", () => {
+  const selected = page.items[0];
+  const failure = { title: "Unavailable", instruction: "Return to SSH keys.", requestId: "req-g20" };
+  for (const detail of [
+    { kind: "loading" },
+    { kind: "error", key: selected, failure },
+    { kind: "denied", failure },
+  ]) {
+    const drawer = render({ detail }).match(/<dialog[\s\S]*?<\/dialog>/)?.[0];
+    assert.ok(drawer);
+    assert.doesNotMatch(drawer, /<dl|Next step/);
+    if (detail.kind === "loading") assert.match(drawer, /Loading SSH key…/);
+    else assert.match(drawer, /req-g20/);
+    assert.equal(drawer.includes(">Retry</span>"), detail.kind === "error");
+  }
+});

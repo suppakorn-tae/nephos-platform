@@ -1,0 +1,63 @@
+/* Positions the A29 form and its pinned actions on the existing drawer grid. */
+.upload-image-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.upload-image-fields {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.upload-image-fields .form-field { gap: .375rem; }
+.upload-image-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  padding: .625rem .875rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+}
+.upload-image-file small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--type-helper);
+}
+.upload-image-version {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .875rem;
+}
+.upload-image-storage {
+  padding-block-start: .875rem;
+  border-block-start: 1px solid var(--line);
+}
+.upload-image-storage h3 { margin-block-end: .875rem; }
+.upload-image-body > .feedback-alert[data-tone="info"] {
+  margin-block-start: 1.5rem;
+  border-inline-start: 3px solid var(--info-text);
+  color: var(--text);
+}
+.upload-image-body > .feedback-alert[data-tone="info"] p { margin-block-start: .375rem; }
+.upload-image-drawer .edit-user-footer { padding-block: .75rem; }
+.upload-image-progress {
+  display: grid;
+  flex-basis: 100%;
+  min-inline-size: 0;
+  gap: .25rem;
+  margin-block-end: .25rem;
+}
+.upload-image-progress progress {
+  inline-size: 100%;
+  accent-color: var(--accent);
+}
+.upload-image-progress p { color: var(--muted); font-size: var(--type-helper); }
+.upload-image-progress code { font: var(--type-code)/var(--leading-code) var(--font-code); }
+@media (max-width: 32.5rem) {
+  .upload-image-drawer { inset-block-start: 0; height: 100dvh; }
+  .upload-image-version { grid-template-columns: minmax(0, 1fr); }
+}
