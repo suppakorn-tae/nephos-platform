@@ -23,11 +23,11 @@ type State = { kind: "loading" } | { kind: "error"; error: unknown }
 type SshKeyAddState = { open: boolean; pending: boolean; failure: SshKeyAddFailure };
 
 // Mirrors the directory copy: timeouts, refusals and connection failures each get retry guidance.
-export function readFailure(error: unknown): SshKeysReadFailure {
+export function readFailure(error: unknown, target: "list" | "details" = "list"): SshKeysReadFailure {
   const status = error instanceof ApiError ? error.status : undefined;
   const requestId = error instanceof ApiError ? error.requestId : undefined;
   if ((error instanceof Error && error.name === "TimeoutError") || status === 408 || status === 504) return {
-    title: "The SSH key list took too long to respond.",
+    title: `The SSH key ${target} took too long to respond.`,
     instruction: "Retry. If the request times out again, contact your administrator.", requestId,
   };
   if (status === 429) return { title: "Too many requests.", instruction: "Wait a moment before retrying.", requestId };
@@ -37,7 +37,9 @@ export function readFailure(error: unknown): SshKeysReadFailure {
     instruction: "Retry. If the problem persists, contact your administrator.", requestId,
   };
   if (status) return {
-    title: status >= 500 ? "The SSH key list is unavailable." : "Nephos rejected the SSH key request.",
+    title: status >= 500
+      ? target === "list" ? "The SSH key list is unavailable." : "Couldn’t load SSH key details."
+      : "Nephos rejected the SSH key request.",
     instruction: `Nephos returned HTTP ${status}. Retry shortly. If this continues, contact your administrator.`,
     requestId,
   };
@@ -117,6 +119,7 @@ export function useSshKeys() {
   const tokens = useRef<string[]>([]);
   const request = useRef<AbortController | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
+  const detailId = useRef<string | null>(null);
   const [submitRemove] = useState(() => createSubmitGuard(() => {}));
 
   const load = useCallback(async (target: SshKeysNavigation) => {
@@ -143,6 +146,7 @@ export function useSshKeys() {
   }, []);
 
   useEffect(() => { void load(firstNavigation); return () => request.current?.abort(); }, [load]);
+  useEffect(() => () => detailRequest.current?.abort(), []);
 
   const changeQuery = useCallback((patch: Partial<SshKeysNavigation>) => {
     tokens.current = [];
@@ -167,21 +171,34 @@ export function useSshKeys() {
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(readDeadline)]);
     detailRequest.current = controller;
-    setDetail({ kind: "loading", key });
+    detailId.current = key.id;
+    setDetail({ kind: "loading" });
     void (async () => {
       try {
         const fresh = await api.getSshKey({ key: key.id }, signal);
         signal.throwIfAborted();
+        if (fresh.id !== key.id) throw new ApiError(0);
         setDetail({ kind: "ready", key: fresh });
       } catch (error) {
-        if (signal.aborted) return;
-        setDetail({ kind: "error", key, failure: readFailure(error) });
+        if (controller.signal.aborted) return;
+        const status = error instanceof ApiError ? error.status : undefined;
+        const requestId = error instanceof ApiError ? error.requestId : undefined;
+        if (status === 403 || status === 404) {
+          setDetail({ kind: "denied", failure: {
+            title: "This SSH key is unavailable.",
+            instruction: "Close the details and return to your SSH keys.",
+            requestId,
+          } });
+          return;
+        }
+        setDetail({ kind: "error", key, failure: readFailure(error, "details") });
       }
     })();
   }, []);
 
   const closeDetail = useCallback(() => {
     detailRequest.current?.abort();
+    detailId.current = null;
     setDetail({ kind: "closed" });
   }, []);
 
@@ -211,8 +228,7 @@ export function useSshKeys() {
       try {
         await api.deleteSshKey({ key: key.id, etag: key.etag });
         show({ tone: "success", message: "SSH key removed." });
-        setDetail(previous => previous.kind !== "closed" && previous.key.id === key.id
-          ? { kind: "closed" } : previous);
+        if (detailId.current === key.id) closeDetail();
         void load(current.current);
       } catch (error) {
         if (error instanceof ApiError && error.status === 412) {
@@ -224,7 +240,7 @@ export function useSshKeys() {
           ? { ...previous, pending: null, mutationFailure: deleteFailure(error, key.id) } : previous);
       }
     });
-  }, [load, show, submitRemove]);
+  }, [closeDetail, load, show, submitRemove]);
 
   // G16: the add-key drawer state. The create keeps the drawer open on refusal so the mapped
   // violations stay beside the fields; success closes it and refreshes the directory.

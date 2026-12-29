@@ -88,7 +88,7 @@
 .ssh-keys-main footer > span { margin-inline-start: auto; }
 .ssh-keys-main footer :is(.form-field) { display: flex; align-items: center; }
 
-/* G20 drawer: scrim, right-hand sheet, observed rows, next-step note and footer. */
+/* Shared SSH key drawer shell. */
 .ssh-keys-overlay { position: fixed; inset: 0; z-index: 20; background: var(--overlay); }
 .ssh-keys-drawer {
   position: fixed;
@@ -105,8 +105,6 @@
   box-shadow: var(--shadow);
   overflow-wrap: anywhere;
 }
-/* The container is focused programmatically on open; its controls show the focus ring. */
-.ssh-keys-drawer:focus { outline: none; }
 .ssh-keys-drawer-header {
   display: flex;
   gap: .75rem;
@@ -144,18 +142,44 @@
   align-content: start;
   padding: var(--panel-padding);
 }
+
+/* G20 keeps the top bar visible above the details. */
+.ssh-keys-detail {
+  inset: var(--top-bar-height) 0 0 auto;
+  block-size: calc(100dvh - var(--top-bar-height));
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  overflow: hidden;
+}
+.ssh-keys-detail:not([open]) { display: none; }
+.ssh-keys-detail::backdrop { background: var(--overlay); }
+.ssh-keys-detail :is(.ssh-keys-drawer-header, .ssh-keys-drawer-body) {
+  padding-inline: var(--gutter);
+}
+.ssh-keys-detail .ssh-keys-drawer-close {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.ssh-keys-detail .ssh-keys-drawer-body { overscroll-behavior: contain; }
 .ssh-keys-rows {
   display: grid;
-  /* The design fixes the label column so values align across rows. */
-  grid-template-columns: 8.5rem minmax(0, 1fr);
-  gap: 1.25rem var(--panel-gap);
-  margin: 0;
+  grid-template-columns: min(8.25rem, 35%) minmax(0, 1fr);
+  gap: 1.375rem var(--panel-gap);
+  margin: .5rem 0;
 }
 .ssh-keys-rows dt { color: var(--text-secondary); }
 .ssh-keys-rows dd { margin: 0; }
 .ssh-keys-rows dd[data-strong="true"] { font-weight: var(--weight-semibold); }
+.ssh-keys-rows .ssh-keys-fingerprint { white-space: normal; }
+.ssh-keys-next { padding-block-start: var(--panel-padding); border-block-start: 1px solid var(--line); }
 .ssh-keys-next h3 {
-  margin: 0 0 .25rem;
+  margin: 0 0 .5rem;
   font-size: var(--type-panel-title);
   line-height: var(--leading-panel-title);
   font-weight: var(--weight-semibold);
@@ -168,6 +192,17 @@
   justify-content: flex-end;
   padding: var(--panel-padding);
   border-block-start: 1px solid var(--line);
+}
+.ssh-keys-main .ssh-keys-detail > .ssh-keys-drawer-footer {
+  flex: none;
+  padding: .875rem var(--gutter);
+  color: var(--text);
+}
+.ssh-keys-detail .ssh-keys-drawer-footer button {
+  flex: none;
+  min-inline-size: 5.5rem;
+  min-block-size: var(--control-height);
+  padding-block: .25rem;
 }
 
 /* G16 add-key drawer: the form grid, the monospace public key and its footer actions. */
