@@ -32,6 +32,7 @@ export function useImages() {
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const [operations, setOperations] = useState<Record<string, Operation>>({});
   const [deniedEnable, setDeniedEnable] = useState(false);
+  const [deniedDisable, setDeniedDisable] = useState(false);
   const [deniedRefresh, setDeniedRefresh] = useState(false);
   const [deniedRead, setDeniedRead] = useState(false);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
@@ -41,6 +42,12 @@ export function useImages() {
     destination: string;
     pending: boolean;
     error?: string;
+  }>();
+  const [disableDraft, setDisableDraft] = useState<{
+    imageId: string;
+    pending: boolean;
+    review: boolean;
+    failure?: string;
   }>();
   const controllers = useRef(new Map<string, AbortController>());
   const read = useRef<AbortController | null>(null);
@@ -221,6 +228,64 @@ export function useImages() {
       else note(image.id, `Could not save: ${message(e)}`);
     } finally { inFlight.current.delete(image.id); setBusy(old => ({ ...old, [image.id]: false })); }
   };
+  const disableImage = images.find(image => image.id === disableDraft?.imageId);
+
+  function openDisable(imageId: string) {
+    if (deniedRead || inFlight.current.has(imageId)) return;
+    const image = images.find(item => item.id === imageId);
+    if (!image || !image.enabled || !image.etag) return;
+    setDisableDraft({ imageId, pending: false, review: false, failure: undefined });
+  }
+
+  function closeDisable() {
+    setDisableDraft(undefined);
+  }
+
+  // A31 submits the disable through updateImage with If-Match; a 412 refreshes the
+  // catalog and keeps the dialog open for an explicit, reviewed retry.
+  async function submitDisable(): Promise<boolean> {
+    const image = disableImage;
+    if (!disableDraft || disableDraft.pending || deniedRead || deniedDisable || !image || !image.etag
+      || inFlight.current.has(image.id)) return false;
+    inFlight.current.add(image.id);
+    setDisableDraft(current => current && { ...current, pending: true, failure: undefined });
+    try {
+      if (!(await api.getSession()).is_admin) {
+        setDeniedDisable(true);
+        return false;
+      }
+      const saved = await api.updateImage({ image: image.id, etag: image.etag, enabled: false });
+      setDisableDraft(undefined);
+      setImages(old => old.map(item => item.id === image.id ? { ...item, ...saved } : item));
+      note(image.id, "Disabled. Existing Orbs keep running.");
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 412) {
+        const fresh = await load();
+        if (fresh?.some(item => item.id === image.id)) {
+          setDisableDraft(current => current && current.imageId === image.id
+            ? { ...current, review: true, failure: undefined } : current);
+        } else {
+          setDisableDraft(undefined);
+          note(image.id, "Could not refresh this image. Refresh before disabling again.");
+        }
+        return false;
+      }
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        setDeniedDisable(true);
+        return false;
+      }
+      setDisableDraft(current => current && current.imageId === image.id
+        ? { ...current, failure: `Could not disable image: ${e instanceof ApiError && e.violations.length ? e.violations.map(v => v.message).join(" ") : message(e)}.` }
+        : current);
+      return false;
+    } finally {
+      inFlight.current.delete(image.id);
+      setDisableDraft(current => current && current.imageId === image.id && current.pending
+        ? { ...current, pending: false } : current);
+    }
+  }
+
   const refresh = async () => {
     if (!releases || deniedRefresh || loading || inFlight.current.has("refresh")) return;
     inFlight.current.add("refresh"); setBusy(old => ({ ...old, refresh: true })); note("refresh", "");
@@ -232,6 +297,7 @@ export function useImages() {
     }
     finally { inFlight.current.delete("refresh"); setBusy(old => ({ ...old, refresh: false })); }
   };
-  return { releases, images, loading, error, notice, draft, operations, busy, deniedEnable, deniedRefresh, deniedRead,
-    load, toggle, refresh, enableDraft, enableRelease, openEnable, closeEnable, changeEnableDestination, submitEnable };
+  return { releases, images, loading, error, notice, draft, operations, busy, deniedEnable, deniedDisable, deniedRefresh, deniedRead,
+    load, toggle, refresh, enableDraft, enableRelease, openEnable, closeEnable, changeEnableDestination, submitEnable,
+    disableDraft, disableImage, openDisable, closeDisable, submitDisable };
 }

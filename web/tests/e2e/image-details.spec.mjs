@@ -77,7 +77,7 @@ test("A24 opens from the image name, restores focus, and fits both themes and na
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/admin/images/");
 
-  const trigger = page.getByRole("button", { name: "Ubuntu Server 24.04 LTS" });
+  const trigger = page.getByRole("button", { name: "Ubuntu Server 24.04 LTS", exact: true });
   await trigger.focus();
   await page.keyboard.press("Enter");
   const details = page.getByRole("dialog", { name: "Ubuntu Server 24.04 LTS" });
@@ -174,7 +174,7 @@ test("A24 reflects different catalog data, reports a clipboard refusal, and resp
   await expect(filter).toHaveValue("debian");
   await filter.clear();
 
-  await page.getByRole("button", { name: "Lab appliance 2" }).click();
+  await page.getByRole("button", { name: "Lab appliance 2", exact: true }).click();
   await expect(details.getByText("Failed", { exact: true })).toBeVisible();
   await expect(details.getByText("Shared image library (unavailable)")).toBeVisible();
   await expect(details.getByRole("button", { name: "View source" })).toHaveCount(0);

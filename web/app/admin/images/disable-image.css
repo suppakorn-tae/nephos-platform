@@ -1,0 +1,36 @@
+/* Composes the A31 confirmation on the shared centered dialog geometry. */
+.confirm-dialog.disable-image-dialog {
+  margin: 0;
+  padding: 0;
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.disable-image-dialog:not([open]) { display: none; }
+.disable-image-dialog::backdrop { background: var(--overlay); }
+.disable-image-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+  padding-inline-end: calc(var(--gutter) + 2rem);
+}
+.disable-image-header > svg { margin-block-start: .25rem; color: var(--danger-text); }
+.disable-image-header .dashboard-button {
+  position: absolute;
+  inset-block-start: calc(var(--gutter) - .625rem);
+  inset-inline-end: .5rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+.disable-image-impact { display: grid; gap: .875rem; padding: 1.25rem var(--gutter); }
+.disable-image-impact p { margin: 0; }
+.disable-image-feedback { display: grid; gap: .5rem; margin: 0 var(--gutter) var(--panel-padding); }
+.disable-image-actions { border-block-start: 1px solid var(--line); padding: .5rem var(--gutter); }
+.disable-image-actions [data-variant="primary"] { min-width: min(100%, 8.75rem); }
