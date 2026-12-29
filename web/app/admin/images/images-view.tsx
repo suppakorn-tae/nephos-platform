@@ -6,6 +6,7 @@ import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { joinImages, type Row, type useImages } from "./use-images";
 import { EnableImage, names } from "./enable-image";
+import { ImportImage, type ImportImageProps } from "./import-image";
 import { ImageDetails } from "./image-details";
 import { UploadImage, type UploadImageProps, type UploadMetadata } from "./upload-image";
 import type { Operation } from "../../../data/contract";
@@ -37,8 +38,9 @@ function rowStatus({ release, image }: Row, operation?: Operation) {
   };
 }
 
-export function ImagesView({ owner, upload }: {
+export function ImagesView({ owner, upload, urlImport }: {
   owner: ReturnType<typeof useImages>;
+  urlImport?: ImportImageProps & { onOpen: () => void; completedImage?: string };
   upload?: Omit<UploadImageProps, "onUpload"> & {
     onOpen: () => void;
     onUpload: (metadata: UploadMetadata, file: File) => Promise<boolean>;
@@ -50,6 +52,8 @@ export function ImagesView({ owner, upload }: {
   const [perPage, setPerPage] = useState(25);
   const [details, setDetails] = useState<DetailSelection | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const importTrigger = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const detailTrigger = useRef<HTMLButtonElement>(null);
   const uploadTrigger = useRef<HTMLButtonElement>(null);
@@ -80,6 +84,17 @@ export function ImagesView({ owner, upload }: {
   const checksum = installedSha || catalogSha;
   const verified = detailRow?.image?.state === "ready" && installedSha && installedSha === catalogSha;
   const canOpenUpload = !!upload && upload.canCreateImage && upload.canUploadImageFile;
+
+  const canOpenImport = !!urlImport?.permitted && !owner.deniedRead;
+  const importedImage = owner.images.find(image => image.id === urlImport?.completedImage);
+
+  function closeImport() {
+    setImportOpen(false);
+    urlImport?.onClose();
+    requestAnimationFrame(() => {
+      (importTrigger.current?.disabled ? heading.current : importTrigger.current)?.focus();
+    });
+  }
 
   function closeDrawer() {
     const target = details ? detailTrigger.current : trigger.current;
@@ -115,7 +130,12 @@ export function ImagesView({ owner, upload }: {
     <div className="images-heading">
       <h1 ref={heading} tabIndex={-1}>Images</h1>
       <div className="images-source-actions">
-        <Button disabled aria-describedby="images-source-unavailable">Import URL</Button>
+        <Button ref={importTrigger} disabled={!canOpenImport} aria-haspopup={canOpenImport ? "dialog" : undefined}
+          aria-describedby={canOpenImport ? undefined : "images-source-unavailable"} onClick={() => {
+            if (!canOpenImport) return;
+            urlImport.onOpen();
+            setImportOpen(true);
+          }}>Import URL</Button>
         <Button ref={uploadTrigger} disabled={!canOpenUpload} aria-haspopup={canOpenUpload ? "dialog" : undefined}
           aria-describedby={canOpenUpload ? undefined : "images-source-unavailable"}
           onClick={() => {
@@ -126,11 +146,10 @@ export function ImagesView({ owner, upload }: {
       </div>
     </div>
     <p>Enable a version to download it for new Orbs. Disabling it leaves existing Orbs running.</p>
-    <p id="images-source-unavailable" className="images-unavailable">
-      {canOpenUpload ? "URL import is not available yet." : upload
-        ? "Upload requires administrator permission. URL import is not available yet."
-        : "Upload and URL import are not available yet."}
-    </p>
+    {(!canOpenImport || !canOpenUpload) && <p id="images-source-unavailable" className="images-unavailable">
+      {(!canOpenImport && !canOpenUpload) ? "Import and upload require administrator permission."
+        : canOpenImport ? "Upload requires administrator permission." : "URL import requires administrator permission."}
+    </p>}
     {owner.loading && !owner.releases && <p role="status">Loading images…</p>}
     {owner.error && <Alert tone="error">
       <p>{owner.releases ? `Could not reload images: ${owner.error}. Showing the last verified list.` : owner.error}</p>
@@ -238,6 +257,12 @@ export function ImagesView({ owner, upload }: {
       }}
       onViewSource={source ? () => { window.open(source.href, "_blank", "noopener,noreferrer"); } : undefined}
       onCopySha256={checksum ? copySha256 : undefined} />}
+    {urlImport && importOpen && <ImportImage {...urlImport} permitted={canOpenImport}
+      onClose={closeImport} onReview={importedImage && canOpenImport ? () => {
+        setImportOpen(false);
+        urlImport.onClose();
+        setDetails({ imageId: importedImage.id });
+      } : undefined} />}
     {upload && uploadOpen && <UploadImage {...upload} onClose={closeUpload} onUpload={async (metadata, file) => {
       if (await upload.onUpload(metadata, file)) closeUpload();
     }} />}

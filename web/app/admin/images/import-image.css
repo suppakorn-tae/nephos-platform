@@ -1,0 +1,9 @@
+/* Keeps the guidance visible above the pinned footer on the desktop drawer grid. */
+.import-image-drawer .upload-image-fields { gap: .75rem; }
+.import-image-drawer .upload-image-storage { margin-block-start: .375rem; }
+
+@media (min-width: 48rem) {
+  .import-image-drawer .upload-image-fields { gap: .5rem; }
+  .import-image-drawer .upload-image-fields > .form-field:first-child { margin-block-end: 1rem; }
+  .import-image-drawer .upload-image-body > .feedback-alert { margin-block-start: 1.75rem; }
+}
