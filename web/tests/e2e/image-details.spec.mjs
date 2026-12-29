@@ -33,6 +33,10 @@ async function mockImages(page, releases, images) {
       return route.fulfill({ status: 405 });
     }
     const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/auth/session") return route.fulfill({ json: {
+      auth: "session", is_admin: admin, expires_at: "2027-12-01T00:00:00Z",
+      account: { id: node(7, "").id, username: "admin", display_name: "Test Operator", kind: "local" },
+    } });
     if (path === "/api/v1/me") return route.fulfill({ json: {
       account: { id: node(7, "").id, username: "admin", display_name: "Test Operator", kind: "local",
         is_admin: admin, created_at: "2026-01-01T00:00:00Z",

@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+import { build } from "esbuild";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { cedar, changedRelease, debian, destinations } from "./fixtures/enable-image.mjs";
+
+const require = createRequire(import.meta.url);
+const bundle = await build({
+  entryPoints: ["app/admin/images/enable-image.tsx"],
+  bundle: true, jsx: "automatic", platform: "node", format: "cjs", write: false,
+  loader: { ".css": "empty" }, packages: "external",
+});
+const module = { exports: {} };
+new Function("require", "module", "exports", bundle.outputFiles[0].text)(require, module, module.exports);
+const { EnableImage } = module.exports;
+
+function render(overrides = {}) {
+  const inert = () => assert.fail("Rendering A25 cannot emit an action");
+  return renderToStaticMarkup(createElement(EnableImage, {
+    release: debian, sourceHost: "cloud.debian.example",
+    destinations: { kind: "ready", result: { items: destinations, total_size: destinations.length } },
+    destination: "auto", permitted: true, pending: false,
+    onDestinationChange: inert, onEnable: inert, onClose: inert, ...overrides,
+  }));
+}
+
+test("A25 renders release information, automatic placement and drawer controls from props", () => {
+  const html = render();
+  for (const text of ["Enable Debian 13", "cloud.debian.example", "402 MiB", "Store the original on",
+    "forge-1 has the most free space", "318 GiB", "Before the image becomes available", "Cancel"]) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.match(html, /value="auto" selected="">Automatic/);
+  assert.match(html, /disabled=""[^>]*>atlas · Offline/);
+  assert.match(html, /aria-label="Close"/);
+});
+
+test("A25 reflects changed metadata, preserved draft and lost permission", () => {
+  const html = render({
+    release: changedRelease, sourceHost: "alpine.example", defaultUser: "alpine", destination: cedar.id,
+    permitted: false, error: "Only administrators can enable images.",
+  });
+  for (const text of ["Enable Alpine Linux 3.25", "arm64", "71 MiB", "Not supported", "alpine.example",
+    "<dd>alpine</dd>", "122 GiB", "Only administrators can enable images."]) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.match(html, /<select[^>]*disabled=""/);
+  assert.ok(html.includes(`value="${cedar.id}" selected="">cedar`));
+  assert.doesNotMatch(html, />Enable<\/span>/);
+  assert.match(html, />Cancel<\/span>/);
+});

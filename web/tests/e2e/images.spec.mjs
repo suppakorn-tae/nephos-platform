@@ -40,8 +40,7 @@ test("join, operation, stale toggle, refresh and responsive themes", async ({ pa
   await trigger.click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByText("Only this version will be downloaded.")).toBeVisible();
-  await expect(dialog.getByText(/Node offline/)).toBeVisible();
-  await expect(dialog.getByRole("radio", { name: /forge-2/ })).toBeDisabled();
+  await expect(dialog.getByRole("option", { name: /forge-2.*Node offline/ })).toBeDisabled();
   await page.screenshot({ path: "/tmp/dex-forge/runs/U13-A38/dialog-light-1440.png" });
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
   await page.screenshot({ path: "/tmp/dex-forge/runs/U13-A38/dialog-dark-1440.png" });
@@ -49,11 +48,11 @@ test("join, operation, stale toggle, refresh and responsive themes", async ({ pa
   await page.screenshot({ path: "/tmp/dex-forge/runs/U13-A38/dialog-narrow-320.png" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await dialog.getByRole("radio", { name: /forge-1/ }).check();
+  await dialog.getByRole("combobox", { name: "Store the original on" }).selectOption(imageId);
   await page.screenshot({ path: "/tmp/dex-forge/runs/U13-A38/dialog-node-unavailable.png" });
   await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(trigger).toBeFocused(); expect(data.enables).toHaveLength(0);
   await trigger.click(); await page.keyboard.press("Escape"); await expect(trigger).toBeFocused(); expect(data.enables).toHaveLength(0);
-  await trigger.click(); await dialog.getByRole("radio", { name: /forge-1/ }).check();
+  await trigger.click(); await dialog.getByRole("combobox", { name: "Store the original on" }).selectOption(imageId);
   await dialog.getByRole("button", { name: "Enable", exact: true }).click(); await expect(page.getByText("Downloading 62%")).toBeVisible();
   await page.screenshot({ path: "/tmp/dex-forge/runs/U15-A16/copying-enabling.png", fullPage: true });
   await expect.poll(data.calls).toBe(2); await page.waitForTimeout(1200); expect(data.calls()).toBe(2); expect(data.enables).toHaveLength(1); expect(data.enables[0].body).toEqual({ node_id: imageId }); expect(data.enables[0].key).toBeTruthy();
@@ -70,7 +69,7 @@ test("shared library omits node id", async ({ page }) => {
   const data = await setup(page); await page.goto("/admin/images/");
   await page.getByRole("button", { name: "Enable", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
-  await dialog.getByRole("radio", { name: /Shared image library/ }).check();
+  await dialog.getByRole("combobox", { name: "Store the original on" }).selectOption("nas");
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
   await expect.poll(() => data.enables.length).toBe(1); expect(data.enables[0].body).toEqual({}); expect(data.enables[0].key).toBeTruthy();
 });
@@ -78,7 +77,7 @@ test("shared library omits node id", async ({ page }) => {
 test("conflict preserves dialog and retry key", async ({ page }) => {
   const data = await setup(page, { enableError: 409 }); await page.goto("/admin/images/");
   await page.getByRole("button", { name: "Enable", exact: true }).click();
-  const dialog = page.getByRole("alertdialog"); await dialog.getByRole("radio", { name: /Shared image library/ }).check();
+  const dialog = page.getByRole("alertdialog"); await dialog.getByRole("combobox", { name: "Store the original on" }).selectOption("nas");
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("HTTP 409");
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
@@ -87,7 +86,7 @@ test("conflict preserves dialog and retry key", async ({ page }) => {
 test("forbidden enable hides action", async ({ page }) => {
   const data = await setup(page, { enableError: 403 }); await page.goto("/admin/images/");
   await page.getByRole("button", { name: "Enable", exact: true }).click();
-  const dialog = page.getByRole("alertdialog"); await dialog.getByRole("radio", { name: /Shared image library/ }).check();
+  const dialog = page.getByRole("alertdialog"); await dialog.getByRole("combobox", { name: "Store the original on" }).selectOption("nas");
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("HTTP 403");
   await expect(dialog.getByRole("button", { name: "Enable", exact: true })).toHaveCount(0);
@@ -97,15 +96,15 @@ test("forbidden enable hides action", async ({ page }) => {
 test("validation keeps destination choice and displays the violation", async ({ page }) => {
   const data = await setup(page, { enableError: 422 }); await page.goto("/admin/images/");
   await page.getByRole("button", { name: "Enable", exact: true }).click();
-  const dialog = page.getByRole("alertdialog"); const node = dialog.getByRole("radio", { name: /forge-1/ }); await node.check();
+  const dialog = page.getByRole("alertdialog"); const storage = dialog.getByRole("combobox", { name: "Store the original on" }); await storage.selectOption(imageId);
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Destination has insufficient space"); await expect(node).toBeChecked(); expect(data.enables).toHaveLength(1);
+  await expect(dialog.getByRole("alert")).toContainText("Destination has insufficient space"); await expect(storage).toHaveValue(imageId); expect(data.enables).toHaveLength(1);
 });
 
 test("automatic placement omits node id when NAS is unavailable", async ({ page }) => {
   const data = await setup(page, { noNas: true }); await page.goto("/admin/images/");
   await page.getByRole("button", { name: "Enable", exact: true }).click();
-  const dialog = page.getByRole("alertdialog"); await expect(dialog.getByRole("radio", { name: "Automatic placement" })).toBeChecked();
+  const dialog = page.getByRole("alertdialog"); await expect(dialog.getByRole("combobox", { name: "Store the original on" })).toHaveValue("auto");
   await dialog.getByRole("button", { name: "Enable", exact: true }).click();
   await expect.poll(() => data.enables.length).toBe(1); expect(data.enables[0].body).toEqual({});
 });
