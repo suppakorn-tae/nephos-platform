@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, createClient } from "../../../data/client";
-import type { AdminIpPool, IpPoolUpdate, ReservedRange, ReservedRangeCreate } from "../../../data/contract";
+import type { AdminIpPool, IpPoolCreate, IpPoolUpdate, ReservedRange, ReservedRangeCreate } from "../../../data/contract";
+import type { ServingNode } from "./add-ip-pool";
 
 const api = createClient();
 type Range = ReservedRange & { etag?: string };
 type RangeAction = "review-range" | "remove-range";
 type PoolAction = "edit-pool" | "default-pool" | "delete-pool";
-export type Target = { kind: "add-range" } | { kind: RangeAction | PoolAction; id: string };
+export type Target = { kind: "add-range" } | { kind: "add-pool" } | { kind: RangeAction | PoolAction; id: string };
 export type Detail =
   | { kind: "add-range" }
+  | { kind: "add-pool"; nodes: ServingNode[] }
   | { kind: RangeAction; range: Range }
   | { kind: PoolAction; pool: AdminIpPool };
-export type Draft = ReservedRangeCreate | IpPoolUpdate;
+export type Draft = ReservedRangeCreate | IpPoolUpdate | IpPoolCreate;
 type Lists = { ranges: ReservedRange[]; pools: AdminIpPool[] };
 type Editor = { target: Target; detail?: Detail; problem?: string; review?: boolean };
 
@@ -40,6 +42,20 @@ async function allPages<T>(read: (pageToken?: string) => Promise<{ items: T[]; n
 async function readDetail(target: Target, signal: AbortSignal): Promise<Detail> {
   const { kind } = target;
   if (kind === "add-range") return { kind };
+  if (kind === "add-pool") {
+    const inventory = await allPages(page_token => api.listNodes({ page_size: 100, page_token, order_by: "name asc" }, signal));
+    const nodes = await Promise.all(inventory.map(async ({ id, name }): Promise<ServingNode> => {
+      try {
+        const interfaces = await allPages(page_token => api.listNodeInterfaces({ node: id, page_size: 100, page_token }, signal));
+        return { id, name, interfaces };
+      } catch (error) {
+        signal.throwIfAborted();
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) throw error;
+        return { id, name, unavailable: error instanceof ApiError && error.status === 503 ? "Offline" : "Inventory unavailable" };
+      }
+    }));
+    return { kind, nodes };
+  }
   if (kind === "review-range" || kind === "remove-range") {
     return { kind, range: await api.getReservedRange({ range: target.id }, signal) };
   }
@@ -47,7 +63,7 @@ async function readDetail(target: Target, signal: AbortSignal): Promise<Detail> 
 }
 
 export function writeBlock(detail: Detail) {
-  if (detail.kind === "add-range" || detail.kind === "review-range") return;
+  if (detail.kind === "add-range" || detail.kind === "add-pool" || detail.kind === "review-range") return;
   if ("pool" in detail && detail.kind === "delete-pool") {
     if ((detail.pool.in_use ?? 0) > 0) return "Release all allocated addresses before deleting this pool.";
     if (detail.pool.is_default) return "Choose another default before deleting this pool.";
@@ -61,6 +77,9 @@ export function writeBlock(detail: Detail) {
 export function useNetworkSettings() {
   const [lists, setLists] = useState<Lists>();
   const [editor, setEditor] = useState<Editor>();
+  const [poolDraft, setPoolDraft] = useState<IpPoolCreate>({
+    name: "", subnet_cidr: "", range_start: "", range_end: "", bindings: [], is_default: false,
+  });
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -131,10 +150,19 @@ export function useNetworkSettings() {
     };
   }, [refresh]);
 
-  async function refreshDetail(target: Target, signal: AbortSignal, review: boolean) {
+  async function refreshDetail(target: Target, signal: AbortSignal, review: boolean, draft?: IpPoolCreate) {
     const detail = await readDetail(target, signal);
     signal.throwIfAborted();
-    setEditor({ target, detail, review });
+    let problem;
+    if (detail.kind === "add-pool" && draft) {
+      const bindings = draft.bindings.filter(binding => detail.nodes.some(node =>
+        node.id === binding.node_id && node.interfaces?.some(item => item.name === binding.interface)));
+      if (bindings.length !== draft.bindings.length) {
+        setPoolDraft({ ...draft, bindings });
+        problem = "Some selected interfaces are unavailable. Choose serving interfaces from the refreshed inventory.";
+      }
+    }
+    setEditor({ target, detail, review, problem });
     setLists(current => current && {
       ranges: "range" in detail ? current.ranges.map(row => row.id === detail.range.id ? detail.range : row) : current.ranges,
       pools: "pool" in detail ? current.pools.map(row => row.id === detail.pool.id ? detail.pool : row) : current.pools,
@@ -144,6 +172,9 @@ export function useNetworkSettings() {
   function open(target: Target) {
     if (!lists || !identity.current || inFlight.current) return;
     createAttempt.current = undefined;
+    if (target.kind === "add-pool") {
+      setPoolDraft({ name: "", subnet_cidr: "", range_start: "", range_end: "", bindings: [], is_default: false });
+    }
     setEditor({ target });
     void run(async signal => {
       await authorize(signal);
@@ -156,7 +187,7 @@ export function useNetworkSettings() {
     const { target, review } = editor;
     void run(async signal => {
       await authorize(signal);
-      await refreshDetail(target, signal, !!review);
+      await refreshDetail(target, signal, !!review, poolDraft);
     }, problem => setEditor({ target, review, problem }));
   }
 
@@ -168,23 +199,26 @@ export function useNetworkSettings() {
       setEditor({ target, detail, review: editor.review });
       await authorize(signal);
       try {
-        if (detail.kind === "add-range" && "cidr" in draft) {
+        if ((detail.kind === "add-range" && "cidr" in draft)
+          || (detail.kind === "add-pool" && "subnet_cidr" in draft)) {
           const payload = JSON.stringify(draft);
           if (createAttempt.current?.payload !== payload) {
             createAttempt.current = { payload, key: crypto.randomUUID() };
           }
-          await api.createReservedRange({ ...draft, idempotency_key: createAttempt.current.key }, signal);
+          const idempotency_key = createAttempt.current.key;
+          if ("cidr" in draft) await api.createReservedRange({ ...draft, idempotency_key }, signal);
+          else await api.createIpPool({ ...draft, idempotency_key }, signal);
         } else if ("range" in detail) {
           await api.deleteReservedRange({ range: detail.range.id, etag: detail.range.etag }, signal);
         } else if ("pool" in detail) {
           const input = { ip_pool: detail.pool.id, etag: detail.pool.etag };
           if (detail.kind === "delete-pool") await api.deleteIpPool(input, signal);
           else if (detail.kind === "default-pool") await api.updateIpPool({ ...input, is_default: true }, signal);
-          else if (!("cidr" in draft) && Object.keys(draft).length) await api.updateIpPool({ ...input, ...draft }, signal);
+          else if (!("cidr" in draft) && !("subnet_cidr" in draft) && Object.keys(draft).length) await api.updateIpPool({ ...input, ...draft }, signal);
           else return;
         } else return;
       } catch (error) {
-        if (error instanceof ApiError && error.status === 412 && detail.kind !== "add-range") {
+        if (error instanceof ApiError && error.status === 412 && detail.kind !== "add-range" && detail.kind !== "add-pool") {
           setEditor({ target, review: true });
           try {
             await refreshDetail(target, signal, true);
@@ -208,6 +242,6 @@ export function useNetworkSettings() {
     }, problem => setEditor({ target, detail, review: editor.review, problem }));
   }
 
-  return { lists, editor, busy, error, notice, open, submit, refresh, retryDetail,
+  return { lists, editor, busy, error, notice, poolDraft, setPoolDraft, open, submit, refresh, retryDetail,
     close: () => { if (!inFlight.current) setEditor(undefined); } };
 }

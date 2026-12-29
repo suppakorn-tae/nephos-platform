@@ -200,7 +200,7 @@ test("exported A19 entry, keyboard, recovery, permission changes and layout", { 
   const pools = page.getByRole("table", { name: /Pseudo public IP pools/ });
   await expect(pools.getByText("10.10.60.0/23")).toBeVisible();
   await expect(pools.getByText("14 of 100")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Add pool/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Add pool/ })).toBeEnabled();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const devtools = await page.context().newCDPSession(page);
   await devtools.send("DOM.enable");
