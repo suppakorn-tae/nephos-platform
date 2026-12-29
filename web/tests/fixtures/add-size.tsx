@@ -19,6 +19,7 @@ export function AddSizeFixture({ admin, alternate, open = admin, notice = "", un
     surface: open ? "create-size" : undefined, selected: undefined,
     draft: { millivcpu: "", ...(alternate ? wholeDraft : fractionalDraft) },
     fields: {}, pending: false, notice, canEditSize: false, reviewingEdit: false,
+    removeBlockedReason: undefined, previousRemoval: undefined,
     open: unexpected, edit: unexpected, submit: unexpected, close: unexpected,
     refresh: unexpected, resize: unexpected, previous: unexpected, next: unexpected,
   }} />;

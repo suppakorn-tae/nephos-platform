@@ -163,9 +163,9 @@ test("size actions follow the catalog, permissions and keyboard entry", { timeou
   assert.deepEqual(writes, []);
 
   await compactDelete.press("Enter");
-  const confirmation = page.getByRole("region", { name: "Delete q5.compact" });
+  const confirmation = page.getByRole("alertdialog", { name: "Remove q5.compact from the picker?" });
   const confirm = confirmation.getByRole("button", { name: "Delete size" });
-  await expect(confirmation.getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
   assert.deepEqual(writes, []);
   await confirm.click();
   await expect(confirmation.getByText(/Cannot delete q5\.compact/)).toBeVisible();
