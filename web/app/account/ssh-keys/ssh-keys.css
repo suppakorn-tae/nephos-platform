@@ -76,6 +76,8 @@
   left: var(--menu-left, auto);
   z-index: 30;
   min-inline-size: 12rem;
+  max-block-size: calc(100dvh - 1rem);
+  overflow: auto;
   padding: .25rem;
   border: 1px solid var(--control-border);
   border-radius: var(--panel-radius);
@@ -223,4 +225,54 @@
   .ssh-keys-label { display: block; color: var(--muted); font-size: var(--type-helper); }
   .ssh-keys-main footer > span, .ssh-keys-main .tools .filter { flex-basis: 100%; }
   .ssh-keys-main footer button { flex: 1; }
+}
+
+/* G21 applies the screen's wider confirmation and divided footer to the shared dialog. */
+.confirm-dialog:has(.ssh-key-remove-impact) {
+  --remove-inset: var(--gutter);
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 .25rem .375rem var(--shadow);
+}
+.confirm-dialog:has(.ssh-key-remove-impact) .confirm-dialog-title {
+  display: flex;
+  align-items: baseline;
+  gap: .625rem;
+  padding: var(--remove-inset) calc(var(--remove-inset) + var(--target-size)) 0 var(--remove-inset);
+}
+.confirm-dialog:has(.ssh-key-remove-impact) .confirm-dialog-title::before {
+  content: "⚠" / "";
+  flex: none;
+  color: var(--danger-text);
+}
+.confirm-dialog:has(.ssh-key-remove-impact) .confirm-dialog-description {
+  padding: 1.125rem var(--remove-inset) var(--remove-inset);
+  line-height: var(--leading-helper);
+  color: var(--text-secondary);
+}
+.ssh-key-remove-close.dashboard-button {
+  position: absolute;
+  inset-block-start: calc(var(--remove-inset) - .625rem);
+  inset-inline-end: calc(var(--remove-inset) - .625rem);
+  padding: 0;
+  border-color: transparent;
+  color: var(--text-secondary);
+  background: transparent;
+}
+.confirm-dialog:has(.ssh-key-remove-impact) .confirm-dialog-form { gap: .75rem; }
+.confirm-dialog:has(.ssh-key-remove-impact) .validation-message { margin-inline: var(--remove-inset); }
+.confirm-dialog:has(.ssh-key-remove-impact) .confirm-dialog-actions {
+  padding: .75rem var(--remove-inset);
+  border-block-start: 1px solid var(--line);
+}
+.confirm-dialog:has(.ssh-key-remove-impact) .confirm-dialog-actions button {
+  padding-block: .25rem;
+}
+
+@media (min-width: 48rem) and (pointer: fine) {
+  .confirm-dialog:has(.ssh-key-remove-impact) .confirm-dialog-actions button {
+    min-block-size: var(--control-height);
+  }
 }
