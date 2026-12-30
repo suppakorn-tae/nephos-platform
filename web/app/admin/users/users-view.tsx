@@ -1,6 +1,7 @@
 // Renders the A11 admin user directory and A49 row actions with typed callbacks.
 // The owner supplies reads, pending and failure state; this screen only renders and emits.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -739,8 +740,8 @@ export function UsersView({
           onBlur={() => blurField("maxProjects", createDraft)} />}
       </FormField>
       <Label className="users-check" htmlFor="users-create-admin">
-        <input id="users-create-admin" type="checkbox" checked={createDraft.isAdmin}
-          onChange={event => setCreateDraft({ ...createDraft, isAdmin: event.target.checked })} />
+        <Checkbox id="users-create-admin" checked={createDraft.isAdmin}
+          onCheckedChange={next => setCreateDraft({ ...createDraft, isAdmin: next === true })} />
         Administrator
       </Label>
       <p className="users-dialog-helper">{createUserHelper(createDraft.username)}</p>

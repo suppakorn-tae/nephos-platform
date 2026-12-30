@@ -54,8 +54,8 @@
 .choose-storage-option:has(:disabled) span { color: var(--muted); }
 .choose-storage-option:has(:enabled) { cursor: pointer; }
 .choose-storage-option:has(:enabled):hover { background: var(--surface-hover); }
-.choose-storage-option:has(:checked) { background: var(--accent-tint); }
-.choose-storage-option:has(:checked) span:first-of-type { color: var(--accent-text); font-weight: var(--weight-semibold); }
+.choose-storage-option:has([aria-checked="true"]) { background: var(--accent-tint); }
+.choose-storage-option:has([aria-checked="true"]) span:first-of-type { color: var(--accent-text); font-weight: var(--weight-semibold); }
 .choose-storage-option:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 @media (width > 55rem) and (pointer: fine) {

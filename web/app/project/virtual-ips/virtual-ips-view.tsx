@@ -2,6 +2,7 @@
 "use client";
 
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef, type RefObject } from "react";
@@ -153,8 +154,8 @@ function CreateVirtualIp({ editor, opener, onSubnetChange, onDraftChange, onCrea
           <legend>Orbs allowed to hold it</legend>
           {orbs.length === 0 && <p>No eligible Orbs.</p>}
           {orbs.map(orb => <Label key={orb.id}>
-            <input type="checkbox" checked={draft.allowedOrbIds.includes(orb.id)} onChange={event => {
-              const allowedOrbIds = event.target.checked ? [...draft.allowedOrbIds, orb.id]
+            <Checkbox checked={draft.allowedOrbIds.includes(orb.id)} onCheckedChange={next => {
+              const allowedOrbIds = next === true ? [...draft.allowedOrbIds, orb.id]
                 : draft.allowedOrbIds.filter(orbId => orbId !== orb.id);
               onDraftChange({ ...draft, allowedOrbIds });
             }} />

@@ -1,4 +1,5 @@
 // Renders the Images catalog and its available entry actions.
+import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useRef, useState, type ReactNode } from "react";
@@ -246,9 +247,9 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
               </StatusBadge></td>
               <td data-label="Enabled">
                 {image ? <>
-                  <Label><input type="checkbox" aria-label={`Enabled ${name} ${image.version ?? ""}`}
+                  <Label><Checkbox aria-label={`Enabled ${name} ${image.version ?? ""}`}
                     checked={intended ?? image.enabled} disabled={!image.etag || owner.busy[id]}
-                    onChange={event => void owner.toggle(image, event.target.checked)} /> Enabled</Label>
+                    onCheckedChange={next => void owner.toggle(image, next === true)} /> Enabled</Label>
                   {intended !== undefined && <Button onClick={() => void owner.toggle(image, intended)}
                     disabled={!image.etag || owner.busy[id]}>Save intended setting</Button>}
                   {!image.etag && <small>Version unavailable. Refresh before editing.</small>}

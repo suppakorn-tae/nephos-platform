@@ -1,4 +1,5 @@
 // Renders cluster configuration, monitoring history and read-only cluster identity.
+import { RadioGroup, RadioGroupItem } from "../../../components/ui/radio-group.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -119,21 +120,22 @@ function Network({ form }: { form: Props["cluster"] }) {
   const errorId = messages?.length ? "cluster-settings-mtu-error" : undefined;
   return <fieldset className="cluster-settings-mtu" disabled={form.pending}>
     <legend>Underlay MTU in bytes</legend>
-    <div className="cluster-settings-fields cluster-settings-pair">
+    <RadioGroup aria-label="Underlay MTU in bytes" name="underlay_mtu" disabled={form.pending}
+      value={form.value("underlay_mtu")} onValueChange={value => form.edit("underlay_mtu", value)}
+      className="cluster-settings-fields cluster-settings-pair">
       {[1500, 9000].map((mtu, index) => {
         const labelId = "cluster-settings-mtu-label-" + mtu;
         const hintId = "cluster-settings-mtu-hint-" + mtu;
         return <Label key={mtu} className="cluster-settings-radio">
-          <input id={index === 0 ? "cluster-settings-underlay_mtu" : undefined} type="radio" name="underlay_mtu"
-            value={mtu} checked={form.value("underlay_mtu") === String(mtu)} aria-labelledby={labelId}
-            aria-describedby={errorId ? `${hintId} ${errorId}` : hintId} aria-invalid={errorId ? true : undefined}
-            onChange={event => form.edit("underlay_mtu", event.target.value)} />
+          <RadioGroupItem id={index === 0 ? "cluster-settings-underlay_mtu" : undefined}
+            value={String(mtu)} aria-labelledby={labelId}
+            aria-describedby={errorId ? `${hintId} ${errorId}` : hintId} aria-invalid={errorId ? true : undefined} />
           <span id={labelId}>{mtu}</span>
           <span id={hintId} className="form-field-hint">{mtu === 1500 ? "Orbs use an MTU of 1450 bytes."
             : "Orbs use 1500 bytes. The network must support jumbo frames."}</span>
         </Label>;
       })}
-    </div>
+    </RadioGroup>
     {messages && <ValidationMessage id={errorId} messages={messages} />}
   </fieldset>;
 }

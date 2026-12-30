@@ -51,7 +51,7 @@ test("uses the account summary, project usage and active sign-in methods", () =>
   assert.match(markup, /id="edit-user-limit"[^>]*value="3"/);
   assert.match(markup, /Empty: use the default, 5\. Lin has created 4\./);
   assert.match(markup, /Lin keeps all 4 projects\. They can’t create one until under 3\./);
-  assert.match(markup, /role="switch"[^>]*checked=""\/>Admin/);
+  assert.match(markup, /role="switch"[^>]*aria-checked="true"[^>]*>.*?<\/button>(?:<input[^>]*>)?Admin/);
   assert.match(markup, /Local password/);
   assert.match(markup, />SSO<\/span>/);
   assert.match(markup, /<span class="button-label">Disable account/);

@@ -1,6 +1,7 @@
 // Renders N1 and N13 from scoped VPC rows, view state and permitted callbacks.
 "use client";
 
+import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, type ReactNode, type Ref } from "react";
@@ -188,8 +189,8 @@ function VpcCollection({ view, titleId, projectName }: { view: Ready; titleId: s
         {Object.entries(statuses).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
       </select>
       <Disclosure label="Choose columns" icon="columns">{() => columnOrder.map(column => <Label key={column}>
-        <input type="checkbox" checked={view.visibleColumns.includes(column)}
-          onChange={event => view.onColumnChange(column, event.target.checked)} />{columns[column]}
+        <Checkbox checked={view.visibleColumns.includes(column)}
+          onCheckedChange={next => view.onColumnChange(column, next === true)} />{columns[column]}
       </Label>)}</Disclosure>
     </div>
     {filtered && <div className="n1-applied">

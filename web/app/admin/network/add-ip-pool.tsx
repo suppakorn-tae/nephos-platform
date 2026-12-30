@@ -1,4 +1,5 @@
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Switch } from "../../../components/ui/switch.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useId, useRef, type FormEvent } from "react";
@@ -130,8 +131,8 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
           {showRefresh && <Button onClick={onRefresh} disabled={busy}>Refresh interfaces</Button>}
         </fieldset>
         <Label className="add-ip-pool-default">
-          <input type="checkbox" role="switch" checked={draft.is_default ?? false} disabled={busy}
-            onChange={event => onChange({ ...draft, is_default: event.target.checked })} />
+          <Switch checked={draft.is_default ?? false} disabled={busy}
+            onCheckedChange={next => onChange({ ...draft, is_default: next })} />
           Make this the default pool
         </Label>
       </div>

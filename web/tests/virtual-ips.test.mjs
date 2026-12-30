@@ -51,7 +51,7 @@ test("U23-N10 renders an owner rejection with the current draft and exit control
   assert.match(html, /<dialog.*aria-labelledby=.*aria-describedby=/);
   assert.match(html, /edge-a · 172\.22\.2\.0\/24/);
   assert.match(html, /value="172\.22\.2\.6"/);
-  assert.match(html, /type="checkbox"\/>proxy-west/);
+  assert.match(html, /role="checkbox"[^>]*aria-checked="false"[^>]*>.*?<\/button>(?:<input[^>]*>)?proxy-west/);
   assert.match(html, /role="alert">This address is already assigned\./);
   assert.match(html, /aria-label="Close create virtual IP"/);
   assert.match(html, />Cancel<.*type="submit"/);

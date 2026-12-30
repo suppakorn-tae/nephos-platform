@@ -125,7 +125,7 @@ test("A26 reflects different inputs and keeps a safe draft if admin access is re
   await picker.click();
   await drawer.getByText("cedar", { exact: true }).click();
   const selection = drawer.getByRole("radio", { name: "cedar 122 GiB free" });
-  await expect(selection).toHaveValue(cedar.id);
+  await expect(selection).toHaveAttribute("value", cedar.id);
   await expect(selection).toBeChecked();
   data.revoke();
   await enableFor(drawer).click();

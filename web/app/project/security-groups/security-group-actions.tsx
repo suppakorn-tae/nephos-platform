@@ -1,6 +1,7 @@
 // Renders N21 from the active project's groups and owner-authorized transitions.
 "use client";
 
+import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, useState, type ReactNode, type Ref } from "react";
@@ -163,8 +164,8 @@ function GroupCollection({ groups, onCreate }: Pick<Props, "groups" | "onCreate"
         {vpcs.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
       </select>
       <Disclosure label="Choose columns" icon="columns">{() => columnKeys.map(column => <Label key={column}>
-        <input type="checkbox" checked={visible.includes(column)} onChange={event => {
-          setHidden(event.target.checked ? hidden.filter(key => key !== column) : [...hidden, column]);
+        <Checkbox checked={visible.includes(column)} onCheckedChange={next => {
+          setHidden(next === true ? hidden.filter(key => key !== column) : [...hidden, column]);
         }} />{columns[column]}
       </Label>)}</Disclosure>
       {filtered && <Button className="n21-link" onClick={() => {

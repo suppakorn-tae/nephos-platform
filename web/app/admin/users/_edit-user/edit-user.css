@@ -41,31 +41,6 @@
 .edit-user-body .feedback-alert p + p { margin-block-start: .375rem; }
 .edit-user-methods { display: flex; flex-wrap: wrap; gap: .375rem; margin-block-end: .875rem; }
 .edit-user-switch { display: flex; align-items: center; gap: .625rem; width: fit-content; min-height: var(--control-height); }
-.edit-user-switch input {
-  appearance: none;
-  position: relative;
-  inline-size: 2rem;
-  block-size: 1.125rem;
-  flex: none;
-  box-sizing: border-box;
-  margin: 0;
-  border: 1px solid var(--control-border);
-  border-radius: 1rem;
-  background: var(--control-border);
-}
-.edit-user-switch input::before {
-  content: "";
-  position: absolute;
-  inset-block-start: .125rem;
-  inset-inline-start: .125rem;
-  inline-size: .75rem;
-  block-size: .75rem;
-  border-radius: 50%;
-  background: var(--surface);
-}
-.edit-user-switch input:checked { background: var(--accent); border-color: var(--accent); }
-.edit-user-switch input:checked::before { inset-inline-start: auto; inset-inline-end: .125rem; }
-.edit-user-switch input:disabled { opacity: .65; }
 .edit-user-drawer .edit-user-hint {
   margin-block: .25rem .875rem;
   color: var(--muted);
