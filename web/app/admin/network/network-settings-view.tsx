@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Skeleton } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
@@ -6,6 +6,7 @@ import { Button } from "../../../components/ui/button";
 import { ipv4CidrsOverlap } from "../../../lib/ipv4-cidr";
 import { AddIpPool } from "./add-ip-pool";
 import { AddReservedRange } from "./add-reserved-range";
+import { IpPoolActions } from "./ip-pool-actions";
 import { NetworkEditor } from "./network-editor";
 import { RangeConflict, type RangeConflictState } from "./range-conflict";
 import { RemoveReservation } from "./remove-reservation";
@@ -52,8 +53,8 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
     }
   }, [editor]);
 
-  function begin(event: MouseEvent<HTMLButtonElement>, target: Target, section: HTMLElement | null) {
-    trigger.current = event.currentTarget;
+  function begin(button: HTMLButtonElement, target: Target, section: HTMLElement | null) {
+    trigger.current = button;
     selectedSection.current = section;
     open(target);
   }
@@ -84,7 +85,7 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
       <section className="network-panel" aria-labelledby="reserved-ranges">
         <header>
           <h2 ref={ranges} id="reserved-ranges" tabIndex={-1}>Reserved ranges <span>({lists.ranges.length})</span></h2>
-          <Button aria-disabled={busy} onClick={event => begin(event, { kind: "add-range" }, ranges.current)}>+ Add range</Button>
+          <Button aria-disabled={busy} onClick={event => begin(event.currentTarget, { kind: "add-range" }, ranges.current)}>+ Add range</Button>
         </header>
         {lists.ranges.length ? <table aria-labelledby="reserved-ranges" className="network-ranges" role="table">
           <thead role="rowgroup"><tr role="row">
@@ -97,7 +98,7 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
             <td role="cell" data-label="Why">{range.label}</td>
             <td role="cell" data-label="Actions" className="network-row-actions">
               <Button className="network-remove" aria-disabled={busy} aria-label={`Remove reservation ${range.cidr}`}
-                onClick={event => begin(event, { kind: "remove-range", id: range.id }, ranges.current)}>Remove</Button>
+                onClick={event => begin(event.currentTarget, { kind: "remove-range", id: range.id }, ranges.current)}>Remove</Button>
             </td>
           </tr>)}</tbody>
         </table> : <p>No reserved ranges.</p>}
@@ -106,7 +107,7 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
         <strong>VPC conflicts</strong> · New VPCs cannot use these ranges. Existing VPCs keep running.
         <ul>{conflicts.map(range => <li key={range.id}>
           <Button className="network-conflict-button" aria-disabled={busy}
-            onClick={event => begin(event, { kind: "review-range", id: range.id }, ranges.current)}>
+            onClick={event => begin(event.currentTarget, { kind: "review-range", id: range.id }, ranges.current)}>
             Review {range.cidr} · {range.conflicting_vpcs?.map(vpc => vpc.name).join(", ")}
           </Button>
         </li>)}</ul>
@@ -114,7 +115,7 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
       <section className="network-panel" aria-labelledby="ip-pools">
         <header>
           <h2 ref={pools} id="ip-pools" tabIndex={-1}>Pseudo public IP pools <span>({lists.pools.length})</span></h2>
-          <Button aria-disabled={busy} onClick={event => begin(event, { kind: "add-pool" }, pools.current)}>+ Add pool</Button>
+          <Button aria-disabled={busy} onClick={event => begin(event.currentTarget, { kind: "add-pool" }, pools.current)}>+ Add pool</Button>
         </header>
         {lists.pools.length ? <table aria-labelledby="ip-pools" role="table">
           <thead role="rowgroup"><tr role="row">
@@ -135,15 +136,13 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
               </span>
             </td>
             <td role="cell" data-label="Default">{pool.is_default && <span className="network-default">Default</span>}</td>
-            <td role="cell" data-label="Actions" className="network-row-actions">
-              <div>
-                <Button aria-disabled={busy} aria-label={`Edit pool ${pool.name}`}
-                  onClick={event => begin(event, { kind: "edit-pool", id: pool.id }, pools.current)}>Edit</Button>
-                {!pool.is_default && <Button aria-disabled={busy} aria-label={`Make ${pool.name} the default pool`}
-                  onClick={event => begin(event, { kind: "default-pool", id: pool.id }, pools.current)}>Make default</Button>}
-                <Button className="network-remove" aria-disabled={busy} aria-label={`Delete pool ${pool.name}`}
-                  onClick={event => begin(event, { kind: "delete-pool", id: pool.id }, pools.current)}>Delete</Button>
-              </div>
+            <td role="cell" data-label="Actions" className="ip-pool-action-cell">
+              <IpPoolActions pool={pool} busy={busy} permitted={{
+                "edit-pool": (id, button) => begin(button, { kind: "edit-pool", id }, pools.current),
+                "default-pool": pool.is_default ? undefined :
+                  (id, button) => begin(button, { kind: "default-pool", id }, pools.current),
+                "delete-pool": (id, button) => begin(button, { kind: "delete-pool", id }, pools.current),
+              }} />
             </td>
           </tr>)}</tbody>
         </table> : <p>No IP pools.</p>}

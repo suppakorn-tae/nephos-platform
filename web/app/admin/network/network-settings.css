@@ -34,9 +34,45 @@
 .network-ranges th:first-child { width: 16.5%; }
 .network-panel tr:focus-within { background: var(--accent-tint); }
 .network-main code { font: var(--type-code)/var(--leading-code) var(--font-code); }
-.network-row-actions > div, .network-usage { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; }
-.network-row-actions > div { display: grid; grid-template-columns: max-content 6rem max-content; justify-content: end; }
-.network-row-actions > div .network-remove { grid-column: 3; }
+.network-usage { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; }
+.ip-pool-actions {
+  --ip-pool-action-size: var(--control-height);
+  display: grid;
+  grid-template-columns: repeat(3, var(--ip-pool-action-size));
+  gap: .25rem;
+  justify-content: end;
+}
+.ip-pool-command { position: relative; grid-row: 1; }
+.ip-pool-command[data-command="edit-pool"] { grid-column: 1; }
+.ip-pool-command[data-command="default-pool"] { grid-column: 2; }
+.ip-pool-command[data-command="delete-pool"] { grid-column: 3; color: var(--danger-text); }
+.ip-pool-command-button.dashboard-button {
+  min-inline-size: var(--ip-pool-action-size);
+  min-block-size: var(--ip-pool-action-size);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.ip-pool-command-button:focus-visible { outline-offset: -1px; }
+.ip-pool-command-label {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 0;
+  inset-block-end: calc(100% + .375rem);
+  padding: .375rem .5rem;
+  border-radius: var(--control-radius);
+  background: var(--header);
+  color: var(--header-text);
+  font-size: var(--type-helper);
+  white-space: nowrap;
+}
+.ip-pool-command-label::after { content: ""; position: absolute; inset: 100% 0 auto; height: .375rem; }
+.ip-pool-command[data-command="edit-pool"] .ip-pool-command-label { inset-inline: 0 auto; }
+.ip-pool-command[data-dismissed="false"]:has(:focus-visible) .ip-pool-command-label { display: block; }
+@media (hover: hover) {
+  .ip-pool-command[data-dismissed="false"]:hover .ip-pool-command-label { display: block; }
+}
 .network-panel .network-row-actions { text-align: end; }
 .network-row-actions .dashboard-button, .network-conflict-button { min-height: 1.5rem; padding: .125rem .375rem; }
 .network-remove { color: var(--danger-text); }
@@ -77,8 +113,11 @@
   }
   .network-panel td::before { content: attr(data-label); font-weight: var(--weight-semibold); }
   .network-panel tbody tr { border-block-start: 1px solid var(--line); padding: .5rem var(--panel-padding); }
-  .network-row-actions > div { display: flex; justify-content: flex-start; }
   .network-row-actions .dashboard-button { min-height: var(--target-size); }
+  .network-panel td.ip-pool-action-cell { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@media (max-width: 48rem), (pointer: coarse) {
+  .ip-pool-actions { --ip-pool-action-size: var(--target-size); }
 }
 
 .network-editor:is(.add-ip-pool, .add-reserved-range) {
