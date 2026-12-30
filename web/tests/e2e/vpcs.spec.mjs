@@ -177,6 +177,7 @@ test("N1 uses viewer rows, pagination and filters on a narrow screen", async ({ 
     await filter.fill("172.26");
     await expect(page.getByRole("table", { name: "VPCs (1)" }).getByText("172.26.128.0/17")).toBeVisible();
     await chooseOption(page.getByRole("combobox", { name: "Status" }), "record_only");
+    await expect(page.getByRole("combobox", { name: "Status" })).toBeFocused();
     await expect(page.getByText("No VPCs match your filters.")).toBeVisible();
     await page.getByRole("button", { name: "Clear filters" }).press("Enter");
     await expect(filter).toBeFocused();
