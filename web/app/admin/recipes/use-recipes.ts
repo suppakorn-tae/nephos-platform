@@ -26,6 +26,7 @@ export function useRecipes() {
   const [loading, setLoading] = useState(true); const [error, setError] = useState("");
   const [surface, setSurface] = useState<Surface>(); const [selected, setSelected] = useState<Recipe>();
   const [draft, setDraft] = useState<Draft>(empty); const [etag, setEtag] = useState<string>(); const [latest, setLatest] = useState<string>();
+  const [deleteReview, setDeleteReview] = useState(false);
   const [pending, setPending] = useState(false); const [notice, setNotice] = useState(""); const [fields, setFields] = useState<Partial<Record<Field, string[]>>>({});
   const load = useCallback(async (navigation: Navigation) => {
     request.current?.abort(); const controller = new AbortController(); request.current = controller; setLoading(true); setError("");
@@ -40,6 +41,7 @@ export function useRecipes() {
   const open = async (kind: Surface, recipe?: Recipe) => {
     if (!admin || busy.current) return;
     const version = ++generation.current; setSurface(kind); setSelected(recipe); setDraft(empty()); setEtag(recipe?.etag); setLatest(undefined); setNotice(""); setFields({});
+    setDeleteReview(false);
     if (kind === "create") createKeys.current.clear();
     if (kind === "edit" && recipe) {
       setPending(true);
@@ -56,15 +58,18 @@ export function useRecipes() {
       if (Object.keys(errors).length) { setFields(errors); return; }
     }
     busy.current = true; setPending(true); setNotice(""); setFields({});
+    setDeleteReview(false);
     let createBody: string | undefined;
     try {
-      if (surface === "create") {
+      if (surface === "create" || surface === "delete") {
         const session = await api.getSession();
         if (!session.is_admin) {
           setAdmin(false);
           setNotice(recipePermissionMessage);
           return;
         }
+      }
+      if (surface === "create") {
         const payload: RecipeCreate = {
           name: draft.name, title: draft.title, file: draft.file,
           ...(draft.vendor ? { suggest_pci_vendor: draft.vendor } : {}),
@@ -83,11 +88,20 @@ export function useRecipes() {
         if (surface === "edit") {
           try { const fresh = await api.getRecipeFile({ recipe: selected.id }); setEtag(fresh.etag); setLatest(fresh.file); setNotice(fresh.etag ? "This file changed. Review the latest saved file and your draft before saving again." : "Could not obtain the current version. Close and reopen before saving."); }
           catch { setNotice("The file changed, but the latest file could not be loaded. Close and reopen before saving."); }
-        } else { const result = await load(current.current); const fresh = result?.items.find(item => item.id === selected.id); setEtag(fresh?.etag); setNotice(fresh?.etag ? "This recipe changed. Review it before trying to delete again." : "Could not refresh this recipe. Close and reopen before deleting."); }
+        } else {
+          const result = await load(current.current);
+          const fresh = result?.items.find(item => item.id === selected.id);
+          if (fresh) setSelected(fresh);
+          setEtag(fresh?.etag);
+          setDeleteReview(!!fresh?.etag);
+          setNotice(fresh?.etag
+            ? "This recipe changed. Review the current details before confirming again."
+            : "Could not refresh this recipe. Close and reopen before deleting.");
+        }
       } else if (createBody && e instanceof ApiError && e.code === "IDEMPOTENCY_KEY_REUSED") {
         createKeys.current.delete(createBody);
         setNotice("This request key was already used. Review your draft and submit again.");
-      } else if (surface === "create" && e instanceof ApiError && e.status === 403) {
+      } else if ((surface === "create" || surface === "delete") && e instanceof ApiError && e.status === 403) {
         setAdmin(false);
         setNotice(recipePermissionMessage);
       } else if (surface === "create" && e instanceof ApiError && (e.status === 400 || e.status === 422)) {
@@ -99,13 +113,16 @@ export function useRecipes() {
         }
         setFields(errors);
         setNotice("The server rejected the recipe. Review your draft and submit again.");
-      } else if (e instanceof ApiError && e.status === 422) {
+      } else if (surface === "edit" && e instanceof ApiError && e.status === 422) {
         const messages = e.violations.map(v => v.message); setFields({ file: messages.length ? messages : ["The file could not be parsed."] }); setNotice("The server rejected the recipe. Review the errors beside the file.");
       } else if (e instanceof ApiError && e.status === 409) setNotice(surface === "create" ? "A recipe with this name already exists. Review your draft." : "The server refused to delete this recipe. It may be in use.");
-      else setNotice(e instanceof ApiError && e.status === 403 ? recipePermissionMessage : "The request could not be completed. Your draft is preserved.");
+      else if (surface === "delete") {
+        setEtag(undefined);
+        setNotice("Could not confirm deletion. Close and refresh the catalog before trying again.");
+      } else setNotice(e instanceof ApiError && e.status === 403 ? recipePermissionMessage : "The request could not be completed. Your draft is preserved.");
     } finally { busy.current = false; setPending(false); }
   };
-  return { page, admin, nav, loading, error, surface, selected, draft, etag, latest, pending, notice, fields, open, edit, submit,
+  return { page, admin, nav, loading, error, surface, selected, draft, etag, latest, deleteReview, pending, notice, fields, open, edit, submit,
     close: () => { generation.current++; createKeys.current.clear(); setSurface(undefined); setSelected(undefined); setNotice(""); setPending(false); }, refresh: () => void load(current.current),
     resize: (size: number) => { tokens.current = []; void load({ size, number: 1 }); },
     previous: () => { if (current.current.number > 1) { tokens.current.pop(); void load({ ...current.current, number: current.current.number - 1 }); } },
