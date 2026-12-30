@@ -1,0 +1,81 @@
+.edit-user-drawer.subnet-in-use {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.subnet-in-use .edit-user-header { padding-block: var(--panel-padding); }
+.subnet-in-use-body { padding-block-start: var(--gutter); }
+.subnet-in-use-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 8.25rem) minmax(0, 1fr);
+  gap: 1.375rem 1rem;
+  margin: 0;
+}
+.subnet-in-use-fields dt,
+.subnet-in-use-dependency div > span { color: var(--text-secondary); }
+.subnet-in-use-fields dd { margin: 0; }
+.subnet-in-use-body .subnet-in-use-alert {
+  margin-block-start: var(--gutter);
+  padding: .625rem .75rem 1.25rem;
+  border: 0;
+  border-inline-start: 3px solid var(--danger-text);
+  border-radius: 0;
+  color: var(--text);
+}
+.subnet-in-use-alert h3 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-block-end: .375rem;
+  font-size: var(--type-helper);
+}
+.subnet-in-use-alert svg { flex: none; color: var(--danger-text); }
+.subnet-in-use-body .subnet-in-use-dependency {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1.25rem;
+  margin-block-start: 2.625rem;
+  text-align: center;
+}
+.subnet-in-use-dependency > div {
+  display: grid;
+  align-self: stretch;
+  align-content: center;
+  gap: .25rem;
+  padding: .625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--dialog-radius);
+  background: var(--surface-muted);
+}
+.subnet-in-use-dependency > div:first-child {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.subnet-in-use-dependency div > span { font-size: var(--type-helper); }
+.subnet-in-use-connector { border-block-start: 2px solid var(--text-secondary); }
+.subnet-in-use .edit-user-footer { padding-block: .8125rem; }
+.subnet-in-use .edit-user-footer button:first-child { min-inline-size: 5.5rem; }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .subnet-in-use .edit-user-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: .25rem;
+  }
+}
+
+@media (width < 48rem) {
+  .edit-user-drawer.subnet-in-use { inset-block-start: 0; height: 100dvh; }
+  .subnet-in-use-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .subnet-in-use-body .subnet-in-use-dependency {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+    margin-block-start: var(--gutter);
+  }
+  .subnet-in-use-connector {
+    justify-self: center;
+    block-size: .75rem;
+    border-block-start: 0;
+    border-inline-start: 2px solid var(--text-secondary);
+  }
+}
