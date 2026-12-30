@@ -9,8 +9,18 @@ export function Skeleton({ label }: { label: string }) {
   </div>;
 }
 
-export function EmptyState({ message, action }: { message: string; action?: ReactNode }) {
-  return <div className="read-state"><p role="status">{message}</p>{action}</div>;
+export function EmptyState({ message, action, icon, title }: {
+  message: string;
+  action?: ReactNode;
+  icon?: ReactNode;
+  title?: string;
+}) {
+  return <div className="read-state">
+    {icon && <div className="read-state-icon" aria-hidden="true">{icon}</div>}
+    {title && <p className="read-state-title">{title}</p>}
+    <p role="status">{message}</p>
+    {action}
+  </div>;
 }
 
 export function ErrorState({ title, instruction, requestId, action, layout = "inline" }: {

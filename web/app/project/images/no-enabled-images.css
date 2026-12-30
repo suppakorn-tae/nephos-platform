@@ -1,0 +1,101 @@
+/* C49 collection layout, using the dashboard's control and theme tokens. */
+.route-shell.c49 { padding-block-start: .375rem; overflow-wrap: anywhere; }
+.c49 nav, .c49 h1, .c49-panel header, .c49-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.c49 nav { color: var(--muted); font-size: var(--type-helper); }
+.route-shell.c49 h1 { margin-block: 0 .375rem; gap: .75rem; }
+.c49 h1 .services-menu-icon { width: 1.625rem; height: 1.625rem; }
+.c49-intro { color: var(--muted); margin: 0 0 .75rem; }
+.c49-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+}
+.c49-panel header, .c49-tools {
+  justify-content: space-between;
+  padding: .625rem var(--panel-padding);
+}
+.c49-panel h2, .c49-panel .read-state-title { font-size: var(--type-panel-title); }
+.c49-panel h2 { margin: 0; }
+.c49-panel h2 span { color: var(--muted); font-weight: 400; }
+.c49-tools { padding-block-start: 0; flex-wrap: nowrap; }
+.c49-filter { position: relative; flex: 1; max-inline-size: 26.25rem; min-inline-size: 0; }
+.c49-filter svg { position: absolute; inset-inline-start: .625rem; inset-block-start: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
+.c49-filter input { inline-size: 100%; padding-inline-start: 2rem; }
+.c49-filter input::placeholder { color: var(--muted); opacity: 1; }
+.c49-columns {
+  box-sizing: border-box;
+  inset: calc(var(--top-bar-height) + 1rem) var(--gutter) auto auto;
+  inline-size: min(14rem, calc(100% - 2 * var(--gutter)));
+  max-block-size: calc(100dvh - var(--top-bar-height) - 2 * var(--gutter));
+  margin: .25rem 0;
+  padding: .5rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: var(--panel-radius);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+@supports (position-area: block-end span-inline-start) {
+  .c49-columns {
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block;
+    inset: auto;
+    align-self: start;
+    justify-self: end;
+  }
+}
+.c49-column-option { display: flex; align-items: center; gap: .5rem; padding-inline: .25rem; }
+.c49-column-option label { flex: 1; align-content: center; min-height: var(--target-size); cursor: pointer; }
+.c49-panel table { width: 100%; border-collapse: collapse; }
+.c49-panel thead { background: var(--surface-muted); font-size: var(--type-helper); }
+.c49-panel th {
+  padding: .375rem var(--panel-padding);
+  text-align: start;
+  vertical-align: middle;
+  border-block-start: 1px solid var(--line);
+}
+.c49-panel .read-state { border-block-start: 1px solid var(--line); }
+.c49-panel .read-state [role="status"] { color: var(--muted); }
+.c49 :is(.c49-link, .c49-sort, .c49-choose) {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.c49 .c49-link { color: var(--accent-text); font-weight: inherit; text-align: start; }
+.c49 .c49-link:hover { text-decoration: underline; }
+.c49 .c49-sort { white-space: nowrap; }
+.c49 .c49-choose { color: var(--muted); }
+.c49-panel :is(header, .c49-choose) svg { display: block; }
+.c49-panel header button { padding-inline: .375rem; }
+
+@media (min-width: 48rem) and (pointer: fine) {
+  .c49 :is(.form-field-control, .dashboard-button) {
+    min-height: var(--control-height);
+    padding-block: 0;
+  }
+  .c49-intro { margin-block-end: 1.125rem; }
+  .c49-panel header { padding-block: .75rem; }
+  .c49-panel :is(header button, .c49-choose) { min-inline-size: var(--control-height); }
+  .c49 nav .c49-link { min-height: 0; min-width: 0; }
+  .c49-panel thead th { padding-block: .0625rem; }
+  .c49-panel .read-state { box-sizing: border-box; min-block-size: 15.25rem; }
+}
+@media (min-width: 64rem) {
+  .c49-panel table:has(th:nth-child(5)) {
+    table-layout: fixed;
+    & th { box-sizing: border-box; }
+    & th:nth-child(1) { width: 16.5%; }
+    & th:nth-child(2) { width: 19.5%; }
+    & th:nth-child(3) { width: 10.5%; }
+    & th:nth-child(4) { width: 24.3%; }
+  }
+}
+@media (max-width: 47.999rem) {
+  .c49-panel th { padding-inline: .25rem; overflow-wrap: normal; }
+  .c49-panel th .c49-project-name { overflow-wrap: anywhere; }
+}

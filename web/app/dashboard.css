@@ -305,6 +305,8 @@ table { font-variant-numeric: tabular-nums; }
 .feedback-alert > :not(:first-child) { margin-block-start: .5rem; }
 .read-state { text-align: center; padding: 1.5rem 1rem; }
 .read-state p { margin: .2rem 0; }
+.read-state-icon { display: flex; justify-content: center; color: var(--muted); margin-block-end: 1.25rem; }
+.read-state .read-state-title { margin: 0 0 .75rem; font-weight: var(--weight-semibold); }
 .read-state button { margin-top: .5rem; }
 .read-error { color: var(--danger-text); background: var(--danger-tint); }
 .read-skeleton { padding: 1rem; }
