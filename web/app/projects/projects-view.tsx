@@ -26,7 +26,7 @@ function DirectoryMenu({ label, value, choices, disabled, change }: {
 }) {
   const sort = label === "Sort by";
   return <DropdownMenu>
-    <DropdownMenuTrigger className="directory-trigger" aria-label={label} disabled={disabled}
+    <DropdownMenuTrigger className="directory-trigger" aria-label={sort ? label : `${label}: ${value}`} disabled={disabled}
       title={`${label}: ${choices[value]}`}>
       {sort ? <ListFilter size={16} aria-hidden="true" /> : <>{value}<ChevronDown size={13} aria-hidden="true" /></>}
     </DropdownMenuTrigger>
@@ -114,6 +114,7 @@ export function ProjectsView({
 }: Props) {
   const { filter, selected, number, sort, pageSize } = navigation;
   const search = useRef<HTMLInputElement>(null);
+  const initials = policy?.account.display_name.trim().split(/\s+/).map(word => word[0]).join("").slice(0, 2).toUpperCase();
   const active = page?.items.find(project => project.id === selected);
   const limit = policy?.project_limit;
   const maxProjects = limit?.max_projects;
@@ -124,13 +125,13 @@ export function ProjectsView({
       <div className="projects">
         <AppShell
           services={<ProjectServicesMenu projectId={active?.id ?? null} isAdmin={!!isAdmin} />}
-          search={<button type="button" className="directory-search" onClick={event => {
+          search={<Button type="button" className="directory-search" onClick={event => {
             event.currentTarget.closest("header")?.querySelector<HTMLButtonElement>(".services-menu-trigger")?.click();
-          }}><Search size={15} aria-hidden="true" />Search services and features</button>}
+          }}><Search size={15} aria-hidden="true" />Search services and features</Button>}
           notifications={<NotificationsBell />}
-          account={policy && <a href="/account/profile/" className="directory-account" aria-label="Account profile"
+          account={policy && <a href="/account/profile/" className="directory-account" aria-label={`Account profile: ${initials}`}
             title={policy.account.display_name}>
-            <span>{policy.account.display_name.trim().split(/\s+/).map(word => word[0]).join("").slice(0, 2).toUpperCase()}</span>
+            <span>{initials}</span>
           </a>}
           project={<ProjectSwitcher projects={page?.items ?? []} accountId={accountId}
             active={active} select={onSelect} pageNumber={page && page.total_size > page.items.length ? number : undefined} />}
