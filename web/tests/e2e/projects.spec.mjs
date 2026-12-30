@@ -288,6 +288,7 @@ test("refresh keeps the current cursor, filter, picker and keyboard focus", asyn
   await page.keyboard.press("Enter");
   const entry = page.getByRole("banner").getByRole("button", { name: /production/ });
   await expect(entry).toBeFocused();
+  await expect.poll(() => requestsOnPageTwo).toBe(2);
   release();
   await expect(entry).toBeFocused();
   await expect(page.getByRole("searchbox")).toHaveValue("viewer");

@@ -1,4 +1,5 @@
 // Renders G12: the help menu opened from the top-bar trigger. Typed props and callbacks only.
+import { DashboardPopover } from "../../components/ui/popover.tsx";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/ui/button";
 import type { Session } from "../../data/contract";
@@ -80,30 +81,29 @@ export function HelpMenu({ session, onOpenEntry }: HelpMenuProps) {
   }
 
   return <div className="help-menu">
-    <Button ref={trigger} className="help-menu-trigger"
-      aria-label={`Help, ${session.account.display_name}`} aria-expanded={open}
-      aria-controls="help-menu-panel" popoverTarget="help-menu-panel"
-      onKeyDown={event => {
-        if (event.key !== "ArrowDown") return;
-        event.preventDefault();
-        // Opening from the trigger lands on the first entry, as the menu pattern expects.
-        if (!open) panel.current?.showPopover();
-        else items()[0]?.focus();
-      }}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M9.6 9.2a2.4 2.4 0 0 1 4.8.3c0 1.6-2.4 2-2.4 3.3" />
-        <path d="M12 16.8h.01" />
-      </svg>
-    </Button>
-    <div id="help-menu-panel" ref={panel} className="help-menu-panel" role="group"
-      aria-label="Help menu" popover="auto"
+    <DashboardPopover open={open} onOpenChange={setOpen} trigger={
+      <Button ref={trigger} className="help-menu-trigger"
+        aria-label={`Help, ${session.account.display_name}`} aria-expanded={open}
+        aria-controls="help-menu-panel"
+        onKeyDown={event => {
+          if (event.key !== "ArrowDown") return;
+          event.preventDefault();
+          // Opening from the trigger lands on the first entry, as the menu pattern expects.
+          if (!open) setOpen(true);
+          else items()[0]?.focus();
+        }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.6 9.2a2.4 2.4 0 0 1 4.8.3c0 1.6-2.4 2-2.4 3.3" />
+          <path d="M12 16.8h.01" />
+        </svg>
+      </Button>
+    } id="help-menu-panel" ref={panel} className="help-menu-panel" role="group"
+      aria-label="Help menu"
       style={placement ? { top: placement.top, right: placement.right } : undefined}
       onKeyDown={onPanelKeyDown}
-      onToggle={event => {
-        const opened = event.newState === "open";
-        setOpen(opened);
+      onVisibility={opened => {
         if (opened) {
           const rect = trigger.current?.getBoundingClientRect();
           if (rect) setPlacement({
@@ -120,9 +120,7 @@ export function HelpMenu({ session, onOpenEntry }: HelpMenuProps) {
       <h2 className="help-menu-heading">Help</h2>
       {helpEntries.map(entry => <span key={entry.id} className="help-menu-entry-wrap">
         {entry.available
-          ? <Button className="help-menu-item" popoverTarget="help-menu-panel"
-            popoverTargetAction="hide"
-            onClick={() => onOpenEntry(entry.id)}>{glyph(entry.icon)}{entry.label}</Button>
+          ? <Button className="help-menu-item" onClick={() => { setOpen(false); onOpenEntry(entry.id); }}>{glyph(entry.icon)}{entry.label}</Button>
           // The note lives beside the button so the button's own text stays clean for names
           // and the description remains readable through aria-describedby.
           : <Button className="help-menu-item" aria-disabled="true"
@@ -133,6 +131,6 @@ export function HelpMenu({ session, onOpenEntry }: HelpMenuProps) {
           {entry.unavailableNote}
         </span>}
       </span>)}
-    </div>
+    </DashboardPopover>
   </div>;
 }

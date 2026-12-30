@@ -107,7 +107,8 @@ const setMutation = (page, state) => page.evaluate(state => globalThis.usersCont
 const setRead = (page, state) => page.evaluate(state => globalThis.usersControl.setRead(state), state);
 const focusedLabel = page => page.evaluate(() => {
   const el = globalThis.document.activeElement;
-  return el?.id || el?.getAttribute("aria-label") || el?.innerText || "";
+  return el?.getAttribute("aria-haspopup") === "menu" ? el.getAttribute("aria-label")
+    : el?.id || el?.getAttribute("aria-label") || el?.innerText || "";
 });
 const rowOf = (page, name) => page.getByRole("list", { name: "Users" }).getByRole("listitem")
   .filter({ hasText: name });

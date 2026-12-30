@@ -1,6 +1,7 @@
 // Shows cluster health in F6 and adds the authorized A2 summary and destinations.
 "use client";
 
+import { DashboardPopover } from "../../components/ui/popover.tsx";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { ErrorState } from "../../components/feedback/read-state.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -141,7 +142,7 @@ export function ClusterMenu({ status, overview, restrictedView = !overview, retr
   function onPanelKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") {
       event.preventDefault();
-      panel.current?.hidePopover();
+      setOpen(false);
       return;
     }
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -155,36 +156,35 @@ export function ClusterMenu({ status, overview, restrictedView = !overview, retr
   }
 
   function close() {
-    panel.current?.hidePopover();
+    setOpen(false);
   }
 
   function closeRecovery() {
     setRecoveryOpen(false);
     if (!statusRefusal) {
       restoreRecoveryFocus.current = true;
-      panel.current?.showPopover();
+      setOpen(true);
     } else {
       trigger.current?.focus();
     }
   }
 
   return <>
-    <Button ref={trigger} className="cluster-menu-trigger" data-tone={health?.tone} title={`Cluster status, ${label}`}
-      aria-label={`Cluster status, ${label}`} aria-expanded={open} aria-controls={panelId} popoverTarget={panelId}
-      onKeyDown={event => {
-        if (event.key !== "ArrowDown") return;
-        event.preventDefault();
-        if (!open) panel.current?.showPopover();
-        else panel.current?.querySelector<HTMLElement>("[data-cluster-action]")?.focus();
-      }}>
-      <span className="cluster-menu-dot" aria-hidden="true" />
-      <span className="cluster-menu-label">{label}</span>
-      <span className="cluster-menu-short-label" aria-hidden="true">{shortLabel}</span>
-    </Button>
-    <div id={panelId} ref={panel} className="cluster-menu-panel" data-admin={!!overview}
-      role="group" aria-label="Cluster menu" popover="auto" onKeyDown={onPanelKeyDown} onToggle={event => {
-        const opened = event.newState === "open";
-        setOpen(opened);
+    <DashboardPopover open={open} onOpenChange={setOpen} trigger={
+      <Button ref={trigger} className="cluster-menu-trigger" data-tone={health?.tone} title={`Cluster status, ${label}`}
+        aria-label={`Cluster status, ${label}`} aria-expanded={open} aria-controls={panelId}
+        onKeyDown={event => {
+          if (event.key !== "ArrowDown") return;
+          event.preventDefault();
+          if (!open) setOpen(true);
+          else panel.current?.querySelector<HTMLElement>("[data-cluster-action]")?.focus();
+        }}>
+        <span className="cluster-menu-dot" aria-hidden="true" />
+        <span className="cluster-menu-label">{label}</span>
+        <span className="cluster-menu-short-label" aria-hidden="true">{shortLabel}</span>
+      </Button>
+    } id={panelId} ref={panel} className="cluster-menu-panel" data-admin={!!overview}
+      role="group" aria-label="Cluster menu" onKeyDown={onPanelKeyDown} onVisibility={opened => {
         if (opened) {
           const target = restoreRecoveryFocus.current ? recoveryEntry.current : heading.current;
           restoreRecoveryFocus.current = false;
@@ -237,7 +237,7 @@ export function ClusterMenu({ status, overview, restrictedView = !overview, retr
       <footer>
         <a href="/projects/" data-cluster-action onClick={close}><span aria-hidden="true">←</span> Back to projects</a>
       </footer>
-    </div>
+    </DashboardPopover>
     {recoveryOpen && <ControlPlaneRecovery status={status} refusal={statusRefusal}
       onRetry={retryStatus} onClose={closeRecovery} />}
   </>;

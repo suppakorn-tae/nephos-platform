@@ -1,6 +1,7 @@
 // Renders the G7 catalogue and G8 local search in the project Services popover.
 "use client";
 
+import { DashboardPopover } from "../../components/ui/popover.tsx";
 import { Input } from "../../components/ui/input.tsx";
 import { Label } from "../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -184,15 +185,15 @@ export function ServicesMenu({
   function activate(entry: ServiceEntry | SearchResult) {
     if (!("kind" in entry) || entry.kind === "Services") onActivate(entry.id);
     if ("accountAction" in entry) pendingAccountAction.current = entry.accountAction;
-    panel.current?.hidePopover();
+    setOpen(false);
   }
 
   function onPanelKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.nativeEvent.isComposing || event.defaultPrevented) return;
+    if (event.nativeEvent.isComposing || (event.defaultPrevented && event.key !== "Escape")) return;
     if (event.key === "Escape") {
       event.preventDefault();
       if (query) clearSearch();
-      else panel.current?.hidePopover();
+      else setOpen(false);
       return;
     }
     if (event.key === "Enter" && event.target === search.current) {
@@ -235,27 +236,25 @@ export function ServicesMenu({
   }
 
   return <div className="services-menu">
-    <Button ref={trigger} className="services-menu-trigger" title="Services" aria-expanded={open}
-      aria-controls={panelId} popoverTarget={panelId} onKeyDown={event => {
-        if (event.key !== "ArrowDown") return;
-        event.preventDefault();
-        if (!open) panel.current?.showPopover();
-        else search.current?.focus();
-      }}>
-      {glyph(gridIcon)}<span className="services-menu-trigger-label">Services</span>
-    </Button>
-    <div id={panelId} ref={panel} className="services-menu-panel" role="group" aria-label="Services menu"
-      popover="auto" onKeyDown={onPanelKeyDown} onBeforeToggle={event => {
-        if (event.newState === "closed") rememberSearch();
-      }} onToggle={event => {
-        const opened = event.newState === "open";
-        setOpen(opened);
+    <DashboardPopover preserveEscape={!!query} open={open} onOpenChange={setOpen} trigger={
+      <Button ref={trigger} className="services-menu-trigger" title="Services" aria-expanded={open}
+        aria-controls={panelId} onKeyDown={event => {
+          if (event.key !== "ArrowDown") return;
+          event.preventDefault();
+          if (!open) setOpen(true);
+          else search.current?.focus();
+        }}>
+        {glyph(gridIcon)}<span className="services-menu-trigger-label">Services</span>
+      </Button>
+    } id={panelId} ref={panel} className="services-menu-panel" role="group" aria-label="Services menu"
+      onKeyDown={onPanelKeyDown} onVisibility={(opened, element) => {
         if (opened) {
           const rect = trigger.current?.getBoundingClientRect();
-          if (rect) event.currentTarget.style.setProperty("--services-anchor", `${rect.left}px`);
+          if (rect) element.style.setProperty("--services-anchor", `${rect.left}px`);
           onOpen();
           search.current?.focus();
         } else {
+          rememberSearch();
           setQuery("");
           trigger.current?.focus();
           const action = pendingAccountAction.current;
@@ -334,7 +333,7 @@ export function ServicesMenu({
           </section>
         </>}
       </div>
-    </div>
+    </DashboardPopover>
   </div>;
 }
 
@@ -355,20 +354,20 @@ const accountFeatures = [
 ] satisfies readonly FeatureEntry[];
 
 function accountInvoker() {
-  return document.querySelector<HTMLButtonElement>('button[popovertarget="account-menu-panel"]');
+  return document.querySelector<HTMLButtonElement>('button[aria-controls="account-menu-panel"]');
 }
 
 function openAccountAction(action: AccountAction) {
   const invoker = accountInvoker();
-  const accountPanel = invoker?.popoverTargetElement;
-  if (!accountPanel) return;
+  const accountPanel = document.getElementById("account-menu-panel");
+  if (!accountPanel || !invoker) return;
   // The existing Account popover owns both controls and their side effects.
-  accountPanel.addEventListener("toggle", () => {
+  invoker.click();
+  requestAnimationFrame(() => {
     const selector = action === "theme" ? '[role="group"][aria-label="Theme"] [aria-pressed="true"]'
       : ".account-menu-signout";
-    if (accountPanel.matches(":popover-open")) accountPanel.querySelector<HTMLElement>(selector)?.focus();
-  }, { once: true });
-  invoker.click();
+    document.getElementById("account-menu-panel")?.querySelector<HTMLElement>(selector)?.focus();
+  });
 }
 
 const storageKeys = {

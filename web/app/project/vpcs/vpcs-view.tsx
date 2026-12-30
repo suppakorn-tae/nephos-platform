@@ -3,9 +3,10 @@
 
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../components/ui/collapsible.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
-import { useId, useRef, type ReactNode, type Ref } from "react";
+import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { NoPermission } from "../../../components/feedback/no-permission";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
@@ -104,23 +105,26 @@ function Disclosure({ label, icon, onOpen, children }: {
   onOpen?: () => void;
   children: (close: () => void) => ReactNode;
 }) {
-  const details = useRef<HTMLDetailsElement>(null);
-  const trigger = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const close = () => {
-    if (details.current) details.current.open = false;
+    setOpen(false);
     trigger.current?.focus();
   };
-  return <details ref={details} className="n1-disclosure" onKeyDown={event => {
-    if (event.key === "Escape" && event.currentTarget.open) {
+  return <Collapsible className="n1-disclosure" open={open} onOpenChange={next => {
+    setOpen(next);
+    if (next) onOpen?.();
+  }} onKeyDown={event => {
+    if (event.key === "Escape" && open) {
       event.stopPropagation();
       close();
     }
   }} onBlur={event => {
-    if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-  }} onToggle={onOpen && (event => { if (event.currentTarget.open) onOpen(); })}>
-    <summary ref={trigger} aria-label={label} title={label}><Icon name={icon} /></summary>
-    <div>{children(close)}</div>
-  </details>;
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }}>
+    <CollapsibleTrigger ref={trigger} aria-label={label} title={label}><Icon name={icon} /></CollapsibleTrigger>
+    <CollapsibleContent forceMount hidden={!open}>{children(close)}</CollapsibleContent>
+  </Collapsible>;
 }
 
 const rowTools = [

@@ -3,6 +3,7 @@
 
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
+import { DashboardPopover } from "../../../components/ui/popover.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, useState, type ReactNode, type Ref } from "react";
@@ -64,22 +65,24 @@ function Disclosure({ label, icon, children }: {
   children: (close: () => HTMLButtonElement | null) => ReactNode;
 }) {
   const id = useId();
+  const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   return <>
-    <Button ref={trigger} className="n21-icon" aria-label={label} title={label} popoverTarget={id}>
-      <Icon name={icon} />
-    </Button>
-    <div ref={panel} id={id} popover="auto" role="group" aria-label={label} className="n21-popover"
-      onToggle={event => {
-        if (event.newState === "open") panel.current?.querySelector<HTMLElement>("button, input")?.focus();
+    <DashboardPopover open={open} onOpenChange={setOpen} trigger={
+      <Button ref={trigger} className="n21-icon" aria-label={label} title={label}>
+        <Icon name={icon} />
+      </Button>
+    } ref={panel} id={id} role="group" aria-label={label} className="n21-popover"
+      onVisibility={opened => {
+        if (opened) panel.current?.querySelector<HTMLElement>("button, input")?.focus();
       }}>
       {children(() => {
-        panel.current?.hidePopover();
+        setOpen(false);
         trigger.current?.focus();
         return trigger.current;
       })}
-    </div>
+    </DashboardPopover>
   </>;
 }
 

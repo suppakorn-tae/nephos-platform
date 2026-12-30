@@ -1,4 +1,5 @@
 // Renders G13: the account menu opened from the top-bar trigger. Typed props and callbacks only.
+import { DashboardPopover } from "../../components/ui/popover.tsx";
 import { useRef, useState } from "react";
 import { Alert } from "../../components/feedback/alert";
 import { Button } from "../../components/ui/button";
@@ -63,21 +64,20 @@ export function AccountMenu({
   const panel = useRef<HTMLDivElement>(null);
 
   return <div className="account-menu">
-    <Button ref={trigger} className="account-menu-trigger"
-      aria-label={`Account, ${account.display_name}`} aria-expanded={open}
-      aria-controls="account-menu-panel" popoverTarget="account-menu-panel">
-      <span className="account-avatar" aria-hidden="true">{initials(account.display_name)}</span>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="m6 9 6 6 6-6" />
-      </svg>
-    </Button>
-    <div id="account-menu-panel" ref={panel} className="account-menu-panel" role="group"
-      aria-label="Account menu" popover="auto"
+    <DashboardPopover open={open} onOpenChange={setOpen} trigger={
+      <Button ref={trigger} className="account-menu-trigger"
+        aria-label={`Account, ${account.display_name}`} aria-expanded={open}
+        aria-controls="account-menu-panel">
+        <span className="account-avatar" aria-hidden="true">{initials(account.display_name)}</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </Button>
+    } id="account-menu-panel" ref={panel} className="account-menu-panel" role="group"
+      aria-label="Account menu"
       style={placement ? { top: placement.top, right: placement.right } : undefined}
-      onToggle={event => {
-        const opened = event.newState === "open";
-        setOpen(opened);
+      onVisibility={opened => {
         if (opened) {
           const rect = trigger.current?.getBoundingClientRect();
           if (rect) setPlacement({
@@ -102,13 +102,9 @@ export function AccountMenu({
       </header>
       <hr className="account-menu-divider" />
       <nav aria-label="Account pages">
-        <Button className="account-menu-item" popoverTarget="account-menu-panel"
-          popoverTargetAction="hide" onClick={() => onNavigate("profile")}>{profileIcon}Profile</Button>
-        <Button className="account-menu-item" popoverTarget="account-menu-panel"
-          popoverTargetAction="hide" onClick={() => onNavigate("ssh-keys")}>{keysIcon}SSH keys</Button>
-        {account.is_admin && <Button className="account-menu-item" popoverTarget="account-menu-panel"
-          popoverTargetAction="hide"
-          onClick={() => onNavigate("administration")}>{adminIcon}Administration</Button>}
+        <Button className="account-menu-item" onClick={() => { setOpen(false); onNavigate("profile"); }}>{profileIcon}Profile</Button>
+        <Button className="account-menu-item" onClick={() => { setOpen(false); onNavigate("ssh-keys"); }}>{keysIcon}SSH keys</Button>
+        {account.is_admin && <Button className="account-menu-item" onClick={() => { setOpen(false); onNavigate("administration"); }}>{adminIcon}Administration</Button>}
       </nav>
       <hr className="account-menu-divider" />
       <div className="account-menu-theme" role="group" aria-label="Theme">
@@ -123,6 +119,6 @@ export function AccountMenu({
       <Button className="account-menu-item account-menu-signout" pending={signOutPending}
         pendingLabel="Signing out…" onClick={() => onSignOut()}>{signOutIcon}Sign out</Button>
       {signOutError && <Alert tone="error" className="account-menu-error">{signOutError}</Alert>}
-    </div>
+    </DashboardPopover>
   </div>;
 }

@@ -1,4 +1,5 @@
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../components/ui/collapsible.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
@@ -43,7 +44,10 @@ export function RecipesView({ owner }: { owner: Owner }) {
     {owner.surface === "edit" && <section className="recipes-detail" aria-labelledby="recipe-detail-title"><header><div><h2 id="recipe-detail-title">{owner.selected?.name}.recipe</h2><p>Edit the versions this recipe can install.</p></div><Button onClick={owner.close} disabled={owner.pending}>Close</Button></header>
       {owner.notice && <Alert tone="info">{owner.notice}</Alert>}
       <form noValidate onSubmit={e => { e.preventDefault(); void owner.submit(); }}>
-        {owner.latest !== undefined && <details open><summary>Latest saved file</summary><pre>{owner.latest}</pre></details>}
+        {owner.latest !== undefined && <Collapsible defaultOpen>
+          <CollapsibleTrigger asChild><Button>Latest saved file</Button></CollapsibleTrigger>
+          <CollapsibleContent><pre>{owner.latest}</pre></CollapsibleContent>
+        </Collapsible>}
         <FormField id="recipe-file" label="Recipe file" messages={owner.fields.file}>{props => <Textarea {...props} rows={12} value={owner.draft.file} disabled={owner.pending} onChange={e => owner.edit("file", e.target.value)} />}</FormField>
         <p>Orbs keep the version they were created with.</p>
         <div className="recipes-actions"><Button type="button" disabled={owner.pending} onClick={owner.close}>Cancel</Button><Button type="submit" variant="primary" disabled={!owner.etag} pending={owner.pending} pendingLabel="Saving…">Save</Button></div></form>

@@ -3,9 +3,10 @@
 
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../components/ui/collapsible.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
-import { useId, useRef, type Ref } from "react";
+import { useId, useRef, useState, type Ref } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { NoPermission } from "../../../components/feedback/no-permission";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
@@ -96,6 +97,8 @@ export function ProjectDevicesView({ projectName, state, onBackToOrbs, headingRe
   onBackToOrbs?: () => void;
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const columnTrigger = useRef<HTMLButtonElement>(null);
   const listHeading = useId();
   const filterInput = useRef<HTMLInputElement>(null);
   return <RouteShell scope="public" className="c33">
@@ -131,22 +134,22 @@ export function ProjectDevicesView({ projectName, state, onBackToOrbs, headingRe
               <Input ref={filterInput} className="form-field-control" type="search" aria-label="Filter devices" placeholder="Filter devices"
                 value={state.filter} onChange={event => state.onFilter(event.target.value)} />
             </Label>
-            <details className="c33-columns" onKeyDown={event => {
-              if (event.key !== "Escape" || !event.currentTarget.open) return;
+            <Collapsible className="c33-columns" open={columnsOpen} onOpenChange={setColumnsOpen} onKeyDown={event => {
+              if (event.key !== "Escape" || !columnsOpen) return;
               event.stopPropagation();
-              event.currentTarget.open = false;
-              event.currentTarget.querySelector("summary")?.focus();
+              setColumnsOpen(false);
+              columnTrigger.current?.focus();
             }}>
-              <summary aria-label="Choose columns" title="Choose columns">
+              <CollapsibleTrigger ref={columnTrigger} aria-label="Choose columns" title="Choose columns">
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
                   <rect x="2.5" y="3" width="11" height="10" rx="1" /><path d="M6 3v10m4-10v10" />
                 </svg>
-              </summary>
-              <div>{columnOrder.map(column => <Label key={column}>
+              </CollapsibleTrigger>
+              <CollapsibleContent>{columnOrder.map(column => <Label key={column}>
                 <Checkbox checked={state.visibleColumns.includes(column)}
                   onCheckedChange={next => state.onColumnChange(column, next === true)} />{columns[column]}
-              </Label>)}</div>
-            </details>
+              </Label>)}</CollapsibleContent>
+            </Collapsible>
           </div>
           {state.rows.length > 0 ? <table role="table" aria-labelledby={listHeading}>
             <thead role="rowgroup"><tr role="row">

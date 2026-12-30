@@ -28,7 +28,10 @@
 .c33-filter input { inline-size: 100%; padding-inline-start: 2rem; }
 .c33-filter input::placeholder { color: var(--muted); opacity: 1; }
 .c33-columns { position: relative; }
-.c33-columns summary {
+.c33-columns [data-slot="collapsible-trigger"] {
+  padding: 0;
+  border: 0;
+  background: transparent;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -36,7 +39,6 @@
   min-height: var(--target-size);
   color: var(--muted);
 }
-.c33-columns summary::-webkit-details-marker { display: none; }
 .c33-columns div {
   position: absolute;
   z-index: 1;
@@ -90,7 +92,7 @@
 .c33 > .feedback-alert { padding-block: .625rem; border: 1px solid var(--info-text); }
 
 @media (min-width: 48rem) and (pointer: fine) {
-  .c33 :is(.form-field-control, .dashboard-button), .c33 .c33-columns summary {
+  .c33 :is(.form-field-control, .dashboard-button), .c33 .c33-columns [data-slot="collapsible-trigger"] {
     min-height: var(--control-height);
     padding-block: 0;
   }

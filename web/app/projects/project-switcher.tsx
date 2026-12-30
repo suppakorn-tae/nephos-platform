@@ -1,4 +1,5 @@
 // Project identity is independent of the current membership role.
+import { DashboardPopover } from "../../components/ui/popover.tsx";
 import { Input } from "../../components/ui/input.tsx";
 import { Label } from "../../components/ui/label.tsx";
 import { Check, ChevronDown, Search } from "lucide-react";
@@ -34,6 +35,7 @@ type Props = {
 
 export function ProjectSwitcher({ projects, accountId, active, select, pageNumber }: Props) {
   const current = active && identity(active, accountId);
+  const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const [canCreate, setCanCreate] = useState(false);
@@ -41,24 +43,25 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
     .some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
   const createButton = () => document.querySelector<HTMLButtonElement>(".projects .panel-actions > button:last-child[data-variant=primary]");
   return <div className="switcher">
-    <Button ref={trigger} type="button" popoverTarget="project-picker" aria-disabled={!projects.length} aria-label={active && current
-      ? `Switch project, ${active.name}, ${headings[current.group]}, ${current.label}`
-      : "Switch project"}>
-      {active ? <>
-        <span className="project-initial" aria-hidden="true">{active.name[0]}</span>
-        <strong className="picked-name">{active.name}</strong>
-        {current?.group === "shared" && <>
-          <StatusBadge variant="shared">Shared</StatusBadge>
-          <span className="picked-creator">· {current.label}</span>
-        </>}
-      </> : <span className="picked-name">Select a project</span>}
-      <ChevronDown size={14} aria-hidden="true" />
-    </Button>
-    <div id="project-picker" popover="auto" onToggle={event => {
-      if (event.newState !== "open") return;
+    <DashboardPopover open={open} onOpenChange={setOpen} trigger={
+      <Button ref={trigger} type="button" aria-disabled={!projects.length} aria-label={active && current
+        ? `Switch project, ${active.name}, ${headings[current.group]}, ${current.label}`
+        : "Switch project"}>
+        {active ? <>
+          <span className="project-initial" aria-hidden="true">{active.name[0]}</span>
+          <strong className="picked-name">{active.name}</strong>
+          {current?.group === "shared" && <>
+            <StatusBadge variant="shared">Shared</StatusBadge>
+            <span className="picked-creator">· {current.label}</span>
+          </>}
+        </> : <span className="picked-name">Select a project</span>}
+        <ChevronDown size={14} aria-hidden="true" />
+      </Button>
+    } id="project-picker" onVisibility={(opened, element) => {
+      if (!opened) return;
       const create = createButton();
       setCanCreate(!!create && create.getAttribute("aria-disabled") !== "true");
-      const picker = event.currentTarget;
+      const picker = element;
       (picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? picker.querySelector("button"))?.focus();
     }}>
       <Label className="switcher-search">
@@ -78,7 +81,8 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
           <h2>{heading}</h2>
           {entries.map(p => <Button key={p.id} type="button" aria-pressed={active?.id === p.id}
             aria-label={[p.name, group === "shared" && p.created_by?.name, p.my_role, p.description].filter(Boolean).join(" ")}
-            popoverTarget="project-picker" popoverTargetAction="hide" onClick={() => {
+            onClick={() => {
+              setOpen(false);
               select(p);
               trigger.current?.focus();
             }}>
@@ -89,14 +93,14 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
         </div>;
       })}
       <footer className="switcher-footer">
-        <a href="/projects/" onClick={event => {
-          event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+        <a href="/projects/" onClick={() => {
+          setOpen(false);
         }}>All projects</a>
-        <Button aria-disabled={!canCreate} onClick={event => {
-          event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+        <Button aria-disabled={!canCreate} onClick={() => {
+          setOpen(false);
           createButton()?.click();
         }}>Create project</Button>
       </footer>
-    </div>
+    </DashboardPopover>
   </div>;
 }

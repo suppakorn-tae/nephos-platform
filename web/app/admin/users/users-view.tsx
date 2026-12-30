@@ -1,5 +1,6 @@
 // Renders the A11 admin user directory and A49 row actions with typed callbacks.
 // The owner supplies reads, pending and failure state; this screen only renders and emits.
+import { DashboardPopover, MenuAction } from "../../../components/ui/popover.tsx";
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
@@ -280,19 +281,18 @@ function UserRow({ user, now, pending, onOpenDialog }: {
         <ActionIcon action="reset" /> <span>Reset password</span>
       </Button>}
       {user.disabled && <>
-        <Button ref={trigger} className="users-row-menu-trigger" aria-label={actionsLabel}
-          aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} popoverTarget={menuId}
-          disabled={unavailable}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
-          </svg>
-        </Button>
-        <div id={menuId} ref={panel} className="users-row-menu" popover="auto" role="menu" aria-label={actionsLabel}
-          onToggle={event => {
-            const opened = event.newState === "open";
-            setMenuOpen(opened);
+        <DashboardPopover menu open={menuOpen} onOpenChange={setMenuOpen} trigger={
+          <Button ref={trigger} className="users-row-menu-trigger" aria-label={actionsLabel}
+            aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId}
+            disabled={unavailable}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
+            </svg>
+          </Button>
+        } id={menuId} ref={panel} className="users-row-menu" aria-label={actionsLabel}
+          onVisibility={(opened, element) => {
             const rect = trigger.current?.getBoundingClientRect();
-            const menu = event.currentTarget;
+            const menu = element;
             if (!opened || !rect) return;
             const below = rect.bottom + 4;
             menu.style.setProperty("--menu-top", (below + menu.offsetHeight <= window.innerHeight
@@ -300,13 +300,13 @@ function UserRow({ user, now, pending, onOpenDialog }: {
             menu.style.setProperty("--menu-left", Math.max(8, rect.right - menu.offsetWidth) + "px");
             menu.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
           }}>
-          <Button role="menuitem" onClick={() => {
-            panel.current?.hidePopover();
+          <MenuAction role="menuitem" onClick={() => {
+            setMenuOpen(false);
             onOpenDialog({ kind: "delete", user }, trigger.current);
           }}>
             <ActionIcon action="delete" /> <span>Delete user</span>
-          </Button>
-        </div>
+          </MenuAction>
+        </DashboardPopover>
       </>}
     </div>
   </li>;
