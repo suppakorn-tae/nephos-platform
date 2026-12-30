@@ -1,10 +1,14 @@
-/* Lays out the N14 add-subnet form inside the shared drawer frame. */
+/* Lays out the add-subnet form and its range conflict inside the shared drawer frame. */
 .edit-user-drawer.add-subnet-drawer {
   inset-block-start: var(--top-bar-height);
   height: calc(100dvh - var(--top-bar-height));
 }
 .add-subnet-drawer, .add-subnet-drawer * { box-sizing: border-box; }
-.add-subnet-drawer > form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+.add-subnet-drawer > form, .add-subnet-conflict {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
 .add-subnet-body {
   display: grid;
   align-content: start;
@@ -20,7 +24,49 @@
 .add-subnet-vpc dd { margin: 0; }
 .add-subnet-drawer .add-subnet-cidr { font-family: var(--font-code); }
 
+.add-subnet-conflict-body { padding-block-start: 1.5rem; gap: 1.5rem; }
+.add-subnet-conflict-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 8.25rem) minmax(0, 1fr);
+  gap: 1.375rem 1rem;
+  margin: 0;
+}
+.add-subnet-conflict-fields dt, .add-subnet-range-label span, .add-subnet-range-axis { color: var(--muted); }
+.add-subnet-conflict-fields dd { margin: 0; }
+.add-subnet-conflict code { font: var(--type-code) / var(--leading-code) var(--font-code); }
+.add-subnet-conflict .add-subnet-conflict-alert {
+  border-inline-start: .1875rem solid var(--danger-text);
+  border-radius: 0;
+  padding: .625rem .75rem;
+  color: var(--text);
+}
+.add-subnet-conflict-alert h3 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0 0 .5rem;
+  font-size: var(--type-body);
+}
+.add-subnet-conflict-alert svg { width: 1em; height: 1em; color: var(--danger-text); }
+.add-subnet-comparison h3 { margin: .375rem 0 0; font-size: var(--type-panel-title); }
+.add-subnet-range { margin-block-start: 1.375rem; }
+.add-subnet-range-label { display: flex; justify-content: space-between; gap: .5rem; }
+.add-subnet-range-label span { text-align: end; }
+.add-subnet-range-track { position: relative; height: .625rem; margin-block-start: .5rem; background: var(--line); }
+.add-subnet-range-track span { position: absolute; inset-block: 0; background: var(--accent); }
+.add-subnet-range[data-range="requested"] .add-subnet-range-track span { background: var(--danger-text); }
+.add-subnet-range-axis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  margin-block-start: 1rem;
+}
+.add-subnet-range-axis code:nth-child(2) { text-align: center; }
+.add-subnet-range-axis code:last-child:not(:first-child) { grid-column: 3; text-align: end; }
+.add-subnet-conflict .edit-user-footer .dashboard-button { min-inline-size: 5.5rem; }
+
 @media (width < 48rem) {
   .edit-user-drawer.add-subnet-drawer { inset-block-start: 0; height: 100dvh; }
   .add-subnet-vpc { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+  .add-subnet-conflict-fields { grid-template-columns: minmax(0, 5.25rem) minmax(0, 1fr); }
 }

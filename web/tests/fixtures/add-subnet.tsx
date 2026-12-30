@@ -1,4 +1,4 @@
-// Mounts U19-N14 from a test-only VPC detail owner with synthetic data and permissions.
+// Mounts N14 and N15 from a test-only VPC detail owner with synthetic data and permissions.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AddSubnet, type AddSubnetDraft } from "../../app/project/vpcs/add-subnet";
@@ -9,6 +9,7 @@ import { StatusBadge } from "../../components/ui/status-badge";
 export type CreateSubnetResult =
   | { status: 201 }
   | { status: 409; messages: string[] }
+  | { status: 409; subnet: Pick<SubnetRow, "name" | "cidr">; canEditRange: boolean }
   | { status: 403 };
 
 declare global {
@@ -41,20 +42,37 @@ export const alternateData: FixtureData = {
   ],
 };
 
+export const rangeConflictData = {
+  reference: { ...referenceData, draft: { ...referenceData.draft, cidr: "10.20.1.0/25" } },
+  alternate: {
+    ...alternateData,
+    draft: { ...alternateData.draft, cidr: "172.22.0.0/21" },
+    subnets: [{ ...alternateData.subnets[0], cidr: "172.22.4.0/22", gateway: "172.22.4.1" }],
+  },
+};
+
 function Fixture() {
   const params = new URLSearchParams(location.search);
-  const data = params.has("alternate") ? alternateData : referenceData;
+  const alternate = params.has("alternate");
+  const data = params.has("conflict") ? rangeConflictData[alternate ? "alternate" : "reference"]
+    : alternate ? alternateData : referenceData;
   const canAdd = !params.has("viewer");
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(data.draft);
   const [failure, setFailure] = useState<string[]>();
+  const [rejection, setRejection] = useState<Extract<CreateSubnetResult, { subnet: unknown }>>();
+
+  function close() {
+    setOpen(false);
+    setRejection(undefined);
+  }
 
   async function submit() {
     const observed = await window.observeCreateSubnet?.(data.vpc.id, draft);
     // The owner keeps the draft on rejection and never resubmits on its own.
-    if (observed?.status === 201) setOpen(false);
-    else if (observed?.status === 409) setFailure(observed.messages);
-    else setOpen(false);
+    if (observed?.status !== 409) close();
+    else if ("subnet" in observed) setRejection(observed);
+    else setFailure(observed.messages);
   }
 
   return <AppShell project={<strong>{data.vpc.owner}</strong>}>
@@ -84,9 +102,11 @@ function Fixture() {
         </table>
       </section>
       {open && <AddSubnet vpc={data.vpc} draft={draft} failure={failure}
+        conflict={rejection && { subnet: rejection.subnet, onEditRange: rejection.canEditRange
+          ? () => setRejection(undefined) : undefined }}
         onNameChange={name => setDraft(previous => ({ ...previous, name }))}
         onCidrChange={cidr => setDraft(previous => ({ ...previous, cidr }))}
-        onSubmit={submit} onCancel={() => setOpen(false)} />}
+        onSubmit={submit} onCancel={close} />}
     </main>
   </AppShell>;
 }
