@@ -28,8 +28,9 @@ export type SideMenuData = {
   }[];
 };
 
-export function SideMenuFixture({ data, onOpenChange, onPin, onActivate }: {
+export function SideMenuFixture({ data, pinHint = false, onOpenChange, onPin, onActivate }: {
   data: SideMenuData;
+  pinHint?: boolean;
   onOpenChange: (open: boolean) => void;
   onPin: () => void;
   onActivate: (id: string, href: string) => void;
@@ -45,7 +46,7 @@ export function SideMenuFixture({ data, onOpenChange, onPin, onActivate }: {
         service: { label: service.label, icon: <span className="services-menu-icon" data-service={service.icon} /> },
         footerGroup: "Administration",
         onOpenChange,
-        onPin: canPin ? onPin : undefined,
+        ...(pinHint ? { canPin, onPin } : { onPin: canPin ? onPin : undefined }),
       }}
       onActivate={(item, event) => {
         event.preventDefault();
