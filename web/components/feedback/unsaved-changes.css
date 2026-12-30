@@ -1,0 +1,54 @@
+/* Composes the shared confirmation into T15's warning and separated footer. */
+.confirm-dialog.unsaved-changes {
+  --unsaved-inset: var(--gutter);
+  width: min(28.75rem, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 .1875rem .375rem var(--shadow);
+}
+
+.unsaved-changes .confirm-dialog-title {
+  padding: var(--unsaved-inset);
+  padding-inline-end: calc(var(--unsaved-inset) + var(--target-size));
+  padding-block-end: 0;
+}
+
+.unsaved-changes .confirm-dialog-close {
+  position: absolute;
+  inset-block-start: .75rem;
+  inset-inline-end: .75rem;
+  border-color: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+
+.unsaved-changes .confirm-dialog-description {
+  padding: var(--panel-gap) var(--unsaved-inset) calc(2 * var(--panel-gap));
+  color: var(--text-secondary);
+}
+
+.unsaved-changes .confirm-dialog-form {
+  border-block-start: 1px solid var(--line);
+  padding: .75rem var(--unsaved-inset);
+}
+
+@media (min-width: 48rem) and (pointer: fine) {
+  .unsaved-changes .confirm-dialog-actions .dashboard-button,
+  .unsaved-changes .confirm-dialog-close {
+    min-height: var(--control-height);
+    min-width: var(--control-height);
+    padding-block: .25rem;
+  }
+
+  .unsaved-changes .confirm-dialog-close {
+    inset-block-start: 1.125rem;
+    inset-inline-end: 1rem;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  .unsaved-changes .confirm-dialog-actions {
+    flex-direction: column;
+  }
+}
