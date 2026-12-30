@@ -21,3 +21,22 @@ See [dashboard behavior](../docs/design/dashboard.md) for breakpoints, reduced m
 The static route `/projects/` uses the same-origin session and projects endpoints. The browser tests intercept both requests with synthetic results.
 
 From the repository root run `python3 ci/dashboard_client.py` after changing the login, getSession or listProjects contract. Commit the regenerated `web/data/contract.ts`. The quality suite checks it against OpenAPI. The wordmark in `public/nephos.svg` comes from `brand/logo/nephos-logo-dark.svg`.
+
+## Interactive development
+
+Run `pnpm dev:mock` and open the [dashboard launcher](http://127.0.0.1:3000/mock/).
+Choose a scenario and then any account, project or administrative screen.
+The development server runs on loopback. It uses a synthetic administrator
+session and local fixtures. Dashboard edits reload automatically. Restart
+after editing server fixtures. Set `PORT` to choose another port.
+
+The launcher links every exported route. Unimplemented screens still show
+their existing route shells. Use synthetic values only. Sign-in accepts a
+demo login, and sign-out does not revoke the synthetic session. Writes are
+unsupported. The event stream stays connected without sending updates.
+No request is forwarded to a live API.
+
+Use `?mock=empty` for empty lists, `?mock=slow` for delayed reads or
+`?mock=error` for failed reads. `?mock=paged` supplies 56 projects.
+The server uses the same-origin Referer header so each tab can have its own
+scenario. Navigating to a URL without the parameter restores default data.
