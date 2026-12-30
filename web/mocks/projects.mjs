@@ -1,7 +1,7 @@
 // G3 directory and G9 picker data shared by the local preview and browser tests.
-const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+export const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export const account = { id: id(2), kind: "local", username: "tae", display_name: "Tae K" };
-export const session = { account, is_admin: false, auth: "session", expires_at: "2099-01-01T00:00:00Z" };
+export const session = { account, is_admin: true, auth: "session", expires_at: "2099-01-01T00:00:00Z" };
 
 const rows = [
   ["ml", "Model training", "10-02"],

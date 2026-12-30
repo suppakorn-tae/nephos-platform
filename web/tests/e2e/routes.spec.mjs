@@ -19,3 +19,9 @@ test("the export contains exactly the MVP 1 browser routes", async () => {
 
   expect(await exportedPageFiles()).toEqual(expected.sort());
 });
+
+test("the mock launcher links every exported screen", async () => {
+  const { sections } = await import("../../mocks/routes.mjs");
+  const routes = Object.values(sections).flat().map(path => path ? path + "/index.html" : "index.html");
+  expect(routes.sort()).toEqual(await exportedPageFiles());
+});
