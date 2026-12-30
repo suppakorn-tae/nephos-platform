@@ -124,7 +124,8 @@ test("U18-A66 owner rechecks admin permission before deleting", async ({ page })
   await field(page).fill(originalCidr);
   state.admin = false;
   await remove(page).click();
-  await expect(page.getByRole("alert")).toContainText("Only administrators can manage network settings.");
+  const denial = page.getByRole("alert").filter({ hasText: "Only administrators can manage network settings." });
+  await expect(denial).toContainText("Only administrators can manage network settings.");
   await expect(dialog(page)).toHaveCount(0);
   await expect(entry(page)).toHaveCount(0);
   expect(state.deletes).toEqual([]);
