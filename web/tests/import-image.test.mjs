@@ -37,8 +37,9 @@ test("A30 displays the source, metadata, storage, guidance and actions from its 
     "Store the original on", "Custom image", "Cancel", referenceDraft.source_url, "forge-1 has 318 GiB free"]) {
     assert.ok(html.includes(label), label);
   }
-  assert.match(html, /value="auto" selected="">Automatic/);
-  assert.match(html, /disabled=""[^>]*>atlas · Offline/);
+  assert.match(html, /value="auto"><span[^>]*>Automatic/);
+  const offline = destinations.find(item => item.node?.name === "atlas");
+  assert.match(render({ draft: { ...referenceDraft, destination: offline.node.id } }), /data-selected-disabled="true"[^>]*><span[^>]*>atlas · Offline/);
   assert.match(html, /type="submit" class=/);
 });
 
@@ -50,7 +51,7 @@ test("A30 reflects changed destinations, preserved draft, rejection and lost per
   for (const label of [alternateDraft.source_url, alternateDraft.name, "82 GiB", "Choose another name.",
     "Only administrators can import images."]) assert.ok(html.includes(label), label);
   assert.match(html, /<fieldset disabled=""/);
-  assert.match(html, /value="nas" selected="">Shared image library/);
+  assert.match(html, /value="nas"><span[^>]*>Shared image library/);
   assert.match(html, /<button(?=[^>]*type="submit")(?=[^>]*aria-disabled="true")/);
 });
 
@@ -60,5 +61,5 @@ test("A30 keeps submission disabled during tracking and with unavailable storage
   assert.ok(pending.includes(operation.id));
   assert.match(pending, /<button(?=[^>]*type="submit")(?=[^>]*aria-busy="true")(?=[^>]*aria-disabled="true")/);
   assert.ok(render({ valid: false, destinations: available([]) }).includes("No image destinations are available."));
-  assert.ok(render({ draft: { ...referenceDraft, destination: forge.id } }).includes(`value="${forge.id}" selected="">forge-1`));
+  assert.match(render({ draft: { ...referenceDraft, destination: forge.id } }), new RegExp(`data-value="${forge.id}"><span[^>]*>forge-1`));
 });

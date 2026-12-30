@@ -1,5 +1,6 @@
 // Checks the A62 view, with static-export browser evidence when A62_EVIDENCE_DIR is set.
 /* global document, getComputedStyle */
+import { chooseOption } from "./choose-option.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
@@ -68,8 +69,8 @@ test("A62 renders A18 data, labeled controls and the supplied assignment draft",
   assert.match(markup, /The selected project can attach the device to one Orb on compute-west\./);
   assert.match(markup, /for="device-assignable">Passthrough/);
   assert.match(markup, /for="device-project_id">Project/);
-  assert.match(markup, /<option value="true" selected="">Enabled/);
-  assert.match(markup, new RegExp(`<option value="${projects[1].id}" selected="">platform`));
+  assert.match(markup, /value="true"><span[^>]*>Enabled/);
+  assert.match(markup, new RegExp(`value="${projects[1].id}"><span[^>]*>platform`));
   assert.match(markup, />Save assignment<\/span>/);
   assert.match(markup, />Cancel<\/span>/);
 });
@@ -80,8 +81,8 @@ test("A62 follows a different device, missing options and the action permission"
     notice: "Could not load projects. Close and try again.",
   });
   assert.match(markup, /edge-south/);
-  assert.match(markup, /<option value="false" selected="">Disabled/);
-  assert.match(markup, /<option value="" selected="">None/);
+  assert.match(markup, /value="false"><span[^>]*>Disabled/);
+  assert.match(markup, /value=""><span[^>]*>None/);
   assert.match(markup, /aria-disabled="true"[^>]*><span class="button-label">Save assignment/);
   assert.match(markup, /role="alert">.*Could not load projects/);
   const denied = render({ admin: false });
@@ -167,7 +168,7 @@ test("A62 keyboard entry, themed drawer, exit and reload on the static export", 
   await expect(passthrough).toBeFocused();
   await expect(passthrough).toHaveValue("true");
   await expect(project).toHaveValue(projects[0].id);
-  await project.selectOption(projects[1].id);
+  await chooseOption(project, projects[1].id);
   const save = dialog.getByRole("button", { name: "Save assignment" });
   await expect(save).toBeEnabled();
   await save.focus();
@@ -207,8 +208,8 @@ test("A62 keyboard entry, themed drawer, exit and reload on the static export", 
   await expect(otherTrigger).toBeFocused();
 
   await otherTrigger.click();
-  await passthrough.selectOption("true");
-  await project.selectOption(projects[2].id);
+  await chooseOption(passthrough, "true");
+  await chooseOption(project, projects[2].id);
   await page.reload();
   await expect(otherTrigger).toBeVisible();
   await expect(dialog).toHaveCount(0);
@@ -242,7 +243,7 @@ test("A62 keeps the draft on rejection and retries from the reviewed ETag", { sk
   const project = dialog.getByRole("combobox", { name: "Project" });
   const passthrough = dialog.getByRole("combobox", { name: "Passthrough" });
   const save = dialog.getByRole("button", { name: "Save assignment" });
-  await project.selectOption(projects[1].id);
+  await chooseOption(project, projects[1].id);
   await save.click();
   await expect(dialog.getByText("Review the selected project.")).toBeVisible();
   await expect(project).toBeFocused();

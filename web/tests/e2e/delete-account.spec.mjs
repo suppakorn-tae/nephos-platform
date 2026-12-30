@@ -1,4 +1,5 @@
 // Exercises deletion through A11 with conditional requests and recovery.
+import { chooseOption } from "../choose-option.mjs";
 import { join } from "node:path";
 import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -74,13 +75,13 @@ test("viewer cannot reach deletion", async ({ page }) => {
 test("deletes once with the row ETag and preserves navigation", async ({ page }) => {
   const state = await setup(page);
   await page.getByLabel("Filter users").fill("Morgan");
-  await page.getByLabel("Account type").selectOption("local");
+  await chooseOption(page.getByLabel("Account type"), "local");
   await page.getByRole("button", { name: "Sort by name, ascending" }).click();
   await open(page); await submit(page).click();
   await expect(drawer(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Actions for Morgan Reed" })).toHaveCount(0);
   await expect(page.getByLabel("Filter users")).toHaveValue("Morgan");
-  await expect(page.getByLabel("Account type")).toHaveValue("local");
+  await expect(page.getByLabel("Account type")).toHaveAttribute("data-value", "local");
   await expect(page.getByRole("button", { name: "Sort by name, descending" })).toBeVisible();
   expect(state.writes).toEqual([{ method: "DELETE", etag: '"one"' }]);
 });

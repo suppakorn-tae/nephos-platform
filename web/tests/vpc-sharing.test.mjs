@@ -42,7 +42,7 @@ test("U20-N5 renders share data, allowed actions and the owner's controlled draf
   assert.match(html, /Remove sharing with course-sen201/);
   assert.match(html, /<dialog[^>]+aria-labelledby=.*aria-describedby=/);
   assert.match(html, /Share train-net/);
-  assert.match(html, /<option value="[^"]+" selected="">lab<\/option>/);
+  assert.match(html, /value="[^"]+"><span[^>]*>lab<\/span>/);
   assert.match(html, /lab can place Orbs in every subnet of train-net\. Only ml can add subnets/);
   assert.match(html, /aria-label="Close"/);
 });
@@ -68,7 +68,7 @@ test("U20-N5 disables submission when the draft's project is no longer available
       onShare: unexpected, onCancel: unexpected, error: "Choose an eligible project.",
     },
   });
-  assert.match(html, /<select[^>]+disabled=""/);
+  assert.match(html, /<button[^>]*role="combobox"[^>]+disabled=""/);
   assert.match(html, /No eligible projects/);
   assert.match(html, /<button(?=[^>]*type="submit")(?=[^>]*aria-disabled="true")/);
   assert.match(html, /role="alert">Choose an eligible project/);

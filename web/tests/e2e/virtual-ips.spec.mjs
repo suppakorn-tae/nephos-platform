@@ -1,4 +1,5 @@
 // Exercises U23-N10 from the VPC tab through drawer and row callbacks.
+import { chooseOption } from "../choose-option.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { env } from "node:process";
@@ -109,7 +110,7 @@ test("U23-N10 preserves the changed draft on rejection and submits again only on
   });
   await mount(page);
   await open(page);
-  await subnet(page).selectOption("subnet-train-b");
+  await chooseOption(subnet(page), "subnet-train-b");
   await expect(drawer(page).getByRole("checkbox", { name: "lb-1" })).toHaveCount(0);
   await address(page).fill("10.20.2.42");
   const orb = drawer(page).getByRole("checkbox", { name: "lb-3" });
@@ -117,7 +118,7 @@ test("U23-N10 preserves the changed draft on rejection and submits again only on
   const action = ["create", { subnetId: "subnet-train-b", address: "10.20.2.42", allowedOrbIds: ["orb-lb-3"] }];
   await submit(page).click();
   await expect(drawer(page).getByRole("alert").filter({ hasText: "already assigned" })).toBeVisible();
-  await expect(subnet(page)).toHaveValue("subnet-train-b");
+  await expect(subnet(page)).toHaveAttribute("data-value", "subnet-train-b");
   await expect(address(page)).toHaveValue("10.20.2.42");
   await expect(orb).toBeChecked();
   expect(actions).toEqual([action]);
@@ -137,7 +138,7 @@ for (const [width, height, scheme] of [[1440, 900, "light"], [1440, 900, "dark"]
       expect({ x, y, width: panelWidth }).toEqual({ x: 80, y: 208, width: 1336 });
     }
     await open(page);
-    await expect(subnet(page)).toHaveValue("subnet-train-a");
+    await expect(subnet(page)).toHaveAttribute("data-value", "subnet-train-a");
     await expect(address(page)).toHaveValue("10.20.1.251");
     await expect(drawer(page).getByRole("checkbox", { name: "lb-1" })).toBeChecked();
     await expect(drawer(page).getByRole("checkbox", { name: "lb-2" })).toBeChecked();
@@ -188,7 +189,7 @@ test("U23-N10 follows alternate data and action permissions and performs no muta
   await expect(page.getByRole("button", { name: "Edit 172.22.2.3" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Delete 172.22.2.3" })).toBeVisible();
   await open(page);
-  await expect(subnet(page)).toHaveValue("subnet-edge");
+  await expect(subnet(page)).toHaveAttribute("data-value", "subnet-edge");
   await expect(address(page)).toHaveValue("172.22.2.6");
   await expect(drawer(page).getByRole("checkbox", { name: "proxy-west" })).not.toBeChecked();
   await page.reload();

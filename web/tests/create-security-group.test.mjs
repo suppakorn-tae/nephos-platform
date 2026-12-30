@@ -34,7 +34,7 @@ test("U21-N22 renders the supplied name, VPC selection, description and exit con
     "The group belongs to one VPC.", referenceForm.draft.name, referenceForm.draft.description]) {
     assert.ok(html.includes(value), value);
   }
-  assert.match(html, /value="vpc-1" selected="">default<\/option>/);
+  assert.match(html, /value="vpc-1"><span[^>]*>default<\/span>/);
   assert.doesNotMatch(html, /role="alert"/);
 });
 
@@ -43,7 +43,7 @@ test("U21-N22 renders alternate data, preserves rejected values and disables sub
   const html = render({ ...alternateForm, failure: [message] });
   assert.ok(html.includes(alternateForm.draft.name));
   assert.ok(html.includes(alternateForm.draft.description));
-  assert.match(html, /value="archive" selected="">archive<\/option>/);
+  assert.match(html, /value="archive"><span[^>]*>archive<\/span>/);
   assert.match(html, /role="alert">A group already uses that name\./);
   assert.ok(!html.includes(referenceForm.draft.description));
 

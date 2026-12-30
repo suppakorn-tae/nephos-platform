@@ -2,6 +2,7 @@
 // The owner supplies reads, pending and failure state; this screen only renders and emits.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -653,10 +654,10 @@ export function UsersView({
         </div>
         <div className="kind">
           <FormField id="users-kind" label="Account type">
-            {control => <select {...control} value={navigation.kind} disabled={!page || loading}
-              onChange={event => onKindChange(event.target.value as UsersKindFilter)}>
-              {kindFilters.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>}
+            {control => <Select {...control} value={navigation.kind} disabled={!page || loading}
+              onValueChange={next => onKindChange(next as UsersKindFilter)}>
+              {kindFilters.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+            </Select>}
           </FormField>
         </div>
       </div>
@@ -688,10 +689,10 @@ export function UsersView({
         }}>Clear filters</Button> : undefined} />)}
       <footer>
         <FormField id="users-page-size" label="Rows per page">
-          {control => <select {...control} value={navigation.pageSize} disabled={!page || loading}
-            onChange={event => onPageSize(Number(event.target.value))}>
-            {pageSizes.map(size => <option key={size}>{size}</option>)}
-          </select>}
+          {control => <Select {...control} value={navigation.pageSize} disabled={!page || loading}
+            onValueChange={next => onPageSize(Number(next))}>
+            {pageSizes.map(size => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+          </Select>}
         </FormField>
         <span role="status">
           {page ? first + "–" + last + " of " + page.total_size + " · Page " + navigation.number : ""}

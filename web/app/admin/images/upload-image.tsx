@@ -1,5 +1,6 @@
 // Renders the A29 draft and hands an explicit upload to the Images owner.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
@@ -163,15 +164,15 @@ export function UploadImage({
             {listImageDestinations.kind === "error" && <Alert tone="error">{listImageDestinations.message}</Alert>}
             {listImageDestinations.kind === "ready" && <FormField id={`${id}-destination`} label="Store the original on"
               hint={storageHint ?? (choices.some(choice => choice.available) ? undefined : "No image destinations are available.")}>
-              {control => <select {...control} disabled={metadataLocked} value={automatic || selected ? draft.destination : ""}
-                onChange={event => onDraftChange({ ...draft, destination: event.target.value })}>
-                <option value="" disabled>Choose a destination</option>
-                {!!preferredNode && <option value="auto">Automatic</option>}
-                {automatic && !preferredNode && <option value="auto" disabled>Automatic (unavailable)</option>}
-                {choices.map(choice => <option key={choice.value} value={choice.value} disabled={!choice.available}>
+              {control => <Select {...control} disabled={metadataLocked} value={automatic || selected ? draft.destination : ""}
+                onValueChange={next => onDraftChange({ ...draft, destination: next })}>
+                <SelectItem value="" disabled>Choose a destination</SelectItem>
+                {!!preferredNode && <SelectItem value="auto">Automatic</SelectItem>}
+                {automatic && !preferredNode && <SelectItem value="auto" disabled>Automatic (unavailable)</SelectItem>}
+                {choices.map(choice => <SelectItem key={choice.value} value={choice.value} disabled={!choice.available}>
                   {choice.label}{!choice.available && ` · ${choice.hint}`}
-                </option>)}
-              </select>}
+                </SelectItem>)}
+              </Select>}
             </FormField>}
           </section>
         </fieldset>

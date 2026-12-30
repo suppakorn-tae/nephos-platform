@@ -1,4 +1,5 @@
 // Exercises the A11 directory and A49 actions in the browser with the exported dashboard styles.
+import { chooseOption } from "../choose-option.mjs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -165,9 +166,9 @@ test("search narrows the page, distinguishes no-match and clears in place", asyn
 
 test("kind, sort, page size and paging all emit their owner callbacks", async ({ page }) => {
   await openUsers(page, { users: USERS, isAdmin: true });
-  await page.getByLabel("Account type").selectOption("sso");
+  await chooseOption(page.getByLabel("Account type"), "sso");
   await expect(page.getByRole("list", { name: "Users" }).getByRole("listitem")).toHaveCount(1);
-  await page.getByLabel("Account type").selectOption("all");
+  await chooseOption(page.getByLabel("Account type"), "all");
   await page.getByRole("button", { name: "Sort by name, ascending" }).click();
   expect(await eventsOf(page)).toContainEqual({ event: "sort", sort: "name-desc" });
   await expect(page.getByRole("button", { name: "Sort by name, descending" })).toBeVisible();
@@ -188,7 +189,7 @@ test("page size and cursor paging emit their owner callbacks", async ({ page }) 
   }));
   await openUsers(page, { users: many, isAdmin: true });
   await expect(page.getByRole("status").filter({ hasText: "1–12 of 12 · Page 1" })).toBeVisible();
-  await page.getByLabel("Rows per page").selectOption("10");
+  await chooseOption(page.getByLabel("Rows per page"), "10");
   await expect(page.getByRole("status").filter({ hasText: "1–10 of 12 · Page 1" })).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("status").filter({ hasText: "11–12 of 12 · Page 2" })).toBeVisible();

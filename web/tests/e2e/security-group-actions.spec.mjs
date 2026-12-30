@@ -1,4 +1,5 @@
 // Exercises U21-N21 under the shared shell with a fixture-owned entry and review transition.
+import { chooseOption } from "../choose-option.mjs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -72,7 +73,7 @@ test("U21-N21 opens the selected row's next step and restores focus without resu
   const addRule = page.getByRole("button", { name: "Add rule to web" });
   await expect(page.getByRole("searchbox", { name: "Filter groups" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "VPC", exact: true })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveValue("25");
+  await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveAttribute("data-value", "25");
   await expect(page.getByRole("button", { name: "Rename web" })).toBeVisible();
   await expect(page.getByRole("button", { name: "View details for web" })).toBeVisible();
   await expect(page.getByRole("button", { name: "More actions for default" })).toHaveCount(0);
@@ -186,6 +187,6 @@ test("U21-N21 follows the new project, group data and viewer commands", async ({
   await expect(page.getByText("No security groups match your filters.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(filter).toBeFocused();
-  await page.getByRole("combobox", { name: "VPC", exact: true }).selectOption("vpc-2");
+  await chooseOption(page.getByRole("combobox", { name: "VPC", exact: true }), "vpc-2");
   await expect(page.getByRole("table", { name: "Security groups (1)" })).toContainText("weather-orb");
 });

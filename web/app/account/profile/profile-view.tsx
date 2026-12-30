@@ -1,5 +1,6 @@
 // Renders G14 profile details and the G18/G19 password states from typed owner inputs.
 // The owner supplies reads, drafts, pending and failure state; this screen only renders and emits.
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useEffect } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
@@ -145,12 +146,12 @@ export function ProfileView({
           <FormField id="profile-time-zone" label="Time zone"
             hint="Nephos stores times in UTC and shows them in this zone."
             messages={detailsErrors.timeZone}>
-            {control => <select {...control} value={draft.timeZone}
-              onChange={event => onEdit("timeZone", event.target.value)}>
-              {zoneOptions(draft.timeZone).map(option => <option key={option.value} value={option.value}>
+            {control => <Select {...control} value={draft.timeZone}
+              onValueChange={next => onEdit("timeZone", next)}>
+              {zoneOptions(draft.timeZone).map(option => <SelectItem key={option.value} value={option.value}>
                 {option.label}
-              </option>)}
-            </select>}
+              </SelectItem>)}
+            </Select>}
           </FormField>
         </div>
         <div className="profile-footer">

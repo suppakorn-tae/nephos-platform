@@ -2,6 +2,7 @@
 "use client";
 
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { FormField } from "../../../components/forms/form-field";
 import { ValidationMessage } from "../../../components/forms/validation-message";
@@ -34,7 +35,7 @@ export function AllocatePublicIp({
 }: AllocatePublicIpProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const pool = useRef<HTMLSelectElement>(null);
+  const pool = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -65,28 +66,28 @@ export function AllocatePublicIp({
         <div className="allocate-public-ip-body">
           <FormField id={`${id}-pool`} label="Pool">
             {control => (
-              <select {...control} ref={pool} value={draft.pool_id ?? ""} disabled={pending}
-                onChange={event => {
+              <Select {...control} ref={pool} value={draft.pool_id ?? ""} disabled={pending}
+                onValueChange={next => {
                   const { pool_id: _poolId, ...rest } = draft;
-                  const poolId = event.target.value;
+                  const poolId = next;
                   onDraftChange(poolId ? { ...rest, pool_id: poolId } : rest);
                 }}>
-                <option value="">Default pool</option>
-                {pools.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </select>
+                <SelectItem value="">Default pool</SelectItem>
+                {pools.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+              </Select>
             )}
           </FormField>
           <FormField id={`${id}-orb`} label="Attach to">
             {control => (
-              <select {...control} value={draft.workload_id ?? ""} disabled={pending}
-                onChange={event => {
+              <Select {...control} value={draft.workload_id ?? ""} disabled={pending}
+                onValueChange={next => {
                   const { workload_id: _workloadId, ...rest } = draft;
-                  const workloadId = event.target.value;
+                  const workloadId = next;
                   onDraftChange(workloadId ? { ...rest, workload_id: workloadId } : rest);
                 }}>
-                <option value="">Leave unassigned</option>
-                {orbs.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </select>
+                <SelectItem value="">Leave unassigned</SelectItem>
+                {orbs.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+              </Select>
             )}
           </FormField>
           <div className="allocate-public-ip-summary">

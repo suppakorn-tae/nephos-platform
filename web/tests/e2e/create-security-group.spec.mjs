@@ -1,4 +1,5 @@
 // Exercises U21-N22 from the N21 entry under the exported dashboard styles.
+import { chooseOption } from "../choose-option.mjs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -104,7 +105,7 @@ test("U21-N22 emits the edited VPC ID and retains the full draft until explicit 
   await page.goto(fixturePath);
   await open(page);
   await nameField(page).fill("metrics");
-  await vpcField(page).selectOption({ label: "observability" });
+  await chooseOption(vpcField(page), { label: "observability" });
   await description(page).fill("Collectors only");
   const expected = { name: "metrics", vpc_id: "vpc-observability", description: "Collectors only" };
   await submit(page).click();
@@ -115,7 +116,7 @@ test("U21-N22 emits the edited VPC ID and retains the full draft until explicit 
 
   await expect(drawer(page).getByRole("alert").filter({ hasText: message })).toBeVisible();
   await expect(nameField(page)).toHaveValue(expected.name);
-  await expect(vpcField(page)).toHaveValue(expected.vpc_id);
+  await expect(vpcField(page)).toHaveAttribute("data-value", expected.vpc_id);
   await expect(description(page)).toHaveValue(expected.description);
   expect(writes).toEqual([expected]);
 
@@ -129,9 +130,12 @@ test("U21-N22 follows changed owner values and omits entry for a viewer", async 
   await page.goto(fixturePath + "?alternate");
   await open(page);
   await expect(nameField(page)).toHaveValue("field-telemetry");
-  await expect(vpcField(page)).toHaveValue("archive");
+  await expect(vpcField(page)).toHaveAttribute("data-value", "archive");
   await expect(description(page)).toHaveValue("Archive collectors");
-  await expect(vpcField(page).getByRole("option", { name: "default" })).toHaveCount(0);
+  await vpcField(page).click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.getByRole("option", { name: "default" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await page.goto(fixturePath + "?alternate&viewer");
   await expect(page.getByText("weather-orb", { exact: true })).toBeVisible();
@@ -152,7 +156,7 @@ for (const scheme of ["light", "dark"]) {
     expect(await description(page).boundingBox()).toEqual({ x: 945, y: 346, width: 471, height: 32 });
     expect(await submit(page).boundingBox()).toEqual({ x: 1296, y: 854, width: 120, height: 32 });
     await expect(nameField(page)).toHaveValue("sg-20260731-1950");
-    await expect(vpcField(page)).toHaveValue("vpc-1");
+    await expect(vpcField(page)).toHaveAttribute("data-value", "vpc-1");
     await expect(description(page)).toHaveValue("Monitoring traffic");
 
     await page.setViewportSize({ width: 320, height: 640 });

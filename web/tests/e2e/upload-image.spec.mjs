@@ -139,7 +139,7 @@ test("A29 on the exported Images page preserves rejected input and uploads bytes
   await expect(upload).toBeDisabled();
   await expect(cancel).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Close", exact: true })).toBeVisible();
-  await expect(destination).toHaveValue("auto");
+  await expect(destination).toHaveAttribute("data-value", "auto");
   await expect(destination).toHaveAccessibleDescription("No NAS configured. forge-1: 318 GiB free.");
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
@@ -232,9 +232,12 @@ test("A29 on the exported Images page preserves rejected input and uploads bytes
   await expect(drawer).toHaveCount(0);
   expect(creates).toHaveLength(1);
   await entry.click();
-  await expect(destination).toHaveValue("nas");
+  await expect(destination).toHaveAttribute("data-value", "nas");
   await expect(destination).toHaveAccessibleDescription("82 GiB free");
-  await expect(destination.getByRole("option", { name: "cedar · Offline" })).toBeDisabled();
+  await destination.click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.getByRole("option", { name: "cedar · Offline" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   const bytes = Buffer.from([0x00, 0xff, 0x7f, 0x80]);
   await drawer.locator('input[type="file"]').setInputFiles({
     name: "seed.qcow2", mimeType: "application/octet-stream", buffer: bytes,

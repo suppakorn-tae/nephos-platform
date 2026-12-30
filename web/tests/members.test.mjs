@@ -99,7 +99,7 @@ test("the member list shows every column, the counts and the pagination range", 
 test("the read-only screen carries no member mutation control", () => {
   const markup = render();
   // Only the role filter and the rows-per-page select exist; rows carry no role selector.
-  assert.equal(markup.match(/<select/g)?.length, 2);
+  assert.equal(markup.match(/role="combobox"/g)?.length, 2);
   assert.ok(!markup.includes("aria-haspopup"), "no row action menu on a viewer-only screen");
   assert.ok(!markup.includes("Change role") && !markup.includes("Remove"), "no mutation labels");
   // The add-member entry stays visible but unavailable: O11 owns addMember.

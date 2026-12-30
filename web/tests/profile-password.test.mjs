@@ -1,4 +1,5 @@
 // Exercises G19 in Chromium with the profile owner, exported styles and synthetic API responses.
+import { chooseOption } from "./choose-option.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -282,7 +283,7 @@ test("G19 browser verification", { skip: !process.env.PROFILE_BROWSER }, async t
     const email = page.getByLabel(/Email/);
     const zone = page.getByLabel("Time zone");
     await email.fill("draft@example.test");
-    await zone.selectOption("Asia/Tokyo");
+    await chooseOption(zone, "Asia/Tokyo");
     await page.getByLabel("Current password").fill("sample-current");
     await page.getByLabel("New password").fill(newPassword);
     await page.getByLabel("Confirm password").fill(newPassword);
@@ -308,7 +309,7 @@ test("G19 browser verification", { skip: !process.env.PROFILE_BROWSER }, async t
       accountAfterPassword: { ...sso, email: "updated@example.test", sign_in: { ...sso.sign_in, has_password: true } },
     });
     const zone = page.getByLabel("Time zone");
-    await zone.selectOption("Asia/Tokyo");
+    await chooseOption(zone, "Asia/Tokyo");
     await beginSetup(page);
     await page.getByLabel("New password").fill(newPassword);
     await page.getByLabel("Confirm password").fill(newPassword);

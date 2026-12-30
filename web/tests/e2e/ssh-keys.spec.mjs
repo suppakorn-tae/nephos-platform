@@ -1,4 +1,5 @@
 // Exercises G15 and its SSH key actions in the static export with stubbed API responses.
+import { chooseOption } from "../choose-option.mjs";
 import { join } from "node:path";
 import process from "node:process";
 import { URL } from "node:url";
@@ -212,7 +213,7 @@ test("rows per page and cursor paging emit their owner callbacks", async ({ page
   }));
   await openRoutedSshKeys(page, { rows: many });
   await expect(page.getByRole("status").filter({ hasText: "1–12 of 12 · Page 1" })).toBeVisible();
-  await page.getByLabel("Rows per page").selectOption("10");
+  await chooseOption(page.getByLabel("Rows per page"), "10");
   await expect(page.getByRole("status").filter({ hasText: "1–10 of 12 · Page 1" })).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("status").filter({ hasText: "11–12 of 12 · Page 2" })).toBeVisible();

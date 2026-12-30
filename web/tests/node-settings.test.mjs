@@ -34,7 +34,7 @@ test("A40 renders two independently submitted forms, the owner's draft and actua
   assert.match(html, /<dt>Node<\/dt><dd>birch<\/dd>/);
   assert.match(html, /<form aria-label="Control preferences">.*Save preferences.*<\/form>/);
   assert.match(html, /<form aria-label="CPU overcommit">.*Save CPU.*<\/form>/);
-  assert.match(html, /<option value="true" selected="">Yes<\/option>/);
+  assert.match(html, /value="true"><span[^>]*>Yes<\/span>/);
   assert.match(html, /<input[^>]+id="node-leader_rank"[^>]+value="9"/);
   assert.match(html, /Current ratio: 1\.5× \(inherited\)/);
 });
@@ -42,7 +42,7 @@ test("A40 renders two independently submitted forms, the owner's draft and actua
 test("A40 reflects different saved values and disables either write when access is unavailable", () => {
   const html = render(false);
   assert.match(html, /<dt>Node<\/dt><dd>maple<\/dd>/);
-  assert.match(html, /<select[^>]+disabled=""><option value="true">Yes<\/option><option value="false" selected="">No<\/option>/);
+  assert.match(html, /<button[^>]*disabled=""[^>]*data-value="false"><span[^>]*>No<\/span>/);
   assert.match(html, /<input[^>]+id="node-leader_rank"[^>]+readOnly=""[^>]+value="0"/);
   assert.match(html, /<input[^>]+id="node-cpu_overcommit"[^>]+readOnly=""[^>]+value="2\.75"/);
   assert.match(html, /Current ratio: 2\.75× \(node override\)/);

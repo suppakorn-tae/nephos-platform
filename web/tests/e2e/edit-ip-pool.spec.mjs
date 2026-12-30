@@ -1,4 +1,5 @@
 // Opens U18-A68 from the A19 row action and exercises the drawer with a callback-only owner.
+import { chooseOption } from "../choose-option.mjs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -69,9 +70,9 @@ test("U18-A68 matches the A68 drawer grid in both themes and restores focus on d
   await expect(name).toHaveValue("home-lan");
   await expect(start).toHaveValue("10.10.40.100");
   await expect(end).toHaveValue("10.10.40.199");
-  await expect(forge).toHaveValue("enp3s0");
-  await expect(hestia).toHaveValue("enp2s0");
-  await expect(defaultPool).toHaveValue("yes");
+  await expect(forge).toHaveAttribute("data-value", "enp3s0");
+  await expect(hestia).toHaveAttribute("data-value", "enp2s0");
+  await expect(defaultPool).toHaveAttribute("data-value", "yes");
   await expect(dialog.getByText(/Keep allocated addresses inside the range/)).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(start).toBeFocused();
@@ -144,21 +145,21 @@ test("U18-A68 emits an edited draft once per explicit save and keeps rejected in
   const defaultPool = dialog.getByRole("combobox", { name: "Default pool" });
   await expect(name).toHaveValue("lab-net");
   await expect(end).toHaveValue("172.20.1.10");
-  await expect(node).toHaveValue("eth2");
-  await expect(defaultPool).toHaveValue("no");
+  await expect(node).toHaveAttribute("data-value", "eth2");
+  await expect(defaultPool).toHaveAttribute("data-value", "no");
   await expect(dialog.getByRole("combobox", { name: "hestia" })).toHaveCount(0);
   await name.fill("research-annex");
   await end.fill("172.20.1.8");
-  await node.selectOption("eth3");
-  await defaultPool.selectOption("yes");
+  await chooseOption(node, "eth3");
+  await chooseOption(defaultPool, "yes");
   await dialog.getByRole("button", { name: "Save pool" }).click();
   const alert = dialog.getByRole("alert").filter({ hasText: "An allocated address would fall outside this range." });
   await expect(alert).toBeVisible();
   await expect(dialog.locator(":focus")).toContainText("An allocated address would fall outside this range.");
   await expect(name).toHaveValue("research-annex");
   await expect(end).toHaveValue("172.20.1.8");
-  await expect(node).toHaveValue("eth3");
-  await expect(defaultPool).toHaveValue("yes");
+  await expect(node).toHaveAttribute("data-value", "eth3");
+  await expect(defaultPool).toHaveAttribute("data-value", "yes");
   expect(writes).toEqual([{
     name: "research-annex", range_end: "172.20.1.8",
     bindings: [{ node_id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b23", interface: "eth3" }], is_default: true,

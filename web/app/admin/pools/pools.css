@@ -21,7 +21,7 @@
 .pools-toolbar h2 { font-size: var(--type-panel-title); font-weight: var(--weight-semibold); }
 .pools-toolbar h2 span { color: var(--muted); font-weight: normal; }
 .pools-filters { display: flex; gap: .5rem; margin-top: .625rem; }
-.pools-filters input, .pools-filters select, .pools-footer select {
+.pools-filters input, .pools-filters [data-slot="select-trigger"], .pools-footer [data-slot="select-trigger"] {
   min-width: 0;
   padding-inline: .625rem;
   box-sizing: border-box;
@@ -35,7 +35,7 @@
 .pools-search > * { grid-area: 1 / 1; }
 .pools-search svg { z-index: 1; margin-inline-start: .625rem; color: var(--muted); pointer-events: none; }
 .pools-filters .pools-search input { width: 100%; padding-inline-start: 2rem; }
-.pools-filters select { min-width: min(5.75rem, 45%); max-width: 45%; }
+.pools-filters [data-slot="select-trigger"] { min-width: min(5.75rem, 45%); max-width: 45%; }
 .pools-panel table { width: 100%; border-collapse: collapse; text-align: left; }
 .pools-panel thead { background: var(--surface-muted); font-size: var(--type-helper); }
 .pools-panel th, .pools-panel td { padding: .5rem var(--panel-padding); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -103,5 +103,5 @@
 }
 @media (max-width: 30rem) {
   .pools-title, .pools-filters { flex-direction: column; align-items: flex-start; }
-  .pools-filters select { min-width: 5.75rem; max-width: 100%; }
+  .pools-filters [data-slot="select-trigger"] { min-width: 5.75rem; max-width: 100%; }
 }

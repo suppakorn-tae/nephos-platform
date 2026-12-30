@@ -1,4 +1,5 @@
 // A8 renders the owner's scoped list and passes permitted commands to A45.
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import type { ReactNode, Ref } from "react";
@@ -118,10 +119,10 @@ export function PoolsView({ read, rows, filters, cursor, defaultsHref, headingRe
               <Input aria-label="Filter pools on this page" placeholder="Filter pools" type="search"
                 value={filters.text} onChange={event => onFilter(event.target.value)} />
             </div>
-            <select aria-label="Filter by node on this page" value={filters.node} onChange={event => onNode(event.target.value)}>
-              <option value="">Node</option>
-              {filters.nodes.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
+            <Select aria-label="Filter by node on this page" value={filters.node} onValueChange={next => onNode(next)}>
+              <SelectItem value="">Node</SelectItem>
+              {filters.nodes.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+            </Select>
           </div>
         </header>
         <table role="table" aria-label="Storage pools">
@@ -136,9 +137,9 @@ export function PoolsView({ read, rows, filters, cursor, defaultsHref, headingRe
         </table>
         {!rows.length && <EmptyState message={filters.active ? "No pools match these filters on this page." : "No storage pools."} />}
         <footer className="pools-footer">
-          <Label>Rows per page <select value={size} onChange={event => onResize(Number(event.target.value))}>
-            {[10, 25, 50, 100].map(choice => <option key={choice}>{choice}</option>)}
-          </select></Label>
+          <Label>Rows per page <Select value={size} onValueChange={next => onResize(Number(next))}>
+            {[10, 25, 50, 100].map(choice => <SelectItem key={choice} value={choice}>{choice}</SelectItem>)}
+          </Select></Label>
           <div>
             <span>{page.items.length ? `${offset + 1}–${offset + page.items.length} of ${page.total_size}` : `0 of ${page.total_size}`}</span>
             <Button className="pool-icon-button" aria-label="Previous page" disabled={pageNumber === 1}

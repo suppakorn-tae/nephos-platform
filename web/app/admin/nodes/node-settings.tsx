@@ -1,5 +1,6 @@
 // A40 displays the node owner's saved values, draft and action state.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useLayoutEffect, useRef } from "react";
 import type { FormEvent } from "react";
@@ -85,12 +86,12 @@ export function NodeSettings({ node, draft, editable, changed, saving, notice, f
       {!editable && !notice && <Alert tone="warning">Node settings are read-only. Reopen the node to check access and load its latest values.</Alert>}
       <form aria-label="Control preferences" onSubmit={event => submit(event, "control")}>
         <FormField id="node-preferred_control" label="Preferred control node" messages={fields.preferred_control}>
-          {control => <select {...control} disabled={!editable || !!saving}
+          {control => <Select {...control} disabled={!editable || !!saving}
             value={draft.preferred_control === undefined ? "" : String(draft.preferred_control)}
-            onChange={event => onEdit("preferred_control", event.target.value === "true")}>
-            {draft.preferred_control === undefined && <option value="" disabled>Unknown</option>}
-            <option value="true">Yes</option><option value="false">No</option>
-          </select>}
+            onValueChange={next => onEdit("preferred_control", next === "true")}>
+            {draft.preferred_control === undefined && <SelectItem value="" disabled>Unknown</SelectItem>}
+            <SelectItem value="true">Yes</SelectItem><SelectItem value="false">No</SelectItem>
+          </Select>}
         </FormField>
         <FormField id="node-leader_rank" label="Leader rank" messages={fields.leader_rank}
           hint="Lower ranks take priority. A preferred node must be online, caught up and able to serve every configured VIP. Changes remain subject to quorum.">

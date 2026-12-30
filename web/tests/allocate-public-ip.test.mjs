@@ -31,9 +31,9 @@ test("U22-N26 renders the selected pool and unassigned draft with labeled contro
   assert.match(html, /^<dialog\b[^>]*aria-labelledby=/);
   assert.match(html, />Allocate pseudo public IP<\/h2>/);
   assert.match(html, />Pool<\/label>/);
-  assert.match(html, /value="home" selected="">home-lan/);
+  assert.match(html, /value="home"><span[^>]*>home-lan/);
   assert.match(html, />Attach to<\/label>/);
-  assert.match(html, /value="" selected="">Leave unassigned/);
+  assert.match(html, /value=""><span[^>]*>Leave unassigned/);
   assert.match(html, /<dt>Project<\/dt><dd>ml<\/dd>/);
   assert.match(html, /counts against the project quota/);
   assert.match(html, /aria-label="Close allocation"/);
@@ -47,8 +47,8 @@ test("U22-N26 renders the owner's changed choices, denial and preserved draft", 
     ...alternateData, canAllocate: false, failure: ["Allocation permission changed."],
   });
   assert.match(html, /<dt>Project<\/dt><dd>edge-cache<\/dd>/);
-  assert.match(html, /value="edge" selected="">edge-lan/);
-  assert.match(html, /value="proxy" selected="">edge-proxy/);
+  assert.match(html, /value="edge"><span[^>]*>edge-lan/);
+  assert.match(html, /value="proxy"><span[^>]*>edge-proxy/);
   assert.match(html, /role="alert"[^>]*>Allocation permission changed/);
   assert.match(html, /<button(?=[^>]*type="submit")(?=[^>]*aria-disabled="true")/);
   assert.doesNotMatch(html, /home-lan|dev-1/);

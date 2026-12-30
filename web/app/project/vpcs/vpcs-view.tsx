@@ -2,6 +2,7 @@
 "use client";
 
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, type ReactNode, type Ref } from "react";
@@ -183,11 +184,11 @@ function VpcCollection({ view, titleId, projectName }: { view: Ready; titleId: s
           placeholder="Filter by name or range" value={filters.query}
           onChange={event => view.onFiltersChange({ ...filters, query: event.target.value })} />
       </Label>
-      <select className="form-field-control" aria-label="Status" value={filters.status}
-        onChange={event => view.onFiltersChange({ ...filters, status: event.target.value as Filters["status"] })}>
-        <option value="">Status</option>
-        {Object.entries(statuses).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
-      </select>
+      <Select className="form-field-control" aria-label="Status" value={filters.status}
+        onValueChange={next => view.onFiltersChange({ ...filters, status: next as Filters["status"] })}>
+        <SelectItem value="">Status</SelectItem>
+        {Object.entries(statuses).map(([value, { label }]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+      </Select>
       <Disclosure label="Choose columns" icon="columns">{() => columnOrder.map(column => <Label key={column}>
         <Checkbox checked={view.visibleColumns.includes(column)}
           onCheckedChange={next => view.onColumnChange(column, next === true)} />{columns[column]}
@@ -215,10 +216,10 @@ function VpcCollection({ view, titleId, projectName }: { view: Ready; titleId: s
         <VpcTableRow key={row.id} row={row} view={view} projectName={projectName} />)}</tbody>
     </table> : <EmptyState message={filtered ? "No VPCs match your filters." : "No VPCs in this project."} />}
     <footer>
-      <Label>Rows per page <select className="form-field-control" value={cursor.size}
-        onChange={event => view.onPageSizeChange(Number(event.target.value))}>
-        {cursor.sizes.map(size => <option key={size}>{size}</option>)}
-      </select></Label>
+      <Label>Rows per page <Select className="form-field-control" value={cursor.size}
+        onValueChange={next => view.onPageSizeChange(Number(next))}>
+        {cursor.sizes.map(size => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+      </Select></Label>
       <div className="n1-pages" role="group" aria-label="VPC pages">
         <span>{range}{view.total !== undefined && ` of ${view.total}`}</span>
         <Button className="n1-icon" aria-label="Previous page" title="Previous page" aria-disabled={!cursor.previous}

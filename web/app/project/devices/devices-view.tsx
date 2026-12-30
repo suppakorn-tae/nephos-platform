@@ -2,6 +2,7 @@
 "use client";
 
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, type Ref } from "react";
@@ -165,10 +166,10 @@ export function ProjectDevicesView({ projectName, state, onBackToOrbs, headingRe
               filterInput.current?.focus();
             }}>Clear filter</Button>} />}
           <footer>
-            <Label>Rows per page <select className="form-field-control" value={state.cursor.size}
-              onChange={event => state.onPageSize(Number(event.target.value))}>
-              {state.cursor.sizes.map(size => <option key={size}>{size}</option>)}
-            </select></Label>
+            <Label>Rows per page <Select className="form-field-control" value={state.cursor.size}
+              onValueChange={next => state.onPageSize(Number(next))}>
+              {state.cursor.sizes.map(size => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+            </Select></Label>
             <div className="c33-pagination" aria-label="Device pages" role="group">
               <span>{state.rows.length ? `${state.cursor.first}–${state.cursor.last}` : "0"} of {state.total}</span>
               <Button aria-label="Previous page" aria-disabled={!state.cursor.previous} onClick={state.cursor.previous}>

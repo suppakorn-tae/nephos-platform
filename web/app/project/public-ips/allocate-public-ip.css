@@ -24,7 +24,7 @@
   font-size: var(--type-helper);
   line-height: var(--leading-helper);
 }
-.allocate-public-ip-body select {
+.allocate-public-ip-body [data-slot="select-trigger"] {
   inline-size: 100%;
   padding: .25rem .5rem;
 }
@@ -38,7 +38,7 @@
 .allocate-public-ip-summary dd { margin: 0; color: var(--text-secondary); }
 
 @media (width >= 48rem) and (pointer: fine) {
-  .allocate-public-ip-drawer .dashboard-button, .allocate-public-ip-body select {
+  .allocate-public-ip-drawer .dashboard-button, .allocate-public-ip-body [data-slot="select-trigger"] {
     min-height: var(--control-height);
   }
   .allocate-public-ip-drawer .edit-user-footer button { padding-block: .3125rem; }

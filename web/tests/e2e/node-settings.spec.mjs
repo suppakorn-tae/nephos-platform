@@ -48,7 +48,7 @@ for (const stale of [true, false]) {
     await expect(dialog.getByText(stale ? /This node changed/ : "Changes saved.")).toBeVisible();
     expect(writes).toEqual([{ body: { cpu_overcommit: 2 }, etag: '"first"' }]);
     await expect(rank).toHaveValue("");
-    await expect(dialog.getByLabel("Preferred control node")).toHaveValue(stale ? "false" : "true");
+    await expect(dialog.getByLabel("Preferred control node")).toHaveAttribute("data-value", stale ? "false" : "true");
     await expect(dialog.getByRole("button", { name: "Save preferences" })).toBeDisabled();
     if (stale) await expect(saveCPU).toBeEnabled();
     else await expect(saveCPU).toBeDisabled();
@@ -144,7 +144,7 @@ test("A40 opens from node details and preserves the draft through review, reject
   const cpu = dialog.getByLabel("CPU overcommit (×)", { exact: true });
   const savePreferences = dialog.getByRole("button", { name: "Save preferences" });
   const saveCPU = dialog.getByRole("button", { name: "Save CPU" });
-  await expect(preference).toHaveValue("true");
+  await expect(preference).toHaveAttribute("data-value", "true");
   await expect(rank).toHaveValue("3");
   await expect(cpu).toHaveValue("");
   await expect(dialog.getByText("Current ratio: 1.5× (inherited). Existing workloads keep running.")).toBeVisible();
@@ -185,7 +185,7 @@ test("A40 opens from node details and preserves the draft through review, reject
   await expect(dialog.getByText(/This node changed/)).toBeVisible();
   await expect(dialog.getByText("Saved rank")).toBeVisible();
   await expect(dialog.getByText("Current ratio: 1.75× (inherited). Existing workloads keep running.")).toBeVisible();
-  await expect(preference).toHaveValue("false");
+  await expect(preference).toHaveAttribute("data-value", "false");
   await expect(rank).toHaveValue("8");
   await expect(cpu).toHaveValue("2");
   expect(writes).toEqual([{ body: { leader_rank: 8 }, etag: '"first"' }]);
@@ -213,7 +213,7 @@ test("A40 opens from node details and preserves the draft through review, reject
   await expect(trigger).toBeFocused();
 
   await open(overridden);
-  await expect(preference).toHaveValue("false");
+  await expect(preference).toHaveAttribute("data-value", "false");
   await expect(rank).toHaveValue("0");
   await expect(cpu).toHaveValue("2.75");
   await expect(dialog.getByText("Current ratio: 2.75× (node override). Existing workloads keep running.")).toBeVisible();

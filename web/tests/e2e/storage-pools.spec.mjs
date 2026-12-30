@@ -1,4 +1,5 @@
 // Exercises A8's entry points and owner states on the exported dashboard.
+import { chooseOption } from "../choose-option.mjs";
 import process from "node:process";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -63,7 +64,7 @@ for (const [state, theme, width] of [["light", "light", 1444], ["dark", "dark", 
     await expect(table(page).getByText("2.6 of 4 TiB · 2×")).toBeVisible();
     await expect(table(page).getByText("Warning")).toBeVisible();
     await expect(page.getByText("1–4 of 4")).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveValue("25");
+    await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveAttribute("data-value", "25");
     await expect(page.getByRole("button", { name: "Previous page" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
     await expect(page.locator("html")).toHaveCSS("background-color", theme === "dark" ? "rgb(19, 20, 22)" : "rgb(244, 245, 247)");
@@ -152,18 +153,18 @@ test("A8 renders loading, error, scoped pagination and denied access", async ({ 
 
   const filter = page.getByRole("searchbox");
   const node = page.getByRole("combobox", { name: "Filter by node on this page" });
-  await node.selectOption("hestia");
+  await chooseOption(node, "hestia");
   await expect(table(page).getByRole("rowheader")).toHaveText("iron-thin");
   await filter.fill("amber");
   await expect(page.getByText("No pools match these filters on this page.")).toBeVisible();
   await filter.clear();
-  await page.getByRole("combobox", { name: "Rows per page" }).selectOption("10");
+  await chooseOption(page.getByRole("combobox", { name: "Rows per page" }), "10");
   const next = page.getByRole("button", { name: "Next page" });
   await next.press("Enter");
   await expect(table(page).getByRole("rowheader")).toHaveText("archive-pool");
   await expect(page.getByText("4–4 of 4")).toBeVisible();
   await expect(table(page).getByRole("cell", { name: "Unknown", exact: true }).first()).toBeVisible();
-  await expect(node).toHaveValue("");
+  await expect(node).toHaveAttribute("data-value", "");
   await expect(page.getByRole("button", { name: /Edit pool limits/ })).toHaveCount(0);
   await expect(next).toBeDisabled();
   expect(reads.at(-1)).toBe("after-rack");
