@@ -1,0 +1,26 @@
+/* Lays out the N14 add-subnet form inside the shared drawer frame. */
+.edit-user-drawer.add-subnet-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.add-subnet-drawer, .add-subnet-drawer * { box-sizing: border-box; }
+.add-subnet-drawer > form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+.add-subnet-body {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem clamp(1rem, 4vw, 1.5rem);
+}
+.add-subnet-vpc { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: .5rem 1rem; margin: 0; }
+.add-subnet-vpc dt { color: var(--muted); }
+.add-subnet-vpc dd { margin: 0; }
+.add-subnet-drawer .add-subnet-cidr { font-family: var(--font-code); }
+
+@media (width < 48rem) {
+  .edit-user-drawer.add-subnet-drawer { inset-block-start: 0; height: 100dvh; }
+  .add-subnet-vpc { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+}
