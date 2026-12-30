@@ -1,4 +1,4 @@
-<!-- Adapt this outline to the change. Remove unused sections and prompts. -->
+<!-- Fill in Summary and Verification. Remove unused sections and prompts. -->
 ## Summary
 
 <!-- What problem does this solve? What changes for users or maintainers? -->
