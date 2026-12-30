@@ -1,5 +1,7 @@
 // Renders the A11 admin user directory and A49 row actions with typed callbacks.
 // The owner supplies reads, pending and failure state; this screen only renders and emits.
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { Alert } from "../../../components/feedback/alert.tsx";
@@ -416,13 +418,13 @@ function ResetPasswordDrawer({
           ? <Alert tone="error" className="users-dialog-alert">{messages.map(message => <p key={message}>{message}</p>)}</Alert>
           : null}
         <FormField id="users-reset-password" label="New password" messages={passwordMessages}>
-          {control => <input {...control} ref={passwordRef} type="password" value={password}
+          {control => <Input {...control} ref={passwordRef} type="password" value={password}
             autoComplete="new-password" readOnly={pending}
             onChange={event => onPasswordChange(event.target.value)}
             onBlur={() => onBlurField("password")} />}
         </FormField>
         <FormField id="users-reset-confirm" label="Confirm password" messages={confirmMessages}>
-          {control => <input {...control} ref={confirmRef} type="password" value={confirm}
+          {control => <Input {...control} ref={confirmRef} type="password" value={confirm}
             autoComplete="new-password" readOnly={pending}
             onChange={event => onConfirmChange(event.target.value)}
             onBlur={() => onBlurField("confirm")} />}
@@ -643,7 +645,7 @@ export function UsersView({
       <div className="tools">
         <div className="filter">
           <FormField id="users-filter" label="Filter users">
-            {control => <input {...control} type="search" placeholder="Filter by name or account"
+            {control => <Input {...control} type="search" placeholder="Filter by name or account"
               maxLength={128} value={navigation.filter} onChange={event => onFilter(event.target.value)} />}
           </FormField>
         </div>
@@ -703,43 +705,43 @@ export function UsersView({
       pending={createPending} pendingLabel="Creating…" submitLabel="Create user" onSubmit={submitCreate}>
       <FormField id="users-create-username" label="Username" hint="Lowercase letters, digits and dashes."
         messages={fieldMessages("username")}>
-        {control => <input {...control} ref={node => { createRefs.current.username = node; }}
+        {control => <Input {...control} ref={node => { createRefs.current.username = node; }}
           value={createDraft.username} autoComplete="off"
           onChange={event => setCreateDraft({ ...createDraft, username: event.target.value })}
           onBlur={() => blurField("username", createDraft)} />}
       </FormField>
       <FormField id="users-create-display-name" label="Display name" messages={fieldMessages("displayName")}>
-        {control => <input {...control} ref={node => { createRefs.current.displayName = node; }}
+        {control => <Input {...control} ref={node => { createRefs.current.displayName = node; }}
           value={createDraft.displayName} autoComplete="off"
           onChange={event => setCreateDraft({ ...createDraft, displayName: event.target.value })}
           onBlur={() => blurField("displayName", createDraft)} />}
       </FormField>
       <FormField id="users-create-email" label="Email" hint="Optional. Used for account notices."
         messages={fieldMessages("email")}>
-        {control => <input {...control} ref={node => { createRefs.current.email = node; }} type="email"
+        {control => <Input {...control} ref={node => { createRefs.current.email = node; }} type="email"
           value={createDraft.email} autoComplete="off"
           onChange={event => setCreateDraft({ ...createDraft, email: event.target.value })}
           onBlur={() => blurField("email", createDraft)} />}
       </FormField>
       <FormField id="users-create-password" label="Password" hint={createPasswordHint}
         messages={fieldMessages("password")}>
-        {control => <input {...control} ref={node => { createRefs.current.password = node; }} type="password"
+        {control => <Input {...control} ref={node => { createRefs.current.password = node; }} type="password"
           value={createDraft.password} autoComplete="new-password"
           onChange={event => setCreateDraft({ ...createDraft, password: event.target.value })}
           onBlur={() => blurField("password", createDraft)} />}
       </FormField>
       <FormField id="users-create-max-projects" label="Project limit" hint="Empty: use the default, 5."
         messages={fieldMessages("maxProjects")}>
-        {control => <input {...control} ref={node => { createRefs.current.maxProjects = node; }} inputMode="numeric"
+        {control => <Input {...control} ref={node => { createRefs.current.maxProjects = node; }} inputMode="numeric"
           value={createDraft.maxProjects} autoComplete="off"
           onChange={event => setCreateDraft({ ...createDraft, maxProjects: event.target.value })}
           onBlur={() => blurField("maxProjects", createDraft)} />}
       </FormField>
-      <label className="users-check" htmlFor="users-create-admin">
+      <Label className="users-check" htmlFor="users-create-admin">
         <input id="users-create-admin" type="checkbox" checked={createDraft.isAdmin}
           onChange={event => setCreateDraft({ ...createDraft, isAdmin: event.target.checked })} />
         Administrator
-      </label>
+      </Label>
       <p className="users-dialog-helper">{createUserHelper(createDraft.username)}</p>
     </FormDialog>
 
@@ -761,14 +763,14 @@ export function UsersView({
       onSubmit={() => submitEdit(dialog.user)}>
       <FormField id="users-edit-display-name" label="Display name"
         messages={fieldMessages("displayName")}>
-        {control => <input {...control} ref={node => { createRefs.current.displayName = node; }}
+        {control => <Input {...control} ref={node => { createRefs.current.displayName = node; }}
           value={editDraft.displayName} autoComplete="off"
           onChange={event => setEditDraft({ ...editDraft, displayName: event.target.value })}
           onBlur={() => blurField("displayName", createDraftOfEdit(editDraft))} />}
       </FormField>
       <FormField id="users-edit-email" label="Email" hint="Empty: remove the stored address."
         messages={fieldMessages("email")}>
-        {control => <input {...control} ref={node => { createRefs.current.email = node; }} type="email"
+        {control => <Input {...control} ref={node => { createRefs.current.email = node; }} type="email"
           value={editDraft.email} autoComplete="off"
           onChange={event => setEditDraft({ ...editDraft, email: event.target.value })}
           onBlur={() => blurField("email", createDraftOfEdit(editDraft))} />}
@@ -776,7 +778,7 @@ export function UsersView({
       <FormField id="users-edit-max-projects" label="Project limit"
         hint={"Empty: use the default, 5. " + dialog.user.display_name + " has created " + (dialog.user.projects_created ?? 0) + (dialog.user.max_projects == null ? "." : " of " + dialog.user.max_projects + ".")}
         messages={fieldMessages("maxProjects")}>
-        {control => <input {...control} ref={node => { createRefs.current.maxProjects = node; }} inputMode="numeric"
+        {control => <Input {...control} ref={node => { createRefs.current.maxProjects = node; }} inputMode="numeric"
           value={editDraft.maxProjects} autoComplete="off"
           onChange={event => setEditDraft({ ...editDraft, maxProjects: event.target.value })}
           onBlur={() => blurField("maxProjects", createDraftOfEdit(editDraft))} />}

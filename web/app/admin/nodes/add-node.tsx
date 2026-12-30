@@ -1,4 +1,7 @@
 // Flow 7 entry form and A4 presentation. The owner supplies the one-time command verbatim.
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
+import { Textarea } from "../../../components/ui/textarea.tsx";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -106,18 +109,18 @@ export function AddNode({ state, denied, onGenerate, onCopy, onBack, onClose }: 
       <div className="edit-user-body add-node-body">
         {state.error && <Alert tone="error">{state.error}{state.requestId && ` Request ID ${state.requestId}.`}</Alert>}
         <FormField id="add-node-host" label="Name" messages={nameMessages}>
-          {control => <input {...control} ref={nameInput} autoComplete="off" required readOnly={pending}
+          {control => <Input {...control} ref={nameInput} autoComplete="off" required readOnly={pending}
             value={name} onBlur={() => setNameTouched(true)}
             onChange={event => { setName(event.target.value); setClearedName(validation?.name); }} />}
         </FormField>
         <p id="add-node-disk-status" role="status">{automation
           ? "Strata initializes the selected disks without further confirmation when you run the join command."
           : "Strata discovers storage on the new node and asks you to confirm before initialization."}</p>
-        <label className="add-node-automation"><input type="checkbox" checked={automation} disabled={pending}
-          onChange={event => { setAutomation(event.target.checked); clearDisks(); }} /> Select disks for automation</label>
+        <Label className="add-node-automation"><input type="checkbox" checked={automation} disabled={pending}
+          onChange={event => { setAutomation(event.target.checked); clearDisks(); }} /> Select disks for automation</Label>
         {automation && <FormField id="add-node-disks" label="Device paths" hint="Enter one disk or partition path per line, in pool order."
           messages={disksMessages}>
-          {control => <textarea {...control} ref={disksInput} rows={3} required readOnly={pending} spellCheck={false}
+          {control => <Textarea {...control} ref={disksInput} rows={3} required readOnly={pending} spellCheck={false}
             aria-describedby={["add-node-disk-status", control["aria-describedby"]].filter(Boolean).join(" ")}
             value={paths} onBlur={() => setDisksTouched(true)}
             onChange={event => { setPaths(event.target.value); setClearedDisks(validation?.disks); }} />}

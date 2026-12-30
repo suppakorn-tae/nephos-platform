@@ -1,4 +1,6 @@
 // Renders cluster configuration, monitoring history and read-only cluster identity.
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { ErrorState, Skeleton } from "../../../components/feedback/read-state";
@@ -35,7 +37,7 @@ function NumberField({ field, value, pending, messages, edit }: {
     {" (" + unit + ")"}
   </span>}</>} hint={hint} messages={messages}>
     {control => <div className="cluster-settings-input">
-      <input {...control} type="number" inputMode={step === 1 ? "numeric" : "decimal"}
+      <Input {...control} type="number" inputMode={step === 1 ? "numeric" : "decimal"}
         min={min} step={step} value={value} readOnly={pending} data-unit={unit}
         onChange={event => edit(event.target.value)} />
       {unit && <span aria-hidden="true" className="cluster-settings-unit">{unit}</span>}
@@ -121,7 +123,7 @@ function Network({ form }: { form: Props["cluster"] }) {
       {[1500, 9000].map((mtu, index) => {
         const labelId = "cluster-settings-mtu-label-" + mtu;
         const hintId = "cluster-settings-mtu-hint-" + mtu;
-        return <label key={mtu} className="cluster-settings-radio">
+        return <Label key={mtu} className="cluster-settings-radio">
           <input id={index === 0 ? "cluster-settings-underlay_mtu" : undefined} type="radio" name="underlay_mtu"
             value={mtu} checked={form.value("underlay_mtu") === String(mtu)} aria-labelledby={labelId}
             aria-describedby={errorId ? `${hintId} ${errorId}` : hintId} aria-invalid={errorId ? true : undefined}
@@ -129,7 +131,7 @@ function Network({ form }: { form: Props["cluster"] }) {
           <span id={labelId}>{mtu}</span>
           <span id={hintId} className="form-field-hint">{mtu === 1500 ? "Orbs use an MTU of 1450 bytes."
             : "Orbs use 1500 bytes. The network must support jumbo frames."}</span>
-        </label>;
+        </Label>;
       })}
     </div>
     {messages && <ValidationMessage id={errorId} messages={messages} />}

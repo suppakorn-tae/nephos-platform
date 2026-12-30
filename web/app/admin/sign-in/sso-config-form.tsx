@@ -1,4 +1,5 @@
 // Renders the A13 sign-in configuration draft, validation and review feedback.
+import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useId } from "react";
 import type { ReactNode } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -82,23 +83,23 @@ export function SsoConfigForm({
             onSave();
           }}>
             <FormField id={`${id}-issuer`} label="Issuer URL" messages={fieldErrors.issuer}>
-              {control => <input {...control} data-font="code" name="issuer" autoComplete="off" spellCheck={false}
+              {control => <Input {...control} data-font="code" name="issuer" autoComplete="off" spellCheck={false}
                 readOnly={pending} value={draft.issuer}
                 onChange={event => onEdit("issuer", event.target.value)} />}
             </FormField>
             <FormField id={`${id}-clientId`} label="Client ID" messages={fieldErrors.clientId}>
-              {control => <input {...control} data-font="code" name="client_id" autoComplete="off" spellCheck={false}
+              {control => <Input {...control} data-font="code" name="client_id" autoComplete="off" spellCheck={false}
                 readOnly={pending} value={draft.clientId}
                 onChange={event => onEdit("clientId", event.target.value)} />}
             </FormField>
             <FormField id={`${id}-secret`} label="Client secret"
               hint="Stored encrypted. Leave as is to keep it." messages={fieldErrors.secret}>
-              {control => <input {...control} name="client_secret" type="password" autoComplete="new-password"
+              {control => <Input {...control} name="client_secret" type="password" autoComplete="new-password"
                 placeholder={secretSet ? "••••••••••••••••" : undefined} readOnly={pending} value={draft.secret}
                 onChange={event => onEdit("secret", event.target.value)} />}
             </FormField>
             <FormField id={`${id}-buttonLabel`} label="Button label" messages={fieldErrors.buttonLabel}>
-              {control => <input {...control} name="button_label" autoComplete="off"
+              {control => <Input {...control} name="button_label" autoComplete="off"
                 readOnly={pending} value={draft.buttonLabel}
                 onChange={event => onEdit("buttonLabel", event.target.value)} />}
             </FormField>
@@ -122,10 +123,10 @@ export function SsoConfigForm({
               <img className="brand-dark" src="/nephos.svg" width="240" height="54" alt="" />
             </div>
             <FormField id={`${id}-preview-username`} label="Username" messages={[]}>
-              {control => <input {...control} tabIndex={-1} readOnly value="" />}
+              {control => <Input {...control} tabIndex={-1} readOnly value="" />}
             </FormField>
             <FormField id={`${id}-preview-password`} label="Password" messages={[]}>
-              {control => <input {...control} tabIndex={-1} type="password" readOnly value="" />}
+              {control => <Input {...control} tabIndex={-1} type="password" readOnly value="" />}
             </FormField>
             <Button variant="primary" className="sso-preview-action">Sign in</Button>
             {draft.enabled && <>

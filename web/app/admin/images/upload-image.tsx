@@ -1,4 +1,6 @@
 // Renders the A29 draft and hands an explicit upload to the Images owner.
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -126,7 +128,7 @@ export function UploadImage({
                   ? `${draft.file.size} bytes`
                   : formatSpace(draft.file.size).replace(" free", "")}</small>}
               </div>
-              <input type="file" ref={fileInput} hidden disabled={!!operationId} onChange={event => {
+              <Input type="file" ref={fileInput} hidden disabled={!!operationId} onChange={event => {
                 const file = event.target.files?.[0];
                 if (file) onDraftChange({ ...draft, file });
                 event.target.value = "";
@@ -137,21 +139,21 @@ export function UploadImage({
             </div>}
           </FormField>
           <FormField id={`${id}-name`} label="Image name" hint="Use a unique name for this image." messages={nameErrors}>
-            {control => <input {...control} ref={name} required readOnly={metadataLocked} value={draft.name}
+            {control => <Input {...control} ref={name} required readOnly={metadataLocked} value={draft.name}
               onChange={event => onDraftChange({ ...draft, name: event.target.value })} />}
           </FormField>
           <div className="upload-image-version">
             <FormField id={`${id}-family`} label="Family">
-              {control => <input {...control} readOnly={metadataLocked} value={draft.family}
+              {control => <Input {...control} readOnly={metadataLocked} value={draft.family}
                 onChange={event => onDraftChange({ ...draft, family: event.target.value })} />}
             </FormField>
             <FormField id={`${id}-version`} label="Version">
-              {control => <input {...control} readOnly={metadataLocked} value={draft.version}
+              {control => <Input {...control} readOnly={metadataLocked} value={draft.version}
                 onChange={event => onDraftChange({ ...draft, version: event.target.value })} />}
             </FormField>
           </div>
           <FormField id={`${id}-user`} label="Default user (optional)" hint="Used in SSH connection instructions.">
-            {control => <input {...control} readOnly={metadataLocked} value={draft.default_user}
+            {control => <Input {...control} readOnly={metadataLocked} value={draft.default_user}
               onChange={event => onDraftChange({ ...draft, default_user: event.target.value })} />}
           </FormField>
           <section className="upload-image-storage" aria-labelledby={`${id}-storage`}>
@@ -179,9 +181,9 @@ export function UploadImage({
       <footer className="edit-user-footer">
         {(showProgress || operationId) && <div className="upload-image-progress" role="status">
           {showProgress && <>
-            <label htmlFor={`${id}-progress`}>
+            <Label htmlFor={`${id}-progress`}>
               {operationId ? "Image import progress" : "Image upload progress"}{hasProgress && ` · ${progress}%`}
-            </label>
+            </Label>
             <progress id={`${id}-progress`} max={100} value={hasProgress ? progress : undefined} />
           </>}
           {operationId && <p>Operation ID <code>{operationId}</code></p>}

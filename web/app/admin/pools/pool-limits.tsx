@@ -1,4 +1,5 @@
 // A46 renders the pool limits draft and its logical capacity preview inside the dashboard drawer.
+import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
@@ -100,7 +101,7 @@ export function PoolLimits({
       : `Clear to use the cluster default of ${inherited}${ratio ? "×" : "%"}.`;
     const hint = [minimum, inheritance].filter(Boolean).join(" ");
     return <FormField id={`pool-limits-${name}`} label={labels[name]} hint={hint} messages={messages[name]}>
-      {control => <input {...control} ref={name === "warn_pct" ? firstField : undefined}
+      {control => <Input {...control} ref={name === "warn_pct" ? firstField : undefined}
         inputMode={ratio ? "decimal" : "numeric"} value={draft[name]}
         placeholder={inherited === undefined ? undefined : String(inherited)}
         readOnly={pending} onChange={event => onEdit(name, event.target.value)} />}

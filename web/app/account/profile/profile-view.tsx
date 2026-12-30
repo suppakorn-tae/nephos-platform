@@ -1,5 +1,6 @@
 // Renders G14 profile details and the G18/G19 password states from typed owner inputs.
 // The owner supplies reads, drafts, pending and failure state; this screen only renders and emits.
+import { Input } from "../../../components/ui/input.tsx";
 import { useEffect } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
@@ -131,14 +132,14 @@ export function ProfileView({
         </Alert>}
         <div className="profile-fields">
           <FormField id="profile-display-name" label="Display name">
-            {control => <input {...control} readOnly value={account.display_name} />}
+            {control => <Input {...control} readOnly value={account.display_name} />}
           </FormField>
           <FormField id="profile-username" label="Username" hint="Set by an admin.">
-            {control => <input {...control} disabled value={account.username} />}
+            {control => <Input {...control} disabled value={account.username} />}
           </FormField>
           <FormField id="profile-email" label={<span>Email <span className="profile-optional">optional</span></span>}
             messages={detailsErrors.email}>
-            {control => <input {...control} type="email" value={draft.email} autoComplete="off"
+            {control => <Input {...control} type="email" value={draft.email} autoComplete="off"
               onChange={event => onEdit("email", event.target.value)} />}
           </FormField>
           <FormField id="profile-time-zone" label="Time zone"
@@ -186,7 +187,7 @@ export function ProfileView({
             if (!passwordDisabled && !passwordPending) onChangePassword();
           }}>
             {!setup && <FormField id="profile-current-password" label="Current password" messages={passwordErrors.current}>
-              {control => <input {...control} type="password" autoComplete="current-password"
+              {control => <Input {...control} type="password" autoComplete="current-password"
                 disabled={passwordDisabled || passwordPending} value={passwordDraft.current}
                 onChange={event => onEditPassword("current", event.target.value)} />}
             </FormField>}
@@ -194,7 +195,7 @@ export function ProfileView({
               hint={setup || passwordDraft.next === "" ? undefined
                 : "Use at least 12 characters. Changing your password ends other sessions."}
               messages={passwordErrors.next}>
-              {control => <input {...control} type="password" autoComplete="new-password"
+              {control => <Input {...control} type="password" autoComplete="new-password"
                 aria-describedby={setup ? [control["aria-describedby"], "profile-setup-hint"].filter(Boolean).join(" ")
                   : control["aria-describedby"]}
                 placeholder="At least 12 characters" disabled={passwordDisabled || passwordPending}
@@ -202,7 +203,7 @@ export function ProfileView({
             </FormField>
             {(setup || passwordDraft.next !== "") && <FormField id="profile-confirm-password" label="Confirm password"
               messages={passwordErrors.confirm}>
-              {control => <input {...control} type="password" autoComplete="new-password"
+              {control => <Input {...control} type="password" autoComplete="new-password"
                 disabled={passwordDisabled || passwordPending} value={passwordDraft.confirm}
                 onChange={event => onEditPassword("confirm", event.target.value)} />}
             </FormField>}

@@ -1,4 +1,5 @@
 // A40 displays the node owner's saved values, draft and action state.
+import { Input } from "../../../components/ui/input.tsx";
 import { useLayoutEffect, useRef } from "react";
 import type { FormEvent } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -92,7 +93,7 @@ export function NodeSettings({ node, draft, editable, changed, saving, notice, f
         </FormField>
         <FormField id="node-leader_rank" label="Leader rank" messages={fields.leader_rank}
           hint="Lower ranks take priority. A preferred node must be online, caught up and able to serve every configured VIP. Changes remain subject to quorum.">
-          {control => <input {...control} type="number" min="0" step="1" readOnly={!editable || !!saving}
+          {control => <Input {...control} type="number" min="0" step="1" readOnly={!editable || !!saving}
             value={draft.leader_rank} onChange={event => onEdit("leader_rank", event.target.value)} />}
         </FormField>
         <Button type="submit" pending={saving === "control"} pendingLabel="Saving…"
@@ -101,7 +102,7 @@ export function NodeSettings({ node, draft, editable, changed, saving, notice, f
       <form aria-label="CPU overcommit" onSubmit={event => submit(event, "cpu")}>
         <FormField id="node-cpu_overcommit" label="CPU overcommit (×)" messages={fields.cpu_overcommit}
           hint={`Minimum 1×. Clear to use the cluster default${clusterDefault}.`}>
-          {control => <input {...control} type="number" min="1" step="any" readOnly={!editable || !!saving}
+          {control => <Input {...control} type="number" min="1" step="any" readOnly={!editable || !!saving}
             value={draft.cpu_overcommit} onChange={event => onEdit("cpu_overcommit", event.target.value)} />}
         </FormField>
         <p className="node-settings-ratio">Current ratio: {effective === undefined ? "Unknown" : `${effective}×${source}`}. Existing workloads keep running.</p>

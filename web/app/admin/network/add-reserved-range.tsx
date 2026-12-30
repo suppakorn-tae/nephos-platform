@@ -1,4 +1,5 @@
 // Renders the A64 drawer with the network owner's draft and action state.
+import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useId, useRef, type FormEvent } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -62,13 +63,13 @@ export function AddReservedRange({ draft, ready, busy, problem, onChange, onSubm
           </Alert>
         </div>}
         <FormField id={`${id}-range`} label="Range">
-          {control => <input {...control} ref={range} className={`${control.className} add-reserved-range-address`}
+          {control => <Input {...control} ref={range} className={`${control.className} add-reserved-range-address`}
             value={draft.cidr} readOnly={!ready || busy} required autoComplete="off" spellCheck={false}
             onChange={event => onChange({ ...draft, cidr: event.target.value })} />}
         </FormField>
         <FormField id={`${id}-label`} label="Label"
           hint="New VPCs cannot use this range. Existing overlapping VPCs are marked as conflicts.">
-          {control => <input {...control} value={draft.label} readOnly={!ready || busy} required
+          {control => <Input {...control} value={draft.label} readOnly={!ready || busy} required
             autoComplete="off" onChange={event => onChange({ ...draft, label: event.target.value })} />}
         </FormField>
       </div>

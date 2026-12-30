@@ -1,4 +1,6 @@
 // Renders O15’s General and Delete project sections using shared dashboard controls.
+import { Input } from "../../../components/ui/input.tsx";
+import { Textarea } from "../../../components/ui/textarea.tsx";
 import { useEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
@@ -41,14 +43,14 @@ function SettingsSections({ name, description, settings }: { name: string; descr
         }><span id={versionNoticeId}>{settings.versionNotice}</span></Alert>}
         <FormField id="settings-name" label="Project name" hint="Used in DNS names. Renaming doesn't rename Orbs."
           messages={settings.fieldErrors.get("/name")}>
-          {control => <input {...control} ref={nameInput} autoComplete="off" spellCheck={false}
+          {control => <Input {...control} ref={nameInput} autoComplete="off" spellCheck={false}
             aria-describedby={[control["aria-describedby"], permission].filter(Boolean).join(" ")}
             value={settings.draft.name ?? name} readOnly={readOnly}
             onChange={event => settings.change("name", event.currentTarget.value)} />}
         </FormField>
         <FormField id="settings-description" label={<>Description <span className="settings-optional">optional</span></>}
           messages={settings.fieldErrors.get("/description")}>
-          {control => <textarea {...control} ref={descriptionInput} rows={1}
+          {control => <Textarea {...control} ref={descriptionInput} rows={1}
             aria-describedby={[control["aria-describedby"], permission].filter(Boolean).join(" ") || undefined}
             value={settings.draft.description ?? description ?? ""} readOnly={readOnly}
             onChange={event => settings.change("description", event.currentTarget.value)} />}

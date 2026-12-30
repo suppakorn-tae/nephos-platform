@@ -1,3 +1,4 @@
+import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -77,7 +78,7 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
     }}>
       {kind === "edit-pool" && pool && poolFields.map(([field, label], index) =>
         <FormField key={field} id={`network-${field}`} label={label}>
-          {props => <input {...props} ref={index === 0 ? firstField : undefined} required readOnly={busy}
+          {props => <Input {...props} ref={index === 0 ? firstField : undefined} required readOnly={busy}
             pattern={field === "name" ? "[a-z][a-z0-9\\-]{0,62}" : undefined}
             value={poolDraft[field] ?? pool[field]}
             onChange={event => setPoolDraft({ ...poolDraft, [field]: event.target.value })} />}

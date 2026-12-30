@@ -1,4 +1,5 @@
 // Renders the member directory, role management menus and confirmation dialogs.
+import { Input } from "../../../components/ui/input.tsx";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
@@ -421,7 +422,7 @@ export function MembersView({
         <div className="tools">
           <div className="filter">
             <FormField id="members-filter" label="Filter members">
-              {control => <input {...control} ref={filter} type="search" placeholder="Filter members"
+              {control => <Input {...control} ref={filter} type="search" placeholder="Filter members"
                 maxLength={128} value={navigation.filter} disabled={pending}
                 onChange={event => onFilter(event.target.value)} />}
             </FormField>

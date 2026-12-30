@@ -1,6 +1,7 @@
 // Renders the A68 drawer from the network settings owner's current pool and draft.
 "use client";
 
+import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useId, useRef, type FormEvent } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -85,7 +86,7 @@ export function EditIpPool({ pool, draft, interfaces, canSave, busy, problem, on
         {problem && <div ref={feedback} tabIndex={-1}><Alert tone="error">{problem}</Alert></div>}
         <div className="edit-ip-pool-fields">
           {fields.map(([key, label]) => <FormField key={key} id={`${id}-${key}`} label={label}>
-            {control => <input {...control} ref={key === "name" ? name : undefined}
+            {control => <Input {...control} ref={key === "name" ? name : undefined}
               value={draft[key] ?? pool[key]} readOnly={readOnly} required autoComplete="off" spellCheck={false}
               pattern={key === "name" ? "[a-z][a-z0-9\\-]{0,62}" : undefined}
               data-address={key !== "name" || undefined}

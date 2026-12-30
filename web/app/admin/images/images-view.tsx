@@ -1,4 +1,6 @@
 // Renders the Images catalog and its available entry actions.
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useRef, useState, type ReactNode } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { RouteShell } from "../../../components/route-shell";
@@ -208,7 +210,7 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
             aria-disabled={owner.deniedRefresh || owner.loading}>Refresh catalog</Button>
         </header>
         <div className="images-tools">
-          <input aria-label="Filter images" placeholder="Filter images" value={filter}
+          <Input aria-label="Filter images" placeholder="Filter images" value={filter}
             onChange={event => { setFilter(event.target.value); setPage(1); }} />
           <select aria-label="Filter by status" value={activeStatus}
             onChange={event => { setStatusFilter(event.target.value); setPage(1); }}>
@@ -244,9 +246,9 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
               </StatusBadge></td>
               <td data-label="Enabled">
                 {image ? <>
-                  <label><input type="checkbox" aria-label={`Enabled ${name} ${image.version ?? ""}`}
+                  <Label><input type="checkbox" aria-label={`Enabled ${name} ${image.version ?? ""}`}
                     checked={intended ?? image.enabled} disabled={!image.etag || owner.busy[id]}
-                    onChange={event => void owner.toggle(image, event.target.checked)} /> Enabled</label>
+                    onChange={event => void owner.toggle(image, event.target.checked)} /> Enabled</Label>
                   {intended !== undefined && <Button onClick={() => void owner.toggle(image, intended)}
                     disabled={!image.etag || owner.busy[id]}>Save intended setting</Button>}
                   {!image.etag && <small>Version unavailable. Refresh before editing.</small>}
@@ -276,9 +278,9 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
         </table>
         {!filtered.length && <p className="images-empty">{rows.length ? "No images match these filters." : "No images in the catalog."}</p>}
         <footer>
-          <label>Rows per page <select value={perPage} onChange={event => { setPerPage(Number(event.target.value)); setPage(1); }}>
+          <Label>Rows per page <select value={perPage} onChange={event => { setPerPage(Number(event.target.value)); setPage(1); }}>
             {[10, 25, 50, 100].map(count => <option key={count}>{count}</option>)}
-          </select></label>
+          </select></Label>
           <span aria-live="polite">{filtered.length ? (current - 1) * perPage + 1 : 0}–{Math.min(current * perPage, filtered.length)} of {filtered.length}</span>
           <Button disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</Button>
           <Button disabled={current * perPage >= filtered.length} onClick={() => setPage(current + 1)}>Next</Button>

@@ -1,4 +1,5 @@
 // Renders the A57 drawer and forwards draft edits and explicit actions to A15.
+import { Input } from "../../../components/ui/input.tsx";
 import { useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -90,7 +91,7 @@ export function AddSize({ draft, fields, pending, canSubmit, checkingPermission,
             return (
               <FormField key={field} id={`size-${field}`} label={label} messages={fields[field]}
                 hint={field === "ram_mib" ? hint : undefined}>
-                {control => <input {...control} inputMode={inputMode} value={draft[draftField]}
+                {control => <Input {...control} inputMode={inputMode} value={draft[draftField]}
                   autoComplete="off" spellCheck={false} disabled={pending} required
                   onChange={event => onEdit(draftField, event.target.value)} />}
               </FormField>

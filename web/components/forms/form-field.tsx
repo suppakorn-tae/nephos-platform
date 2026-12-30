@@ -1,4 +1,5 @@
 // Associates a feature-provided control with its label, hint and validation messages.
+import { Label } from "../ui/label.tsx";
 import type { ReactNode } from "react";
 import { ValidationMessage } from "./validation-message.tsx";
 
@@ -22,7 +23,7 @@ export function FormField({ id, label, hint, messages = [], children }: Props) {
   const errorId = messages.length ? `${id}-error` : undefined;
   return (
     <div className="form-field">
-      <label className="form-field-label" htmlFor={id}>{label}</label>
+      <Label className="form-field-label" htmlFor={id}>{label}</Label>
       {children({
         id,
         className: "form-field-control",

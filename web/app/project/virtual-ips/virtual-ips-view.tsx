@@ -1,6 +1,8 @@
 // Renders the N10 VPC tab and create drawer from the owner's scoped data.
 "use client";
 
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef, type RefObject } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -142,21 +144,21 @@ function CreateVirtualIp({ editor, opener, onSubnetChange, onDraftChange, onCrea
           </select>}
         </FormField>
         <FormField id={`${id}-address`} label="Address" hint="A free address in the subnet.">
-          {control => <input {...control} className="form-field-control virtual-ip-address" value={draft.address}
+          {control => <Input {...control} className="form-field-control virtual-ip-address" value={draft.address}
             disabled={pending} autoComplete="off" spellCheck={false}
             onChange={event => onDraftChange({ ...draft, address: event.target.value })} />}
         </FormField>
         <fieldset disabled={pending}>
           <legend>Orbs allowed to hold it</legend>
           {orbs.length === 0 && <p>No eligible Orbs.</p>}
-          {orbs.map(orb => <label key={orb.id}>
+          {orbs.map(orb => <Label key={orb.id}>
             <input type="checkbox" checked={draft.allowedOrbIds.includes(orb.id)} onChange={event => {
               const allowedOrbIds = event.target.checked ? [...draft.allowedOrbIds, orb.id]
                 : draft.allowedOrbIds.filter(orbId => orbId !== orb.id);
               onDraftChange({ ...draft, allowedOrbIds });
             }} />
             {orb.name}
-          </label>)}
+          </Label>)}
         </fieldset>
         <Alert className="feedback-alert virtual-ip-notice">
           <span aria-hidden="true">ⓘ</span>

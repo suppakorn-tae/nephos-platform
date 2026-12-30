@@ -1,5 +1,6 @@
 // Presents the G3 project directory from the owner's authorized reads and callbacks, and mounts
 // the G22 create-project drawer over it when the owner opens one.
+import { Input } from "../../components/ui/input.tsx";
 import { ChevronDown, ChevronLeft, ChevronRight, ListFilter, RefreshCw, Search, Settings } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup,
@@ -174,7 +175,7 @@ export function ProjectsView({
             <div className="filter">
               <Search size={15} aria-hidden="true" />
               <FormField id="projects-filter" label="Filter this page" hint="Filter by project name, creator or role.">
-                {control => <input {...control} ref={search} type="search" placeholder="Filter by name, creator or role"
+                {control => <Input {...control} ref={search} type="search" placeholder="Filter by name, creator or role"
                   maxLength={filterLimit} value={filter} onChange={event => onFilter(event.target.value)} />}
               </FormField>
             </div>

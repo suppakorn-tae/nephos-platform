@@ -1,3 +1,6 @@
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
+import { Textarea } from "../../../components/ui/textarea.tsx";
 import { useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -22,11 +25,11 @@ export function RecipesView({ owner }: { owner: Owner }) {
     {owner.error && <Alert tone="error">Could not load recipes. {owner.error} <Button onClick={owner.refresh}>Retry</Button></Alert>}
     {owner.page && <section className="recipes-panel" aria-labelledby="recipes-heading">
       <header><h2 id="recipes-heading">Recipes <span>({owner.page.total_size})</span></h2></header>
-      <div className="recipes-tools"><label>Filter recipes <input placeholder="Filter recipes" value={filter} onChange={e => setFilter(e.target.value)} /></label><small>Filter applies to this page.</small></div>
+      <div className="recipes-tools"><Label>Filter recipes <Input placeholder="Filter recipes" value={filter} onChange={e => setFilter(e.target.value)} /></Label><small>Filter applies to this page.</small></div>
       <table><thead><tr>{["Recipe", "Versions", "Works on", "Orbs using it", "Actions"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{rows.map(recipe => <tr key={recipe.id}><th scope="row" data-label="Recipe">{recipe.title}</th><td data-label="Versions">{Array.isArray(recipe.offered_versions) ? recipe.offered_versions.length ? recipe.offered_versions.join(", ") : "None offered" : "Unavailable"}</td><td data-label="Works on">{Array.isArray(recipe.works_on) ? recipe.works_on.length ? recipe.works_on.join(", ") : "None specified" : "Unknown"}</td><td data-label="Orbs using it">Unknown</td><td data-label="Actions"><div className="recipes-actions"><Button aria-label={`Edit ${recipe.title}`} disabled={!owner.admin} title={!owner.admin ? reason : undefined} onClick={() => void owner.open("edit", recipe)}>Edit</Button><Button aria-label={`Delete ${recipe.title}`} aria-disabled={!owner.admin || !recipe.etag} title={!owner.admin ? reason : !recipe.etag ? "This recipe has no version; refresh before deleting." : undefined} onClick={() => void owner.open("delete", recipe)}>Delete</Button></div>{owner.admin && !recipe.etag && <small>Delete unavailable: no version.</small>}</td></tr>)}</tbody></table>
       {!rows.length && <p className="recipes-empty">{filter ? "No recipes match on this page." : "No recipes on this page."}</p>}
-      <footer><label>Rows per page <select value={owner.nav.size} onChange={e => owner.resize(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
+      <footer><Label>Rows per page <select value={owner.nav.size} onChange={e => owner.resize(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></Label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
     </section>}
     {owner.surface === "create" && <AddRecipe draft={owner.draft} fields={owner.fields} canSubmit={owner.admin}
       pending={owner.pending} notice={owner.notice} onEdit={owner.edit} onClose={owner.close}
@@ -40,7 +43,7 @@ export function RecipesView({ owner }: { owner: Owner }) {
       {owner.notice && <Alert tone="info">{owner.notice}</Alert>}
       <form noValidate onSubmit={e => { e.preventDefault(); void owner.submit(); }}>
         {owner.latest !== undefined && <details open><summary>Latest saved file</summary><pre>{owner.latest}</pre></details>}
-        <FormField id="recipe-file" label="Recipe file" messages={owner.fields.file}>{props => <textarea {...props} rows={12} value={owner.draft.file} disabled={owner.pending} onChange={e => owner.edit("file", e.target.value)} />}</FormField>
+        <FormField id="recipe-file" label="Recipe file" messages={owner.fields.file}>{props => <Textarea {...props} rows={12} value={owner.draft.file} disabled={owner.pending} onChange={e => owner.edit("file", e.target.value)} />}</FormField>
         <p>Orbs keep the version they were created with.</p>
         <div className="recipes-actions"><Button type="button" disabled={owner.pending} onClick={owner.close}>Cancel</Button><Button type="submit" variant="primary" disabled={!owner.etag} pending={owner.pending} pendingLabel="Saving…">Save</Button></div></form>
     </section>}

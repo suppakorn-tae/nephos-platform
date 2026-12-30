@@ -1,6 +1,8 @@
 // Renders N1 and N13 from scoped VPC rows, view state and permitted callbacks.
 "use client";
 
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, type ReactNode, type Ref } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { NoPermission } from "../../../components/feedback/no-permission";
@@ -174,21 +176,21 @@ function VpcCollection({ view, titleId, projectName }: { view: Ready; titleId: s
   const range = view.rows.length ? `${cursor.first}–${cursor.last}` : "0";
   return <>
     <div className="n1-tools">
-      <label className="n1-search">
+      <Label className="n1-search">
         <Icon name="search" />
-        <input ref={input} className="form-field-control" type="search" aria-label="Filter by name or range"
+        <Input ref={input} className="form-field-control" type="search" aria-label="Filter by name or range"
           placeholder="Filter by name or range" value={filters.query}
           onChange={event => view.onFiltersChange({ ...filters, query: event.target.value })} />
-      </label>
+      </Label>
       <select className="form-field-control" aria-label="Status" value={filters.status}
         onChange={event => view.onFiltersChange({ ...filters, status: event.target.value as Filters["status"] })}>
         <option value="">Status</option>
         {Object.entries(statuses).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
       </select>
-      <Disclosure label="Choose columns" icon="columns">{() => columnOrder.map(column => <label key={column}>
+      <Disclosure label="Choose columns" icon="columns">{() => columnOrder.map(column => <Label key={column}>
         <input type="checkbox" checked={view.visibleColumns.includes(column)}
           onChange={event => view.onColumnChange(column, event.target.checked)} />{columns[column]}
-      </label>)}</Disclosure>
+      </Label>)}</Disclosure>
     </div>
     {filtered && <div className="n1-applied">
       <Button className="n1-link" onClick={() => {
@@ -212,10 +214,10 @@ function VpcCollection({ view, titleId, projectName }: { view: Ready; titleId: s
         <VpcTableRow key={row.id} row={row} view={view} projectName={projectName} />)}</tbody>
     </table> : <EmptyState message={filtered ? "No VPCs match your filters." : "No VPCs in this project."} />}
     <footer>
-      <label>Rows per page <select className="form-field-control" value={cursor.size}
+      <Label>Rows per page <select className="form-field-control" value={cursor.size}
         onChange={event => view.onPageSizeChange(Number(event.target.value))}>
         {cursor.sizes.map(size => <option key={size}>{size}</option>)}
-      </select></label>
+      </select></Label>
       <div className="n1-pages" role="group" aria-label="VPC pages">
         <span>{range}{view.total !== undefined && ` of ${view.total}`}</span>
         <Button className="n1-icon" aria-label="Previous page" title="Previous page" aria-disabled={!cursor.previous}

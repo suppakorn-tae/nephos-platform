@@ -1,4 +1,5 @@
 // Renders the O14 quota drawer with scoped cap fields and inline feedback.
+import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
@@ -71,7 +72,7 @@ export function QuotaEditor({ name, lines, editor, onClose }: Props) {
               hint={capHint(line)} messages={messages}>
               {control => field ? <div className="quota-editor-control">
                 <div className="quota-editor-input">
-                  <input {...control} aria-describedby={[control["aria-describedby"], id + "-current"].join(" ")}
+                  <Input {...control} aria-describedby={[control["aria-describedby"], id + "-current"].join(" ")}
                     inputMode={divisor === 1 ? "numeric" : "decimal"} autoComplete="off"
                     value={editor.fieldValue(field)} readOnly={editor.busy}
                     onChange={event => editor.change(field.resource, event.currentTarget.value)}
@@ -80,7 +81,7 @@ export function QuotaEditor({ name, lines, editor, onClose }: Props) {
                 </div>
                 <Button aria-label={"Decrease " + label} aria-disabled={editor.busy} onClick={() => editor.step(field, -1)}>−</Button>
                 <Button aria-label={"Increase " + label} aria-disabled={editor.busy} onClick={() => editor.step(field, 1)}>+</Button>
-              </div> : <input {...control} className={control.className + " quota-editor-readonly"}
+              </div> : <Input {...control} className={control.className + " quota-editor-readonly"}
                 aria-describedby={[control["aria-describedby"], id + "-current"].join(" ")}
                 readOnly value={line.cap ?? ""} placeholder="No cap" />}
             </FormField>

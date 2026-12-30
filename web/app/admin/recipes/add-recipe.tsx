@@ -1,3 +1,5 @@
+import { Input } from "../../../components/ui/input.tsx";
+import { Textarea } from "../../../components/ui/textarea.tsx";
 import { useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -72,9 +74,9 @@ export function AddRecipe({ draft, fields, canSubmit, pending, notice, onEdit, o
             <FormField key={field} id={`recipe-${field}`} label={label} messages={fields[field]}
               hint={field === "vendor" ? "Review the installation script and supported images before publishing a version." : undefined}>
               {control => field === "file"
-                ? <textarea {...control} rows={5} value={draft.file} disabled={pending} required spellCheck={false}
+                ? <Textarea {...control} rows={5} value={draft.file} disabled={pending} required spellCheck={false}
                     onChange={event => onEdit("file", event.target.value)} />
-                : <input {...control} value={draft[field]} disabled={pending} required={field !== "vendor"}
+                : <Input {...control} value={draft[field]} disabled={pending} required={field !== "vendor"}
                     autoComplete="off" spellCheck={false} onChange={event => onEdit(field, event.target.value)} />}
             </FormField>
           ))}

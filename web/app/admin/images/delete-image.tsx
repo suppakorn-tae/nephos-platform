@@ -1,4 +1,5 @@
 // Renders the A33 confirmation for an observed image with no linked disks.
+import { Input } from "../../../components/ui/input.tsx";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -80,7 +81,7 @@ export function DeleteImage({ image, state, onClose, onDelete, canRedownload, di
         </p>
         {message && <div ref={feedback} tabIndex={-1}><Alert tone={tone}>{message}</Alert></div>}
         {canConfirm && <FormField id={`${id}-name`} label={`Type ${image.name} to confirm`}>
-          {control => <input {...control} value={confirmation} placeholder="Enter the image name"
+          {control => <Input {...control} value={confirmation} placeholder="Enter the image name"
             autoComplete="off" autoCapitalize="none" spellCheck={false}
             onChange={event => setDraft({ key: reviewKey, value: event.target.value })} />}
         </FormField>}

@@ -1,4 +1,5 @@
 // Renders A58 using the catalog owner's current values and draft.
+import { Input } from "../../../components/ui/input.tsx";
 import { useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -73,7 +74,7 @@ export function EditSize({ current, draft, fields, pending, canSubmit, reviewing
           <div className="edit-size-fields">
             {controls.map(({ field, draftField, label, inputMode }) => (
               <FormField key={field} id={`size-${field}`} label={label} messages={fields[field]}>
-                {control => <input {...control} inputMode={inputMode} value={draft[draftField]} required
+                {control => <Input {...control} inputMode={inputMode} value={draft[draftField]} required
                   autoComplete="off" spellCheck={false} disabled={pending}
                   onChange={event => onEdit(draftField, event.target.value)} />}
               </FormField>

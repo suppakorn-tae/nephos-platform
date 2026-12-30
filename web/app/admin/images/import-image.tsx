@@ -1,4 +1,6 @@
 // Renders the A30 drawer from its owner's draft and operation state.
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -80,7 +82,7 @@ export function ImportImage({
 
   function field(name: Field, label: string, hint?: string) {
     return <FormField id={`${id}-${name}`} label={label} hint={hint} messages={fieldErrors?.[name]}>
-      {control => <input {...control} ref={name === "source_url" ? source : undefined}
+      {control => <Input {...control} ref={name === "source_url" ? source : undefined}
         name={name} type={name === "source_url" ? "url" : "text"}
         required={name === "source_url" || name === "name"} value={draft[name]}
         onChange={event => onDraftChange({ ...draft, [name]: event.target.value })} />}
@@ -150,7 +152,7 @@ export function ImportImage({
           </div>}
         {operationId && permitted && <div className="upload-image-progress" role="status">
           {pending && operation?.state !== "succeeded" && <>
-            <label htmlFor={`${id}-progress`}>Image import progress{progress != null && ` · ${progress}%`}</label>
+            <Label htmlFor={`${id}-progress`}>Image import progress{progress != null && ` · ${progress}%`}</Label>
             <progress id={`${id}-progress`} max={100} value={progress} />
           </>}
           {operation?.state === "succeeded" && <p>{recovery?.kind === "review" && !pending

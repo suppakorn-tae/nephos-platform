@@ -376,3 +376,7 @@ table { font-variant-numeric: tabular-nums; }
   color: var(--muted); background: transparent; border: none;
 }
 .standard-toast .toast-dismiss svg { display: block; }
+
+:is([data-slot="input"], [data-slot="textarea"]):disabled {
+  cursor: not-allowed;
+}
