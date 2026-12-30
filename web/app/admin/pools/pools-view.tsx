@@ -1,4 +1,6 @@
 // A8 renders the owner's scoped list and passes permitted commands to A45.
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import type { ReactNode, Ref } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { RouteShell } from "../../../components/route-shell.tsx";
@@ -113,7 +115,7 @@ export function PoolsView({ read, rows, filters, cursor, defaultsHref, headingRe
                 stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
                 <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
               </svg>
-              <input aria-label="Filter pools on this page" placeholder="Filter pools" type="search"
+              <Input aria-label="Filter pools on this page" placeholder="Filter pools" type="search"
                 value={filters.text} onChange={event => onFilter(event.target.value)} />
             </div>
             <select aria-label="Filter by node on this page" value={filters.node} onChange={event => onNode(event.target.value)}>
@@ -134,9 +136,9 @@ export function PoolsView({ read, rows, filters, cursor, defaultsHref, headingRe
         </table>
         {!rows.length && <EmptyState message={filters.active ? "No pools match these filters on this page." : "No storage pools."} />}
         <footer className="pools-footer">
-          <label>Rows per page <select value={size} onChange={event => onResize(Number(event.target.value))}>
+          <Label>Rows per page <select value={size} onChange={event => onResize(Number(event.target.value))}>
             {[10, 25, 50, 100].map(choice => <option key={choice}>{choice}</option>)}
-          </select></label>
+          </select></Label>
           <div>
             <span>{page.items.length ? `${offset + 1}–${offset + page.items.length} of ${page.total_size}` : `0 of ${page.total_size}`}</span>
             <Button className="pool-icon-button" aria-label="Previous page" disabled={pageNumber === 1}

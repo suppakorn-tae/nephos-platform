@@ -1,4 +1,5 @@
 // Renders A10 placement controls and a node's current admission headroom.
+import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { ErrorState, Skeleton } from "../../../components/feedback/read-state";
@@ -118,7 +119,7 @@ export function PlacementView({
       {" (" + unit + ")"}
     </span>}</>} hint={hint} messages={messages}>
       {control => <div className="placement-input">
-        <input {...control} ref={node => { controls.current[field] = node; }} type="number"
+        <Input {...control} ref={node => { controls.current[field] = node; }} type="number"
           inputMode={step === 1 ? "numeric" : "decimal"} min={min} max={max} step={step}
           value={value} readOnly={pending} data-unit={unit}
           onChange={event => edit(field, event.target.value)}

@@ -1,4 +1,5 @@
 // Renders G1 and G2 with the feature's current draft, actions and feedback.
+import { Input } from "../../components/ui/input.tsx";
 import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { Alert } from "../../components/feedback/alert";
@@ -57,14 +58,14 @@ export function SignInForm({
           </ul>}
         </Alert>}
         <FormField id={`${id}-username`} label="Username" messages={fieldErrors.username}>
-          {control => <input {...control} name="username" autoComplete="username" autoCapitalize="none"
+          {control => <Input {...control} name="username" autoComplete="username" autoCapitalize="none"
             spellCheck={false} required readOnly={pending !== null} value={draft.username}
             onChange={event => onEdit("username", event.target.value)}
             onBlur={() => onFieldBlur("username")} />}
         </FormField>
         <FormField id={`${id}-password`} label="Password" messages={fieldErrors.password}>
           {control => <div className="sign-in-password">
-            <input {...control} name="password" type={revealed ? "text" : "password"}
+            <Input {...control} name="password" type={revealed ? "text" : "password"}
               autoComplete="current-password" required readOnly={pending !== null} value={draft.password}
               onChange={event => onEdit("password", event.target.value)}
               onBlur={() => onFieldBlur("password")} />

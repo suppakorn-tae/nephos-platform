@@ -1,3 +1,4 @@
+import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useId, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -34,7 +35,7 @@ function RemovalForm({ cidr, busy, onClose, onDelete }: {
   }}>
     <div className="remove-reservation-field">
       <FormField id={id} label={<>Type <code>{cidr}</code> to confirm</>}>
-        {props => <input {...props} autoComplete="off" spellCheck={false} readOnly={busy}
+        {props => <Input {...props} autoComplete="off" spellCheck={false} readOnly={busy}
           value={confirmation} onChange={event => setConfirmation(event.target.value)} />}
       </FormField>
     </div>

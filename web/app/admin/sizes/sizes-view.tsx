@@ -1,4 +1,6 @@
 // Renders the A15 size catalog and mounts its action surfaces.
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -57,8 +59,8 @@ export function SizesView({ owner }: { owner: Owner }) {
     {owner.error && <Alert tone="error">Could not load sizes. {owner.error} <Button onClick={owner.refresh}>Retry</Button></Alert>}
     {owner.page && <section className="sizes-panel" aria-labelledby="sizes-heading">
       <header><h2 id="sizes-heading">Sizes <span>({owner.page.total_size})</span></h2></header>
-      <div className="sizes-tools"><label>Filter sizes <input ref={filterInput} placeholder="Filter sizes" value={filter} onChange={e => setFilter(e.target.value)} /></label>
-        <label>Series <select value={series} onChange={e => setSeries(e.target.value)}><option value="">All series</option>{seriesOptions.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+      <div className="sizes-tools"><Label>Filter sizes <Input ref={filterInput} placeholder="Filter sizes" value={filter} onChange={e => setFilter(e.target.value)} /></Label>
+        <Label>Series <select value={series} onChange={e => setSeries(e.target.value)}><option value="">All series</option>{seriesOptions.map(value => <option key={value} value={value}>{value}</option>)}</select></Label>
         <Button onClick={() => { setFilter(""); setSeries(""); }}>Clear filters</Button></div>
       <p className="sizes-filter-note">Filters apply to this page.</p>
       <table><thead><tr>{["Size", "vCPU", "RAM", "Orbs using it", "Availability", "Actions"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
@@ -72,7 +74,7 @@ export function SizesView({ owner }: { owner: Owner }) {
               }} />
           </td></tr>)}</tbody></table>
       {!rows.length && <p className="sizes-empty">No sizes match on this page.</p>}
-      <footer><label>Rows per page <select value={owner.nav.size} onChange={e => owner.resize(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
+      <footer><Label>Rows per page <select value={owner.nav.size} onChange={e => owner.resize(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></Label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
     </section>}
     <p>Editing a size leaves existing allocations unchanged.</p>
     {owner.surface === "create-size" && <AddSize draft={owner.draft} fields={owner.fields}
@@ -91,7 +93,7 @@ export function SizesView({ owner }: { owner: Owner }) {
       <header><h2 id="size-detail-title">Add size</h2><Button onClick={owner.close} disabled={owner.pending}>Close</Button></header>
       {owner.notice && <Alert tone="info">{owner.notice}</Alert>}
       <form noValidate onSubmit={e => { e.preventDefault(); void owner.submit(); }}>
-        {(["series", "name", "millivcpu", "ram_mib"] as const satisfies readonly Field[]).map(field => <FormField key={field} id={`size-${field}`} label={{ series: "Series", name: "Name", millivcpu: "CPU (millicpu)", ram_mib: "RAM (MiB)" }[field]} messages={owner.fields[field]}>{props => <input {...props} type={field === "series" || field === "name" ? "text" : "number"} min={field === "millivcpu" || field === "ram_mib" ? 1 : undefined} step={1} value={owner.draft[field]} onChange={e => owner.edit(field, e.target.value)} />}</FormField>)}
+        {(["series", "name", "millivcpu", "ram_mib"] as const satisfies readonly Field[]).map(field => <FormField key={field} id={`size-${field}`} label={{ series: "Series", name: "Name", millivcpu: "CPU (millicpu)", ram_mib: "RAM (MiB)" }[field]} messages={owner.fields[field]}>{props => <Input {...props} type={field === "series" || field === "name" ? "text" : "number"} min={field === "millivcpu" || field === "ram_mib" ? 1 : undefined} step={1} value={owner.draft[field]} onChange={e => owner.edit(field, e.target.value)} />}</FormField>)}
         <Button type="submit" variant="primary" pending={owner.pending} pendingLabel="Saving…">Create size</Button></form>
     </section>}
   </RouteShell>;

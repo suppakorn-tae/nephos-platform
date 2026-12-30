@@ -1,6 +1,7 @@
 // Renders the N14 add-subnet drawer from the owner's VPC read and current draft.
 "use client";
 
+import { Input } from "../../../components/ui/input.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { FormField } from "../../../components/forms/form-field";
 import { ValidationMessage } from "../../../components/forms/validation-message";
@@ -58,12 +59,12 @@ export function AddSubnet({ vpc, draft, failure, onNameChange, onCidrChange, onS
           <dd>{vpc.name} · <code>{vpc.cidr}</code></dd>
         </dl>
         <FormField id={`${id}-name`} label="Name">
-          {control => <input {...control} type="text" ref={name} value={draft.name} maxLength={63}
+          {control => <Input {...control} type="text" ref={name} value={draft.name} maxLength={63}
             onChange={event => onNameChange(event.target.value)} />}
         </FormField>
         <FormField id={`${id}-range`} label="Range"
           hint={`Use a range inside ${vpc.name} that does not overlap another subnet.`}>
-          {control => <input {...control} type="text" className="form-field-control add-subnet-cidr"
+          {control => <Input {...control} type="text" className="form-field-control add-subnet-cidr"
             value={draft.cidr} spellCheck={false} autoComplete="off"
             onChange={event => onCidrChange(event.target.value)} />}
         </FormField>

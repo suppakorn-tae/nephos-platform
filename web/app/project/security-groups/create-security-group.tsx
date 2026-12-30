@@ -1,6 +1,7 @@
 // Renders the N22 drawer from the security-group owner's current choices and draft.
 "use client";
 
+import { Input } from "../../../components/ui/input.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { FormField } from "../../../components/forms/form-field";
 import { ValidationMessage } from "../../../components/forms/validation-message";
@@ -64,7 +65,7 @@ export function CreateSecurityGroup({
         <div className="create-security-group-fields">
           <FormField id={`${id}-name`} label="Name"
             hint={draft.name === "" ? "A name will be assigned when you create this resource." : undefined}>
-            {control => <input {...control} ref={name} type="text" value={draft.name} maxLength={63}
+            {control => <Input {...control} ref={name} type="text" value={draft.name} maxLength={63}
               readOnly={pending} onChange={event => onDraftChange({ ...draft, name: event.target.value })} />}
           </FormField>
           <FormField id={`${id}-vpc`} label="VPC">
@@ -75,7 +76,7 @@ export function CreateSecurityGroup({
             </select>}
           </FormField>
           <FormField id={`${id}-description`} label="Description">
-            {control => <input {...control} type="text" value={draft.description}
+            {control => <Input {...control} type="text" value={draft.description}
               readOnly={pending} onChange={event => onDraftChange({ ...draft, description: event.target.value })} />}
           </FormField>
         </div>

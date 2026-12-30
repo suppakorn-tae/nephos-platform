@@ -1,3 +1,5 @@
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { RouteShell } from "../../../components/route-shell";
@@ -20,11 +22,11 @@ export function DevicesView({ owner }: { owner: Owner }) {
     {owner.error && <Alert tone="error">{owner.error} {!owner.refused && <Button onClick={owner.refresh}>Retry</Button>}</Alert>}
     {owner.page && <section className="devices-panel" aria-labelledby="devices-heading">
       <header><h2 id="devices-heading">Devices <span>({owner.page.total_size})</span></h2><Button onClick={owner.refresh}>Refresh</Button></header>
-      <div className="devices-tools"><label>Filter devices<input placeholder="Filter devices" value={filter} onChange={e => setFilter(e.target.value)} /></label><label>Node<select value={owner.nav.node} onChange={e => owner.filterNode(e.target.value)}><option value="">All nodes</option>{owner.nodes.map(node => <option key={node.id} value={node.id}>{node.name}</option>)}</select></label><small>Text filter applies to this page.</small></div>
+      <div className="devices-tools"><Label>Filter devices<Input placeholder="Filter devices" value={filter} onChange={e => setFilter(e.target.value)} /></Label><Label>Node<select value={owner.nav.node} onChange={e => owner.filterNode(e.target.value)}><option value="">All nodes</option>{owner.nodes.map(node => <option key={node.id} value={node.id}>{node.name}</option>)}</select></Label><small>Text filter applies to this page.</small></div>
       <table><thead><tr>{["Device", "PCI address", "Node", "Passthrough", "Project", "Used by", "Actions"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{rows.map(d => <tr key={d.id}><th scope="row" data-label="Device"><span>{d.description}</span> {d.class && <StatusBadge variant="neutral">{d.class}</StatusBadge>}<div><StatusBadge>{d.state}</StatusBadge></div></th><td data-label="PCI address">{d.pci_address}</td><td data-label="Node">{d.node.name}{d.node_up === false && <div><StatusBadge variant="error">Node down</StatusBadge></div>}</td><td data-label="Passthrough">{d.state === "found" ? "Not marked" : "Marked"}</td><td data-label="Project">{d.project?.name ?? "—"}</td><td data-label="Used by">{d.attached_to?.name ?? "—"}</td><td data-label="Actions">{owner.admin && <Button aria-label={`Edit assignment for ${d.description}`} onClick={() => void owner.open(d)}>Edit assignment</Button>}</td></tr>)}</tbody></table>
       {!rows.length && <p className="devices-empty">{filter ? "No devices match on this page." : "No devices on this page."}</p>}
-      <footer><label>Rows per page <select value={owner.nav.size} onChange={e => owner.resize(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
+      <footer><Label>Rows per page <select value={owner.nav.size} onChange={e => owner.resize(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></Label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
     </section>}
     <p>One Orb per device. An Orb with a device can't move off its node.</p>
   </RouteShell>

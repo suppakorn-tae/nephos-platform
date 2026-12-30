@@ -1,6 +1,8 @@
 // Renders A14: the admin Projects screen with scoped rows, filters, cursor paging and the
 // creating-projects and default-quotas panels. The owner supplies reads, drafts feedback and
 // every mutation callback; this screen only renders and emits.
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
@@ -226,23 +228,23 @@ export function ProjectsAdminView({
         <section className="projects-panel" aria-labelledby="projects-creating">
           <h2 id="projects-creating">Creating projects</h2>
           <div className="projects-radio" role="radiogroup" aria-labelledby="projects-creating">
-            <label>
+            <Label>
               <input id="projects-creation-anyone" type="radio" name="projects-creation" value="anyone"
                 checked={draft?.settings.creation === "anyone"} disabled={!ready}
                 onChange={() => editSetting({ creation: "anyone" })} />
               Anyone can create projects
-            </label>
-            <label>
+            </Label>
+            <Label>
               <input id="projects-creation-admins" type="radio" name="projects-creation" value="admins"
                 checked={draft?.settings.creation === "admins"} disabled={!ready}
                 onChange={() => editSetting({ creation: "admins" })} />
               Only admins
-            </label>
+            </Label>
           </div>
           <FormField id="projects-default-limit" label="Default limit per user"
             hint="Counts projects the user created. Empty: no limit."
             messages={fieldMessages("defaultLimit")}>
-            {control => <input {...control} ref={node => { fieldRefs.current.defaultLimit = node; }}
+            {control => <Input {...control} ref={node => { fieldRefs.current.defaultLimit = node; }}
               inputMode="decimal" disabled={!ready} value={draft?.settings.defaultLimit ?? ""}
               onChange={event => editSetting({ defaultLimit: event.target.value })}
               onBlur={() => blurField("defaultLimit")} />}
@@ -257,7 +259,7 @@ export function ProjectsAdminView({
             {quotaFields.map(field => <FormField key={field} id={"projects-quota-" + field}
               label={quotaLabels[field]} messages={fieldMessages(field)}>
               {control => <span className="projects-unit">
-                <input {...control} ref={node => { fieldRefs.current[field] = node; }}
+                <Input {...control} ref={node => { fieldRefs.current[field] = node; }}
                   inputMode={field === "public_ip" ? "numeric" : "decimal"} disabled={!ready}
                   value={draft?.quotas[field] ?? ""}
                   onChange={event => editQuota(field, event.target.value)}
@@ -275,7 +277,7 @@ export function ProjectsAdminView({
         <div className="tools">
           <div className="filter">
             <FormField id="projects-filter" label="Filter projects">
-              {control => <input {...control} type="search" placeholder="Filter projects"
+              {control => <Input {...control} type="search" placeholder="Filter projects"
                 maxLength={128} value={navigation.filter}
                 disabled={!page || loading}
                 onChange={event => onFilter(event.target.value)} />}

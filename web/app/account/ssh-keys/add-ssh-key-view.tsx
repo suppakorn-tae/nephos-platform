@@ -1,5 +1,7 @@
 // Renders G16: the Add SSH key drawer over the G15 directory. The owner supplies the
 // createSshKey mutation feedback; this screen renders the form and emits validated drafts only.
+import { Input } from "../../../components/ui/input.tsx";
+import { Textarea } from "../../../components/ui/textarea.tsx";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
@@ -141,13 +143,13 @@ export function AddSshKeyView({ pending = false, failure = null, onClose, onSubm
       <form id={`${id}-form`} className="ssh-keys-drawer-body ssh-keys-add-form" noValidate
         onSubmit={event => { event.preventDefault(); submitSave(); }}>
         <FormField id="ssh-key-add-name" label="Name" messages={fieldMessages("name")}>
-          {control => <input {...control} ref={nameRef} maxLength={128} autoComplete="off" value={draft.name}
+          {control => <Input {...control} ref={nameRef} maxLength={128} autoComplete="off" value={draft.name}
             onChange={event => editField("name", event.target.value)}
             onBlur={() => blurField("name")} />}
         </FormField>
         <FormField id="ssh-key-add-public-key" label="Public key" hint={sshKeyHint}
           messages={fieldMessages("public_key")}>
-          {control => <textarea {...control} ref={publicKeyRef} rows={6} spellCheck={false}
+          {control => <Textarea {...control} ref={publicKeyRef} rows={6} spellCheck={false}
             className={control.className + " ssh-keys-add-key"} value={draft.public_key}
             onChange={event => editField("public_key", event.target.value)}
             onBlur={() => blurField("public_key")} />}

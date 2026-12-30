@@ -1,5 +1,6 @@
 // Renders A55: the default quotas form with per-resource caps, stale-edit review and the
 // admin gate. The owner supplies reads and mutation feedback; this screen only renders and emits.
+import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
@@ -170,7 +171,7 @@ export function QuotaDefaultsView({
       <div className="quota-defaults-fields">
         {quotaFields.map(field => <FormField key={field} id={"quota-defaults-" + field}
           label={quotaLabels[field]} hint={quotaHints[field]} messages={fieldMessages(field)}>
-          {control => <input {...control} ref={node => { fieldRefs.current[field] = node; }}
+          {control => <Input {...control} ref={node => { fieldRefs.current[field] = node; }}
             inputMode={field === "public_ip" || field === "disk_gib" ? "numeric" : "decimal"}
             disabled={!ready} value={draft[field]}
             onChange={event => editField(field, event.target.value)}

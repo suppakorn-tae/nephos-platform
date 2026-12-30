@@ -1,6 +1,8 @@
 // Renders N21 from the active project's groups and owner-authorized transitions.
 "use client";
 
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { EmptyState } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
@@ -150,21 +152,21 @@ function GroupCollection({ groups, onCreate }: Pick<Props, "groups" | "onCreate"
       </Button>}
     </header>
     <div className="n21-tools">
-      <label className="n21-search">
+      <Label className="n21-search">
         <Icon name="search" />
-        <input ref={search} type="search" className="form-field-control" aria-label="Filter groups" placeholder="Filter groups"
+        <Input ref={search} type="search" className="form-field-control" aria-label="Filter groups" placeholder="Filter groups"
           value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />
-      </label>
+      </Label>
       <select className="form-field-control" aria-label="VPC" value={selectedVpc}
         onChange={event => { setVpc(event.target.value); setPage(1); }}>
         <option value="">VPC</option>
         {vpcs.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
       </select>
-      <Disclosure label="Choose columns" icon="columns">{() => columnKeys.map(column => <label key={column}>
+      <Disclosure label="Choose columns" icon="columns">{() => columnKeys.map(column => <Label key={column}>
         <input type="checkbox" checked={visible.includes(column)} onChange={event => {
           setHidden(event.target.checked ? hidden.filter(key => key !== column) : [...hidden, column]);
         }} />{columns[column]}
-      </label>)}</Disclosure>
+      </Label>)}</Disclosure>
       {filtered && <Button className="n21-link" onClick={() => {
         setQuery(""); setVpc(""); setPage(1); search.current?.focus();
       }}>Clear filters</Button>}
@@ -182,10 +184,10 @@ function GroupCollection({ groups, onCreate }: Pick<Props, "groups" | "onCreate"
       <tbody role="rowgroup">{rows.map(group => <GroupRow key={group.id} group={group} visible={visible} />)}</tbody>
     </table> : <EmptyState message={filtered ? "No security groups match your filters." : "No security groups in this project."} />}
     <footer>
-      <label>Rows per page <select className="form-field-control" value={size}
+      <Label>Rows per page <select className="form-field-control" value={size}
         onChange={event => { setSize(Number(event.target.value)); setPage(1); }}>
         {[10, 25, 50].map(value => <option key={value}>{value}</option>)}
-      </select></label>
+      </select></Label>
       <div className="n21-pages" role="group" aria-label="Security group pages">
         <span>{rows.length ? `${start + 1}–${start + rows.length}` : "0"} of {matching.length}</span>
         <Button className="n21-icon" aria-label="Previous page" aria-disabled={currentPage === 1}

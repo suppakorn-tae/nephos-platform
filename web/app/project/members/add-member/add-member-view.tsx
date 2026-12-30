@@ -1,4 +1,6 @@
 // Renders the O11 drawer and emits typed search, selection and submission callbacks.
+import { Input } from "../../../../components/ui/input.tsx";
+import { Label } from "../../../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState } from "../../../../components/feedback/read-state.tsx";
@@ -59,7 +61,7 @@ export function AddMemberView({
                 <circle cx="6.5" cy="6.5" r="4.5" stroke="currentColor" />
                 <path d="m10 10 4 4" stroke="currentColor" strokeLinecap="round" />
               </svg>
-              <input {...control} ref={person} type="search" placeholder="Search by name or username"
+              <Input {...control} ref={person} type="search" placeholder="Search by name or username"
                 maxLength={128} value={query} disabled={!canEdit}
                 onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}
                 onChange={event => changeQuery(event.target.value)} />
@@ -85,11 +87,11 @@ export function AddMemberView({
         <fieldset className="add-member-role" disabled={!canEdit}
           aria-describedby={failure?.role?.length ? `${id}-role-error` : undefined}>
           <legend>Role</legend>
-          {roles.map(choice => <label key={choice.value}>
+          {roles.map(choice => <Label key={choice.value}>
             <input type="radio" name="role" value={choice.value} checked={role === choice.value}
               aria-labelledby={`${id}-${choice.value}-label`} aria-describedby={`${id}-${choice.value}-hint`} onChange={() => changeRole(choice.value)} />
             <span><span id={`${id}-${choice.value}-label`}>{choice.label}</span><small id={`${id}-${choice.value}-hint`}>{choice.hint}</small></span>
-          </label>)}
+          </Label>)}
           <ValidationMessage id={`${id}-role-error`} messages={failure?.role ?? []} />
         </fieldset>
         <Alert className="feedback-alert add-member-guidance">

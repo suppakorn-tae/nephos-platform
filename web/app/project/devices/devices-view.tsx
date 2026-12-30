@@ -1,6 +1,8 @@
 // Renders C33 from project-scoped reads and actions supplied by the owning feature.
 "use client";
 
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, type Ref } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { NoPermission } from "../../../components/feedback/no-permission";
@@ -120,13 +122,13 @@ export function ProjectDevicesView({ projectName, state, onBackToOrbs, headingRe
           requestId={state.requestId} action={state.onRetry && <Button autoFocus onClick={state.onRetry}>Retry</Button>} />}
         {state.kind === "ready" && <>
           <div className="c33-tools">
-            <label className="c33-filter">
+            <Label className="c33-filter">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" />
               </svg>
-              <input ref={filterInput} className="form-field-control" type="search" aria-label="Filter devices" placeholder="Filter devices"
+              <Input ref={filterInput} className="form-field-control" type="search" aria-label="Filter devices" placeholder="Filter devices"
                 value={state.filter} onChange={event => state.onFilter(event.target.value)} />
-            </label>
+            </Label>
             <details className="c33-columns" onKeyDown={event => {
               if (event.key !== "Escape" || !event.currentTarget.open) return;
               event.stopPropagation();
@@ -138,10 +140,10 @@ export function ProjectDevicesView({ projectName, state, onBackToOrbs, headingRe
                   <rect x="2.5" y="3" width="11" height="10" rx="1" /><path d="M6 3v10m4-10v10" />
                 </svg>
               </summary>
-              <div>{columnOrder.map(column => <label key={column}>
+              <div>{columnOrder.map(column => <Label key={column}>
                 <input type="checkbox" checked={state.visibleColumns.includes(column)}
                   onChange={event => state.onColumnChange(column, event.target.checked)} />{columns[column]}
-              </label>)}</div>
+              </Label>)}</div>
             </details>
           </div>
           {state.rows.length > 0 ? <table role="table" aria-labelledby={listHeading}>
@@ -162,10 +164,10 @@ export function ProjectDevicesView({ projectName, state, onBackToOrbs, headingRe
               filterInput.current?.focus();
             }}>Clear filter</Button>} />}
           <footer>
-            <label>Rows per page <select className="form-field-control" value={state.cursor.size}
+            <Label>Rows per page <select className="form-field-control" value={state.cursor.size}
               onChange={event => state.onPageSize(Number(event.target.value))}>
               {state.cursor.sizes.map(size => <option key={size}>{size}</option>)}
-            </select></label>
+            </select></Label>
             <div className="c33-pagination" aria-label="Device pages" role="group">
               <span>{state.rows.length ? `${state.cursor.first}–${state.cursor.last}` : "0"} of {state.total}</span>
               <Button aria-label="Previous page" aria-disabled={!state.cursor.previous} onClick={state.cursor.previous}>

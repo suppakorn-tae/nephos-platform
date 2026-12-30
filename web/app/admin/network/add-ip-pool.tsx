@@ -1,3 +1,5 @@
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useId, useRef, type FormEvent } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -56,7 +58,7 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
 
   function field(key: "name" | "subnet_cidr" | "range_start" | "range_end", label: string, hint?: string) {
     return <FormField id={`${id}-${key}`} label={label} hint={hint}>
-      {control => <input {...control} ref={key === "name" ? name : undefined} value={draft[key]} readOnly={busy}
+      {control => <Input {...control} ref={key === "name" ? name : undefined} value={draft[key]} readOnly={busy}
         className={key === "name" ? control.className : `${control.className} add-ip-pool-address`}
         autoComplete="off" spellCheck={false} required
         pattern={key === "name" ? "[a-z][a-z0-9\\-]{0,62}" : undefined}
@@ -126,11 +128,11 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
           {ready && <p className="form-field-hint">Only selected nodes can host Orbs using this pool.</p>}
           {showRefresh && <Button onClick={onRefresh} disabled={busy}>Refresh interfaces</Button>}
         </fieldset>
-        <label className="add-ip-pool-default">
+        <Label className="add-ip-pool-default">
           <input type="checkbox" role="switch" checked={draft.is_default ?? false} disabled={busy}
             onChange={event => onChange({ ...draft, is_default: event.target.checked })} />
           Make this the default pool
-        </label>
+        </Label>
       </div>
       <div className="confirm-dialog-actions add-ip-pool-footer">
         <Button onClick={onClose} disabled={busy}>Cancel</Button>

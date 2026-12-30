@@ -1,4 +1,5 @@
 // Renders the current A25/A26 draft and emits explicit actions to its owner.
+import { Label } from "../../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -84,13 +85,13 @@ function ChooseStorage({ items, destination, disabled, onChange }: {
         </Button>
         <fieldset id={`${id}-options`} className="choose-storage-options" aria-label="Storage destinations"
           hidden={!expanded} disabled={disabled}>
-          {options.map(option => <label key={option.value} className="choose-storage-option">
+          {options.map(option => <Label key={option.value} className="choose-storage-option">
             <input className="sr-only" type="radio" name={id} value={option.value}
               checked={!!selected && destination === option.value} disabled={!option.available}
               onChange={() => onChange(option.value)} />
             <span>{option.label}</span>
             <span>{option.detail}</span>
-          </label>)}
+          </Label>)}
         </fieldset>
       </>}
     </FormField>

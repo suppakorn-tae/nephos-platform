@@ -1,5 +1,6 @@
 // Renders the G4 create-project drawer and its G22 conflict state over the Projects directory.
 // The owner hook handles the createProject write and its outcome.
+import { Input } from "../../components/ui/input.tsx";
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Alert } from "../../components/feedback/alert.tsx";
 import { FormField } from "../../components/forms/form-field.tsx";
@@ -133,12 +134,12 @@ export function CreateProjectView({
           <FormField id="create-project-name" label="Project name"
             hint="Lowercase letters, digits and dashes; starts with a letter. Unique per creator."
             messages={nameMessages}>
-            {control => <input {...control} ref={nameRef} value={draft.name} autoComplete="off"
+            {control => <Input {...control} ref={nameRef} value={draft.name} autoComplete="off"
               onChange={event => setDraft(previous => ({ ...previous, name: event.target.value }))} />}
           </FormField>
           <FormField id="create-project-description"
             label={<span>Description <span className="create-project-optional">optional</span></span>}>
-            {control => <input {...control} value={draft.description} autoComplete="off"
+            {control => <Input {...control} value={draft.description} autoComplete="off"
               onChange={event => setDraft(previous => ({ ...previous, description: event.target.value }))} />}
           </FormField>
           <section className="create-project-quotas" aria-labelledby={`${id}-quotas`}>

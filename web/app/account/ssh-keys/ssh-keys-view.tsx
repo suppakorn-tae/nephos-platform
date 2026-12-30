@@ -1,6 +1,7 @@
 // Renders G15: the self SSH key directory with filter, sort, paging, the G27 row actions,
 // the G16 add-key drawer, the G20 detail drawer and the G21 remove confirmation.
 // Typed props and callbacks only; the owner supplies every read and mutation.
+import { Input } from "../../../components/ui/input.tsx";
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
@@ -240,7 +241,7 @@ export function SshKeysView({
       <div className="tools">
         <div className="filter">
           <FormField id="ssh-keys-filter" label="Filter keys">
-            {control => <input {...control} type="search" placeholder="Filter keys"
+            {control => <Input {...control} type="search" placeholder="Filter keys"
               maxLength={128} value={navigation.filter} onChange={event => onFilter(event.target.value)} />}
           </FormField>
         </div>

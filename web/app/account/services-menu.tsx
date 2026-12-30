@@ -1,6 +1,8 @@
 // Renders the G7 catalogue and G8 local search in the project Services popover.
 "use client";
 
+import { Input } from "../../components/ui/input.tsx";
+import { Label } from "../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/ui/button.tsx";
 import "./services-menu.css";
@@ -261,12 +263,12 @@ export function ServicesMenu({
           if (action) onAccountAction?.(action);
         }
       }}>
-      <label className="services-menu-search">
+      <Label className="services-menu-search">
         {glyph("M15.5 15.5 21 21m-3-10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z")}
         <span className="visually-hidden">Search services and features</span>
-        <input ref={search} type="search" placeholder="Search services and features" value={query} autoComplete="off"
+        <Input ref={search} type="search" placeholder="Search services and features" value={query} autoComplete="off"
           onChange={event => { if (event.target.value) setQuery(event.target.value); else clearSearch(); }} />
-      </label>
+      </Label>
       <nav className="services-menu-index" aria-label="Service sections">
         {shortcuts.map(({ heading, icon }) => <Button key={heading} onClick={() => jumpTo(heading)}>
           {glyph(icon)}{heading}

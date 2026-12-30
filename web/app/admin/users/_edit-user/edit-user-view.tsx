@@ -1,4 +1,6 @@
 // Renders the A12 drawer and emits edits and password resets through typed callbacks.
+import { Input } from "../../../../components/ui/input.tsx";
+import { Label } from "../../../../components/ui/label.tsx";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert } from "../../../../components/feedback/alert.tsx";
 import { ErrorState, Skeleton } from "../../../../components/feedback/read-state.tsx";
@@ -82,7 +84,7 @@ function ResetPasswordForm({ pending, onCancel, onReset }: {
       <ActionError failure={failure} field="new_password" />
       <FormField id="edit-user-password" label="New password" hint="Use at least 12 characters."
         messages={invalid ? ["Use at least 12 characters."] : errorsFor(failure, "new_password")}>
-        {control => <input {...control} ref={input} type="password" autoComplete="new-password" value={password}
+        {control => <Input {...control} ref={input} type="password" autoComplete="new-password" value={password}
           readOnly={pending} onChange={event => {
             setPassword(event.target.value);
             setInvalid(false);
@@ -177,7 +179,7 @@ function EditUserForm({
       </Alert>}
       <FormField id="edit-user-limit" label="Project limit" hint={limitHint}
         messages={invalid ? ["Enter a non-negative whole number or leave empty."] : errorsFor(saveFailure, "max_projects")}>
-        {control => <input {...control} ref={input} type="text" inputMode="numeric" value={limitText}
+        {control => <Input {...control} ref={input} type="text" inputMode="numeric" value={limitText}
           readOnly={pending} onChange={event => {
             const value = event.target.value;
             setDraft(current => ({ ...current, limit: value === storedLimitText ? undefined : value }));
@@ -190,14 +192,14 @@ function EditUserForm({
         {effectiveLimit ? " They can’t create one until under " + effectiveLimit + "."
           : " Set a higher limit to allow new projects."}
       </p></Alert>}
-      <label className="edit-user-switch">
+      <Label className="edit-user-switch">
         <input type="checkbox" role="switch" checked={admin} disabled={pending}
           onChange={event => {
             const checked = event.target.checked;
             setDraft({ ...draft, admin: checked === user.is_admin ? undefined : checked });
           }} />
         Admin
-      </label>
+      </Label>
       <section aria-labelledby="edit-user-sign-in">
         <h3 id="edit-user-sign-in">Sign-in methods</h3>
         <div className="edit-user-methods">
@@ -206,7 +208,7 @@ function EditUserForm({
           {methods?.sso_only && <StatusBadge variant="info">SSO required</StatusBadge>}
           {!methods?.has_password && !methods?.has_sso && <span>No personal sign-in methods</span>}
         </div>
-        <label className="edit-user-switch">
+        <Label className="edit-user-switch">
           <input type="checkbox" role="switch" checked={requiresSso}
             disabled={pending || (!canRequireSso && !storedSsoPolicy)} aria-describedby="edit-user-sso-hint"
             onChange={event => {
@@ -214,7 +216,7 @@ function EditUserForm({
               setDraft({ ...draft, requireSso: checked === storedSsoPolicy ? undefined : checked });
             }} />
           Require SSO
-        </label>
+        </Label>
         <p className="edit-user-hint" id="edit-user-sso-hint">
           {!linked ? "Requires a linked SSO identity." : sso?.enabled === false ? "The SSO provider is disabled."
             : "Ends active sessions and blocks local sign-in, resets and unlinking."}

@@ -1,4 +1,6 @@
 // Project identity is independent of the current membership role.
+import { Input } from "../../components/ui/input.tsx";
+import { Label } from "../../components/ui/label.tsx";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
@@ -59,11 +61,11 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
       const picker = event.currentTarget;
       (picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? picker.querySelector("button"))?.focus();
     }}>
-      <label className="switcher-search">
+      <Label className="switcher-search">
         <Search size={14} aria-hidden="true" />
         <span className="switcher-visually-hidden">Find a project</span>
-        <input className="form-field-control" type="text" placeholder="Find a project" value={query} onChange={event => setQuery(event.target.value)} />
-      </label>
+        <Input className="form-field-control" type="text" placeholder="Find a project" value={query} onChange={event => setQuery(event.target.value)} />
+      </Label>
       <span className="switcher-visually-hidden" role="status" aria-live="polite">
         {`${matches.length} ${matches.length === 1 ? "project" : "projects"} found on this page`}
       </span>

@@ -1,4 +1,6 @@
 // Presents the node list, its selected details and entry points into node actions.
+import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, useState } from "react";
 import type { MouseEvent, RefObject } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -71,7 +73,7 @@ function RemoveNode({ node, canRemove, onRemove, trigger }: {
       else setOpen(false);
     }} onConfirmError={() => setError("Could not confirm removal.")}>
     <FormField id={field} label={`Type ${node.name} to confirm`}>
-      {control => <input {...control} autoComplete="off" value={name} onChange={event => setName(event.target.value)} />}
+      {control => <Input {...control} autoComplete="off" value={name} onChange={event => setName(event.target.value)} />}
     </FormField>
   </ConfirmDialog>;
 }
@@ -109,9 +111,9 @@ export function NodesView({ owner }: { owner: Owner }) {
     {owner.notice && !node && <Alert tone="error">{owner.notice}</Alert>}
     {page && <section className="nodes-panel" aria-labelledby="nodes-heading">
       <header><h2 id="nodes-heading">Nodes <span>({page.total_size})</span></h2><Button onClick={owner.refresh}>Refresh</Button></header>
-      <div className="nodes-tools"><label>Filter nodes <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Filter nodes" /></label>
-        <label>Role <select value={role} onChange={e => setRole(e.target.value)}><option value="all">All roles</option><option value="voter">Voter</option><option value="learner">Learner</option><option value="compute">Compute</option></select></label>
-        <label>Order <select value={nav.sort} onChange={e => owner.change({ sort: e.target.value })}><option value="name asc">Name ascending</option><option value="name desc">Name descending</option></select></label></div>
+      <div className="nodes-tools"><Label>Filter nodes <Input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Filter nodes" /></Label>
+        <Label>Role <select value={role} onChange={e => setRole(e.target.value)}><option value="all">All roles</option><option value="voter">Voter</option><option value="learner">Learner</option><option value="compute">Compute</option></select></Label>
+        <Label>Order <select value={nav.sort} onChange={e => owner.change({ sort: e.target.value })}><option value="name asc">Name ascending</option><option value="name desc">Name descending</option></select></Label></div>
       <p className="nodes-filter-note">Filters apply to this page.</p>
       <table><thead><tr>{["Node", "Role", "Status", "Leader rank", "Preferred", "vCPU allocated", "RAM allocated", "CPU usage", "RAM usage", "Certificate", "Action"].map(x => <th scope="col" key={x}>{x}</th>)}</tr></thead>
         <tbody>{rows.map(n => <Row key={n.id} node={n} open={(event, nextCommand) => {
@@ -121,7 +123,7 @@ export function NodesView({ owner }: { owner: Owner }) {
           void owner.open(n);
         }} />)}</tbody></table>
       {!rows.length && <p className="nodes-empty">{filter || role !== "all" ? "No nodes match these filters on this page." : "No nodes on this page."}</p>}
-      <footer><label>Rows per page <select value={nav.size} onChange={e => owner.change({ size: Number(e.target.value) })}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></label>
+      <footer><Label>Rows per page <select value={nav.size} onChange={e => owner.change({ size: Number(e.target.value) })}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></Label>
         <span>Page {nav.number} · {page.total_size} total</span><Button onClick={owner.previous} disabled={nav.number === 1}>Previous</Button><Button onClick={owner.next} disabled={!page.next_page_token}>Next</Button></footer>
     </section>}
     <p>Only nodes that can serve every configured VIP may vote. If no candidate can serve all configured VIPs, the voter set stays unchanged. A stand-in eligibility time indicates when a replacement could be promoted if the node remains down.</p>

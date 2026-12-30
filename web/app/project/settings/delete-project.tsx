@@ -1,6 +1,7 @@
 // Renders the name-confirmed project deletion dialog inside Settings.
 "use client";
 
+import { Input } from "../../../components/ui/input.tsx";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { useState, type ReactElement } from "react";
 import { FormField } from "../../../components/forms/form-field.tsx";
@@ -45,7 +46,7 @@ export function DeleteProject({ name, canDelete, trigger, open, onOpenChange, me
           if (matches && canDelete) void submit(onConfirm).catch(onConfirmError);
         }}>
           <FormField id="delete-project-name" label={`Type ${name} to confirm`}>
-            {control => <input {...control} placeholder="Enter the project name" autoComplete="off"
+            {control => <Input {...control} placeholder="Enter the project name" autoComplete="off"
               value={value} onChange={event => setValue(event.currentTarget.value)} />}
           </FormField>
           <ValidationMessage messages={messages} scope="form" />
