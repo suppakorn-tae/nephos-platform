@@ -1,5 +1,5 @@
 // Renders the Images catalog and its available entry actions.
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
@@ -12,7 +12,7 @@ import { ImportImage, type ImportImageProps } from "./import-image";
 import { ImageDetails } from "./image-details";
 import { ImageInUse, type ImageDeletionRequest, type ImageDeletionState } from "./image-in-use";
 import { UploadImage, type UploadImageProps, type UploadMetadata } from "./upload-image";
-import type { Operation } from "../../../data/contract";
+import type { AdminImage, Operation } from "../../../data/contract";
 import "./images.css";
 
 export const size = (bytes: number) => `${Math.round(bytes / 1048576)} MiB`;
@@ -41,8 +41,9 @@ function rowStatus({ release, image }: Row, operation?: Operation) {
   };
 }
 
-export function ImagesView({ owner, upload, urlImport, imageDeletion }: {
+export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActions }: {
   owner: ReturnType<typeof useImages>;
+  imageActions?: (image: AdminImage) => ReactNode;
   imageDeletion?: { state?: ImageDeletionState; onDelete?: (request: ImageDeletionRequest) => void };
   urlImport?: ImportImageProps & { onOpen: () => void; completedImage?: string };
   upload?: Omit<UploadImageProps, "onUpload"> & {
@@ -217,7 +218,9 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion }: {
         </div>
         <table aria-label="Image catalog">
           <thead><tr>{["Image", "Version", "Size", "Cached on", "Orbs", "Status", "Enabled"].map(label =>
-            <th key={label} scope="col">{label}</th>)}</tr></thead>
+            <th key={label} scope="col">{label}</th>)}
+            {imageActions && <th scope="col" className="images-row-actions"><span className="visually-hidden">Actions</span></th>}
+          </tr></thead>
           <tbody>{filtered.slice((current - 1) * perPage, current * perPage).map(({ release, image, key, name, version, title, status }) => {
             const id = image?.id ?? release!.id;
             const intended = image && owner.draft[image.id];
@@ -247,13 +250,13 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion }: {
                   {intended !== undefined && <Button onClick={() => void owner.toggle(image, intended)}
                     disabled={!image.etag || owner.busy[id]}>Save intended setting</Button>}
                   {!image.etag && <small>Version unavailable. Refresh before editing.</small>}
-                  {image.enabled && image.etag && intended === undefined && <Button
+                  {!imageActions && image.enabled && image.etag && intended === undefined && <Button
                     aria-haspopup="dialog" aria-label={`Disable ${name} ${image.version ?? ""}`.trim()}
                     disabled={owner.busy[id]}
                     onClick={event => { disableTrigger.current = event.currentTarget; owner.openDisable(image.id); }}>
                     Disable
                   </Button>}
-                  {(image.linked_orbs > 0 || !image.enabled) && !owner.deniedRead && <Button aria-haspopup="dialog"
+                  {!imageActions && (image.linked_orbs > 0 || !image.enabled) && !owner.deniedRead && <Button aria-haspopup="dialog"
                     aria-label={`Delete ${title}`} onClick={event => {
                       deletionTrigger.current = event.currentTarget;
                       setDeletionId(image.id);
@@ -265,6 +268,9 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion }: {
                 </Button>}
                 {owner.notice[id] && <small role="status">{owner.notice[id]}</small>}
               </td>
+              {imageActions && <td className="images-row-actions" data-label="Actions">
+                {image && !owner.deniedRead && imageActions(image)}
+              </td>}
             </tr>;
           })}</tbody>
         </table>
