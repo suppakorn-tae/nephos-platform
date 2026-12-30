@@ -239,8 +239,10 @@ test("exported A19 entry, keyboard, recovery, permission changes and layout", { 
   assert.equal(writes.length, 0);
 
   await page.getByRole("button", { name: "Delete pool home-lan" }).click();
-  await expect(page.getByText("Release all allocated addresses before deleting this pool.")).toBeVisible();
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  const inUse = page.getByRole("dialog", { name: "Pool in use" });
+  await expect(inUse.getByRole("alert")).toContainText("Allocated addresses block deletion");
+  await expect(inUse.getByText("Unavailable", { exact: true })).toHaveCount(2);
+  await inUse.getByRole("button", { name: "Close", exact: true }).click();
   assert.equal(writes.length, 0);
 
   await page.getByRole("button", { name: "Edit pool lab-net" }).click();

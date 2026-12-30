@@ -7,13 +7,13 @@ import { ipv4CidrsOverlap } from "../../../lib/ipv4-cidr";
 import { AddIpPool } from "./add-ip-pool";
 import { AddReservedRange } from "./add-reserved-range";
 import { IpPoolActions } from "./ip-pool-actions";
-import { NetworkEditor } from "./network-editor";
+import { NetworkEditor, type NetworkEditorState } from "./network-editor";
 import { RangeConflict, type RangeConflictState } from "./range-conflict";
 import { RemoveReservation } from "./remove-reservation";
 import { writeBlock, type Target, type useNetworkSettings } from "./use-network-settings";
 import "./network-settings.css";
 
-type Props = ReturnType<typeof useNetworkSettings>;
+type Props = Omit<ReturnType<typeof useNetworkSettings>, "editor"> & { editor: NetworkEditorState | undefined };
 
 // Maps the owner's review-range editor onto the A65 drawer states. The owner
 // keeps API calls, access checks and focus return outside this component.
@@ -32,7 +32,7 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
   const title = useRef<HTMLHeadingElement>(null);
   const ranges = useRef<HTMLHeadingElement>(null);
   const pools = useRef<HTMLHeadingElement>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
+  const trigger = useRef<HTMLElement | null>(null);
   const selectedSection = useRef<HTMLElement | null>(null);
   const visit = useRef(false);
   const ready = !!lists;
@@ -162,6 +162,7 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
       blockedReason={removalDetail && writeBlock(removalDetail)}
       onClose={close} onRetry={retryDetail} onDelete={() => submit({})} />}
     {editor && ["edit-pool", "default-pool", "delete-pool"].includes(editor.target.kind) &&
-      <NetworkEditor editor={editor} busy={busy} close={close} submit={submit} retryDetail={retryDetail} />}
+      <NetworkEditor editor={editor} busy={busy} close={close} submit={submit} retryDetail={retryDetail}
+        backToIpPools={() => { trigger.current = pools.current; close(); }} />}
   </RouteShell>;
 }
