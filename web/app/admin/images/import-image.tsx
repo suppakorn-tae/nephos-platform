@@ -1,4 +1,4 @@
-// Renders the A30 drawer from its owner's draft and operation state.
+// Renders URL import and A36 validation from the owner's draft and observations.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
@@ -47,14 +47,15 @@ export function ImportImage({
   const feedback = useRef<HTMLDivElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
   const review = useRef<HTMLButtonElement>(null);
+  const previousFieldErrors = useRef<ImportFieldErrors>(undefined);
   const items = destinations.kind === "ready" ? destinations.result.items : [];
   const automatic = automaticDestination(items);
   const selected = resolveDestination(items, draft.destination);
   const canClose = !pending || !!operationId;
-  const canImport = permitted && !pending && !operationId && !recovery && valid;
   const locked = !permitted || pending || !!operationId || !!recovery;
   const progress = operation?.progress_pct ?? undefined;
   const failedField = fields.find(field => fieldErrors?.[field]?.length);
+  const canImport = !locked && valid && !failedField;
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -64,13 +65,18 @@ export function ImportImage({
   }, []);
 
   useEffect(() => {
-    if (pending) return;
-    if (failedField) dialog.current?.querySelector<HTMLInputElement>(`input[name="${failedField}"]`)?.focus();
+    const newlyRejected = fields.find(field => fieldErrors?.[field]?.length &&
+      fieldErrors[field] !== previousFieldErrors.current?.[field]);
+    // Owners retain the messages for untouched fields while a user edits the draft.
+    if (!pending) previousFieldErrors.current = fieldErrors;
+    if (!permitted) close.current?.focus();
+    else if (pending) return;
+    else if (newlyRejected) dialog.current?.querySelector<HTMLInputElement>(`input[name="${newlyRejected}"]`)?.focus();
     else if (error) feedback.current?.focus();
     else if (onReview) review.current?.focus();
     else if (recovery) (retry.current ?? close.current)?.focus();
     else if (!locked && document.activeElement === document.body) source.current?.focus();
-  }, [error, failedField, fieldErrors, locked, onReview, pending, recovery?.kind]);
+  }, [error, fieldErrors, locked, onReview, pending, permitted, recovery?.kind]);
 
   let storageHint = automatic ? "Choose an available destination." : "No image destinations are available.";
   if (selected?.location === "nas") {
@@ -83,7 +89,8 @@ export function ImportImage({
   }
 
   function field(name: Field, label: string, hint?: string) {
-    return <FormField id={`${id}-${name}`} label={label} hint={hint} messages={fieldErrors?.[name]}>
+    const messages = fieldErrors?.[name];
+    return <FormField id={`${id}-${name}`} label={label} hint={messages?.length ? undefined : hint} messages={messages}>
       {control => <Input {...control} ref={name === "source_url" ? source : undefined}
         name={name} type={name === "source_url" ? "url" : "text"}
         required={name === "source_url" || name === "name"} value={draft[name]}

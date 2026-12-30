@@ -1,6 +1,11 @@
-/* Keeps the guidance visible above the pinned footer on the desktop drawer grid. */
+/* Composes the URL import drawer and its validation state on dashboard tokens. */
 .import-image-drawer .upload-image-fields { gap: .75rem; }
 .import-image-drawer .upload-image-storage { margin-block-start: .375rem; }
+.import-image-drawer .form-field-control[aria-invalid="true"] { border-color: var(--danger-text); }
+.import-image-drawer:has(.form-field-control[aria-invalid="true"]) [type="submit"][aria-disabled="true"]:not([aria-busy="true"]) {
+  background: var(--surface-hover);
+  border-color: var(--line);
+}
 
 @media (min-width: 48rem) {
   .import-image-drawer .upload-image-fields { gap: .5rem; }
