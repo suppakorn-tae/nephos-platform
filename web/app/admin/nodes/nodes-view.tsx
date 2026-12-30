@@ -2,7 +2,7 @@
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, RefObject } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -15,6 +15,8 @@ import { AddNode } from "./add-node";
 import { NodeActions } from "./node-actions";
 import type { NodeCommand } from "./node-actions";
 import { NodeCertificate } from "./node-certificate";
+import { NodeOverview } from "./node-overview";
+import type { NodeOverviewInput } from "./node-overview";
 import { NodeSettings } from "./node-settings";
 import { RemovalProgress } from "./removal-progress";
 import type { useNodes } from "./use-nodes";
@@ -79,7 +81,10 @@ function RemoveNode({ node, canRemove, onRemove, trigger }: {
   </ConfirmDialog>;
 }
 
-export function NodesView({ owner }: { owner: Owner }) {
+export function NodesView({ owner, overviewFor }: {
+  owner: Owner;
+  overviewFor?: (node: Node) => NodeOverviewInput;
+}) {
   const [filter, setFilter] = useState(""); const [role, setRole] = useState("all");
   const [command, setCommand] = useState<NodeCommand>();
   const detailOpener = useRef<HTMLButtonElement>(null);
@@ -88,8 +93,17 @@ export function NodesView({ owner }: { owner: Owner }) {
   const enrollmentTrigger = useRef<HTMLButtonElement>(null);
   const nodesHeading = useRef<HTMLHeadingElement>(null);
   const removeTrigger = useRef<HTMLButtonElement>(null);
+  const restoreOverviewFocus = useRef(false);
   const [showOperation, setShowOperation] = useState(false);
   const { page, navigation: nav, selected: node, draft, enrollment, removal } = owner;
+  const overview = node && !command ? overviewFor?.(node) : undefined;
+  const showingOverview = !!overview;
+  useLayoutEffect(() => {
+    if (!showingOverview && restoreOverviewFocus.current) {
+      restoreOverviewFocus.current = false;
+      detailOpener.current?.focus();
+    }
+  }, [showingOverview]);
   const rows = page?.items.filter(n => n.name.toLowerCase().includes(filter.toLowerCase()) && (role === "all" || n.role === role)) ?? [];
   const openCommand = (next: NodeCommand | undefined, opener: HTMLButtonElement | null) => {
     commandOpener.current = opener;
@@ -99,7 +113,7 @@ export function NodesView({ owner }: { owner: Owner }) {
     setCommand(undefined);
     commandOpener.current?.focus();
   };
-  return <><RouteShell scope="public" className="nodes-main">
+  return <><RouteShell scope="public" className={showingOverview ? "nodes-main nodes-main--overview" : "nodes-main"}>
     <nav aria-label="Breadcrumb"><a href="/admin/overview/">Cluster</a> › Nodes</nav>
     <div className="nodes-heading"><h1 ref={nodesHeading} tabIndex={-1}>Nodes</h1>
       {removal.canReopen && <Button onClick={removal.reopen}>View removal progress</Button>}
@@ -128,7 +142,13 @@ export function NodesView({ owner }: { owner: Owner }) {
         <span>Page {nav.number} · {page.total_size} total</span><Button onClick={owner.previous} disabled={nav.number === 1}>Previous</Button><Button onClick={owner.next} disabled={!page.next_page_token}>Next</Button></footer>
     </section>}
     <p>Only nodes that can serve every configured VIP may vote. If no candidate can serve all configured VIPs, the voter set stays unchanged. A stand-in eligibility time indicates when a replacement could be promoted if the node remains down.</p>
-    {node && draft && <section className="nodes-detail" aria-labelledby="node-detail-title">
+    {node && overview && <NodeOverview key={node.id} node={node}
+      overview={{ ...overview, canRemove: owner.canRemove && overview.canRemove }}
+      onBack={() => {
+        restoreOverviewFocus.current = true;
+        owner.close();
+      }} />}
+    {node && draft && !overview && <section className="nodes-detail" aria-labelledby="node-detail-title">
       <header>
         <h2 id="node-detail-title" ref={focusHeading} tabIndex={-1}>{node.name} · Details</h2>
         <RemoveNode key={`remove-${node.id}`} node={node} canRemove={owner.canRemove} onRemove={owner.remove} trigger={removeTrigger} />
