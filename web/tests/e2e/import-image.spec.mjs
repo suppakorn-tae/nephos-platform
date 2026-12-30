@@ -9,6 +9,16 @@ import { account, alternateDraft, image, nas, operation, referenceDraft, timesta
 const evidence = process.env.A30_EVIDENCE_DIR;
 const entry = page => page.getByRole("button", { name: "Import URL", exact: true });
 const drawer = page => page.getByRole("dialog", { name: "Import from URL" });
+const importedRow = page => page.getByRole("button", { name: alternateDraft.name, exact: true });
+
+async function expectImportedImageReview(page) {
+  await expect(drawer(page)).toHaveCount(0);
+  await expect(importedRow(page)).toBeFocused();
+  await expect(page.getByRole("switch", { name: `Enabled ${alternateDraft.name}` })).toBeVisible();
+  await expect(page.getByRole("switch", { name: `Enabled ${alternateDraft.name}` })).not.toBeChecked();
+  await importedRow(page).press("Enter");
+  await expect(page.getByRole("dialog", { name: alternateDraft.name })).toBeVisible();
+}
 const source = page => drawer(page).getByRole("textbox", { name: "Source URL" });
 const submit = page => drawer(page).locator('button[type="submit"]');
 const storage = page => drawer(page).getByRole("combobox", { name: "Store the original on" });
@@ -207,10 +217,11 @@ test("A30 retains rejected values and retries operation reads before opening the
   await expect.poll(() => data.polls.length).toBeGreaterThanOrEqual(3);
   finish.resolve("succeeded");
   await drawer(page).getByRole("button", { name: "Review image" }).click();
+  await expectImportedImageReview(page);
   const details = page.getByRole("dialog", { name: alternateDraft.name });
-  await expect(details).toBeVisible();
   await details.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("checkbox", { name: /Enabled research-seed/ })).not.toBeChecked();
+  await expect(importedRow(page)).toBeFocused();
+  await expect(page.getByRole("switch", { name: `Enabled ${alternateDraft.name}` })).not.toBeChecked();
   await page.reload();
   await expect(entry(page)).toBeEnabled();
   expect(data.writes).toEqual([
@@ -252,7 +263,7 @@ test("A30 reconciles a lost acceptance after reload with the original request", 
 
   await retry.press("Enter");
   await drawer(page).getByRole("button", { name: "Review image" }).click();
-  await expect(page.getByRole("dialog", { name: alternateDraft.name })).toBeVisible();
+  await expectImportedImageReview(page);
   expect(data.writes[0].key).toMatch(/^[a-f0-9-]{36}$/);
   expect(data.writes[0].body).toMatchObject({ location: "node", node_id: forge.id });
   expect(data.writes).toEqual([data.writes[0], data.writes[0]]);
@@ -295,7 +306,7 @@ test("A30 keeps successful completion across a failed image list refresh and rel
   await retry.press("Enter");
   await expect(review).toBeFocused();
   await review.click();
-  await expect(page.getByRole("dialog", { name: alternateDraft.name })).toBeVisible();
+  await expectImportedImageReview(page);
   expect(data.writes).toHaveLength(1);
   expect(data.polls).toHaveLength(polls);
   expect(data.browserErrors).toEqual([]);

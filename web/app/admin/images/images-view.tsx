@@ -3,7 +3,8 @@ import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
-import { useRef, useState, type ReactNode } from "react";
+import { Switch } from "../../../components/ui/switch.tsx";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
@@ -39,6 +40,7 @@ function rowStatus({ release, image }: Row, operation?: Operation) {
   }
   if (!image) return { label: release?.retired ? "Retired" : "Available" };
   const { state, progress_pct } = image;
+  if (!image.release_id && state === "ready" && !image.enabled) return { label: "Disabled" };
   return {
     label: state[0].toUpperCase() + state.slice(1),
     progress: state === "copying" || state === "uploading" ? progress_pct : undefined,
@@ -63,6 +65,8 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
   const [deletionId, setDeletionId] = useState<string>();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [reviewImageId, setReviewImageId] = useState<string>();
+  const reviewTrigger = useRef<HTMLButtonElement>(null);
   const importTrigger = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const detailTrigger = useRef<HTMLButtonElement>(null);
@@ -104,6 +108,21 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
   const deletionRelease = deletionImage?.release_id
     ? owner.releases?.find(release => release.id === deletionImage.release_id)
     : undefined;
+
+  useEffect(() => {
+    if (!reviewImageId) return;
+    (reviewTrigger.current ?? heading.current)?.focus();
+    setReviewImageId(undefined);
+  }, [reviewImageId]);
+
+  function reviewImportedImage(image: AdminImage) {
+    setFilter("");
+    setStatusFilter("");
+    setPage(Math.floor(rows.findIndex(row => row.image?.id === image.id) / perPage) + 1);
+    setImportOpen(false);
+    urlImport?.onClose();
+    setReviewImageId(image.id);
+  }
 
   function closeDeletion() {
     setDeletionId(undefined);
@@ -229,11 +248,15 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
             const id = image?.id ?? release!.id;
             const intended = image && owner.draft[image.id];
             const tone = status.label === "Ready" ? "success" : /failed/i.test(status.label) ? "error"
-              : status.label === "Available" || status.label === "Retired" ? "neutral" : "warning";
+              : ["Available", "Retired", "Disabled"].includes(status.label) ? "neutral" : "warning";
+            const customImage = image && !image.release_id;
+            const customUpdateDisabled = owner.deniedRead || owner.loading || !!owner.error || !image?.etag
+              || image.state !== "ready" || !image.original_available;
 
             return <tr key={key}>
               <th scope="row" data-label="Image">
-                <Button ref={key === detailRow?.key ? detailTrigger : undefined}
+                <Button ref={reviewImageId && reviewImageId === image?.id ? reviewTrigger
+                  : key === detailRow?.key ? detailTrigger : undefined}
                   className="image-details-link" aria-label={title} aria-haspopup="dialog"
                   onClick={() => setDetails(image ? { imageId: image.id } : { releaseId: release!.id })}>
                   {name}
@@ -246,14 +269,20 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
               <td data-label="Status"><StatusBadge variant={tone}>
                 {status.label}{status.progress == null ? "" : ` ${status.progress}%`}
               </StatusBadge></td>
-              <td data-label="Enabled">
+              <td data-label="Enabled" className={customImage ? "images-custom-enabled" : undefined}>
                 {image ? <>
-                  <Label><Checkbox aria-label={`Enabled ${name} ${image.version ?? ""}`}
+                  {customImage ? <Switch aria-label={`Enabled ${title}`} checked={image.enabled}
+                    disabled={customUpdateDisabled} aria-disabled={owner.busy[id] || undefined}
+                    onCheckedChange={next => {
+                      if (!customUpdateDisabled && !owner.busy[id]) void owner.toggle(image, next);
+                    }} /> : <Label><Checkbox aria-label={`Enabled ${name} ${image.version ?? ""}`}
                     checked={intended ?? image.enabled} disabled={!image.etag || owner.busy[id]}
-                    onCheckedChange={next => void owner.toggle(image, next === true)} /> Enabled</Label>
+                    onCheckedChange={next => void owner.toggle(image, next === true)} /> Enabled</Label>}
                   {intended !== undefined && <Button onClick={() => void owner.toggle(image, intended)}
-                    disabled={!image.etag || owner.busy[id]}>Save intended setting</Button>}
+                    disabled={!image.etag || owner.busy[id] || (customImage && customUpdateDisabled)}>Save intended setting</Button>}
                   {!image.etag && <small>Version unavailable. Refresh before editing.</small>}
+                  {customImage && image.state === "ready" && image.original_available === false &&
+                    <small>The original image is unavailable.</small>}
                   {!imageActions && image.enabled && image.etag && intended === undefined && <Button
                     aria-haspopup="dialog" aria-label={`Disable ${name} ${image.version ?? ""}`.trim()}
                     disabled={owner.busy[id]}
@@ -323,11 +352,7 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
       canRedownload={!!deletionRelease && !deletionRelease.retired}
       onDelete={owner.loading || owner.error ? undefined : imageDeletion?.onDelete} />}
     {urlImport && importOpen && <ImportImage {...urlImport} permitted={canOpenImport}
-      onClose={closeImport} onReview={importedImage && canOpenImport ? () => {
-        setImportOpen(false);
-        urlImport.onClose();
-        setDetails({ imageId: importedImage.id });
-      } : undefined} />}
+      onClose={closeImport} onReview={importedImage && canOpenImport ? () => reviewImportedImage(importedImage) : undefined} />}
     {upload && uploadOpen && <UploadImage {...upload} onClose={closeUpload} onUpload={async (metadata, file) => {
       if (await upload.onUpload(metadata, file)) closeUpload();
     }} />}

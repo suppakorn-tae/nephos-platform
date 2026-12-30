@@ -268,7 +268,9 @@ test("A29 on the exported Images page preserves rejected input and uploads bytes
   await expect(drawer).toHaveCount(0);
   await expect(entry).toBeFocused();
   await expect(page.getByRole("row", { name: /research seed/ })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: /Enabled research seed/ })).not.toBeChecked();
+  const enabled = page.getByRole("switch", { name: "Enabled research seed" });
+  await expect(enabled).toBeVisible();
+  await expect(enabled).not.toBeChecked();
   expect(creates[1]).toEqual({
     body: { name: image.name, location: "nas" }, key: expect.stringMatching(/^[a-f0-9-]{36}$/), csrf: "test-csrf",
   });
