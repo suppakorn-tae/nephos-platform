@@ -31,7 +31,7 @@ function render(image, permitted) {
 test("U16-A35 renders a closed row menu for the supplied version", () => {
   const markup = render(ubuntuImage, { disable: true, delete: true });
   assert.match(markup, /aria-label="Actions for Ubuntu Server 24\.04 LTS" aria-haspopup="menu" aria-expanded="false"/);
-  assert.match(markup, /role="menu" aria-label="Image actions for Ubuntu Server 24\.04 LTS" popover="auto"/);
+  assert.match(markup, /aria-label="Image actions for Ubuntu Server 24\.04 LTS" role="menu" popover="manual"/);
   assert.match(markup, /role="menuitem"[^>]*data-command="disable"[^>]*>.*Disable version/);
   assert.match(markup, /role="menuitem"[^>]*data-command="delete"[^>]*>.*Delete image/);
   assert.doesNotMatch(markup, /aria-disabled="true"/);

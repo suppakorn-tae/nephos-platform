@@ -93,7 +93,7 @@
   .n21-actions [data-action="details"] { grid-column: 1; }
   .n21-actions [data-action="rename"] { grid-column: 2; }
   .n21-actions [data-action="addRule"] { grid-column: 3; }
-  .n21-actions [popoverTarget] { grid-column: 4; }
+  .n21-actions [data-slot="popover-trigger"] { grid-column: 4; }
   .n21-panel footer { padding-block: .375rem; }
 }
 
@@ -116,6 +116,6 @@
     align-items: center;
   }
   .n21-panel td[data-label]::before { content: attr(data-label); color: var(--muted); }
-  .n21-actions [popovertarget] { margin-inline-start: auto; }
+  .n21-actions [data-slot="popover-trigger"] { margin-inline-start: auto; }
   .n21-actions:has(> div:empty) { display: none; }
 }

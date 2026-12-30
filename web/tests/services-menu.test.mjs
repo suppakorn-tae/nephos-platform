@@ -67,7 +67,7 @@ test("the highest-ranked label wins when results link to the same destination", 
 
 test("the closed popover renders the supplied groups, omitting empty shortcut groups", () => {
   const markup = renderMenu();
-  assert.match(markup, /aria-expanded="false" aria-controls="([^"]+)" popoverTarget="\1"/);
+  assert.match(markup, /aria-expanded="false" aria-controls="([^"]+)"[\s\S]*id="\1"/);
   assert.match(markup, /popover="auto"/);
   assert.match(markup, /type="search" placeholder="Search services and features"/);
   assert.match(markup, /<h3>Storage<\/h3>/);

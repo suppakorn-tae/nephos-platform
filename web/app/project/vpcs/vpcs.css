@@ -38,7 +38,10 @@
 .n1-tools [data-slot="select-trigger"] { inline-size: 7rem; }
 .n1-tools > .n1-disclosure { margin-inline-start: auto; }
 .n1-disclosure { position: relative; }
-.n1-disclosure summary {
+.n1-disclosure [data-slot="collapsible-trigger"] {
+  padding: 0;
+  border: 0;
+  background: transparent;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -47,8 +50,7 @@
   border-radius: var(--control-radius);
   color: var(--muted);
 }
-.n1-disclosure summary:hover { background: var(--surface-hover); }
-.n1-disclosure summary::-webkit-details-marker { display: none; }
+.n1-disclosure [data-slot="collapsible-trigger"]:hover { background: var(--surface-hover); }
 .n1-disclosure > div {
   position: absolute;
   z-index: 1;
@@ -114,11 +116,13 @@
 .n1-conflict > .dashboard-button { margin: 0; }
 
 @media (min-width: 64rem) and (pointer: fine) {
-  .n1 :is(.form-field-control, .dashboard-button, .n1-disclosure summary) {
+  .route-shell.n1 h1 { margin-block: 0; }
+  .n1-intro { margin-block-end: .5rem; }
+  .n1 :is(.form-field-control, .dashboard-button, .n1-disclosure [data-slot="collapsible-trigger"]) {
     min-block-size: var(--control-height);
     padding-block: 0;
   }
-  .n1 :is(.dashboard-button, .n1-disclosure summary) { min-inline-size: var(--control-height); }
+  .n1 :is(.dashboard-button, .n1-disclosure [data-slot="collapsible-trigger"]) { min-inline-size: var(--control-height); }
   .n1 nav .n1-link { min-block-size: 0; }
   .n1-panel thead th { padding-block: .0625rem; }
   .n1-panel tbody :is(th, td) { padding-block: .21875rem; }
@@ -161,3 +165,5 @@
   .n1-row-actions:has(> div:empty) { display: none; }
   .n1-conflict { flex-wrap: wrap; }
 }
+
+.n1-disclosure > [data-state="closed"][data-slot="collapsible-content"] { display: none; }

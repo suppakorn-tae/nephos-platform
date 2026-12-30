@@ -55,7 +55,7 @@ async function mount(page, read) {
   return { dialog, reads, writes, revoke: () => { admin = false; } };
 }
 
-async function openCertificate(page, listName, detailsName) {
+async function openCertificate(page, listName, detailsName, clockPaused = false) {
   const row = page.getByRole("button", { name: listName, exact: true });
   await row.press("Enter");
   const detail = page.getByRole("region", { name: `${detailsName} · Details`, exact: true });
@@ -64,6 +64,8 @@ async function openCertificate(page, listName, detailsName) {
   await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
   const certificate = page.getByRole("menuitem", { name: "View certificate" });
   await page.keyboard.press("End");
+  // Radix schedules the focus move on the next timer tick.
+  if (clockPaused) await page.clock.runFor(1);
   await expect(certificate).toBeFocused();
   await page.keyboard.press("Enter");
   return { row, detail, trigger };
@@ -129,12 +131,12 @@ test("A41 opens by keyboard, preserves node details and fits both themes and mob
 test("A41 changes from Valid to Expired while the drawer stays open", async ({ page }) => {
   const expiresAt = Date.parse(validNode.certificate.not_after);
   await page.clock.install({ time: expiresAt - 2000 });
-  await page.clock.pauseAt(expiresAt - 1000);
+  await page.clock.pauseAt(expiresAt - 1001);
   const { dialog, reads, writes } = await mount(page, (route, path) => {
     expect(path).toBe(nodePath(validNode));
     return route.fulfill({ json: validNode });
   });
-  await openCertificate(page, "cedar", validNode.name);
+  await openCertificate(page, "cedar", validNode.name, true);
   const close = dialog.getByRole("button", { name: "Close", exact: true });
   await expect(dialog.getByText("Valid", { exact: true })).toBeVisible();
   await close.focus();

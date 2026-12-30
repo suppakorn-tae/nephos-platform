@@ -1,4 +1,5 @@
 // A39 displays the commands authorized by Node details and emits the chosen command.
+import { DashboardPopover, MenuAction } from "../../../components/ui/popover.tsx";
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 import { Button } from "../../../components/ui/button";
@@ -16,25 +17,11 @@ function menuItems(menu?: HTMLElement | null) {
   return Array.from(menu?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? []);
 }
 
-function moveFocus(event: KeyboardEvent<HTMLDivElement>, trigger: HTMLButtonElement | null) {
-  const items = menuItems(event.currentTarget);
-  const index = items.findIndex(item => item === event.target);
-  const last = items.length - 1;
-  let next;
-  switch (event.key) {
-    case "ArrowDown": next = index === last ? 0 : index + 1; break;
-    case "ArrowUp": next = index <= 0 ? last : index - 1; break;
-    case "Home": next = 0; break;
-    case "End": next = last; break;
-    case "Tab":
-      if (event.shiftKey) event.preventDefault();
-      event.currentTarget.hidePopover();
-      if (event.shiftKey) trigger?.focus({ preventScroll: true });
-      return;
-    default: return;
-  }
-  event.preventDefault();
-  items[next]?.focus();
+function moveFocus(event: KeyboardEvent<HTMLDivElement>, trigger: HTMLButtonElement | null, close: () => void) {
+  if (event.key !== "Tab") return;
+  if (event.shiftKey) event.preventDefault();
+  close();
+  if (event.shiftKey) trigger?.focus({ preventScroll: true });
 }
 
 export function NodeActions({ node, permitted, onCommand, triggerRef }: {
@@ -50,28 +37,27 @@ export function NodeActions({ node, permitted, onCommand, triggerRef }: {
   const label = `Actions for ${node.name}`;
 
   return <>
-    <Button ref={triggerRef} className="node-actions-trigger" aria-label={label} aria-haspopup="menu"
-      aria-controls={id} aria-expanded={open} popoverTarget={id}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
-      </svg>
-    </Button>
-    <div id={id} ref={menu} className="node-actions-menu" popover="auto" role="menu" aria-label={label}
-      onKeyDown={event => moveFocus(event, triggerRef.current)}
-      onToggle={event => {
-        const opened = event.newState === "open";
-        setOpen(opened);
-        if (opened) menuItems(event.currentTarget)[0]?.focus();
+    <DashboardPopover menu open={open} onOpenChange={setOpen} trigger={
+      <Button ref={triggerRef} className="node-actions-trigger" aria-label={label} aria-haspopup="menu"
+        aria-controls={id} aria-expanded={open}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
+        </svg>
+      </Button>
+    } id={id} ref={menu} className="node-actions-menu" aria-label={label}
+      onKeyDown={event => moveFocus(event, triggerRef.current, () => setOpen(false))}
+      onVisibility={(opened, element) => {
+        if (opened) menuItems(element)[0]?.focus();
         else if (document.activeElement === document.body) triggerRef.current?.focus({ preventScroll: true });
       }}>
-      {permitted.map(command => <Button key={command} role="menuitem" tabIndex={-1} onClick={() => {
-        menu.current?.hidePopover();
+      {permitted.map(command => <MenuAction key={command} role="menuitem" tabIndex={-1} onClick={() => {
+        setOpen(false);
         onCommand(command);
       }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={commands[command].icon} /></svg>
         {commands[command].label}
-      </Button>)}
-    </div>
+      </MenuAction>)}
+    </DashboardPopover>
   </>;
 }

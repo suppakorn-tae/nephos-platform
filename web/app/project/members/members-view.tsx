@@ -1,4 +1,5 @@
 // Renders the member directory, role management menus and confirmation dialogs.
+import { DashboardPopover, MenuAction } from "../../../components/ui/popover.tsx";
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
@@ -171,7 +172,7 @@ function MemberRow({ member, now, projectName, actions, onAction, feedback }: {
   }, [open]);
 
   function closeMenu() {
-    panel.current?.hidePopover();
+    setOpen(false);
     invoker.current?.focus();
   }
 
@@ -185,9 +186,9 @@ function MemberRow({ member, now, projectName, actions, onAction, feedback }: {
     "aria-expanded": open,
     "aria-controls": menuId,
     "aria-disabled": actions?.pending,
-    popoverTarget: menuId,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      if (!panel.current?.matches(":popover-open")) invoker.current = event.currentTarget;
+      if (!open) invoker.current = event.currentTarget;
+      if (event.currentTarget !== control.current) setOpen(!open);
     },
   } as const;
 
@@ -198,40 +199,37 @@ function MemberRow({ member, now, projectName, actions, onAction, feedback }: {
       <StatusBadge variant={kindVariants[member.account.kind]}>{kindLabels[member.account.kind]}</StatusBadge></div>
     <div><span className="members-label" aria-hidden="true">Role</span>
       {canManage ? <>
-        <Button {...menuTrigger} ref={control} className="members-role-trigger"
-          aria-label={pending ? `Changing role for ${name}` : `Role for ${name}: ${roleLabels[member.role]}`}
-          pending={pending} pendingLabel="Changing…">
-          {roleLabels[member.role]}
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="m4 6 4 4 4-4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </Button>
-        <div id={menuId} ref={panel} className="members-row-menu" popover="auto" role="menu"
-          aria-label={`Change role for ${name}`} onToggle={event => {
-            const opened = event.newState === "open";
-            setOpen(opened);
+        <DashboardPopover menu open={open} onOpenChange={next => {
+          if (next && actions.pending) return;
+          if (next) invoker.current = control.current;
+          setOpen(next);
+        }} trigger={
+          <Button {...menuTrigger} ref={control} className="members-role-trigger"
+            aria-label={pending ? `Changing role for ${name}` : `Role for ${name}: ${roleLabels[member.role]}`}
+            pending={pending} pendingLabel="Changing…">
+            {roleLabels[member.role]}
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="m4 6 4 4 4-4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </Button>
+        } id={menuId} ref={panel} className="members-row-menu"
+          aria-label={`Change role for ${name}`} onVisibility={(opened, element) => {
+            if (!opened) invoker.current?.focus();
             if (opened && control.current) {
-              placeRoleMenu(control.current, event.currentTarget);
-              event.currentTarget.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+              placeRoleMenu(control.current, element);
+              element.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
             }
           }}
           onKeyDown={event => {
             if (event.key === "Escape" || event.key === "Tab") {
               if (event.key === "Escape") event.preventDefault();
               closeMenu();
-            } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-              event.preventDefault();
-              const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
-              const index = items.findIndex(item => item === event.target);
-              const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
-                : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-              items[next]?.focus();
             }
           }}>
           {roleOptions.map(({ role, description }) => {
             const checked = role === member.role;
             const descriptionId = menuId + "-" + role;
-            return <Button key={role} role="menuitemradio" tabIndex={-1}
+            return <MenuAction key={role} role="menuitemradio" tabIndex={-1}
               aria-label={roleLabels[role]} aria-describedby={descriptionId}
               aria-checked={checked} aria-disabled={actions.pending || (!checked && !member.etag)}
               title={!checked && !member.etag ? unavailable : undefined}
@@ -245,15 +243,15 @@ function MemberRow({ member, now, projectName, actions, onAction, feedback }: {
                 {checked && <path d="m3.5 8 3 3 6-6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />}
               </svg>
               <span>{roleLabels[role]}<small id={descriptionId}>{description}</small></span>
-            </Button>;
+            </MenuAction>;
           })}
           <div className="members-menu-separator" role="separator" />
-          <Button role="menuitem" tabIndex={-1} className="members-menu-remove" aria-disabled={actions.pending}
+          <MenuAction role="menuitem" tabIndex={-1} className="members-menu-remove" aria-disabled={actions.pending}
             onClick={() => {
               closeMenu();
               if (invoker.current) remove(invoker.current);
-            }}>Remove from {projectName}</Button>
-        </div>
+            }}>Remove from {projectName}</MenuAction>
+        </DashboardPopover>
       </> : <span>{roleLabels[member.role]}</span>}
     </div>
     <div><span className="members-label" aria-hidden="true">Added</span>

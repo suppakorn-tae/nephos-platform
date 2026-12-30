@@ -192,7 +192,7 @@ test("C33 renders scoped devices and recovers from read states without a write",
   await chooseOption(page.getByRole("combobox", { name: "Rows per page" }), "10");
   await expect(page.getByText("1–3 of 3")).toBeVisible();
 
-  const columns = page.locator("summary[aria-label='Choose columns']");
+  const columns = page.locator("button[aria-label='Choose columns']");
   await columns.press("Enter");
   const node = page.getByRole("checkbox", { name: "Node", exact: true });
   await node.press("Space");

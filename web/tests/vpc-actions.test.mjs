@@ -36,5 +36,5 @@ test("N13 renders a closed disclosure only for rows with a review command", () =
   assert.match(alternate, /172\.26\.128\.0\/17/);
   assert.doesNotMatch(alternate, /Actions for gateway|Actions for archive|train-net/);
   assert.equal([...alternate.matchAll(/Delete VPC/g)].length, 1);
-  assert.doesNotMatch(alternate, /<details\b[^>]*\bopen\b/);
+  assert.doesNotMatch(alternate, /data-slot="collapsible"[^>]*data-state="open"|aria-expanded="true"/);
 });

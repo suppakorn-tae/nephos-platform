@@ -56,7 +56,7 @@ test("the admin summary names reported members and alerts and derives usage in d
     } },
   });
 
-  assert.match(markup, /aria-expanded="false" aria-controls="([^"]+)" popoverTarget="\1"/);
+  assert.match(markup, /aria-expanded="false" aria-controls="([^"]+)"[\s\S]*id="\1"/);
   assert.match(markup, /popover="auto"/);
   for (const text of [
     "1 node down", "Degraded", "Holds", "2 of 2 voters up", "Stand-ins · cedar",
