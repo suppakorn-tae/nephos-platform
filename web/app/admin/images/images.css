@@ -69,6 +69,8 @@
   .images-panel :is(th, td):is(:nth-child(3), :nth-child(5)) { text-align: end; }
 }
 .images-panel td small { display: block; margin-top: .25rem; }
+.images-custom-enabled > :is([data-slot="switch"], .dashboard-button) { vertical-align: middle; }
+.images-custom-enabled > [data-slot="switch"] { margin-inline-end: calc(var(--panel-padding) / 2); }
 .images-panel footer { border-block-start: 1px solid var(--line); }
 .images-panel footer > span { margin-inline-start: auto; }
 .images-empty { margin: 0; padding: var(--panel-padding); }
