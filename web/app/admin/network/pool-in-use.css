@@ -1,0 +1,70 @@
+.operations-drawer.pool-in-use {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.pool-in-use .operations-header { padding-block: var(--panel-padding) calc(var(--panel-padding) - .125rem); }
+.pool-in-use .operations-body { padding-block-start: calc(var(--gutter) + .125rem); gap: var(--gutter); }
+.pool-in-use .operation-refusal-metadata { gap: 1.375rem; }
+.pool-in-use code { font: var(--type-code)/var(--leading-code) var(--font-code); }
+.pool-in-use .pool-in-use-notice {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .625rem .8125rem .5rem;
+  border: 0;
+  border-inline-start: 3px solid var(--danger-text);
+  border-radius: 0;
+  color: var(--text);
+}
+.pool-in-use-notice strong { display: flex; align-items: center; gap: .5rem; }
+.pool-in-use-notice svg { flex: none; color: var(--danger-text); }
+.pool-in-use-notice p {
+  margin: .375rem 0 0;
+  color: var(--text-secondary);
+  line-height: var(--leading-helper);
+}
+.pool-allocation { inline-size: 100%; margin-block-start: var(--panel-padding); }
+.pool-allocation-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--gutter) - .125rem);
+  margin-block-start: var(--panel-padding);
+}
+.pool-allocation-path > div {
+  display: grid;
+  gap: .25rem;
+  align-content: center;
+  align-self: stretch;
+  padding: .625rem;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface-muted);
+}
+.pool-allocation-path > div:first-child {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.pool-allocation-path span {
+  color: var(--text-secondary);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+.pool-allocation-path > svg { color: var(--text-secondary); }
+.pool-in-use .operations-footer { flex-wrap: wrap; }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .pool-in-use .dashboard-button { min-block-size: var(--control-height); padding-block: .25rem; }
+  .pool-in-use .operations-close { min-inline-size: var(--control-height); }
+  .pool-in-use .operations-footer { padding-block: .875rem; }
+  .pool-in-use .operations-footer .dashboard-button { min-block-size: calc(var(--control-height) + .125rem); }
+  .pool-in-use .operations-footer [data-variant="primary"] { min-inline-size: 9rem; }
+}
+@media (width < 48rem) {
+  .operations-drawer.pool-in-use { inset-block-start: 0; height: 100dvh; }
+  .pool-in-use .operation-refusal-metadata > div { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .pool-allocation-path { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .pool-allocation-path > svg { justify-self: center; rotate: 90deg; }
+}
