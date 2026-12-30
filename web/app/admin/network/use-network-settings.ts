@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, createClient } from "../../../data/client";
 import type { AdminIpPool, IpPoolCreate, IpPoolUpdate, ReservedRange, ReservedRangeCreate } from "../../../data/contract";
+import { ipv4CidrBounds } from "../../../lib/ipv4-cidr";
 import type { ServingNode } from "./add-ip-pool";
 
 const api = createClient();
@@ -29,10 +30,7 @@ function reservedRangeProblem({ cidr, label }: ReservedRangeCreate) {
   if (!cidr) return "Enter a range.";
   if (!label) return "Enter a label.";
 
-  const [address, prefix, extra] = cidr.split("/");
-  const octets = address.split(".");
-  const validAddress = octets.length === 4 && octets.every(octet => /^(0|[1-9]\d{0,2})$/.test(octet) && Number(octet) <= 255);
-  if (!validAddress || extra !== undefined || !/^(0|[1-9]\d?)$/.test(prefix ?? "") || Number(prefix) > 32) {
+  if (!ipv4CidrBounds(cidr)) {
     return "Enter an IPv4 range in CIDR format, such as 10.20.0.0/16.";
   }
 }
@@ -137,20 +135,20 @@ export function useNetworkSettings() {
     identity.current = session.account.id;
   }, []);
 
-  const readLists = useCallback(async (signal: AbortSignal) => {
+  const readLists = useCallback(async (signal: AbortSignal): Promise<Lists> => {
     const [ranges, pools] = await Promise.all([
       allPages(page_token => api.listReservedRanges({ page_size: 100, page_token, order_by: "cidr asc" }, signal)),
       allPages(page_token => api.listAdminIpPools({ page_size: 100, page_token, order_by: "name asc" }, signal)),
     ]);
     signal.throwIfAborted();
-    setLists({ ranges, pools });
+    return { ranges, pools };
   }, []);
 
   const refresh = useCallback(() => void run(async signal => {
     setError("");
     setNotice("");
     await authorize(signal);
-    await readLists(signal);
+    setLists(await readLists(signal));
   }, message => {
     setLists(undefined);
     setError(message);
@@ -166,6 +164,7 @@ export function useNetworkSettings() {
 
   async function refreshDetail(target: Target, signal: AbortSignal, review: boolean, draft?: IpPoolCreate) {
     const detail = await readDetail(target, signal);
+    const refreshedLists = review && target.kind === "remove-range" ? await readLists(signal) : undefined;
     signal.throwIfAborted();
     let problem;
     if (detail.kind === "add-pool" && draft) {
@@ -177,9 +176,12 @@ export function useNetworkSettings() {
       }
     }
     setEditor({ target, detail, review, problem });
-    setLists(current => current && {
-      ranges: "range" in detail ? current.ranges.map(row => row.id === detail.range.id ? detail.range : row) : current.ranges,
-      pools: "pool" in detail ? current.pools.map(row => row.id === detail.pool.id ? detail.pool : row) : current.pools,
+    setLists(current => {
+      const snapshot = refreshedLists ?? current;
+      return snapshot && {
+        ranges: "range" in detail ? snapshot.ranges.map(row => row.id === detail.range.id ? detail.range : row) : snapshot.ranges,
+        pools: "pool" in detail ? snapshot.pools.map(row => row.id === detail.pool.id ? detail.pool : row) : snapshot.pools,
+      };
     });
   }
 
@@ -258,7 +260,7 @@ export function useNetworkSettings() {
       setNotice("Network settings updated.");
       setLists(undefined);
       try {
-        await readLists(signal);
+        setLists(await readLists(signal));
       } catch (failure) {
         if (!signal.aborted) setError(explain(failure));
       }

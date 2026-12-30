@@ -101,6 +101,7 @@ test("rendered panels and controls follow supplied resources and access state", 
   assert.match(denied, /Only administrators can manage network settings/);
   assert.doesNotMatch(denied, /<table|Add range|Add pool/);
   assert.match(writeBlock({ kind: "delete-pool", pool: home }), /allocated addresses/);
+  assert.match(writeBlock({ kind: "delete-pool", pool: { ...other, is_default: false } }), /allocated addresses/);
   assert.match(writeBlock({ kind: "delete-pool", pool: { ...lab, is_default: true } }), /another default/);
   assert.match(writeBlock({ kind: "remove-range", range: old }), /current version/);
   assert.equal(writeBlock({ kind: "delete-pool", pool: lab }), undefined);
@@ -261,10 +262,14 @@ test("exported A19 entry, keyboard, recovery, permission changes and layout", { 
   await expect(page.getByRole("dialog", { name: "Range conflict" }).getByText(/lab-legacy/)).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Remove reservation 192.168.50.0/24" }).click();
-  const remove = page.getByRole("button", { name: "Remove reservation", exact: true });
+  const confirmation = page.getByRole("textbox", { name: "Type 192.168.50.0/24 to confirm" });
+  const remove = page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true });
+  await confirmation.fill(old.cidr);
   await remove.click();
-  await expect(page.getByRole("dialog").getByText("Revised LAN", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Remove the Revised LAN reservation?" })).toBeVisible();
+  await expect(confirmation).toHaveValue("");
   assert.equal(writes.length, 3);
+  await confirmation.fill(old.cidr);
   await remove.click();
   await expect(page.getByRole("button", { name: "Remove reservation 192.168.50.0/24" })).toHaveCount(0);
   assert.deepEqual(writes.slice(2, 4).map(({ id, etag }) => [id, etag]), [[old.id, '"range-1"'], [old.id, '"range-2"']]);

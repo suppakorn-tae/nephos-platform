@@ -3,11 +3,13 @@ import { Alert } from "../../../components/feedback/alert";
 import { Skeleton } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
+import { ipv4CidrsOverlap } from "../../../lib/ipv4-cidr";
 import { AddIpPool } from "./add-ip-pool";
 import { AddReservedRange } from "./add-reserved-range";
 import { NetworkEditor } from "./network-editor";
 import { RangeConflict, type RangeConflictState } from "./range-conflict";
-import type { Target, useNetworkSettings } from "./use-network-settings";
+import { RemoveReservation } from "./remove-reservation";
+import { writeBlock, type Target, type useNetworkSettings } from "./use-network-settings";
 import "./network-settings.css";
 
 type Props = ReturnType<typeof useNetworkSettings>;
@@ -57,6 +59,14 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
   }
 
   const conflicts = lists?.ranges.filter(range => range.conflicting_vpcs?.length) ?? [];
+  const removal = editor?.target.kind === "remove-range" ? editor : undefined;
+  const removalDetail = removal?.detail?.kind === "remove-range" ? removal.detail : undefined;
+  const reservationId = removal && "id" in removal.target ? removal.target.id : undefined;
+  const reservation = removalDetail?.range ?? lists?.ranges.find(range => range.id === reservationId);
+  const remainingReservations = reservation && lists
+    ? lists.ranges.filter(range => range.id !== reservation.id && ipv4CidrsOverlap(range.cidr, reservation.cidr))
+      .map(range => range.cidr)
+    : [];
 
   return <RouteShell scope="public" className="network-main">
     <nav className="network-crumb" aria-label="Breadcrumb">
@@ -148,7 +158,11 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
       busy={busy} problem={editor.problem} onChange={setPoolDraft} onSubmit={submit} onClose={close} onRefresh={retryDetail} />}
     {editor?.target.kind === "review-range" &&
       <RangeConflict state={conflictState(editor, lists)} onClose={close} onRetry={retryDetail} />}
-    {editor && !["add-range", "add-pool", "review-range"].includes(editor.target.kind) &&
+    {removal && <RemoveReservation target={reservation} version={removalDetail?.range.etag}
+      remainingReservations={remainingReservations} busy={busy} review={removal.review} problem={removal.problem}
+      blockedReason={removalDetail && writeBlock(removalDetail)}
+      onClose={close} onRetry={retryDetail} onDelete={() => submit({})} />}
+    {editor && ["edit-pool", "default-pool", "delete-pool"].includes(editor.target.kind) &&
       <NetworkEditor editor={editor} busy={busy} close={close} submit={submit} retryDetail={retryDetail} />}
   </RouteShell>;
 }

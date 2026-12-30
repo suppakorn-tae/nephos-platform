@@ -7,14 +7,11 @@ import { writeBlock, type useNetworkSettings } from "./use-network-settings";
 
 type Owner = ReturnType<typeof useNetworkSettings>;
 const titles = {
-  "review-range": "Range conflict",
-  "remove-range": "Remove reservation",
   "edit-pool": "Edit IP pool",
   "default-pool": "Make default",
   "delete-pool": "Delete IP pool",
 };
 const submitLabels = {
-  "remove-range": "Remove reservation",
   "edit-pool": "Save pool",
   "default-pool": "Make default",
   "delete-pool": "Delete pool",
@@ -32,10 +29,8 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
   const [poolDraft, setPoolDraft] = useState<IpPoolUpdate>({});
   const { target: { kind }, detail, review, problem } = editor;
   const pool = detail && "pool" in detail ? detail.pool : undefined;
-  const range = detail && "range" in detail ? detail.range : undefined;
   const block = detail && writeBlock(detail);
-  const readOnly = kind === "review-range";
-  const destructive = kind === "remove-range" || kind === "delete-pool";
+  const destructive = kind === "delete-pool";
   const patch: IpPoolUpdate = {};
   for (const [field] of poolFields) {
     const value = poolDraft[field]?.trim();
@@ -55,7 +50,7 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
     else if (kind === "edit-pool") firstField.current?.focus();
   }, [busy, kind, review]);
 
-  if (kind === "add-range" || kind === "add-pool") return null;
+  if (kind !== "edit-pool" && kind !== "default-pool" && kind !== "delete-pool") return null;
 
   return <dialog ref={dialog} className="confirm-dialog network-editor"
     data-layout={kind === "edit-pool" ? "drawer" : undefined} aria-labelledby="network-editor-title"
@@ -67,11 +62,6 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
     </Alert>}
     {problem && <Alert tone="error">{problem}</Alert>}
     {block && <Alert tone="warning">{block}</Alert>}
-    {range && <div>
-      <p><strong>{range.label}</strong> · <code>{range.cidr}</code></p>
-      {!!range.conflicting_vpcs?.length && <p>VPCs in conflict · {range.conflicting_vpcs.map(vpc => vpc.name).join(", ")}</p>}
-      {destructive && <p>The range can be selected for new VPCs if no other reservation or IP pool blocks it.</p>}
-    </div>}
     {pool && <div>
       <p><strong>{pool.name}</strong> · <code>{pool.subnet_cidr}</code></p>
       <p>Current range · <code>{pool.range_start} – {pool.range_end}</code></p>
@@ -82,7 +72,7 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
     </div>}
     <form className="confirm-dialog-form" onSubmit={event => {
       event.preventDefault();
-      if (busy || !detail || block || readOnly) return;
+      if (busy || !detail || block) return;
       submit(patch);
     }}>
       {kind === "edit-pool" && pool && poolFields.map(([field, label], index) =>
@@ -93,10 +83,10 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
             onChange={event => setPoolDraft({ ...poolDraft, [field]: event.target.value })} />}
         </FormField>)}
       <div className="confirm-dialog-actions">
-        <Button onClick={close} aria-disabled={busy}>{readOnly || block ? "Close" : "Cancel"}</Button>
+        <Button onClick={close} aria-disabled={busy}>{block ? "Close" : "Cancel"}</Button>
         {!busy && (!detail || block) &&
           <Button onClick={retryDetail}>Refresh resource</Button>}
-        {detail && kind !== "review-range" && !block && <Button type="submit"
+        {detail && !block && <Button type="submit"
           variant={destructive ? "destructive" : "primary"} pending={busy} pendingLabel="Submitting…"
           aria-disabled={kind === "edit-pool" && !Object.keys(patch).length}>
           {submitLabels[kind]}
