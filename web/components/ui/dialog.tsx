@@ -10,6 +10,13 @@ function Dialog({
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 
+export { Dialog as Root }
+export const Portal = DialogPrimitive.Portal
+export const Overlay = DialogPrimitive.Overlay
+export const Content = DialogPrimitive.Content
+export const Title = DialogPrimitive.Title
+export const Close = DialogPrimitive.Close
+
 // Keep the browser top layer and ::backdrop for drawers that use showModal.
 // The owner controls initial focus, restoration and cancel guards during writes.
 export function ModalDialog({ ref, ...props }: React.ComponentProps<"dialog"> & {
