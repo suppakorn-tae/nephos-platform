@@ -1,4 +1,5 @@
 // Renders the O11 drawer and emits typed search, selection and submission callbacks.
+import { ModalDialog } from "../../../../components/ui/dialog.tsx";
 import { Input } from "../../../../components/ui/input.tsx";
 import { Label } from "../../../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
@@ -37,7 +38,7 @@ export function AddMemberView({
     return () => drawer.close();
   }, []);
 
-  return <dialog className="add-member-drawer" ref={dialog}
+  return <ModalDialog className="add-member-drawer" ref={dialog}
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
     onCancel={event => { event.preventDefault(); if (!pending) onCancel(); }}>
     <form onSubmit={event => {
@@ -115,5 +116,5 @@ export function AddMemberView({
           pendingLabel="Adding…">Add member</Button>
       </div>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

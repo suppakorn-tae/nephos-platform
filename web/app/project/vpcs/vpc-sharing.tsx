@@ -1,6 +1,7 @@
 // Renders N5 from the VPC owner's current sharing state and allowed actions.
 "use client";
 
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { EmptyState } from "../../../components/feedback/read-state";
@@ -67,7 +68,7 @@ function ShareVpcDialog({ vpcName, ownerProjectName, editor }: {
     };
   }, []);
 
-  return <dialog ref={dialog} className="vpc-share-dialog" aria-labelledby={`${id}-title`}
+  return <ModalDialog ref={dialog} className="vpc-share-dialog" aria-labelledby={`${id}-title`}
     aria-describedby={`${id}-impact`} onCancel={event => {
       event.preventDefault();
       editor.onCancel();
@@ -105,7 +106,7 @@ function ShareVpcDialog({ vpcName, ownerProjectName, editor }: {
           pending={editor.pending ?? false} pendingLabel="Sharing…">Share</Button>
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }
 
 export function VpcSharing({ vpcName, ownerProjectName, shares, total, onOpenShare, editor,

@@ -1,4 +1,5 @@
 // Renders the owner's pending, observed, or failed image download.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
@@ -90,7 +91,7 @@ function DownloadDrawer({
     className={failure ? "image-details-link" : undefined}
     aria-disabled={!onViewOperation} onClick={() => onViewOperation?.(operation.id)}>View operation</Button>;
 
-  return <dialog ref={dialog} className="image-details download-progress" data-failed={failure ? "" : undefined}
+  return <ModalDialog ref={dialog} className="image-details download-progress" data-failed={failure ? "" : undefined}
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-status`}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="image-details-header">
@@ -148,5 +149,5 @@ function DownloadDrawer({
       {failure ? <Button variant="primary" aria-disabled={!failure.onRetryDownload}
         onClick={failure.onRetryDownload}>Retry download</Button> : viewOperation}
     </footer>
-  </dialog>;
+  </ModalDialog>;
 }

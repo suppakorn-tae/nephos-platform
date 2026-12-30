@@ -1,4 +1,5 @@
 // A43 shows the removal state supplied by Node details.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
@@ -60,7 +61,7 @@ export function RemovalProgress({ state, canViewOperation, onViewOperation, onCl
   const showRecord = !!(operation && onBackToSummary);
   useLayoutEffect(() => { heading.current?.focus(); }, [showRecord]);
 
-  return <dialog ref={dialog} className="operations-drawer removal-progress" aria-labelledby={title}
+  return <ModalDialog ref={dialog} className="operations-drawer removal-progress" aria-labelledby={title}
     aria-describedby={`${title}-summary`} onCancel={event => { event.preventDefault(); dismiss(); }}>
     <div className="operations-layout">
       <header className="operations-header">
@@ -113,5 +114,5 @@ export function RemovalProgress({ state, canViewOperation, onViewOperation, onCl
         }}>View operation</Button>}
       </footer>
     </div>
-  </dialog>;
+  </ModalDialog>;
 }

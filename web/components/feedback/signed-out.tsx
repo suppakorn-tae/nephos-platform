@@ -1,6 +1,7 @@
 // Renders T13 above the current console page after the owner observes an ended session.
 "use client";
 
+import { ModalDialog } from "../ui/dialog.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Button } from "../ui/button";
 import "./signed-out.css";
@@ -19,7 +20,7 @@ export function SignedOut({ onSignIn }: { onSignIn: () => void }) {
     return () => modal.close();
   }, []);
 
-  return <dialog ref={dialog} className="signed-out" aria-labelledby={title} aria-describedby={description}
+  return <ModalDialog ref={dialog} className="signed-out" aria-labelledby={title} aria-describedby={description}
     onCancel={event => {
       event.preventDefault();
       onSignIn();
@@ -40,5 +41,5 @@ export function SignedOut({ onSignIn }: { onSignIn: () => void }) {
     <footer className="signed-out-footer">
       <Button ref={primary} variant="primary" onClick={onSignIn}>Sign in again</Button>
     </footer>
-  </dialog>;
+  </ModalDialog>;
 }

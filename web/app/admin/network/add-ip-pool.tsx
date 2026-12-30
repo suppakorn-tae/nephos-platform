@@ -1,3 +1,4 @@
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useId, useRef, type FormEvent } from "react";
@@ -84,7 +85,7 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
     });
   }
 
-  return <dialog ref={modal} className="confirm-dialog network-editor add-ip-pool"
+  return <ModalDialog ref={modal} className="confirm-dialog network-editor add-ip-pool"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="add-ip-pool-header">
@@ -139,5 +140,5 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
         <Button type="submit" variant="primary" disabled={submitDisabled}>Add pool</Button>
       </div>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

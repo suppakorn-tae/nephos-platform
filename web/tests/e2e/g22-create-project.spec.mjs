@@ -246,7 +246,8 @@ test("the routed directory opens the drawer from Create project and writes nothi
   await expect(drawer.getByText("You become its owner. You have created 4 of 5.")).toBeVisible();
   expect(state.posts, "opening the drawer performs no write").toEqual([]);
   // The directory keeps its rows behind the scrim.
-  await expect(page.getByRole("listitem")).toHaveCount(2);
+  await expect(page.locator('ul[aria-label="Projects"]').getByRole("listitem", { includeHidden: true })).toHaveCount(2);
+  await expect(page.getByRole("listitem")).toHaveCount(0);
   await page.emulateMedia({ colorScheme: "dark" });
   const dark = await drawer.evaluate(el => globalThis.getComputedStyle(el).backgroundColor);
   await page.emulateMedia({ colorScheme: "light" });

@@ -1,6 +1,7 @@
 // Renders the N22 drawer from the security-group owner's current choices and draft.
 "use client";
 
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { FormField } from "../../../components/forms/form-field";
@@ -47,7 +48,7 @@ export function CreateSecurityGroup({
     };
   }, [returnFocusTo]);
 
-  return <dialog ref={dialog} className="edit-user-drawer create-security-group-drawer"
+  return <ModalDialog ref={dialog} className="edit-user-drawer create-security-group-drawer"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-hint`}
     onCancel={event => { event.preventDefault(); onCancel(); }}>
     <form className="edit-user-form" autoComplete="off" onSubmit={event => {
@@ -91,5 +92,5 @@ export function CreateSecurityGroup({
           disabled={!hasVpc}>Create group</Button>
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

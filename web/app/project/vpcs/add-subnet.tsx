@@ -1,6 +1,7 @@
 // Renders the N14 add-subnet drawer from the owner's VPC read and current draft.
 "use client";
 
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { FormField } from "../../../components/forms/form-field";
@@ -42,7 +43,7 @@ export function AddSubnet({ vpc, draft, failure, onNameChange, onCidrChange, onS
     return () => element?.close();
   }, []);
 
-  return <dialog ref={dialog} className="edit-user-drawer add-subnet-drawer"
+  return <ModalDialog ref={dialog} className="edit-user-drawer add-subnet-drawer"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-range-hint`}
     onCancel={event => { event.preventDefault(); onCancel(); }}>
     <form onSubmit={event => { event.preventDefault(); onSubmit(draft); }}>
@@ -75,5 +76,5 @@ export function AddSubnet({ vpc, draft, failure, onNameChange, onCidrChange, onS
         <Button type="submit" variant="primary">Add subnet</Button>
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

@@ -1,4 +1,5 @@
 // Renders the read-only A24 drawer for the image selected in the catalog.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useEffect, useId, useRef } from "react";
 import type { AdminImage, CatalogRelease } from "../../../data/contract";
 import { Alert } from "../../../components/feedback/alert";
@@ -40,7 +41,7 @@ export function ImageDetails({ details, copyFeedback, onViewSource, onCopySha256
   const supportTimestamp = Date.parse(release?.eol_at ?? "");
   const endOfSupport = Number.isFinite(supportTimestamp) ? supportDate.format(supportTimestamp) : undefined;
 
-  return <dialog ref={drawer} className="image-details" aria-labelledby={titleId} aria-describedby={descriptionId}
+  return <ModalDialog ref={drawer} className="image-details" aria-labelledby={titleId} aria-describedby={descriptionId}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="image-details-header">
       <div>
@@ -92,5 +93,5 @@ export function ImageDetails({ details, copyFeedback, onViewSource, onCopySha256
     <footer className="image-details-footer">
       <Button variant="primary" onClick={onClose}>Done</Button>
     </footer>
-  </dialog>;
+  </ModalDialog>;
 }

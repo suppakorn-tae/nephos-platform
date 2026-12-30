@@ -2,7 +2,7 @@
 "use client";
 
 import { Input } from "../../../components/ui/input.tsx";
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import * as AlertDialog from "../../../components/ui/alert-dialog.tsx";
 import { useState, type ReactElement } from "react";
 import { FormField } from "../../../components/forms/form-field.tsx";
 import { createSubmitGuard } from "../../../components/forms/submit-guard.ts";

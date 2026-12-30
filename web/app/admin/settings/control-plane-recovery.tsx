@@ -1,6 +1,7 @@
 // Renders the observed cluster status and recovery guidance for T18.
 "use client";
 
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useEffect, useId, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
@@ -55,7 +56,7 @@ export function ControlPlaneRecovery({ status, refusal, onRetry, onClose }: {
     onClose();
   }
 
-  return <dialog ref={dialog} className="edit-user-drawer cluster-recovery-drawer"
+  return <ModalDialog ref={dialog} className="edit-user-drawer cluster-recovery-drawer"
     aria-labelledby={title} aria-describedby={subtitle} onCancel={event => {
       event.preventDefault();
       dismiss();
@@ -79,5 +80,5 @@ export function ControlPlaneRecovery({ status, refusal, onRetry, onClose }: {
           }}>Retry</Button>} />}
     </div>
     <div className="edit-user-footer"><Button onClick={dismiss}>Close</Button></div>
-  </dialog>;
+  </ModalDialog>;
 }

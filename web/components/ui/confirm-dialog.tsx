@@ -1,7 +1,7 @@
 // Composes the shadcn/Radix alert dialog with the dashboard submit button.
 "use client";
 
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import * as AlertDialog from "./alert-dialog.tsx";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { createSubmitGuard } from "../forms/submit-guard.ts";
 import { ValidationMessage } from "../forms/validation-message.tsx";

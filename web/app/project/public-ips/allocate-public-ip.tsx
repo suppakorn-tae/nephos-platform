@@ -1,6 +1,7 @@
 // Renders the N26 drawer with owner-supplied choices, draft and submission state.
 "use client";
 
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { FormField } from "../../../components/forms/form-field";
 import { ValidationMessage } from "../../../components/forms/validation-message";
@@ -47,7 +48,7 @@ export function AllocatePublicIp({
   }, []);
 
   return (
-    <dialog ref={dialog} className="edit-user-drawer allocate-public-ip-drawer"
+    <ModalDialog ref={dialog} className="edit-user-drawer allocate-public-ip-drawer"
       aria-labelledby={`${id}-title`} aria-describedby={`${id}-quota`}
       onCancel={event => { event.preventDefault(); onCancel(); }}>
       <form className="edit-user-form" onSubmit={event => {
@@ -103,6 +104,6 @@ export function AllocatePublicIp({
             pending={pending ?? false} pendingLabel="Allocating">Allocate</Button>
         </footer>
       </form>
-    </dialog>
+    </ModalDialog>
   );
 }

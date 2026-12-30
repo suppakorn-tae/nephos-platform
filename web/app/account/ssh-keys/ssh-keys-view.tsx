@@ -1,6 +1,7 @@
 // Renders G15: the self SSH key directory with filter, sort, paging, the G27 row actions,
 // the G16 add-key drawer, the G20 detail drawer and the G21 remove confirmation.
 // Typed props and callbacks only; the owner supplies every read and mutation.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
@@ -137,7 +138,7 @@ function SshKeyDetailDrawer({ detail, onClose, onRetry }: {
     to.current?.focus();
   }
 
-  return <dialog ref={dialogRef} aria-labelledby={`${id}-title`}
+  return <ModalDialog ref={dialogRef} aria-labelledby={`${id}-title`}
       className="ssh-keys-drawer ssh-keys-detail" onKeyDown={onKeyDown}
       onCancel={event => { event.preventDefault(); onClose(); }}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
@@ -180,7 +181,7 @@ function SshKeyDetailDrawer({ detail, onClose, onRetry }: {
       <footer className="ssh-keys-drawer-footer">
         <Button ref={footerCloseRef} onClick={onClose}>Close</Button>
       </footer>
-  </dialog>;
+  </ModalDialog>;
 }
 
 export function SshKeysView({

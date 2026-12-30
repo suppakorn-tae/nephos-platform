@@ -1,6 +1,7 @@
 // Renders the A68 drawer from the network settings owner's current pool and draft.
 "use client";
 
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useId, useRef, type FormEvent } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -67,7 +68,7 @@ export function EditIpPool({ pool, draft, interfaces, canSave, busy, problem, on
     onChange({ ...draft, bindings: next });
   }
 
-  return <dialog ref={dialog} className="edit-user-drawer edit-ip-pool"
+  return <ModalDialog ref={dialog} className="edit-user-drawer edit-ip-pool"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-subtitle`}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="edit-user-header">
@@ -124,5 +125,5 @@ export function EditIpPool({ pool, draft, interfaces, canSave, busy, problem, on
         <Button type="submit" variant="primary" aria-disabled={submitDisabled} pending={busy}>Save pool</Button>
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

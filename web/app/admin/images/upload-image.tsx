@@ -1,4 +1,5 @@
 // Renders the A29 draft and hands an explicit upload to the Images owner.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
@@ -91,7 +92,7 @@ export function UploadImage({
     ? `${hasNas ? "" : "No NAS configured. "}${preferredNode.node?.name}: ${formatSpace(preferredNode.free_bytes)}.`
     : selected?.hint;
 
-  return <dialog ref={dialog} className="edit-user-drawer upload-image-drawer" aria-labelledby={`${id}-title`}
+  return <ModalDialog ref={dialog} className="edit-user-drawer upload-image-drawer" aria-labelledby={`${id}-title`}
     aria-describedby={`${id}-description`} onCancel={event => {
       event.preventDefault();
       if (!pending) onClose();
@@ -193,5 +194,5 @@ export function UploadImage({
           pending={pending} pendingLabel={operationId ? "Importing…" : "Uploading…"}>{operationId ? "Check status" : "Upload"}</Button>
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

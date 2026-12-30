@@ -1,5 +1,5 @@
 // G21 renders the selected key and its impact. The directory owner performs the write.
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import * as AlertDialog from "../../../components/ui/alert-dialog.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { ConfirmDialog } from "../../../components/ui/confirm-dialog.tsx";
 import type { SshKey } from "../../../data/contract.ts";
@@ -15,7 +15,7 @@ type Props = {
 
 export function RemoveSshKeyView({ target, impact, pending, messages, onClose, onConfirm }: Props) {
   return <ConfirmDialog
-    trigger={<button type="button" tabIndex={-1} className="visually-hidden" aria-hidden="true" />}
+    trigger={<Button type="button" tabIndex={-1} className="visually-hidden" aria-hidden="true" />}
     open
     onOpenChange={open => { if (!open && !pending) onClose(); }}
     title={`Remove ${target.name} from saved keys?`}

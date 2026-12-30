@@ -1,3 +1,4 @@
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -53,7 +54,7 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
 
   if (kind !== "edit-pool" && kind !== "default-pool" && kind !== "delete-pool") return null;
 
-  return <dialog ref={dialog} className="confirm-dialog network-editor"
+  return <ModalDialog ref={dialog} className="confirm-dialog network-editor"
     data-layout={kind === "edit-pool" ? "drawer" : undefined} aria-labelledby="network-editor-title"
     onCancel={event => { event.preventDefault(); close(); }}>
     <h2 ref={heading} tabIndex={-1} id="network-editor-title" className="confirm-dialog-title">{titles[kind]}</h2>
@@ -94,5 +95,5 @@ export function NetworkEditor({ editor, busy, close, submit, retryDetail }: Pick
         </Button>}
       </div>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

@@ -1,4 +1,5 @@
 // Renders the A12 drawer and emits edits and password resets through typed callbacks.
+import { ModalDialog } from "../../../../components/ui/dialog.tsx";
 import { Input } from "../../../../components/ui/input.tsx";
 import { Label } from "../../../../components/ui/label.tsx";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -72,7 +73,7 @@ function ResetPasswordForm({ pending, onCancel, onReset }: {
     if (result && result !== "saved") setFailure(result);
   }
 
-  return <form className="edit-user-form" onSubmit={submit} onKeyDown={event => {
+  return <form data-escape-scope className="edit-user-form" onSubmit={submit} onKeyDown={event => {
     if (event.key === "Escape" && !pending) {
       event.preventDefault();
       onCancel();
@@ -258,7 +259,7 @@ export function EditUserView({ name, user, readFailure, ...props }: EditUserProp
     return () => dialog?.close();
   }, []);
 
-  return <dialog ref={drawer} className="edit-user-drawer" aria-labelledby="edit-user-title"
+  return <ModalDialog ref={drawer} className="edit-user-drawer" aria-labelledby="edit-user-title"
     aria-describedby={user ? "edit-user-summary" : undefined} onCancel={event => {
       event.preventDefault();
       if (!props.pending) props.onClose();
@@ -277,5 +278,5 @@ export function EditUserView({ name, user, readFailure, ...props }: EditUserProp
         requestId={readFailure.requestId} action={<Button onClick={props.onRetry}>Retry</Button>} />
         : <Skeleton label="Loading user…" />}
     </div>}
-  </dialog>;
+  </ModalDialog>;
 }

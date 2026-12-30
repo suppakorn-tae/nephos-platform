@@ -1,4 +1,5 @@
 // Renders the A31 disable confirmation from typed owner inputs and emits explicit actions.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
@@ -50,7 +51,7 @@ export function DisableImage({ target, permitted, pending, review, failure, onCa
     ? `The original stays on ${storage}. You can enable it again without downloading another copy.`
     : "You can enable it again without downloading another copy.";
 
-  return <dialog ref={dialog} role="alertdialog" aria-modal="true" className="confirm-dialog disable-image-dialog"
+  return <ModalDialog ref={dialog} role="alertdialog" aria-modal="true" className="confirm-dialog disable-image-dialog"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-impact`}
     onCancel={event => {
       event.preventDefault();
@@ -85,5 +86,5 @@ export function DisableImage({ target, permitted, pending, review, failure, onCa
       {permitted && <Button variant="primary" aria-disabled={!canDisable} pending={pending}
         pendingLabel="Disabling…" onClick={onDisable}>Disable image</Button>}
     </footer>
-  </dialog>;
+  </ModalDialog>;
 }

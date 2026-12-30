@@ -1,4 +1,5 @@
 // Renders the A57 drawer and forwards draft edits and explicit actions to A15.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -63,7 +64,7 @@ export function AddSize({ draft, fields, pending, canSubmit, checkingPermission,
     : "Orbs require a whole number of vCPUs.";
 
   return (
-    <dialog ref={dialog} className="edit-user-drawer add-size-drawer" aria-labelledby="add-size-title"
+    <ModalDialog ref={dialog} className="edit-user-drawer add-size-drawer" aria-labelledby="add-size-title"
       onCancel={event => {
         event.preventDefault();
         if (!pending) onClose();
@@ -104,6 +105,6 @@ export function AddSize({ draft, fields, pending, canSubmit, checkingPermission,
             pending={pending} pendingLabel="Adding…">Add size</Button>
         </footer>
       </form>
-    </dialog>
+    </ModalDialog>
   );
 }

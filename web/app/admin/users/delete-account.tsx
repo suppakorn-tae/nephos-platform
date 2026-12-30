@@ -1,4 +1,5 @@
 // Renders the A53 confirmation in the A11 account drawer.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { Button } from "../../../components/ui/button.tsx";
@@ -37,7 +38,7 @@ export function DeleteAccount({ user, kindLabel, pending, recovery, messages = [
 
   const canSubmit = !pending && recovery !== "refresh-failed";
 
-  return <dialog ref={drawer} role="alertdialog" aria-modal="true" className="edit-user-drawer" aria-labelledby="delete-account-title"
+  return <ModalDialog ref={drawer} role="alertdialog" aria-modal="true" className="edit-user-drawer" aria-labelledby="delete-account-title"
     aria-describedby="delete-account-impact" onCancel={event => {
       event.preventDefault();
       if (!pending) onCancel();
@@ -73,5 +74,5 @@ export function DeleteAccount({ user, kindLabel, pending, recovery, messages = [
           pending={pending} pendingLabel="Deleting…">Delete account</Button>
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

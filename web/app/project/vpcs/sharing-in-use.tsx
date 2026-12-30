@@ -1,6 +1,7 @@
 // Renders N20 after the VPC sharing owner observes RESOURCE_IN_USE.
 "use client";
 
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
@@ -32,7 +33,7 @@ export function SharingInUse({ networkName, projectName, workloadCount, onClose,
 
   const orbLabel = workloadCount === 1 ? "Orb" : "Orbs";
 
-  return <dialog ref={dialog} className="edit-user-drawer sharing-in-use-drawer"
+  return <ModalDialog ref={dialog} className="edit-user-drawer sharing-in-use-drawer"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-reason`}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="edit-user-header">
@@ -63,5 +64,5 @@ export function SharingInUse({ networkName, projectName, workloadCount, onClose,
       <Button onClick={onClose}>Close</Button>
       <Button variant="primary" onClick={onBackToSharing}>Back to VPC sharing</Button>
     </footer>
-  </dialog>;
+  </ModalDialog>;
 }

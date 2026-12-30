@@ -1,4 +1,5 @@
 // Renders the A30 drawer from its owner's draft and operation state.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
@@ -89,7 +90,7 @@ export function ImportImage({
     </FormField>;
   }
 
-  return <dialog ref={dialog} className="edit-user-drawer upload-image-drawer import-image-drawer"
+  return <ModalDialog ref={dialog} className="edit-user-drawer upload-image-drawer import-image-drawer"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`} onCancel={event => {
       event.preventDefault();
       if (canClose) onClose();
@@ -173,5 +174,5 @@ export function ImportImage({
           pendingLabel="Importing…">Import</Button>}
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

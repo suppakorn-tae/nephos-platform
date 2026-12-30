@@ -345,7 +345,7 @@ table { font-variant-numeric: tabular-nums; }
   body:has(.toasts:not(:empty)) { padding-bottom: calc(30dvh + 1rem + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .dashboard-button { transition: background-color var(--feedback), color var(--feedback); }
+  .dashboard-button:hover { transition: background-color var(--feedback), color var(--feedback); }
   .dashboard-button[aria-busy="true"] .button-pending::before { animation: spin var(--spin-duration) linear infinite; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }

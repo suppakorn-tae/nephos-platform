@@ -1,4 +1,5 @@
 // Renders the project operations drawer, selected record and completion summary.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
@@ -185,7 +186,7 @@ export function OperationsView({
     if (!cancelPending) onClose();
   }
 
-  return <dialog ref={dialog} className="operations-drawer" aria-labelledby={titleId}
+  return <ModalDialog ref={dialog} className="operations-drawer" aria-labelledby={titleId}
     onCancel={event => {
       event.preventDefault();
       if (cancelPending) return;
@@ -297,5 +298,5 @@ export function OperationsView({
         {completedOperation && <Button ref={viewOperation} variant="primary" onClick={onBack}>View operation</Button>}
       </footer>
     </div>}
-  </dialog>;
+  </ModalDialog>;
 }

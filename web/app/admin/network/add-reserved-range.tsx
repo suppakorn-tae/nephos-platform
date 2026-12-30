@@ -1,4 +1,5 @@
 // Renders the A64 drawer with the network owner's draft and action state.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useId, useRef, type FormEvent } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -44,7 +45,7 @@ export function AddReservedRange({ draft, ready, busy, problem, onChange, onSubm
     if (canSubmit) onSubmit(draft);
   }
 
-  return <dialog ref={modal} className="confirm-dialog network-editor add-reserved-range"
+  return <ModalDialog ref={modal} className="confirm-dialog network-editor add-reserved-range"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
     <header className="add-reserved-range-header">
@@ -79,5 +80,5 @@ export function AddReservedRange({ draft, ready, busy, problem, onChange, onSubm
           pending={ready && busy} pendingLabel="Adding…">Add range</Button>
       </div>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

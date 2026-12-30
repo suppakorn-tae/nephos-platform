@@ -1,6 +1,7 @@
 // Renders the member directory, role management menus and confirmation dialogs.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import * as AlertDialog from "../../../components/ui/alert-dialog.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
@@ -322,7 +323,7 @@ function LastOwnerDrawer({ refusal, projectName, onClose }: {
     drawer.showModal();
     return () => drawer.close();
   }, []);
-  return <dialog ref={dialog} className="add-member-drawer last-owner-drawer"
+  return <ModalDialog ref={dialog} className="add-member-drawer last-owner-drawer"
     aria-labelledby="last-owner-title" aria-describedby="last-owner-subtitle"
     onCancel={event => { event.preventDefault(); onClose(false); }}>
     <form onSubmit={event => event.preventDefault()}>
@@ -349,7 +350,7 @@ function LastOwnerDrawer({ refusal, projectName, onClose }: {
         <Button variant="primary" onClick={() => onClose(true)}>View project members</Button>
       </div>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }
 
 export function MembersView({
