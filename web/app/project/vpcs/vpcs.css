@@ -75,6 +75,18 @@
 .n1-panel .status-badge[data-variant="success"] > span { color: var(--success-text); }
 .n1-panel .status-badge[data-variant="warning"] > span { color: var(--warning-text); }
 .n1 .n1-row-actions > div { gap: .25rem; }
+.n1-row-actions .n1-disclosure { margin-inline-start: auto; }
+.n1-row-actions .n1-disclosure > div { box-sizing: border-box; inline-size: 13.75rem; min-inline-size: 0; }
+.n1 .n13-review-delete {
+  inline-size: 100%;
+  justify-items: start;
+  padding-inline: .5rem;
+  border-color: transparent;
+  color: var(--danger-text);
+  font-weight: 400;
+}
+.n13-review-delete .button-label { display: flex; align-items: center; gap: .5rem; }
+.n13-review-delete svg { flex: none; }
 .n1 :is(.n1-link, .n1-icon, .n1-sort) { padding: 0; border-color: transparent; background: transparent; }
 .n1 .n1-link { color: var(--accent-text); text-align: start; }
 .n1 .n1-link:hover { text-decoration: underline; }

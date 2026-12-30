@@ -1,4 +1,4 @@
-// Renders N1 from the feature owner's scoped VPC rows, view state and permitted callbacks.
+// Renders N1 and N13 from scoped VPC rows, view state and permitted callbacks.
 "use client";
 
 import { useId, useRef, type ReactNode, type Ref } from "react";
@@ -38,6 +38,7 @@ export type VpcRow = {
   status: Status;
   conflictReason?: string;
   onOpen?: (id: string) => void;
+  onOpenActions?: (id: string) => void;
   actions?: Partial<Record<Action, (id: string) => void>>;
 };
 
@@ -82,6 +83,7 @@ const glyphs = {
   rename: "m4 16 12-12 4 4L8 20H4v-4Zm9-9 4 4",
   share: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 8 0 0 1 16 0",
   more: "M12 6h.01M12 12h.01M12 18h.01",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7",
   warning: "M12 3 2 21h20L12 3Zm0 6v5m0 3v.5",
 };
 
@@ -92,9 +94,10 @@ function Icon({ name }: { name: keyof typeof glyphs }) {
   </svg>;
 }
 
-function Disclosure({ label, icon, children }: {
+function Disclosure({ label, icon, onOpen, children }: {
   label: string;
   icon: "columns" | "more";
+  onOpen?: () => void;
   children: (close: () => void) => ReactNode;
 }) {
   const details = useRef<HTMLDetailsElement>(null);
@@ -110,7 +113,7 @@ function Disclosure({ label, icon, children }: {
     }
   }} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-  }}>
+  }} onToggle={onOpen && (event => { if (event.currentTarget.open) onOpen(); })}>
     <summary ref={trigger} aria-label={label} title={label}><Icon name={icon} /></summary>
     <div>{children(close)}</div>
   </details>;
@@ -121,6 +124,19 @@ const rowTools = [
   ["rename", "Rename"],
   ["share", "Share"],
 ] as const;
+
+function VpcActions({ vpc, onReviewDelete }: {
+  vpc: Pick<VpcRow, "id" | "name" | "onOpenActions">;
+  onReviewDelete: (id: string) => void;
+}) {
+  return <Disclosure label={`Actions for ${vpc.name}`} icon="more"
+    onOpen={vpc.onOpenActions && (() => vpc.onOpenActions?.(vpc.id))}>{close =>
+    <Button className="n13-review-delete" onClick={() => {
+      close();
+      onReviewDelete(vpc.id);
+    }}><Icon name="trash" />Delete VPC</Button>
+  }</Disclosure>;
+}
 
 function VpcTableRow({ row, view, projectName }: { row: VpcRow; view: Ready; projectName: string }) {
   const { label, tone } = statuses[row.status];
@@ -146,9 +162,7 @@ function VpcTableRow({ row, view, projectName }: { row: VpcRow; view: Ready; pro
         return callback && <Button key={action} className="n1-icon" data-action={action} aria-label={name} title={name}
           onClick={() => callback(row.id)}><Icon name={action} /></Button>;
       })}
-      {reviewDelete && <Disclosure label={`Actions for ${row.name}`} icon="more">{close =>
-        <Button onClick={() => { close(); reviewDelete(row.id); }}>Delete VPC</Button>
-      }</Disclosure>}
+      {reviewDelete && <VpcActions vpc={row} onReviewDelete={reviewDelete} />}
     </div></td>
   </tr>;
 }
