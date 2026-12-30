@@ -1,0 +1,98 @@
+/* N10 table and create form on the shared dashboard controls and drawer frame. */
+.virtual-ips, .virtual-ips * { box-sizing: border-box; }
+.virtual-ips {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  overflow-wrap: anywhere;
+}
+.virtual-ips-header {
+  min-height: 3.1875rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .5rem var(--panel-padding);
+}
+.virtual-ips-header h2 { margin: 0; font-size: 1rem; }
+.virtual-ips-header h2 span { color: var(--muted); font-weight: 400; }
+.virtual-ips-empty { margin: 0; padding: 0 var(--panel-padding) var(--panel-padding); }
+/* Keep the absolutely positioned Actions label inside the table's scroll area. */
+.virtual-ips-table-scroll { position: relative; overflow-x: auto; }
+.virtual-ips-table-scroll:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+.virtual-ips table { width: 100%; min-width: 51rem; table-layout: fixed; border-collapse: collapse; }
+.virtual-ips thead { background: var(--surface-muted); font-size: var(--type-helper); }
+.virtual-ips :is(th, td) {
+  padding: .375rem var(--panel-padding);
+  border-block-start: 1px solid var(--line);
+  text-align: start;
+}
+.virtual-ips th:nth-child(-n+2), .virtual-ips th:nth-child(4), .virtual-ips th:nth-child(5) { width: 12%; }
+.virtual-ips th:nth-child(3) { width: 19.5%; }
+.virtual-ips thead tr { height: 2.1875rem; }
+.virtual-ips tbody tr { height: var(--row-height); }
+.virtual-ips tbody th { font-weight: 400; }
+.virtual-ips .status-badge { padding: .0625rem .375rem; }
+.virtual-ips .status-badge > span { display: none; }
+.virtual-ips-actions { display: flex; justify-content: end; flex-wrap: wrap; gap: .5rem; }
+.virtual-ips-actions .dashboard-button { border-color: transparent; color: var(--accent-text); }
+
+.edit-user-drawer.virtual-ip-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+  border-inline-start: 0;
+}
+.virtual-ip-drawer > form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+.virtual-ip-drawer .edit-user-header { position: relative; display: block; padding-block: .875rem; }
+.virtual-ip-drawer .edit-user-header h2 { padding-inline-end: var(--control-height); }
+.virtual-ip-drawer .edit-user-header button {
+  position: absolute;
+  inset-block-start: .75rem;
+  inset-inline-end: .875rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+.virtual-ip-body {
+  display: grid;
+  align-content: start;
+  gap: .875rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .9375rem var(--gutter) 1rem;
+}
+.virtual-ip-body .form-field { gap: .25rem; }
+.virtual-ip-body .form-field-label, .virtual-ip-body legend {
+  font-size: var(--type-helper);
+  font-weight: var(--weight-semibold);
+}
+.virtual-ip-body .form-field-control { padding: .25rem .5625rem; }
+.virtual-ip-body .virtual-ip-address { font: 400 var(--type-code)/var(--leading-code) var(--font-code); }
+.virtual-ip-body fieldset { border: 0; margin: .25rem 0 0; padding: 0; min-inline-size: 0; }
+.virtual-ip-body legend { padding: 0; }
+.virtual-ip-body fieldset label { display: flex; align-items: center; gap: .4375rem; min-height: 1.875rem; }
+.virtual-ip-body input[type="checkbox"] { inline-size: 1rem; block-size: 1rem; margin: 0; accent-color: var(--accent); }
+.virtual-ip-notice {
+  margin-block-start: .5rem;
+  padding: .75rem .875rem;
+  border: 1px solid color-mix(in srgb, var(--info-text) 40%, transparent);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  line-height: var(--leading-helper);
+}
+.virtual-ip-notice > [role="status"] { display: flex; align-items: start; gap: .625rem; }
+.virtual-ip-notice span { color: var(--info-text); }
+.virtual-ip-drawer .edit-user-footer { padding-block: .8125rem .875rem; }
+
+@media (width >= 48rem) {
+  .virtual-ips .dashboard-button, .virtual-ip-drawer :is(.dashboard-button, .form-field-control) {
+    min-height: var(--control-height);
+    padding-block: .25rem;
+  }
+  .virtual-ips-actions .dashboard-button { min-height: 1.6875rem; padding: .125rem .25rem; }
+}
+@media (width < 48rem) {
+  .edit-user-drawer.virtual-ip-drawer { inset-block-start: 0; height: 100dvh; }
+  .virtual-ip-body fieldset label { min-height: var(--target-size); }
+  .virtual-ip-drawer .edit-user-header p { padding-inline-end: var(--control-height); }
+}
