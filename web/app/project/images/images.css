@@ -1,0 +1,110 @@
+/* Aligns the C32 catalog with the dashboard grid and stacks image fields on narrow screens. */
+.route-shell.c32 { padding-block-start: .75rem; overflow-wrap: anywhere; }
+.c32 nav, .c32 h1, .c32-panel header, .c32-tools, .c32-panel footer, .c32-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.c32 nav { margin-block-end: .125rem; color: var(--muted); font-size: var(--type-helper); }
+.route-shell.c32 h1 { margin-block: 0 .375rem; gap: .75rem; }
+.c32 h1 .services-menu-icon { width: 1.625rem; height: 1.625rem; }
+.c32-intro { margin: 0 0 .75rem; color: var(--muted); }
+.c32-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+}
+.c32-panel header, .c32-tools, .c32-panel footer {
+  justify-content: space-between;
+  padding-inline: var(--panel-padding);
+}
+.c32-panel header { padding-block: .6875rem .75rem; }
+.c32-panel h2 { margin: 0; font-size: var(--type-panel-title); }
+.c32-panel h2 span { color: var(--muted); font-weight: 400; }
+
+.c32-tools { padding-block-end: .75rem; flex-wrap: nowrap; }
+.c32-filter { position: relative; flex: 1; max-inline-size: 26.25rem; min-inline-size: 0; }
+.c32-filter svg { position: absolute; inset-inline-start: .625rem; inset-block-start: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
+.c32-filter input { inline-size: 100%; padding-inline-start: 2rem; }
+.c32-filter input::placeholder { color: var(--muted); opacity: 1; }
+.c32-tools .c32-icon-button { color: var(--muted); }
+.c32-columns-menu {
+  max-inline-size: calc(100vw - 2 * var(--gutter));
+  border-color: var(--control-border);
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.c32-columns-menu [data-highlighted] {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+.c32-panel table { width: 100%; border-spacing: 0; table-layout: fixed; }
+.c32-col-image { width: 16.5%; }
+.c32-col-version { width: 19.5%; }
+.c32-col-defaultUser { width: 10.5%; }
+.c32-col-cachedOn { width: 24.3%; }
+.c32-panel thead { background: var(--surface-muted); font-size: var(--type-helper); }
+.c32-panel :is(th, td) {
+  border-block-start: 1px solid var(--line);
+  padding-inline: var(--panel-padding);
+  text-align: start;
+  vertical-align: middle;
+}
+.c32-panel tbody tr { height: var(--row-height); }
+.c32-panel tbody tr[data-selected] { background: var(--accent-tint); }
+.c32-panel tbody th { font-weight: 400; }
+.c32-panel code { font: 400 var(--type-code)/var(--leading-code) var(--font-code); }
+.c32-count { display: inline-block; min-inline-size: 3.625rem; text-align: end; }
+.c32 .c32-text-button {
+  min-inline-size: 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  font-weight: inherit;
+  text-align: start;
+}
+.c32 nav .c32-text-button { min-block-size: 0; }
+.c32 nav button, .c32 button.c32-image-name:hover { color: var(--accent-text); }
+.c32 nav button:hover, .c32 button.c32-image-name:hover { text-decoration: underline; }
+.c32-image-name, .c32-image-name > .button-label { display: flex; align-items: center; gap: .5rem; }
+.c32-image-icon { display: inline-flex; color: var(--accent-text); flex: none; }
+.c32 .c32-icon-button { box-sizing: border-box; min-inline-size: var(--target-size); padding: 0; }
+.c32-icon-button svg { display: block; }
+
+.c32-panel footer {
+  border-block-start: 1px solid var(--line);
+  padding-block: .3125rem;
+  font-size: var(--type-helper);
+  color: var(--muted);
+}
+.c32-page-size { display: flex; align-items: center; gap: .25rem; }
+.c32-page {
+  padding: .25rem .625rem;
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  border-radius: var(--control-radius);
+}
+.c32-note { margin: .625rem 0 0; color: var(--muted); font-size: var(--type-helper); }
+
+@media (min-width: 48rem) and (pointer: fine) {
+  .c32 :is(.dashboard-button, .form-field-control) { min-height: var(--control-height); padding-block: 0; }
+  .c32 .c32-icon-button { min-inline-size: var(--control-height); }
+  .c32 nav button { min-height: 0; border: 0; }
+  .c32-panel thead tr { height: 2.25rem; }
+  .c32-page-size .form-field-control { min-height: 1.875rem; padding-inline: .625rem; }
+}
+
+@media (max-width: 47.999rem) {
+  .c32-panel :is(table, thead, tbody, tr) { display: block; }
+  .c32-panel colgroup { display: none; }
+  .c32-panel thead th:not(:first-child) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; }
+  .c32-panel :is(tbody tr, thead) { height: auto; border-block-start: 1px solid var(--line); }
+  .c32-panel :is(th, td) { display: block; border: 0; padding-block: .25rem; }
+  .c32-panel td { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: .5rem; }
+  .c32-panel td::before { content: attr(data-label); color: var(--muted); }
+  .c32-count { text-align: start; min-inline-size: 0; }
+  .c32-panel footer { row-gap: .25rem; }
+}
