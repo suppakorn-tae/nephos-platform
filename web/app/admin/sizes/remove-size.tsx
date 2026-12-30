@@ -1,4 +1,5 @@
 // A59 presents the owner's removal decision and emits explicit actions.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
@@ -33,7 +34,7 @@ export function RemoveSize({ target, impact, pending, blockedReason, failure, pr
     if (!pending) feedback.current?.focus();
   }, [pending, blockedReason, failure, previous]);
 
-  return <dialog ref={dialog} className="confirm-dialog remove-size-dialog" role="alertdialog"
+  return <ModalDialog ref={dialog} className="confirm-dialog remove-size-dialog" role="alertdialog"
     aria-labelledby="remove-size-title" aria-describedby="remove-size-impact"
     onCancel={event => {
       event.preventDefault();
@@ -66,5 +67,5 @@ export function RemoveSize({ target, impact, pending, blockedReason, failure, pr
       <Button variant="destructive" disabled={!!blockedReason} pending={pending} pendingLabel="Deleting…"
         onClick={onConfirm}>Delete size</Button>
     </footer>
-  </dialog>;
+  </ModalDialog>;
 }

@@ -1,4 +1,5 @@
 // A46 renders the pool limits draft and its logical capacity preview inside the dashboard drawer.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
@@ -110,7 +111,7 @@ export function PoolLimits({
 
   const usage = pool.state === "unknown" ? undefined
     : pool.usage ?? (pool.size_bytes > 0 ? pool.used_bytes / pool.size_bytes : undefined);
-  return <dialog ref={dialog} className="edit-user-drawer pool-limits" aria-labelledby="pool-limits-title"
+  return <ModalDialog ref={dialog} className="edit-user-drawer pool-limits" aria-labelledby="pool-limits-title"
     onCancel={event => { event.preventDefault(); if (!pending) onClose(); }}>
     <header className="edit-user-header">
       <div><h2 id="pool-limits-title">Pool limits</h2><p>Administration / Save limits</p></div>
@@ -154,5 +155,5 @@ export function PoolLimits({
           pending={pending && !onRefresh} pendingLabel="Saving…">Save limits</Button>
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

@@ -1,6 +1,7 @@
 // Renders the N10 VPC tab and create drawer from the owner's scoped data.
 "use client";
 
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef, type RefObject } from "react";
@@ -121,7 +122,7 @@ function CreateVirtualIp({ editor, opener, onSubnetChange, onDraftChange, onCrea
     };
   }, [opener]);
 
-  return <dialog className="edit-user-drawer virtual-ip-drawer" ref={dialog}
+  return <ModalDialog className="edit-user-drawer virtual-ip-drawer" ref={dialog}
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
     onCancel={event => { event.preventDefault(); onCancel(); }}>
     <form onSubmit={event => {
@@ -172,5 +173,5 @@ function CreateVirtualIp({ editor, opener, onSubnetChange, onDraftChange, onCrea
         <Button type="submit" variant="primary" pending={pending} disabled={!canSubmit}>Create</Button>
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

@@ -86,7 +86,7 @@ test("pending keeps the drawer open with a busy Add key and inert Cancel", () =>
   assert.match(markup, /aria-busy="true"/);
   assert.match(markup, /Adding…/);
   assert.match(markup, /<button[^>]*aria-disabled="true"[^>]*>[\s\S]*Cancel/);
-  assert.match(markup, /class="ssh-keys-drawer-close" aria-label="Close" disabled/);
+  assert.match(markup, /<button(?=[^>]*class="dashboard-button ssh-keys-drawer-close")(?=[^>]*aria-label="Close")[^>]* disabled/);
 });
 
 test("validateSshKeyDraft follows its inputs across the three supported families", () => {

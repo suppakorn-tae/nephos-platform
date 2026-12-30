@@ -1,3 +1,4 @@
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
@@ -21,7 +22,7 @@ export function DeviceInUse({ device, detail, onClose }: Props) {
   }, []);
 
   return (
-    <dialog ref={dialog} className="edit-user-drawer device-assignment device-in-use"
+    <ModalDialog ref={dialog} className="edit-user-drawer device-assignment device-in-use"
       aria-labelledby="device-in-use-title" aria-describedby="device-in-use-reason"
       onCancel={event => {
         event.preventDefault();
@@ -52,6 +53,6 @@ export function DeviceInUse({ device, detail, onClose }: Props) {
         <Button onClick={onClose}>Close</Button>
         <Button variant="primary" onClick={onClose}>Back to devices</Button>
       </footer>
-    </dialog>
+    </ModalDialog>
   );
 }

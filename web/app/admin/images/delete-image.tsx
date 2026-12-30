@@ -1,4 +1,5 @@
 // Renders the A33 confirmation for an observed image with no linked disks.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -60,7 +61,7 @@ export function DeleteImage({ image, state, onClose, onDelete, canRedownload, di
     (feedback.current ?? cancel.current)?.focus();
   }, [message]);
 
-  return <dialog ref={dialog} className="confirm-dialog delete-image-dialog"
+  return <ModalDialog ref={dialog} className="confirm-dialog delete-image-dialog"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-impact`}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header>
@@ -91,5 +92,5 @@ export function DeleteImage({ image, state, onClose, onDelete, canRedownload, di
         {canConfirm && <Button type="submit" variant="destructive" disabled={!confirmed}>Delete image</Button>}
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

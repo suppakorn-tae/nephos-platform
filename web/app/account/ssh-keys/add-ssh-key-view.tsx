@@ -1,8 +1,9 @@
 // Renders G16: the Add SSH key drawer over the G15 directory. The owner supplies the
 // createSshKey mutation feedback; this screen renders the form and emits validated drafts only.
+import { DrawerContent } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
 import { ValidationMessage } from "../../../components/forms/validation-message.tsx";
@@ -45,7 +46,6 @@ export function validateSshKeyDraft(draft: SshKeyAddDraft): DraftErrors {
   return errors;
 }
 
-const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 function closeIcon() {
   return <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -73,29 +73,6 @@ export function AddSshKeyView({ pending = false, failure = null, onClose, onSubm
   }, []);
 
   // Only visible, enabled controls take part in the trap while the drawer is open.
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      // A create in flight owns the drawer; Escape must not close it mid-write.
-      if (pending) return;
-      event.preventDefault();
-      onClose();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const controls = [...(dialogRef.current?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])]
-      .filter(element => !element.hasAttribute("disabled") && element.getClientRects().length > 0);
-    if (controls.length === 0) return;
-    const first = controls[0];
-    const last = controls[controls.length - 1];
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || active === dialogRef.current)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
 
   function editField(field: SshKeyAddField, value: string) {
     setDraft(previous => ({ ...previous, [field]: value }));
@@ -128,17 +105,17 @@ export function AddSshKeyView({ pending = false, failure = null, onClose, onSubm
 
   return <>
     <div className="ssh-keys-overlay" aria-hidden="true" />
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}
-      className="ssh-keys-drawer ssh-keys-add" onKeyDown={onKeyDown}>
+    <DrawerContent ref={dialogRef} aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}
+      className="ssh-keys-drawer ssh-keys-add" onDismiss={() => { if (!pending) onClose(); }}>
       <header className="ssh-keys-drawer-header">
         <div>
           <h2 id={`${id}-title`}>Add SSH key</h2>
           <p className="ssh-keys-drawer-subtitle">It's saved to your account and offered in Create Orb.</p>
         </div>
-        <button type="button" className="ssh-keys-drawer-close" aria-label="Close" disabled={pending}
+        <Button type="button" className="ssh-keys-drawer-close" aria-label="Close" disabled={pending}
           onClick={onClose}>
           {closeIcon()}
-        </button>
+        </Button>
       </header>
       <form id={`${id}-form`} className="ssh-keys-drawer-body ssh-keys-add-form" noValidate
         onSubmit={event => { event.preventDefault(); submitSave(); }}>
@@ -164,6 +141,6 @@ export function AddSshKeyView({ pending = false, failure = null, onClose, onSubm
         <Button type="submit" form={`${id}-form`} variant="primary" pending={pending}
           pendingLabel="Adding…">Add key</Button>
       </footer>
-    </div>
+    </DrawerContent>
   </>;
 }

@@ -14,115 +14,55 @@
   "app/account/services-menu.tsx": {
     "popover": 1
   },
-  "app/account/ssh-keys/add-ssh-key-view.tsx": {
-    "role:dialog": 1,
-    "button": 1
-  },
-  "app/account/ssh-keys/remove-ssh-key-view.tsx": {
-    "@radix-ui/react-alert-dialog": 1,
-    "button": 1
-  },
   "app/account/ssh-keys/ssh-keys-view.tsx": {
-    "dialog": 1,
     "select": 1
   },
   "app/admin/cluster-menu.tsx": {
     "popover": 1
   },
   "app/admin/devices/device-assignment.tsx": {
-    "dialog": 1,
     "select": 2
-  },
-  "app/admin/devices/device-in-use.tsx": {
-    "dialog": 1
   },
   "app/admin/devices/devices-view.tsx": {
     "select": 2
   },
-  "app/admin/images/delete-image.tsx": {
-    "dialog": 1
-  },
-  "app/admin/images/disable-image.tsx": {
-    "dialog": 1
-  },
-  "app/admin/images/download-progress.tsx": {
-    "dialog": 1
-  },
   "app/admin/images/enable-image.tsx": {
-    "input": 1,
-    "dialog": 1
+    "input": 1
   },
   "app/admin/images/image-actions.tsx": {
     "role:menu": 1,
     "popover": 1
-  },
-  "app/admin/images/image-details.tsx": {
-    "dialog": 1
-  },
-  "app/admin/images/image-in-use.tsx": {
-    "dialog": 1
   },
   "app/admin/images/images-view.tsx": {
     "input": 1,
     "select": 2
   },
   "app/admin/images/import-image.tsx": {
-    "dialog": 1,
     "select": 1
   },
   "app/admin/images/upload-image.tsx": {
-    "dialog": 1,
     "select": 1
   },
   "app/admin/network/add-ip-pool.tsx": {
     "input": 1,
-    "dialog": 1,
     "select": 1,
     "role:switch": 1
   },
-  "app/admin/network/add-reserved-range.tsx": {
-    "dialog": 1
-  },
   "app/admin/network/edit-ip-pool.tsx": {
-    "dialog": 1,
     "select": 2
   },
-  "app/admin/network/network-editor.tsx": {
-    "dialog": 1
-  },
-  "app/admin/network/range-conflict.tsx": {
-    "dialog": 1
-  },
-  "app/admin/network/remove-reservation.tsx": {
-    "dialog": 1
-  },
   "app/admin/nodes/add-node.tsx": {
-    "dialog": 1,
     "input": 1
   },
   "app/admin/nodes/node-actions.tsx": {
     "popover": 1,
     "role:menu": 1
   },
-  "app/admin/nodes/node-certificate.tsx": {
-    "dialog": 1
-  },
   "app/admin/nodes/node-settings.tsx": {
-    "dialog": 1,
     "select": 1
   },
   "app/admin/nodes/nodes-view.tsx": {
-    "button": 1,
     "select": 3
-  },
-  "app/admin/nodes/removal-progress.tsx": {
-    "dialog": 1
-  },
-  "app/admin/pools/invalid-pool-limits.tsx": {
-    "dialog": 1
-  },
-  "app/admin/pools/pool-limits.tsx": {
-    "dialog": 1
   },
   "app/admin/pools/pools-view.tsx": {
     "select": 2
@@ -131,59 +71,27 @@
     "input": 2,
     "select": 1
   },
-  "app/admin/recipes/add-recipe.tsx": {
-    "dialog": 1
-  },
-  "app/admin/recipes/delete-recipe.tsx": {
-    "dialog": 1
-  },
   "app/admin/recipes/recipes-view.tsx": {
     "select": 1,
     "summary": 1
   },
-  "app/admin/settings/control-plane-recovery.tsx": {
-    "dialog": 1
-  },
   "app/admin/settings/settings-view.tsx": {
     "input": 1
-  },
-  "app/admin/sign-in/sso-config-error.tsx": {
-    "role:dialog": 1,
-    "button": 1
   },
   "app/admin/sign-in/sso-config-form.tsx": {
     "input": 2,
     "role:switch": 2
-  },
-  "app/admin/sizes/add-size.tsx": {
-    "dialog": 1
-  },
-  "app/admin/sizes/edit-size.tsx": {
-    "dialog": 1
-  },
-  "app/admin/sizes/remove-size.tsx": {
-    "dialog": 1
   },
   "app/admin/sizes/sizes-view.tsx": {
     "select": 2
   },
   "app/admin/users/_edit-user/edit-user-view.tsx": {
     "input": 2,
-    "role:switch": 2,
-    "dialog": 1
-  },
-  "app/admin/users/delete-account.tsx": {
-    "dialog": 1
-  },
-  "app/admin/users/disable-account.tsx": {
-    "dialog": 1
+    "role:switch": 2
   },
   "app/admin/users/users-view.tsx": {
-    "@radix-ui/react-alert-dialog": 1,
     "popover": 1,
     "role:menu": 1,
-    "button": 1,
-    "dialog": 1,
     "input": 1,
     "select": 2
   },
@@ -193,29 +101,20 @@
     "select": 1
   },
   "app/project/members/add-member/add-member-view.tsx": {
-    "dialog": 1,
     "input": 1
   },
   "app/project/members/members-view.tsx": {
-    "@radix-ui/react-alert-dialog": 1,
     "popover": 1,
     "role:menu": 1,
-    "dialog": 1,
     "select": 2
   },
   "app/project/operations/operations-view.tsx": {
-    "dialog": 1,
     "select": 1
   },
   "app/project/public-ips/allocate-public-ip.tsx": {
-    "dialog": 1,
     "select": 2
   },
-  "app/project/quotas/quota-editor.tsx": {
-    "dialog": 1
-  },
   "app/project/security-groups/create-security-group.tsx": {
-    "dialog": 1,
     "select": 1
   },
   "app/project/security-groups/security-group-actions.tsx": {
@@ -223,25 +122,11 @@
     "input": 1,
     "select": 2
   },
-  "app/project/settings/delete-project.tsx": {
-    "@radix-ui/react-alert-dialog": 1
-  },
-  "app/project/settings/still-in-use.tsx": {
-    "@radix-ui/react-alert-dialog": 1
-  },
   "app/project/virtual-ips/virtual-ips-view.tsx": {
-    "dialog": 1,
     "select": 1,
     "input": 1
   },
-  "app/project/vpcs/add-subnet.tsx": {
-    "dialog": 1
-  },
-  "app/project/vpcs/sharing-in-use.tsx": {
-    "dialog": 1
-  },
   "app/project/vpcs/vpc-sharing.tsx": {
-    "dialog": 1,
     "select": 1
   },
   "app/project/vpcs/vpcs-view.tsx": {
@@ -249,17 +134,10 @@
     "input": 1,
     "select": 2
   },
-  "app/projects/create-project-view.tsx": {
-    "role:dialog": 1,
-    "button": 1
-  },
   "app/projects/project-switcher.tsx": {
     "popover": 1
   },
   "app/projects/projects-view.tsx": {
     "select": 2
-  },
-  "components/feedback/signed-out.tsx": {
-    "dialog": 1
   }
 }

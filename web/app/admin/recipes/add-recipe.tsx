@@ -1,3 +1,4 @@
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
 import { useLayoutEffect, useRef } from "react";
@@ -52,7 +53,7 @@ export function AddRecipe({ draft, fields, canSubmit, pending, notice, onEdit, o
   }, [fields, notice, pending]);
 
   return (
-    <dialog ref={dialog} className="edit-user-drawer add-recipe-drawer" aria-labelledby="add-recipe-title"
+    <ModalDialog ref={dialog} className="edit-user-drawer add-recipe-drawer" aria-labelledby="add-recipe-title"
       onCancel={event => {
         event.preventDefault();
         if (!pending) onClose();
@@ -86,6 +87,6 @@ export function AddRecipe({ draft, fields, canSubmit, pending, notice, onEdit, o
           <Button type="submit" variant="primary" disabled={!canSubmit} pending={pending} pendingLabel="Adding…">Add recipe</Button>
         </footer>
       </form>
-    </dialog>
+    </ModalDialog>
   );
 }

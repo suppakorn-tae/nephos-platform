@@ -1,4 +1,5 @@
 // Renders the O14 quota drawer with scoped cap fields and inline feedback.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
@@ -41,7 +42,7 @@ export function QuotaEditor({ name, lines, editor, onClose }: Props) {
     }
   }, [editor.focus]);
 
-  return <dialog ref={drawer} className="quota-editor" aria-labelledby="quota-editor-title"
+  return <ModalDialog ref={drawer} className="quota-editor" aria-labelledby="quota-editor-title"
     aria-describedby="quota-editor-description" onCancel={event => {
       event.preventDefault();
       if (!editor.busy) onClose();
@@ -101,5 +102,5 @@ export function QuotaEditor({ name, lines, editor, onClose }: Props) {
           aria-disabled={editor.refreshRequired || !lines.some(line => isQuotaCapField(line.resource))}>Save</Button>
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }

@@ -168,6 +168,9 @@ test("a duplicate key is refused beside the field and keeps the draft and the li
     await expect(drawer).toBeVisible();
     await expect(drawer.getByLabel("Name")).toHaveValue("laptop-copy");
     expect(state.posts).toHaveLength(1);
+    await expect(page.getByRole("heading", { name: /SSH keys \(2\)/ })).toHaveCount(0);
+    await expect(page.getByRole("heading", { includeHidden: true }).filter({ hasText: /SSH keys \(2\)/ })).toBeVisible();
+    await drawer.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("heading", { name: /SSH keys \(2\)/ })).toBeVisible();
   });
 

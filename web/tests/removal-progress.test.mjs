@@ -43,7 +43,8 @@ test("A43 pending shows unknown progress and disables viewing until there is an 
   assert.match(html, /Waiting for operation progress/);
   assert.match(html, /Steps completed<\/dt><dd>Unknown/);
   assert.match(html, /aria-disabled="true"[^>]*><span[^>]*>View operation/);
-  assert.doesNotMatch(html, /data-state=|<form/);
+  assert.match(html, /^<dialog[^>]*data-state="open"/);
+  assert.doesNotMatch(html.replace(/^<dialog[^>]*>/, ""), /data-state=|<form/);
   assert.doesNotMatch(render({ ...pending, operationId: runningOperation.id }), /aria-disabled/);
 });
 

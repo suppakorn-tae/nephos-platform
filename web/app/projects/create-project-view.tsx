@@ -1,7 +1,8 @@
 // Renders the G4 create-project drawer and its G22 conflict state over the Projects directory.
 // The owner hook handles the createProject write and its outcome.
+import { DrawerContent } from "../../components/ui/dialog.tsx";
 import { Input } from "../../components/ui/input.tsx";
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Alert } from "../../components/feedback/alert.tsx";
 import { FormField } from "../../components/forms/form-field.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -30,7 +31,6 @@ export type CreateProjectViewProps = {
   onSubmit: (draft: CreateProjectSubmit) => void;
 };
 
-const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 const quotaLabels = ["vCPU", "RAM", "Disk", "Pseudo public IPs"];
 
 // The design copy for a known conflict, kept beside the field it explains.
@@ -59,28 +59,6 @@ export function CreateProjectView({
   const createDisabled = pending || name === "" || nameMessages.length > 0;
 
   // Only visible, enabled controls take part in the trap while the drawer is open.
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onCancel();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const controls = [...(dialogRef.current?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])]
-      .filter(element => !element.hasAttribute("disabled")
-        && element.getAttribute("aria-disabled") !== "true" && element.getClientRects().length > 0);
-    if (controls.length === 0) return;
-    const first = controls[0];
-    const last = controls[controls.length - 1];
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || active === dialogRef.current)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
 
   // The drawer takes focus on the name field and hands it back to the entry action on exit.
   useEffect(() => {
@@ -110,8 +88,8 @@ export function CreateProjectView({
 
   return <>
     <div className="create-project-overlay" aria-hidden="true" onClick={onCancel} />
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}
-      tabIndex={-1} className="create-project-drawer" onKeyDown={onKeyDown}>
+    <DrawerContent ref={dialogRef} aria-modal="true" aria-labelledby={`${id}-title`}
+      tabIndex={-1} className="create-project-drawer" onDismiss={onCancel}>
       <header className="create-project-drawer-header">
         <div>
           <h2 id={`${id}-title`}>Create project</h2>
@@ -119,12 +97,12 @@ export function CreateProjectView({
             {`You become its owner. You have created ${createdProjects}${maxProjects != null ? ` of ${maxProjects}` : ""}.`}
           </p>
         </div>
-        <button type="button" className="create-project-drawer-close" aria-label="Close" onClick={onCancel}>
+        <Button type="button" className="create-project-drawer-close" aria-label="Close" onClick={onCancel}>
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M2.5 2.5l9 9M11.5 2.5l-9 9" stroke="currentColor" strokeWidth="1.5"
               strokeLinecap="round" />
           </svg>
-        </button>
+        </Button>
       </header>
       <form className="create-project-form" noValidate onSubmit={submit}>
         <div className="create-project-fields">
@@ -157,9 +135,9 @@ export function CreateProjectView({
         <footer className="create-project-drawer-footer">
           <Button aria-disabled={pending || undefined} onClick={onCancel}>Cancel</Button>
           <Button type="submit" variant="primary" pending={pending} pendingLabel="Creating…"
-            aria-disabled={createDisabled || undefined}>Create project</Button>
+            tabIndex={createDisabled ? -1 : undefined} aria-disabled={createDisabled || undefined}>Create project</Button>
         </footer>
       </form>
-    </div>
+    </DrawerContent>
   </>;
 }

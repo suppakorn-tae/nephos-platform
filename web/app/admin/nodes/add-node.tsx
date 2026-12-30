@@ -1,4 +1,5 @@
 // Flow 7 entry form and A4 presentation. The owner supplies the one-time command verbatim.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
@@ -91,7 +92,7 @@ export function AddNode({ state, denied, onGenerate, onCopy, onBack, onClose }: 
     onGenerate({ node_name, disk_device, additional_disk_devices: additional.length ? additional : undefined });
   };
 
-  return <dialog ref={dialog} className="edit-user-drawer add-node-drawer" aria-labelledby="add-node-title"
+  return <ModalDialog ref={dialog} className="edit-user-drawer add-node-drawer" aria-labelledby="add-node-title"
     aria-describedby={state.kind === "ready" ? "add-node-destination" : undefined}
     onCancel={event => { event.preventDefault(); dismiss(); }}>
     <header className="edit-user-header">
@@ -156,5 +157,5 @@ export function AddNode({ state, denied, onGenerate, onCopy, onBack, onClose }: 
       </div>
       <footer className="edit-user-footer"><Button variant="primary" onClick={dismiss}>Done</Button></footer>
     </> : <JoinTokenExpired target={state.target} canReturn={!denied} onBack={onBack} onClose={dismiss} />}
-  </dialog>;
+  </ModalDialog>;
 }

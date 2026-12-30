@@ -1,7 +1,7 @@
 // Explains the resource guard without initiating a project deletion.
 "use client";
 
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import * as AlertDialog from "../../../components/ui/alert-dialog.tsx";
 import type { ReactElement } from "react";
 import { Button } from "../../../components/ui/button.tsx";
 import type { ProjectSummary } from "../../../data/contract.ts";

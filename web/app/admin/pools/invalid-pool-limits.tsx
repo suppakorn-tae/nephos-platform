@@ -1,4 +1,5 @@
 // A47 shows the reviewed draft and the last saved thresholds.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { Button } from "../../../components/ui/button.tsx";
@@ -49,7 +50,7 @@ export function InvalidPoolLimits({ failure, warning, block, savedWarning, saved
   const allowed = failure.kind !== "permission";
   const comparison = block === warning ? "The block and warning levels coincide"
     : failure.kind === "order" ? "The block would occur before the warning" : "Draft thresholds";
-  return <dialog ref={dialog} className="edit-user-drawer pool-limits invalid-pool-limits"
+  return <ModalDialog ref={dialog} className="edit-user-drawer pool-limits invalid-pool-limits"
     aria-labelledby="invalid-pool-limits-title" onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="edit-user-header">
       <div>
@@ -84,5 +85,5 @@ export function InvalidPoolLimits({ failure, warning, block, savedWarning, saved
         {failure.kind === "conflict" ? "Refresh current limits" : "Edit pool limits"}
       </Button>}
     </footer>
-  </dialog>;
+  </ModalDialog>;
 }

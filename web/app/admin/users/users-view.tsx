@@ -1,9 +1,10 @@
 // Renders the A11 admin user directory and A49 row actions with typed callbacks.
 // The owner supplies reads, pending and failure state; this screen only renders and emits.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import * as AlertDialog from "../../../components/ui/alert-dialog.tsx";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
@@ -358,7 +359,7 @@ function FormDialog({ open, onOpenChange, title, subtitle, messages, pending, pe
 
 // Off-flow anchor that keeps ConfirmDialog's focus-restore target inside its row.
 function ConfirmAnchor({ label }: { label: string }) {
-  return <button type="button" tabIndex={-1} className="visually-hidden" aria-label={label} />;
+  return <Button type="button" tabIndex={-1} className="visually-hidden" aria-label={label} />;
 }
 
 type ResetDrawerProps = {
@@ -393,7 +394,7 @@ function ResetPasswordDrawer({
     // The drawer lives exactly one open, so its mount effect runs once per open.
   }, [passwordRef]);
 
-  return <dialog ref={drawer} className="edit-user-drawer users-reset-drawer" aria-labelledby="users-reset-title"
+  return <ModalDialog ref={drawer} className="edit-user-drawer users-reset-drawer" aria-labelledby="users-reset-title"
     onCancel={event => {
       event.preventDefault();
       if (!pending) onCancel();
@@ -436,7 +437,7 @@ function ResetPasswordDrawer({
         <Button type="submit" variant="primary" pending={pending} pendingLabel="Setting…">Set password</Button>
       </footer>
     </form>
-  </dialog>;
+  </ModalDialog>;
 }
 
 export function UsersView({

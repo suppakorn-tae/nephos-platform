@@ -1,4 +1,5 @@
 // Renders the current A25/A26 draft and emits explicit actions to its owner.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -69,7 +70,7 @@ function ChooseStorage({ items, destination, disabled, onChange }: {
     ? destination === "auto" ? "Automatic" : destinationLabel(selected)
     : destination ? "Selected destination unavailable" : "No available destination";
 
-  return <div onKeyDown={event => {
+  return <div data-escape-scope={expanded || undefined} onKeyDown={event => {
     if (event.key !== "Escape" || !expanded) return;
     event.preventDefault();
     setExpanded(false);
@@ -142,7 +143,7 @@ export function EnableImage({
   const selected = resolveDestination(items, destination);
   const canEnable = permitted && release && !release.retired && selected && !pending;
 
-  return <dialog ref={dialog} role="alertdialog" className="image-details enable-image"
+  return <ModalDialog ref={dialog} role="alertdialog" className="image-details enable-image"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`} onCancel={event => {
       event.preventDefault();
       if (!pending) onClose();
@@ -183,5 +184,5 @@ export function EnableImage({
       <Button ref={cancel} disabled={pending} onClick={onClose}>Cancel</Button>
       {permitted && <Button variant="primary" disabled={!canEnable} pending={pending} onClick={onEnable}>Enable</Button>}
     </footer>
-  </dialog>;
+  </ModalDialog>;
 }

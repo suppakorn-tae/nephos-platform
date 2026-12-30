@@ -1,4 +1,5 @@
 // Renders A61 from the selected recipe and the owner's deletion state.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
@@ -32,7 +33,7 @@ export function DeleteRecipe({ target, impact, pending, blockedReason, notice, r
     if (!pending) feedback.current?.focus();
   }, [pending, blockedReason, notice, review]);
 
-  return <dialog ref={dialog} role="alertdialog" aria-modal="true" className="confirm-dialog delete-recipe-dialog"
+  return <ModalDialog ref={dialog} role="alertdialog" aria-modal="true" className="confirm-dialog delete-recipe-dialog"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-impact`}
     onCancel={event => {
       event.preventDefault();
@@ -63,5 +64,5 @@ export function DeleteRecipe({ target, impact, pending, blockedReason, notice, r
       <Button variant="destructive" aria-disabled={!!blockedReason} pending={pending} pendingLabel="Deleting…"
         onClick={onConfirm}>Delete recipe</Button>
     </footer>
-  </dialog>;
+  </ModalDialog>;
 }

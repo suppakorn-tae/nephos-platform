@@ -1,4 +1,5 @@
 // A40 displays the node owner's saved values, draft and action state.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useLayoutEffect, useRef } from "react";
 import type { FormEvent } from "react";
@@ -59,7 +60,7 @@ export function NodeSettings({ node, draft, editable, changed, saving, notice, f
   const clusterDefault = inherited && effective !== undefined ? ` of ${effective}×` : "";
   const source = inherited ? " (inherited)" : node.cpu_overcommit !== undefined ? " (node override)" : "";
 
-  return <dialog ref={dialog} className="edit-user-drawer node-settings-drawer"
+  return <ModalDialog ref={dialog} className="edit-user-drawer node-settings-drawer"
     aria-labelledby="node-settings-title" aria-describedby="node-settings-subtitle"
     onCancel={event => { event.preventDefault(); dismiss(); }}>
     <header className="edit-user-header">
@@ -111,5 +112,5 @@ export function NodeSettings({ node, draft, editable, changed, saving, notice, f
       </form>
     </div>
     <footer className="edit-user-footer"><Button onClick={dismiss} disabled={!!saving}>Close</Button></footer>
-  </dialog>;
+  </ModalDialog>;
 }

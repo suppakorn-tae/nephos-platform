@@ -1,4 +1,5 @@
 // Routes the selected image to the observed in-use or delete confirmation state.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Fragment, useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
@@ -42,7 +43,7 @@ function LinkedImage({ image, state, onClose }: Props) {
     (feedback.current ?? close.current)?.focus();
   }, [message]);
 
-  return <dialog ref={dialog} className="image-details image-in-use"
+  return <ModalDialog ref={dialog} className="image-details image-in-use"
     aria-labelledby={`${id}-title`} aria-describedby={image ? `${id}-image` : undefined}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="image-details-header">
@@ -77,5 +78,5 @@ function LinkedImage({ image, state, onClose }: Props) {
     <footer className="image-details-footer">
       <Button ref={close} variant="primary" onClick={onClose}>Close</Button>
     </footer>
-  </dialog>;
+  </ModalDialog>;
 }

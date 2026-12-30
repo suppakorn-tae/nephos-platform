@@ -1,4 +1,5 @@
 // A62 renders the current device and its assignment draft supplied by A18.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -53,7 +54,7 @@ export function DeviceAssignment({
     : undefined;
 
   return (
-    <dialog ref={dialog} className="edit-user-drawer device-assignment" aria-labelledby="device-assignment-title"
+    <ModalDialog ref={dialog} className="edit-user-drawer device-assignment" aria-labelledby="device-assignment-title"
       onCancel={event => {
         event.preventDefault();
         if (!pending) onClose();
@@ -110,6 +111,6 @@ export function DeviceAssignment({
             pending={pending} pendingLabel="Saving…">Save assignment</Button>
         </footer>
       </form>
-    </dialog>
+    </ModalDialog>
   );
 }

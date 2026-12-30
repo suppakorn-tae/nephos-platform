@@ -1,3 +1,4 @@
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useId, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -65,7 +66,7 @@ export function RemoveReservation({ target, version, remainingReservations, busy
     if (!busy) feedback.current?.focus();
   }, [busy, review, problem, blockedReason]);
 
-  return <dialog ref={dialog} className="confirm-dialog remove-reservation-dialog"
+  return <ModalDialog ref={dialog} className="confirm-dialog remove-reservation-dialog"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-impact`}
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
     <header className="remove-reservation-header">
@@ -94,5 +95,5 @@ export function RemoveReservation({ target, version, remainingReservations, busy
         <Button onClick={onClose} aria-disabled={busy}>Cancel</Button>
         {!busy && <Button onClick={onRetry}>Refresh reservation</Button>}
       </footer>}
-  </dialog>;
+  </ModalDialog>;
 }

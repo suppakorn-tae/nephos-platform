@@ -1,6 +1,7 @@
 // Renders the A65 conflict drawer from the network owner's observed reserved-range read.
 // The owner maps getReservedRange (admin) → 200 ReservedRange onto RangeConflictState;
 // this component only renders typed props and emits callbacks.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Fragment, useEffect, useId, useRef } from "react";
 import { ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { Button } from "../../../components/ui/button";
@@ -37,7 +38,7 @@ export function RangeConflict({ state, onClose, onRetry }: Props) {
 
   const conflicts = state.kind === "ready" ? state.range.conflicting_vpcs ?? [] : [];
 
-  return <dialog ref={dialog} className="edit-user-drawer range-conflict-drawer"
+  return <ModalDialog ref={dialog} className="edit-user-drawer range-conflict-drawer"
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-subtitle`}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="edit-user-header">
@@ -76,5 +77,5 @@ export function RangeConflict({ state, onClose, onRetry }: Props) {
       </>}
     </div>
     <footer className="edit-user-footer"><Button onClick={onClose}>Close</Button></footer>
-  </dialog>;
+  </ModalDialog>;
 }

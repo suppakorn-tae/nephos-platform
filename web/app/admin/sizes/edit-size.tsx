@@ -1,4 +1,5 @@
 // Renders A58 using the catalog owner's current values and draft.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -49,7 +50,7 @@ export function EditSize({ current, draft, fields, pending, canSubmit, reviewing
   }, [fields, notice, pending]);
 
   return (
-    <dialog ref={dialog} className="edit-user-drawer edit-size-drawer" aria-labelledby="edit-size-title"
+    <ModalDialog ref={dialog} className="edit-user-drawer edit-size-drawer" aria-labelledby="edit-size-title"
       onCancel={event => {
         event.preventDefault();
         if (!pending) onClose();
@@ -88,6 +89,6 @@ export function EditSize({ current, draft, fields, pending, canSubmit, reviewing
           <Button type="submit" variant="primary" disabled={!canSubmit} pending={pending} pendingLabel="Saving…">Save size</Button>
         </footer>
       </form>
-    </dialog>
+    </ModalDialog>
   );
 }

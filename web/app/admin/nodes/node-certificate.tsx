@@ -1,4 +1,5 @@
 // A41 presents the certificate read owned by Node details.
+import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { Button } from "../../../components/ui/button";
@@ -83,7 +84,7 @@ export function NodeCertificate({ state, onClose, onRetry }: {
     onClose();
   };
 
-  return <dialog ref={dialog} className="edit-user-drawer node-certificate-drawer"
+  return <ModalDialog ref={dialog} className="edit-user-drawer node-certificate-drawer"
     aria-labelledby={id} aria-describedby={`${id}-subtitle`}
     onCancel={event => { event.preventDefault(); dismiss(); }}>
     <header className="edit-user-header">
@@ -104,5 +105,5 @@ export function NodeCertificate({ state, onClose, onRetry }: {
       {state.kind === "ready" && <CertificateDetails node={state.node} checkedAt={state.checkedAt} />}
     </div>
     <footer className="edit-user-footer"><Button onClick={dismiss}>Close</Button></footer>
-  </dialog>;
+  </ModalDialog>;
 }

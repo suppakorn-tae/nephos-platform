@@ -1,6 +1,6 @@
 // Renders the A54 SSO configuration error drawer over the A13 sign-in settings.
+import { DrawerContent } from "../../../components/ui/dialog.tsx";
 import { useEffect, useId, useRef } from "react";
-import type { KeyboardEvent } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import type { SsoConfig } from "../../../data/contract.ts";
@@ -30,7 +30,6 @@ function providerName(config: SsoConfig) {
 }
 
 // Only visible, enabled controls take part in the trap while the drawer is open.
-const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 export function SsoConfigError({ config, onClose, onEdit }: SsoConfigErrorProps) {
   const id = useId();
@@ -45,43 +44,22 @@ export function SsoConfigError({ config, onClose, onEdit }: SsoConfigErrorProps)
     };
   }, []);
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const controls = [...(dialogRef.current?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])]
-      .filter(element => !element.hasAttribute("disabled") && element.getClientRects().length > 0);
-    if (controls.length === 0) return;
-    const first = controls[0];
-    const last = controls[controls.length - 1];
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || active === dialogRef.current)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
 
   return <>
     <div className="sso-error-overlay" aria-hidden="true" onClick={onClose} />
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}
-      tabIndex={-1} className="sso-error-drawer" onKeyDown={onKeyDown}>
+    <DrawerContent ref={dialogRef} aria-modal="true" aria-labelledby={`${id}-title`}
+      tabIndex={-1} className="sso-error-drawer" onDismiss={onClose}>
       <header className="sso-error-header">
         <div>
           <h2 id={`${id}-title`}>SSO configuration error</h2>
           <p className="sso-error-subtitle">Single sign-on</p>
         </div>
-        <button type="button" className="sso-error-close" aria-label="Close" onClick={onClose}>
+        <Button type="button" className="sso-error-close" aria-label="Close" onClick={onClose}>
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M2.5 2.5l9 9M11.5 2.5l-9 9" stroke="currentColor" strokeWidth="1.5"
               strokeLinecap="round" />
           </svg>
-        </button>
+        </Button>
       </header>
       <div className="sso-error-body">
         <dl className="sso-error-rows">
@@ -110,6 +88,6 @@ export function SsoConfigError({ config, onClose, onEdit }: SsoConfigErrorProps)
         <Button onClick={onClose}>Close</Button>
         <Button variant="primary" onClick={onEdit}>Edit SSO settings</Button>
       </footer>
-    </div>
+    </DrawerContent>
   </>;
 }

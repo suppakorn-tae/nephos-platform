@@ -33,7 +33,7 @@ function Row({ node, open }: {
 }) {
   const down = node.health === "unreachable";
   return <tr>
-    <th scope="row" data-label="Node"><button className="nodes-link" onClick={event => open(event)}>{node.name}</button>{node.is_leader && <span> · Leader</span>}</th>
+    <th scope="row" data-label="Node"><Button className="nodes-link" onClick={event => open(event)}>{node.name}</Button>{node.is_leader && <span> · Leader</span>}</th>
     <td data-label="Role">{node.role}{node.stand_in_at && <small>Stand-in eligibility time: {date(node.stand_in_at)}</small>}</td>
     <td data-label="Status"><StatusBadge variant={down ? "error" : node.health === "ready" ? "success" : "warning"}>{down ? "Down" : node.health}</StatusBadge>{down && <small>{downDuration(node.down_since)}</small>}</td>
     <td data-label="Leader rank">{node.leader_rank ?? "Unknown"}</td><td data-label="Preferred">{node.preferred_control == null ? "Unknown" : node.preferred_control ? "Yes" : "No"}</td>
