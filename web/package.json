@@ -6,6 +6,7 @@
     "node": "26.15.1"
   },
   "scripts": {
+    "dev:mock": "node mocks/dev.mjs",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
