@@ -1,0 +1,59 @@
+/* Aligns the N23 form and read-only context with the shared drawer frame. */
+.edit-user-drawer.rename-security-group-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.rename-security-group-drawer::backdrop {
+  background: linear-gradient(transparent var(--top-bar-height), var(--overlay) var(--top-bar-height));
+}
+
+.rename-security-group-drawer .edit-user-header { padding-block-end: .875rem; }
+
+.rename-security-group-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--gutter);
+}
+
+.rename-security-group-context {
+  display: grid;
+  grid-template-columns: min(9.25rem, 40%) minmax(0, 1fr);
+  margin: 0;
+}
+
+.rename-security-group-context dt,
+.rename-security-group-body .rename-security-group-hint { color: var(--muted); }
+.rename-security-group-context dd { margin: 0; }
+
+.rename-security-group-body .form-field { margin-block: 1.25rem 2rem; }
+.rename-security-group-body .form-field-label {
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+
+.rename-security-group-body .form-field-control {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: .3125rem .5625rem;
+}
+
+.rename-security-group-body .rename-security-group-hint { margin-block-start: .875rem; }
+.rename-security-group-body .validation-message { margin-block-start: .75rem; }
+
+.rename-security-group-drawer .edit-user-footer { padding-block: .8125rem .875rem; }
+.rename-security-group-drawer .dashboard-button { min-block-size: var(--control-height); }
+.rename-security-group-drawer .edit-user-footer .dashboard-button { padding: .3125rem .75rem; }
+.rename-security-group-drawer [type="submit"] { min-inline-size: 6rem; }
+
+@media (width < 48rem) {
+  .edit-user-drawer.rename-security-group-drawer { inset-block-start: 0; height: 100dvh; }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .rename-security-group-body .form-field-control,
+  .rename-security-group-drawer .dashboard-button { min-block-size: var(--target-size); }
+  .rename-security-group-drawer .edit-user-header .dashboard-button { min-inline-size: var(--target-size); }
+}
