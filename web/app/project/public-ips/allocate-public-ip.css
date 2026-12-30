@@ -1,0 +1,55 @@
+/* Positions the N26 fields and footer in the existing drawer frame. */
+.edit-user-drawer.allocate-public-ip-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.allocate-public-ip-drawer .edit-user-header { padding-block-end: .75rem; }
+.allocate-public-ip-drawer .edit-user-header p { margin-block-start: .25rem; }
+.allocate-public-ip-drawer .edit-user-footer { padding-block: .8125rem; }
+.allocate-public-ip-drawer .dashboard-button { box-sizing: border-box; }
+.allocate-public-ip-drawer .edit-user-footer button[type="submit"] { min-inline-size: 5.5rem; }
+
+.allocate-public-ip-body {
+  display: grid;
+  align-content: start;
+  gap: 2rem;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem var(--gutter);
+}
+.allocate-public-ip-body .form-field { gap: .375rem; }
+.allocate-public-ip-body .form-field-label {
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+.allocate-public-ip-body select {
+  inline-size: 100%;
+  padding: .25rem .5rem;
+}
+.allocate-public-ip-summary { color: var(--muted); }
+.allocate-public-ip-summary dl {
+  display: grid;
+  grid-template-columns: minmax(0, 8.25rem) minmax(0, 1fr);
+  gap: .5rem 1rem;
+  margin: 0 0 .875rem;
+}
+.allocate-public-ip-summary dd { margin: 0; color: var(--text-secondary); }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .allocate-public-ip-drawer .dashboard-button, .allocate-public-ip-body select {
+    min-height: var(--control-height);
+  }
+  .allocate-public-ip-drawer .edit-user-footer button { padding-block: .3125rem; }
+}
+
+@media (width < 48rem) {
+  .edit-user-drawer.allocate-public-ip-drawer {
+    inset-block-start: 0;
+    width: 100%;
+    height: 100dvh;
+    border-inline-start: 0;
+  }
+  .allocate-public-ip-summary dl { grid-template-columns: 1fr; gap: .25rem; }
+}
