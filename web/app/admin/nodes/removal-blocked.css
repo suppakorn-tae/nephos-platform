@@ -1,0 +1,31 @@
+/* A44 uses the operation drawer grid below the console bar. */
+.operations-drawer.removal-blocked {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.removal-blocked .operations-header { padding-block-start: var(--panel-padding); }
+.removal-blocked .operations-body { padding-block-start: calc(var(--gutter) + .125rem); gap: var(--gutter); }
+.removal-blocked .operation-refusal-metadata { gap: 1.375rem; }
+.removal-blocked .operations-footer { flex-wrap: wrap; }
+.removal-blocked .operations-footer .dashboard-button { padding-block: .3125rem; }
+.removal-blocked .removal-blocked-notice {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .625rem .75rem .375rem;
+  border-inline-start: 3px solid var(--danger-text);
+  border-radius: 0;
+  color: var(--text);
+}
+.removal-blocked-notice strong { display: flex; align-items: baseline; gap: .5rem; }
+.removal-blocked-notice svg { flex: none; align-self: center; color: var(--danger-text); }
+.removal-blocked-notice p { max-inline-size: 41ch; margin: .25rem 0 0; color: var(--text-secondary); }
+
+@media (width < 48rem) {
+  .operations-drawer.removal-blocked { inset-block-start: 0; height: 100dvh; }
+  .removal-blocked .operation-refusal-metadata > div { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+@media (width >= 48rem) and (pointer: fine) {
+  .removal-blocked .dashboard-button { min-block-size: var(--control-height); }
+  .removal-blocked .operations-close { min-inline-size: var(--control-height); }
+}
