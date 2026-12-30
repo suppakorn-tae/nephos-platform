@@ -1,0 +1,72 @@
+/* T16 uses the shared modal frame with two columns of keys and descriptions. */
+.confirm-dialog.keyboard-shortcuts {
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  padding: var(--gutter);
+  padding-block-end: var(--panel-padding);
+  gap: calc(.75 * var(--panel-gap));
+  border-color: var(--line);
+  box-shadow: 0 .1875rem .375rem var(--shadow);
+}
+
+.keyboard-shortcuts .confirm-dialog-title {
+  padding-inline-end: var(--target-size);
+}
+
+.keyboard-shortcuts .keyboard-shortcuts-close {
+  position: absolute;
+  inset-block-start: calc(var(--gutter) + (var(--leading-dialog-title) - var(--target-size)) / 2);
+  inset-inline-end: calc(var(--gutter) / 2);
+  padding: 0;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.keyboard-shortcuts-list {
+  margin: 0;
+}
+
+.keyboard-shortcuts-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, min(8.75rem, 35%)) minmax(0, 1fr);
+  align-items: center;
+  min-height: var(--row-height);
+  padding-block: calc(var(--panel-gap) / 4);
+  box-sizing: border-box;
+}
+
+.keyboard-shortcuts-list > div + div {
+  border-block-start: 1px solid var(--line);
+}
+
+.keyboard-shortcuts-list dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--panel-gap) / 4);
+  padding-inline-end: calc(var(--panel-gap) / 2);
+  color: var(--text-secondary);
+}
+
+.keyboard-shortcuts-list dd {
+  margin: 0;
+}
+
+.keyboard-shortcuts-list kbd {
+  min-width: var(--leading-code);
+  box-sizing: border-box;
+  padding: .125rem .375rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--surface-muted);
+  color: var(--text);
+  text-align: center;
+}
+
+@media (min-width: 48rem) and (pointer: fine) {
+  .keyboard-shortcuts .keyboard-shortcuts-close {
+    inset-block-start: calc(var(--gutter) + (var(--leading-dialog-title) - var(--control-height)) / 2);
+    inset-inline-end: var(--panel-gap);
+    min-width: var(--control-height);
+    min-height: var(--control-height);
+  }
+}
