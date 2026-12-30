@@ -1,0 +1,45 @@
+// Checks the service rail starts collapsed and derives its controls from its inputs.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+import { URL } from "node:url";
+import swc from "next/dist/build/swc/index.js";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+await swc.loadBindings();
+const jsx = registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith(".css")) return { format: "module", source: "", shortCircuit: true };
+    if (!url.endsWith(".tsx")) return nextLoad(url, context);
+    const { code } = swc.transformSync(readFileSync(new URL(url), "utf8"), {
+      jsc: { parser: { syntax: "typescript", tsx: true }, transform: { react: { runtime: "automatic" } } },
+    });
+    return { format: "module", source: code, shortCircuit: true };
+  },
+});
+const { NavRail } = await import("../components/nav-rail.tsx");
+jsx.deregister();
+
+test("the service trigger starts collapsed and controls a single set of permission-aware links", () => {
+  const markup = renderToStaticMarkup(createElement(NavRail, {
+    label: "Storage navigation",
+    flyout: { service: { label: "Archives", icon: "A" }, footerGroup: "Administration" },
+    items: [
+      { id: "snapshots", label: "Snapshots", icon: "S", href: "/snapshots/", group: "Storage", current: "page" },
+      { id: "audit", label: "Audit", icon: "U", href: null, group: "Administration" },
+    ],
+    onActivate() {},
+  }));
+  assert.match(markup, /data-flyout="closed"/);
+  const trigger = markup.match(/<button[^>]+aria-label="Archives side menu"[^>]*>/)?.[0];
+  assert.match(trigger, /aria-expanded="false"/);
+  const region = trigger.match(/aria-controls="([^"]+)"/)[1];
+  assert.ok(markup.includes(`class="nav-rail-groups" id="${region}"`));
+  assert.doesNotMatch(markup, /Keep menu open/);
+  assert.equal([...markup.matchAll(/<a /g)].length, 1);
+  assert.match(markup, /href="\/snapshots\/" aria-label="Snapshots" aria-current="page"/);
+  assert.match(markup, /aria-label="Administration" data-footer="true"/);
+  assert.match(markup, /<button[^>]+aria-label="Audit"[^>]+aria-disabled="true"/);
+});

@@ -1,4 +1,4 @@
-/* Sizes the collapsed rail and keeps its tooltips beside their glyphs. */
+/* Sizes the side rail, including the service flyout and collapsed tooltips. */
 .nav-rail {
   box-sizing: border-box;
   padding-block: .25rem;
@@ -64,3 +64,93 @@
   overflow-wrap: anywhere;
 }
 .nav-rail-unavailable { display: block; color: var(--warning-text); }
+
+.nav-rail[data-flyout] {
+  position: sticky;
+  inset-block-start: var(--top-bar-height);
+  align-self: start;
+  inline-size: var(--rail-width);
+  block-size: calc(100dvh - var(--top-bar-height));
+  display: flex;
+  flex-direction: column;
+  padding-block: 0;
+}
+.nav-rail[data-flyout="open"] {
+  /* Widen across the page while the shell grid keeps its collapsed rail track. */
+  z-index: 1;
+  inline-size: min(var(--pinned-nav-width), 100vw);
+  overflow: auto;
+}
+.nav-rail-service {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem;
+  margin-inline: .25rem;
+  padding-block: .125rem;
+  border-block-end: 1px solid var(--line);
+}
+.nav-rail-service :is(.nav-rail-trigger, .nav-rail-pin) {
+  --focus-offset: -2px;
+  min-inline-size: var(--target-size);
+  min-block-size: var(--target-size);
+  padding: 0 .5rem;
+  border-color: transparent;
+  background: transparent;
+}
+.nav-rail-service .nav-rail-trigger {
+  flex: 1;
+  justify-items: start;
+  color: var(--text);
+}
+.nav-rail[data-flyout="closed"] .nav-rail-trigger { justify-items: center; }
+.nav-rail[data-flyout="open"] .nav-rail-service {
+  margin-inline: .5rem;
+  padding-block: .25rem;
+}
+.nav-rail[data-flyout="open"] .nav-rail-trigger { padding-inline: .75rem; }
+.nav-rail-trigger .nav-rail-icon { inline-size: 1rem; }
+.nav-rail-trigger .nav-rail-icon .services-menu-icon { inline-size: 1.375rem; block-size: 1.375rem; }
+.nav-rail-trigger .button-label,
+.nav-rail[data-flyout="open"] .nav-rail-control > .button-label {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-inline-size: 0;
+}
+.nav-rail-text { overflow-wrap: anywhere; }
+.nav-rail-groups { flex: 1; display: flex; flex-direction: column; }
+.nav-rail[data-flyout] .nav-rail-group { padding: .25rem; }
+.nav-rail[data-flyout] .nav-rail-group[data-footer] {
+  margin-block-start: auto;
+  border-block-start: 1px solid var(--line);
+}
+.nav-rail[data-flyout="open"] .nav-rail-group {
+  justify-items: stretch;
+  gap: .25rem;
+  padding: .5rem;
+}
+.nav-rail[data-flyout="open"] .nav-rail-item > .nav-rail-control {
+  --focus-offset: -2px;
+  display: flex;
+  justify-content: flex-start;
+  gap: .75rem;
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: calc(var(--control-height) + .25rem);
+  padding: .25rem .75rem;
+  text-align: start;
+  text-decoration: none;
+}
+.nav-rail[data-flyout="open"] a.nav-rail-control[aria-current] {
+  box-shadow: none;
+  font-weight: var(--weight-semibold);
+}
+.nav-rail[data-flyout="open"] .nav-rail-icon { flex: none; }
+
+@media (width < 48rem) {
+  .nav-rail[data-flyout="closed"] .nav-rail-groups { display: none; }
+}
+@media (width < 48rem), (pointer: coarse) {
+  .nav-rail[data-flyout="open"] .nav-rail-item > .nav-rail-control { min-block-size: var(--target-size); }
+}

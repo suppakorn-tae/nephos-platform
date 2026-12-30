@@ -1,7 +1,8 @@
-// Renders grouped, icon-only navigation for the collapsed side menu.
+// Renders grouped side navigation with optional service flyout behavior.
 "use client";
 
-import { useEffect, useId, useState, type MouseEvent, type ReactNode } from "react";
+import { Pin } from "lucide-react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Button } from "./ui/button.tsx";
 import "./nav-rail.css";
 
@@ -18,15 +19,48 @@ type NavRailProps = {
   label: string;
   items: readonly NavRailItem[];
   onActivate: (item: NavRailItem & { href: string }, event: MouseEvent<HTMLAnchorElement>) => void;
+  flyout?: {
+    service: { label: string; icon: ReactNode };
+    footerGroup?: string;
+    onOpenChange?: (open: boolean) => void;
+    onPin?: () => void;
+  };
 };
 
-export function NavRail({ label, items, onActivate }: NavRailProps) {
+const hoverLayout = "(min-width: 48rem) and (hover: hover)";
+const phoneLayout = "(width < 48rem)";
+
+export function NavRail({ label, items, onActivate, flyout }: NavRailProps) {
   const tooltipId = useId();
+  const groupsId = useId();
+  const rail = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pin = useRef<HTMLButtonElement>(null);
+  const [mode, setMode] = useState<"hover" | "explicit">();
+  const expanded = !!flyout && !!mode;
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
   const [dismissed, setDismissed] = useState<string>();
   const target = hovered ?? focused;
-  const visible = target === dismissed ? undefined : target;
+  const visible = expanded || target === dismissed ? undefined : target;
+  const onOpenChange = flyout?.onOpenChange;
+
+  useEffect(() => {
+    if (!expanded) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const active = document.activeElement;
+      if (rail.current?.contains(active)) {
+        event.preventDefault();
+        if (active === pin.current || window.matchMedia(phoneLayout).matches) trigger.current?.focus();
+      }
+      setDismissed(target);
+      setMode(undefined);
+      onOpenChange?.(false);
+    }
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [expanded, onOpenChange, target]);
 
   useEffect(() => {
     if (!visible) return;
@@ -37,35 +71,76 @@ export function NavRail({ label, items, onActivate }: NavRailProps) {
     return () => document.removeEventListener("keydown", dismiss);
   }, [visible]);
 
-  return <nav className="nav-rail" aria-label={label}>
-    {[...Map.groupBy(items, item => item.group)].map(([group, entries]) =>
-      <ul className="nav-rail-group" aria-label={group} key={group}>
-        {entries.map(item => {
-          const { id, href, icon, label, current } = item;
-          const description = `${tooltipId}-${id}`;
-          const glyph = <span className="nav-rail-icon" aria-hidden="true">{icon}</span>;
+  function changeFlyout(next?: "hover" | "explicit") {
+    setMode(next);
+    if (!!next !== expanded) onOpenChange?.(!!next);
+  }
 
-          return <li className="nav-rail-item" key={id}
-            onMouseEnter={() => { setHovered(id); setDismissed(undefined); }}
-            onMouseLeave={() => setHovered(undefined)}
-            onFocus={() => { setFocused(id); setHovered(undefined); setDismissed(undefined); }}
-            onBlur={() => setFocused(undefined)}>
-            {href ? <a className="nav-rail-control" href={href} aria-label={label} aria-current={current}
-              onClick={event => {
-                if (!event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                  onActivate({ ...item, href }, event);
+  const groups = [...Map.groupBy(items, item => item.group)].map(([group, entries]) =>
+    <ul className="nav-rail-group" aria-label={group} key={group}
+      data-footer={group === flyout?.footerGroup || undefined}>
+      {entries.map(item => {
+        const { id, href, icon, label, current } = item;
+        const description = `${tooltipId}-${id}`;
+        const content = <>
+          <span className="nav-rail-icon" aria-hidden="true">{icon}</span>
+          {flyout && <span className="nav-rail-text" hidden={!expanded}>
+            {label}
+            {!href && <span className="nav-rail-unavailable" aria-hidden="true">Unavailable</span>}
+          </span>}
+        </>;
+
+        return <li className="nav-rail-item" key={id}
+          onMouseEnter={() => { setHovered(id); setDismissed(undefined); }}
+          onMouseLeave={() => setHovered(undefined)}
+          onFocus={() => { setFocused(id); setHovered(undefined); setDismissed(undefined); }}
+          onBlur={() => setFocused(undefined)}>
+          {href ? <a className="nav-rail-control" href={href} aria-label={label} aria-current={current}
+            onClick={event => {
+              if (!event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                onActivate({ ...item, href }, event);
+                if (expanded) {
+                  if (window.matchMedia(phoneLayout).matches) trigger.current?.focus();
+                  changeFlyout();
                 }
-              }}>{glyph}</a>
-              : <Button className="nav-rail-control" aria-label={label} aria-disabled="true"
-                aria-describedby={description}>{glyph}</Button>}
-            <span className="nav-rail-tooltip" role="tooltip" hidden={id !== visible}>
-              <span className="nav-rail-tooltip-label">
-                {label}
-                {!href && <span id={description} className="nav-rail-unavailable">Unavailable</span>}
-              </span>
+              }
+            }}>{content}</a>
+            : <Button className="nav-rail-control" aria-label={label} aria-disabled="true"
+              aria-describedby={description}>{content}</Button>}
+          <span className="nav-rail-tooltip" role="tooltip" hidden={id !== visible}>
+            <span className="nav-rail-tooltip-label">
+              {label}
+              {!href && <span id={description} className="nav-rail-unavailable">Unavailable</span>}
             </span>
-          </li>;
-        })}
-      </ul>)}
+          </span>
+        </li>;
+      })}
+    </ul>);
+
+  return <nav className="nav-rail" aria-label={label} ref={rail}
+    data-flyout={flyout ? (expanded ? "open" : "closed") : undefined}
+    onPointerEnter={flyout && (event => {
+      if (!expanded && event.pointerType === "mouse" && window.matchMedia(hoverLayout).matches) {
+        changeFlyout("hover");
+      }
+    })}
+    onPointerLeave={flyout && (() => {
+      if (mode === "hover") changeFlyout(document.activeElement === pin.current ? "explicit" : undefined);
+    })}
+    onBlur={flyout && (event => {
+      if (expanded && !event.currentTarget.contains(event.relatedTarget)) changeFlyout();
+    })}>
+    {flyout ? <>
+      <div className="nav-rail-service">
+        <Button ref={trigger} className="nav-rail-trigger" aria-expanded={expanded} aria-controls={groupsId}
+          aria-label={`${flyout.service.label} side menu`} onClick={() => changeFlyout(expanded ? undefined : "explicit")}>
+          <span className="nav-rail-icon" aria-hidden="true">{flyout.service.icon}</span>
+          <span className="nav-rail-text" hidden={!expanded}>{flyout.service.label}</span>
+        </Button>
+        {expanded && <Button ref={pin} className="nav-rail-pin" aria-label="Keep menu open"
+          aria-disabled={!flyout.onPin} onClick={flyout.onPin}><Pin size={16} aria-hidden="true" /></Button>}
+      </div>
+      <div className="nav-rail-groups" id={groupsId}>{groups}</div>
+    </> : groups}
   </nav>;
 }
