@@ -9,6 +9,7 @@ import { DisableImage } from "./disable-image";
 import { EnableImage, names } from "./enable-image";
 import { ImportImage, type ImportImageProps } from "./import-image";
 import { ImageDetails } from "./image-details";
+import { ImageInUse, type ImageDeletionRequest, type ImageDeletionState } from "./image-in-use";
 import { UploadImage, type UploadImageProps, type UploadMetadata } from "./upload-image";
 import type { Operation } from "../../../data/contract";
 import "./images.css";
@@ -39,8 +40,9 @@ function rowStatus({ release, image }: Row, operation?: Operation) {
   };
 }
 
-export function ImagesView({ owner, upload, urlImport }: {
+export function ImagesView({ owner, upload, urlImport, imageDeletion }: {
   owner: ReturnType<typeof useImages>;
+  imageDeletion?: { state?: ImageDeletionState; onDelete?: (request: ImageDeletionRequest) => void };
   urlImport?: ImportImageProps & { onOpen: () => void; completedImage?: string };
   upload?: Omit<UploadImageProps, "onUpload"> & {
     onOpen: () => void;
@@ -52,6 +54,7 @@ export function ImagesView({ owner, upload, urlImport }: {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [details, setDetails] = useState<DetailSelection | null>(null);
+  const [deletionId, setDeletionId] = useState<string>();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const importTrigger = useRef<HTMLButtonElement>(null);
@@ -59,6 +62,7 @@ export function ImagesView({ owner, upload, urlImport }: {
   const detailTrigger = useRef<HTMLButtonElement>(null);
   const uploadTrigger = useRef<HTMLButtonElement>(null);
   const disableTrigger = useRef<HTMLButtonElement>(null);
+  const deletionTrigger = useRef<HTMLButtonElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstImage = owner.images.length === 0;
@@ -89,6 +93,16 @@ export function ImagesView({ owner, upload, urlImport }: {
 
   const canOpenImport = !!urlImport?.permitted && !owner.deniedRead;
   const importedImage = owner.images.find(image => image.id === urlImport?.completedImage);
+  const deletionImage = owner.deniedRead ? undefined : owner.images.find(image => image.id === deletionId);
+
+  function closeDeletion() {
+    setDeletionId(undefined);
+    requestAnimationFrame(() => {
+      const target = deletionTrigger.current;
+      if (target?.isConnected && !target.disabled) target.focus();
+      else (refreshButton.current ?? heading.current)?.focus();
+    });
+  }
 
   function closeImport() {
     setImportOpen(false);
@@ -225,6 +239,11 @@ export function ImagesView({ owner, upload, urlImport }: {
                     onClick={event => { disableTrigger.current = event.currentTarget; owner.openDisable(image.id); }}>
                     Disable
                   </Button>}
+                  {image.linked_orbs > 0 && !owner.deniedRead && <Button aria-haspopup="dialog"
+                    aria-label={`Delete ${title}`} onClick={event => {
+                      deletionTrigger.current = event.currentTarget;
+                      setDeletionId(image.id);
+                    }}>Delete</Button>}
                 </> : release && !owner.deniedEnable && <Button aria-haspopup="dialog"
                   onClick={event => { trigger.current = event.currentTarget; void owner.openEnable(release.id); }}
                   disabled={owner.busy[id] || release.retired}>
@@ -275,6 +294,8 @@ export function ImagesView({ owner, upload, urlImport }: {
       }}
       onViewSource={source ? () => { window.open(source.href, "_blank", "noopener,noreferrer"); } : undefined}
       onCopySha256={checksum ? copySha256 : undefined} />}
+    {deletionId && <ImageInUse image={deletionImage} state={imageDeletion?.state} onClose={closeDeletion}
+      onDelete={owner.loading || owner.error ? undefined : imageDeletion?.onDelete} />}
     {urlImport && importOpen && <ImportImage {...urlImport} permitted={canOpenImport}
       onClose={closeImport} onReview={importedImage && canOpenImport ? () => {
         setImportOpen(false);

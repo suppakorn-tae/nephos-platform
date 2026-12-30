@@ -1,0 +1,11 @@
+/* Composes the linked-disk warning within the existing Images drawer. */
+.image-in-use-impact {
+  border-inline-start: 3px solid var(--danger-text);
+  border-radius: 0;
+}
+.image-in-use-impact p { color: var(--text); }
+.image-in-use .feedback-alert p { margin-block-start: .5rem; }
+.image-in-use .image-details-body > div + div { margin-block-start: var(--panel-gap); }
+.image-in-use .image-in-use-guidance { margin-block-start: 2.5rem; }
+.image-in-use .confirm-dialog-form { margin-block-start: var(--panel-gap); }
+.image-in-use .image-details-footer { gap: .5rem; }
