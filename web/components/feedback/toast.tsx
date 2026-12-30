@@ -4,6 +4,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Check, Info, TriangleAlert, X } from "lucide-react";
 import { Button } from "../ui/button.tsx";
 
 type Notice = {
@@ -53,10 +54,12 @@ function ToastItem({ toast, dismiss, expire = dismiss, details, className, compa
     };
   }, [expire, focused, hovered, toast.tone]);
 
-  return <div className={className ? `toast ${className}` : "toast"} data-tone={toast.tone}
+  const Icon = toast.tone === "success" ? Check : toast.tone === "info" ? Info : TriangleAlert;
+  return <div className={className ? `toast ${className}` : "toast standard-toast"} data-tone={toast.tone}
     onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
     onFocus={() => setFocused(true)}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
+    {!compact && <Icon size={15} aria-hidden="true" />}
     {compact && <ToastAnnouncement message={toast.message} tone={toast.tone} />}
     <div className={compact ? "toast-headline" : undefined}
       role={compact ? undefined : toast.tone === "error" ? "alert" : "status"} aria-atomic={compact ? undefined : true}>
@@ -67,7 +70,7 @@ function ToastItem({ toast, dismiss, expire = dismiss, details, className, compa
     {details}
     {toast.recovery}
     <Button className="toast-dismiss" aria-label={`Dismiss notification: ${toast.message}`} onClick={dismiss}>
-      {compact ? <span aria-hidden="true">×</span> : "Dismiss"}
+      {compact ? <span aria-hidden="true">×</span> : <X size={14} aria-hidden="true" />}
     </Button>
   </div>;
 }

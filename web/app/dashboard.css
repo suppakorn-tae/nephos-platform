@@ -353,3 +353,26 @@ table { font-variant-numeric: tabular-nums; }
   from { opacity: 0; transform: translateY(var(--enter-distance)); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* T14 keeps the message neutral and uses the leading stripe and icon for tone. */
+.toast.standard-toast {
+  --marker: var(--info-text);
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--line);
+  border-inline-start: 4px solid var(--marker);
+  border-radius: 0 var(--panel-radius) var(--panel-radius) 0;
+  box-shadow: 0 3px 6px var(--shadow);
+}
+.standard-toast[data-tone="success"] { --marker: var(--success-text); }
+.standard-toast[data-tone="error"] { --marker: var(--danger-text); }
+.standard-toast[data-tone="warning"] { --marker: var(--warning-text); }
+.standard-toast > svg { flex: none; margin-block-start: 3px; color: var(--marker); }
+.standard-toast .toast-dismiss {
+  flex: none; margin: -12px -12px -12px auto; padding: 0;
+  color: var(--muted); background: transparent; border: none;
+}
+.standard-toast .toast-dismiss svg { display: block; }

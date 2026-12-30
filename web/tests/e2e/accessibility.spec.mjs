@@ -60,16 +60,28 @@ async function expectProjectControls(page, focusColor) {
   await expect(page.getByRole("region", { name: "Your projects" }).getByRole("listitem")).toHaveCount(1);
   const picker = page.getByRole("button", { name: "Switch project", exact: true });
   const filter = page.getByRole("searchbox", { name: "Filter this page" });
-  const sort = page.getByRole("combobox", { name: "Sort by" });
+  const sort = page.getByRole("button", { name: "Sort by" });
+  const services = page.getByRole("button", { name: "Services", exact: true });
+  await expectTabFocus(page, services);
+  await expectFocusOutline(services, focusColors.dark);
   await expectTabFocus(page, picker);
   // The dark banner uses the same focus color in both themes.
   await expectFocusOutline(picker, focusColors.dark);
+  const search = page.getByRole("button", { name: "Search services and features" });
+  for (const control of [
+    ...(page.viewportSize().width > 880 ? [search] : []),
+    page.getByRole("button", { name: "Notifications", exact: true }),
+    page.getByRole("link", { name: "Account profile" }),
+  ]) {
+    await expectTabFocus(page, control);
+    await expectFocusOutline(control, focusColors.dark);
+  }
   for (const control of [
     page.getByRole("button", { name: "Refresh", exact: true }),
     page.getByRole("button", { name: "Create project", exact: true }),
     filter, sort,
     page.getByRole("listitem").getByRole("button"),
-    page.getByRole("combobox", { name: "Rows per page" }),
+    page.getByRole("button", { name: "Rows per page" }),
   ]) {
     await expectTabFocus(page, control);
     await expectFocusOutline(control, focusColor);

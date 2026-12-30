@@ -1,4 +1,5 @@
 // Project identity is independent of the current membership role.
+import { Check, ChevronDown, Search } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { StatusBadge } from "../../components/ui/status-badge";
@@ -42,10 +43,14 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
       ? `Switch project, ${active.name}, ${headings[current.group]}, ${current.label}`
       : "Switch project"}>
       {active ? <>
-        <ProjectName project={active} accountId={accountId} />
-        <span>· {current?.label}</span>
-      </> : "Select a project"}
-      <span aria-hidden="true">▾</span>
+        <span className="project-initial" aria-hidden="true">{active.name[0]}</span>
+        <strong className="picked-name">{active.name}</strong>
+        {current?.group === "shared" && <>
+          <StatusBadge variant="shared">Shared</StatusBadge>
+          <span className="picked-creator">· {current.label}</span>
+        </>}
+      </> : <span className="picked-name">Select a project</span>}
+      <ChevronDown size={14} aria-hidden="true" />
     </Button>
     <div id="project-picker" popover="auto" onToggle={event => {
       if (event.newState !== "open") return;
@@ -55,6 +60,7 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
       (picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? picker.querySelector("button"))?.focus();
     }}>
       <label className="switcher-search">
+        <Search size={14} aria-hidden="true" />
         <span className="switcher-visually-hidden">Find a project</span>
         <input className="form-field-control" type="text" placeholder="Find a project" value={query} onChange={event => setQuery(event.target.value)} />
       </label>
@@ -69,13 +75,14 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
         return <div key={group} role="group" aria-label={heading}>
           <h2>{heading}</h2>
           {entries.map(p => <Button key={p.id} type="button" aria-pressed={active?.id === p.id}
+            aria-label={[p.name, group === "shared" && p.created_by?.name, p.my_role, p.description].filter(Boolean).join(" ")}
             popoverTarget="project-picker" popoverTargetAction="hide" onClick={() => {
               select(p);
               trigger.current?.focus();
             }}>
-            <span><strong>{p.name}</strong>{group === "shared" && <> · {p.created_by?.name}</>}</span>
-            {p.my_role && <StatusBadge>{p.my_role}</StatusBadge>}
-            {p.description && <small>{p.description}</small>}
+            {active?.id === p.id && <Check size={13} aria-hidden="true" />}
+            <span>{p.name}{group === "shared" && <> · {p.created_by?.name}</>}</span>
+            <small>{p.description}{p.description && p.my_role && " · "}{p.my_role && <span>{p.my_role}</span>}</small>
           </Button>)}
         </div>;
       })}

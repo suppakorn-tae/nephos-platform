@@ -1,6 +1,13 @@
 // Presents the G3 project directory from the owner's authorized reads and callbacks, and mounts
 // the G22 create-project drawer over it when the owner opens one.
+import { ChevronDown, ChevronLeft, ChevronRight, ListFilter, RefreshCw, Search, Settings } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { useRef } from "react";
+import { ProjectServicesMenu } from "../account/services-menu";
+import { NotificationsBell } from "../account/_notifications/page";
 import { AppShell } from "../../components/app-shell";
 import { Alert } from "../../components/feedback/alert";
 import { EmptyState, ErrorState, Skeleton } from "../../components/feedback/read-state";
@@ -13,6 +20,24 @@ import {
   CreateProjectView, type CreateProjectFailure, type CreateProjectSubmit,
 } from "./create-project-view";
 import { identity, ProjectName, ProjectSwitcher } from "./project-switcher";
+
+function DirectoryMenu({ label, value, choices, disabled, change }: {
+  label: string; value: string; choices: Record<string, string>; disabled: boolean; change: (value: string) => void;
+}) {
+  const sort = label === "Sort by";
+  return <DropdownMenu>
+    <DropdownMenuTrigger className="directory-trigger" aria-label={sort ? label : `${label}: ${value}`} disabled={disabled}
+      title={`${label}: ${choices[value]}`}>
+      {sort ? <ListFilter size={16} aria-hidden="true" /> : <>{value}<ChevronDown size={13} aria-hidden="true" /></>}
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="directory-menu" aria-label={label}>
+      <DropdownMenuRadioGroup value={value} onValueChange={change}>
+        {Object.entries(choices).map(([key, text]) =>
+          <DropdownMenuRadioItem value={key} key={key}>{text}</DropdownMenuRadioItem>)}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuContent>
+  </DropdownMenu>;
+}
 
 /** G22 drawer state owned by the route; undefined while the directory read is not ready. */
 export type ProjectsCreateState = {
@@ -29,7 +54,7 @@ type Props = {
   items: readonly Project[];
   accountId?: string;
   isAdmin?: boolean;
-  policy?: Pick<Me, "project_limit" | "can_create_projects">;
+  policy?: Pick<Me, "project_limit" | "can_create_projects" | "account">;
   navigation: { filter: string; selected: string; number: number; sort: string; pageSize: number };
   filterLimit: number;
   sortOptions: Record<string, string>;
@@ -89,6 +114,7 @@ export function ProjectsView({
 }: Props) {
   const { filter, selected, number, sort, pageSize } = navigation;
   const search = useRef<HTMLInputElement>(null);
+  const initials = policy?.account.display_name.trim().split(/\s+/).map(word => word[0]).join("").slice(0, 2).toUpperCase();
   const active = page?.items.find(project => project.id === selected);
   const limit = policy?.project_limit;
   const maxProjects = limit?.max_projects;
@@ -98,9 +124,18 @@ export function ProjectsView({
     <>
       <div className="projects">
         <AppShell
+          services={<ProjectServicesMenu projectId={active?.id ?? null} isAdmin={!!isAdmin} />}
+          search={<Button type="button" className="directory-search" onClick={event => {
+            event.currentTarget.closest("header")?.querySelector<HTMLButtonElement>(".services-menu-trigger")?.click();
+          }}><Search size={15} aria-hidden="true" />Search services and features</Button>}
+          notifications={<NotificationsBell />}
+          account={policy && <a href="/account/profile/" className="directory-account" aria-label={`Account profile: ${initials}`}
+            title={policy.account.display_name}>
+            <span>{initials}</span>
+          </a>}
           project={<ProjectSwitcher projects={page?.items ?? []} accountId={accountId}
             active={active} select={onSelect} pageNumber={page && page.total_size > page.items.length ? number : undefined} />}
-          extra={isAdmin && <a href={administrationHref}>Administration</a>}
+          extra={isAdmin && <a href={administrationHref} title="Administration" aria-label="Administration"><Settings size={16} aria-hidden="true" /></a>}
         />
       <div className="projects-rail" aria-hidden="true">
         <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -108,6 +143,7 @@ export function ProjectsView({
         </svg></span>
       </div>
       <RouteShell scope="public" className="projects-main">
+        <div className="directory-crumb">Projects</div>
         <h1>Projects</h1>
         <p>Projects you belong to.{maxProjects != null && <> You can create up to {maxProjects}.</>}</p>
         {limit?.over_limit && <Alert tone="warning">
@@ -118,8 +154,9 @@ export function ProjectsView({
           <div className="panel-heading">
             <h2>Projects{page && <span> ({page.total_size})</span>}</h2>
             <div className="panel-actions">
-              <Button onClick={onRefresh} aria-disabled={loading} pendingLabel={pending ? "Updating…" : undefined}>
-                {failure ? "Retry" : "Refresh"}
+              <Button onClick={onRefresh} aria-disabled={loading} pending={pending}
+                aria-label={pending ? "Updating…" : failure ? "Retry" : "Refresh"} title={failure ? "Retry" : "Refresh"}>
+                {failure ? "Retry" : <RefreshCw size={15} aria-hidden="true" />}
               </Button>
               {page && <Button variant="primary" aria-disabled={createDisabled}
                 aria-describedby={createDisabled && !pending ? "project-create-policy" : undefined} onClick={onCreate}>
@@ -135,18 +172,14 @@ export function ProjectsView({
           </p>}
           <div className="tools">
             <div className="filter">
+              <Search size={15} aria-hidden="true" />
               <FormField id="projects-filter" label="Filter this page" hint="Filter by project name, creator or role.">
                 {control => <input {...control} ref={search} type="search" placeholder="Filter by name, creator or role"
                   maxLength={filterLimit} value={filter} onChange={event => onFilter(event.target.value)} />}
               </FormField>
             </div>
             <div className="sort">
-              <FormField id="projects-sort" label="Sort by">
-                {control => <select {...control} value={sort} disabled={!page || pending}
-                  onChange={event => onSort(event.target.value)}>
-                  {Object.entries(sortOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>}
-              </FormField>
+              <DirectoryMenu label="Sort by" value={sort} choices={sortOptions} disabled={!page || !!pending} change={onSort} />
             </div>
           </div>
           <div className="visually-hidden" role="status">{pending ? "Updating projects…" : ""}</div>
@@ -173,15 +206,15 @@ export function ProjectsView({
               search.current?.focus();
             }}>Clear filter</Button> : undefined} />)}
           <footer>
-            <FormField id="projects-page-size" label="Rows per page">
-              {control => <select {...control} value={pageSize} disabled={!page || pending}
-                onChange={event => onPageSize(Number(event.target.value))}>
-                {pageSizes.map(size => <option key={size}>{size}</option>)}
-              </select>}
-            </FormField>
+            <div className="page-size">Rows per page
+              <DirectoryMenu label="Rows per page" value={String(pageSize)} disabled={!page || !!pending}
+                choices={Object.fromEntries(pageSizes.map(size => [size, String(size)]))}
+                change={value => onPageSize(Number(value))} />
+            </div>
             <span role="status">{page ? `${page.total_size} total · Page ${number}` : ""}</span>
-            <Button aria-disabled={!page || pending || number === 1} onClick={onPrevious}>Previous</Button>
-            <Button aria-disabled={pending || !page?.next_page_token} onClick={onNext}>Next</Button>
+            <Button aria-disabled={!page || pending || number === 1} onClick={onPrevious} aria-label="Previous"><ChevronLeft size={14} /></Button>
+            <b>{number}</b>
+            <Button aria-disabled={pending || !page?.next_page_token} onClick={onNext} aria-label="Next"><ChevronRight size={14} /></Button>
           </footer>
         </section>
       </RouteShell>
