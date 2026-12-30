@@ -122,7 +122,7 @@ test("U18-A67 opens the selected pool, returns focus on exit and handles owner f
 
   state.admin = false;
   await command(page, `Edit pool ${alternatePool.name}`).click();
-  await expect(page.getByRole("alert")).toContainText("Only administrators can manage network settings.");
+  await expect(page.getByRole("alert").filter({ hasText: "Only administrators can manage network settings." })).toBeVisible();
   await expect(replacement).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Network settings", exact: true })).toBeFocused();
   expect(state.detailReads).toHaveLength(4);
