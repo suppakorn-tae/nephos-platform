@@ -148,7 +148,8 @@ test("sign-in opens unselected G3 and reload reads changed project policy withou
   await row.press("Enter");
   await expect(page.getByRole("listitem")).toHaveAttribute("id", first.id);
   await expect(page.getByRole("listitem")).toHaveAttribute("aria-current", "true");
-  await page.getByLabel("Rows per page").selectOption("10");
+  await page.getByRole("button", { name: "Rows per page" }).click();
+  await page.getByRole("menuitemradio", { name: "10" }).click();
   await expect.poll(() => sizes.at(-1)).toBe("10");
 
   viewer = nextAccount;
@@ -165,7 +166,7 @@ test("sign-in opens unselected G3 and reload reads changed project policy withou
   await expect(changed).toContainText("Shared");
   await expect(changed).toContainText("viewer");
   await expect(changed.locator("time")).toHaveAttribute("datetime", next.created_at);
-  await expect(page.getByLabel("Rows per page")).toHaveValue("25");
+  await expect(page.getByRole("button", { name: "Rows per page" })).toHaveAttribute("title", "Rows per page: 25");
   expect(methods.filter(method => method !== "GET")).toEqual(["POST"]);
 });
 
@@ -504,13 +505,14 @@ test("typing during pagination survives the response and sorting resets the curs
   await expect(page.getByText("2 total · Page 2")).toBeVisible();
   await expect(filter).toHaveValue("owner");
   await expect(page.getByRole("status").filter({ hasText: "1 of 1" })).toHaveCount(1);
-  await page.getByLabel("Sort by").selectOption("name asc");
+  await page.getByRole("button", { name: "Sort by" }).click();
+  await page.getByRole("menuitemradio", { name: "Name A–Z" }).click();
   await expect(page.getByText("2 total · Page 1")).toBeVisible();
   expect(reads).toEqual([["created_at desc", null], ["created_at desc", "next"], ["name asc", null]]);
   await expect(filter).toHaveValue("owner");
   await page.goBack();
   await expect(page.getByText("2 total · Page 2")).toBeVisible();
-  await expect(page.getByLabel("Sort by")).toHaveValue("created_at desc");
+  await expect(page.getByRole("button", { name: "Sort by" })).toHaveAttribute("title", "Sort by: Newest first");
 });
 
 test("selecting a hidden active project reveals it again", async ({ page }) => {

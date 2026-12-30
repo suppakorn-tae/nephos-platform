@@ -1,5 +1,10 @@
 // Presents the G3 project directory from the owner's authorized reads and callbacks, and mounts
 // the G22 create-project drawer over it when the owner opens one.
+import { ChevronDown, ChevronLeft, ChevronRight, ListFilter, RefreshCw, Search } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { useRef } from "react";
 import { AppShell } from "../../components/app-shell";
 import { Alert } from "../../components/feedback/alert";
@@ -13,6 +18,24 @@ import {
   CreateProjectView, type CreateProjectFailure, type CreateProjectSubmit,
 } from "./create-project-view";
 import { identity, ProjectName, ProjectSwitcher } from "./project-switcher";
+
+function DirectoryMenu({ label, value, choices, disabled, change }: {
+  label: string; value: string; choices: Record<string, string>; disabled: boolean; change: (value: string) => void;
+}) {
+  const sort = label === "Sort by";
+  return <DropdownMenu>
+    <DropdownMenuTrigger className="directory-trigger" aria-label={label} disabled={disabled}
+      title={`${label}: ${choices[value]}`}>
+      {sort ? <ListFilter size={16} aria-hidden="true" /> : <>{value}<ChevronDown size={13} aria-hidden="true" /></>}
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="directory-menu" aria-label={label}>
+      <DropdownMenuRadioGroup value={value} onValueChange={change}>
+        {Object.entries(choices).map(([key, text]) =>
+          <DropdownMenuRadioItem value={key} key={key}>{text}</DropdownMenuRadioItem>)}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuContent>
+  </DropdownMenu>;
+}
 
 /** G22 drawer state owned by the route; undefined while the directory read is not ready. */
 export type ProjectsCreateState = {
@@ -118,8 +141,9 @@ export function ProjectsView({
           <div className="panel-heading">
             <h2>Projects{page && <span> ({page.total_size})</span>}</h2>
             <div className="panel-actions">
-              <Button onClick={onRefresh} aria-disabled={loading} pendingLabel={pending ? "Updating…" : undefined}>
-                {failure ? "Retry" : "Refresh"}
+              <Button onClick={onRefresh} aria-disabled={loading} pending={pending}
+                aria-label={pending ? "Updating…" : failure ? "Retry" : "Refresh"} title={failure ? "Retry" : "Refresh"}>
+                {failure ? "Retry" : <RefreshCw size={15} aria-hidden="true" />}
               </Button>
               {page && <Button variant="primary" aria-disabled={createDisabled}
                 aria-describedby={createDisabled && !pending ? "project-create-policy" : undefined} onClick={onCreate}>
@@ -135,18 +159,14 @@ export function ProjectsView({
           </p>}
           <div className="tools">
             <div className="filter">
+              <Search size={15} aria-hidden="true" />
               <FormField id="projects-filter" label="Filter this page" hint="Filter by project name, creator or role.">
                 {control => <input {...control} ref={search} type="search" placeholder="Filter by name, creator or role"
                   maxLength={filterLimit} value={filter} onChange={event => onFilter(event.target.value)} />}
               </FormField>
             </div>
             <div className="sort">
-              <FormField id="projects-sort" label="Sort by">
-                {control => <select {...control} value={sort} disabled={!page || pending}
-                  onChange={event => onSort(event.target.value)}>
-                  {Object.entries(sortOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>}
-              </FormField>
+              <DirectoryMenu label="Sort by" value={sort} choices={sortOptions} disabled={!page || !!pending} change={onSort} />
             </div>
           </div>
           <div className="visually-hidden" role="status">{pending ? "Updating projects…" : ""}</div>
@@ -173,15 +193,15 @@ export function ProjectsView({
               search.current?.focus();
             }}>Clear filter</Button> : undefined} />)}
           <footer>
-            <FormField id="projects-page-size" label="Rows per page">
-              {control => <select {...control} value={pageSize} disabled={!page || pending}
-                onChange={event => onPageSize(Number(event.target.value))}>
-                {pageSizes.map(size => <option key={size}>{size}</option>)}
-              </select>}
-            </FormField>
+            <div className="page-size">Rows per page
+              <DirectoryMenu label="Rows per page" value={String(pageSize)} disabled={!page || !!pending}
+                choices={Object.fromEntries(pageSizes.map(size => [size, String(size)]))}
+                change={value => onPageSize(Number(value))} />
+            </div>
             <span role="status">{page ? `${page.total_size} total · Page ${number}` : ""}</span>
-            <Button aria-disabled={!page || pending || number === 1} onClick={onPrevious}>Previous</Button>
-            <Button aria-disabled={pending || !page?.next_page_token} onClick={onNext}>Next</Button>
+            <Button aria-disabled={!page || pending || number === 1} onClick={onPrevious} aria-label="Previous"><ChevronLeft size={14} /></Button>
+            <b>{number}</b>
+            <Button aria-disabled={pending || !page?.next_page_token} onClick={onNext} aria-label="Next"><ChevronRight size={14} /></Button>
           </footer>
         </section>
       </RouteShell>
