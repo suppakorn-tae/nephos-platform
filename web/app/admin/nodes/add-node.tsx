@@ -1,5 +1,6 @@
 // Flow 7 entry form and A4 presentation. The owner supplies the one-time command verbatim.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
@@ -117,8 +118,8 @@ export function AddNode({ state, denied, onGenerate, onCopy, onBack, onClose }: 
         <p id="add-node-disk-status" role="status">{automation
           ? "Strata initializes the selected disks without further confirmation when you run the join command."
           : "Strata discovers storage on the new node and asks you to confirm before initialization."}</p>
-        <Label className="add-node-automation"><input type="checkbox" checked={automation} disabled={pending}
-          onChange={event => { setAutomation(event.target.checked); clearDisks(); }} /> Select disks for automation</Label>
+        <Label className="add-node-automation"><Checkbox checked={automation} disabled={pending}
+          onCheckedChange={next => { setAutomation(next === true); clearDisks(); }} /> Select disks for automation</Label>
         {automation && <FormField id="add-node-disks" label="Device paths" hint="Enter one disk or partition path per line, in pool order."
           messages={disksMessages}>
           {control => <Textarea {...control} ref={disksInput} rows={3} required readOnly={pending} spellCheck={false}

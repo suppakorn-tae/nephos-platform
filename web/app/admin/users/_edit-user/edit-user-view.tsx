@@ -1,5 +1,6 @@
 // Renders the A12 drawer and emits edits and password resets through typed callbacks.
 import { ModalDialog } from "../../../../components/ui/dialog.tsx";
+import { Switch } from "../../../../components/ui/switch.tsx";
 import { Input } from "../../../../components/ui/input.tsx";
 import { Label } from "../../../../components/ui/label.tsx";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -194,9 +195,8 @@ function EditUserForm({
           : " Set a higher limit to allow new projects."}
       </p></Alert>}
       <Label className="edit-user-switch">
-        <input type="checkbox" role="switch" checked={admin} disabled={pending}
-          onChange={event => {
-            const checked = event.target.checked;
+        <Switch checked={admin} disabled={pending}
+          onCheckedChange={checked => {
             setDraft({ ...draft, admin: checked === user.is_admin ? undefined : checked });
           }} />
         Admin
@@ -210,10 +210,9 @@ function EditUserForm({
           {!methods?.has_password && !methods?.has_sso && <span>No personal sign-in methods</span>}
         </div>
         <Label className="edit-user-switch">
-          <input type="checkbox" role="switch" checked={requiresSso}
+          <Switch checked={requiresSso}
             disabled={pending || (!canRequireSso && !storedSsoPolicy)} aria-describedby="edit-user-sso-hint"
-            onChange={event => {
-              const checked = event.target.checked;
+            onCheckedChange={checked => {
               setDraft({ ...draft, requireSso: checked === storedSsoPolicy ? undefined : checked });
             }} />
           Require SSO

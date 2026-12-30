@@ -77,8 +77,8 @@ test("the screen renders settings, quota defaults and scoped rows from its input
   assert.match(markup, /Every project in homelab, who can create them, and the default caps\./);
   assert.match(markup, /class="dashboard-button" data-variant="primary"><span class="button-label">Save<\/span>/);
   // The creation-policy selection follows the owner's settings.
-  assert.match(markup, /<input[^>]*id="projects-creation-anyone"[^>]*checked/);
-  assert.ok(!/<input[^>]*id="projects-creation-admins"[^>]*checked/.test(markup));
+  assert.match(markup, /<button[^>]*role="radio"[^>]*aria-checked="true"[^>]*id="projects-creation-anyone"/);
+  assert.ok(!/<button[^>]*role="radio"[^>]*aria-checked="true"[^>]*id="projects-creation-admins"/.test(markup));
   assert.match(markup, /value="5"/);
   assert.match(markup, /Counts projects the user created\. Empty: no limit\./);
   // Quota defaults arrive in contract units; the draft shows display units.
@@ -107,8 +107,8 @@ test("the admins-only policy and null caps render their unavailable states", () 
     settings: { projects: { allow_project_creation: false, default_max_projects: null } },
     quotaDefaults: { millivcpu: null, ram_mib: null, disk_gib: null, public_ip: null },
   });
-  assert.match(markup, /<input[^>]*id="projects-creation-admins"[^>]*checked/);
-  assert.ok(!/<input[^>]*id="projects-creation-anyone"[^>]*checked/.test(markup));
+  assert.match(markup, /<button[^>]*role="radio"[^>]*aria-checked="true"[^>]*id="projects-creation-admins"/);
+  assert.ok(!/<button[^>]*role="radio"[^>]*aria-checked="true"[^>]*id="projects-creation-anyone"/.test(markup));
   assert.match(markup, /value=""/);
   assert.match(markup, /No caps/);
 });

@@ -1,6 +1,7 @@
 // Renders A14: the admin Projects screen with scoped rows, filters, cursor paging and the
 // creating-projects and default-quotas panels. The owner supplies reads, drafts feedback and
 // every mutation callback; this screen only renders and emits.
+import { RadioGroup, RadioGroupItem } from "../../../components/ui/radio-group.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useRef, useState } from "react";
@@ -227,20 +228,19 @@ export function ProjectsAdminView({
       <div className="projects-admin-side">
         <section className="projects-panel" aria-labelledby="projects-creating">
           <h2 id="projects-creating">Creating projects</h2>
-          <div className="projects-radio" role="radiogroup" aria-labelledby="projects-creating">
+          <RadioGroup className="projects-radio" name="projects-creation"
+            value={draft?.settings.creation ?? ""} onValueChange={value => {
+              if (value === "anyone" || value === "admins") editSetting({ creation: value });
+            }} aria-labelledby="projects-creating">
             <Label>
-              <input id="projects-creation-anyone" type="radio" name="projects-creation" value="anyone"
-                checked={draft?.settings.creation === "anyone"} disabled={!ready}
-                onChange={() => editSetting({ creation: "anyone" })} />
+              <RadioGroupItem id="projects-creation-anyone" value="anyone" disabled={!ready} />
               Anyone can create projects
             </Label>
             <Label>
-              <input id="projects-creation-admins" type="radio" name="projects-creation" value="admins"
-                checked={draft?.settings.creation === "admins"} disabled={!ready}
-                onChange={() => editSetting({ creation: "admins" })} />
+              <RadioGroupItem id="projects-creation-admins" value="admins" disabled={!ready} />
               Only admins
             </Label>
-          </div>
+          </RadioGroup>
           <FormField id="projects-default-limit" label="Default limit per user"
             hint="Counts projects the user created. Empty: no limit."
             messages={fieldMessages("defaultLimit")}>

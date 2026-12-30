@@ -183,19 +183,6 @@
 .add-ip-pool-interfaces > p:last-of-type { margin-block-start: .5rem; }
 .add-ip-pool-interfaces > button { justify-self: start; }
 .add-ip-pool-default { display: flex; align-items: center; gap: .625rem; min-height: var(--target-size); margin-block-start: .625rem; }
-.add-ip-pool-default input {
-  appearance: none;
-  display: grid;
-  align-items: center;
-  width: 2rem;
-  height: 1.125rem;
-  margin: 0;
-  padding: .125rem;
-  border-radius: 1rem;
-  background: var(--control-border);
-}
-.add-ip-pool-default input:checked { background: var(--accent); justify-items: end; }
-.add-ip-pool-default input::before { content: ""; width: .875rem; height: .875rem; border-radius: 50%; background: var(--surface); }
 :is(.add-ip-pool-footer, .add-reserved-range-footer) { border-block-start: 1px solid var(--line); padding-block: .875rem; }
 :is(.add-ip-pool-footer, .add-reserved-range-footer) .dashboard-button { min-height: var(--control-height); padding-block: .25rem; }
 

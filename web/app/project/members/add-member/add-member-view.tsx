@@ -1,5 +1,6 @@
 // Renders the O11 drawer and emits typed search, selection and submission callbacks.
 import { ModalDialog } from "../../../../components/ui/dialog.tsx";
+import { RadioGroup, RadioGroupItem } from "../../../../components/ui/radio-group.tsx";
 import { Input } from "../../../../components/ui/input.tsx";
 import { Label } from "../../../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
@@ -85,16 +86,22 @@ export function AddMemberView({
           {!search.loading && !search.error && search.page?.next_page_token
             && <Button aria-disabled={!canEdit} onClick={loadMore}>More results</Button>}
         </div>
+        <RadioGroup asChild name="role" aria-label="Role" value={role} disabled={!canEdit}
+          onValueChange={value => {
+            const choice = roles.find(item => item.value === value);
+            if (choice) changeRole(choice.value);
+          }}>
         <fieldset className="add-member-role" disabled={!canEdit}
           aria-describedby={failure?.role?.length ? `${id}-role-error` : undefined}>
           <legend>Role</legend>
           {roles.map(choice => <Label key={choice.value}>
-            <input type="radio" name="role" value={choice.value} checked={role === choice.value}
-              aria-labelledby={`${id}-${choice.value}-label`} aria-describedby={`${id}-${choice.value}-hint`} onChange={() => changeRole(choice.value)} />
+            <RadioGroupItem value={choice.value}
+              aria-labelledby={`${id}-${choice.value}-label`} aria-describedby={`${id}-${choice.value}-hint`} />
             <span><span id={`${id}-${choice.value}-label`}>{choice.label}</span><small id={`${id}-${choice.value}-hint`}>{choice.hint}</small></span>
           </Label>)}
           <ValidationMessage id={`${id}-role-error`} messages={failure?.role ?? []} />
         </fieldset>
+        </RadioGroup>
         <Alert className="feedback-alert add-member-guidance">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
             <circle cx="8" cy="8" r="6" stroke="currentColor" />

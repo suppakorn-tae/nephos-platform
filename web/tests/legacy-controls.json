@@ -26,15 +26,11 @@
   "app/admin/devices/devices-view.tsx": {
     "select": 2
   },
-  "app/admin/images/enable-image.tsx": {
-    "input": 1
-  },
   "app/admin/images/image-actions.tsx": {
     "role:menu": 1,
     "popover": 1
   },
   "app/admin/images/images-view.tsx": {
-    "input": 1,
     "select": 2
   },
   "app/admin/images/import-image.tsx": {
@@ -44,15 +40,10 @@
     "select": 1
   },
   "app/admin/network/add-ip-pool.tsx": {
-    "input": 1,
-    "select": 1,
-    "role:switch": 1
+    "select": 1
   },
   "app/admin/network/edit-ip-pool.tsx": {
     "select": 2
-  },
-  "app/admin/nodes/add-node.tsx": {
-    "input": 1
   },
   "app/admin/nodes/node-actions.tsx": {
     "popover": 1,
@@ -68,40 +59,23 @@
     "select": 2
   },
   "app/admin/projects/projects-view.tsx": {
-    "input": 2,
     "select": 1
   },
   "app/admin/recipes/recipes-view.tsx": {
     "select": 1,
     "summary": 1
   },
-  "app/admin/settings/settings-view.tsx": {
-    "input": 1
-  },
-  "app/admin/sign-in/sso-config-form.tsx": {
-    "input": 2,
-    "role:switch": 2
-  },
   "app/admin/sizes/sizes-view.tsx": {
     "select": 2
-  },
-  "app/admin/users/_edit-user/edit-user-view.tsx": {
-    "input": 2,
-    "role:switch": 2
   },
   "app/admin/users/users-view.tsx": {
     "popover": 1,
     "role:menu": 1,
-    "input": 1,
     "select": 2
   },
   "app/project/devices/devices-view.tsx": {
-    "input": 1,
     "summary": 1,
     "select": 1
-  },
-  "app/project/members/add-member/add-member-view.tsx": {
-    "input": 1
   },
   "app/project/members/members-view.tsx": {
     "popover": 1,
@@ -119,19 +93,16 @@
   },
   "app/project/security-groups/security-group-actions.tsx": {
     "popover": 1,
-    "input": 1,
     "select": 2
   },
   "app/project/virtual-ips/virtual-ips-view.tsx": {
-    "select": 1,
-    "input": 1
+    "select": 1
   },
   "app/project/vpcs/vpc-sharing.tsx": {
     "select": 1
   },
   "app/project/vpcs/vpcs-view.tsx": {
     "summary": 1,
-    "input": 1,
     "select": 2
   },
   "app/projects/project-switcher.tsx": {

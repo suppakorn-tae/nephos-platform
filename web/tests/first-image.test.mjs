@@ -71,7 +71,7 @@ test("A23 follows changed release values and suppresses refused actions", () => 
   }] });
   assert.match(installed, /Course image/);
   assert.match(installed, /cedar/);
-  assert.match(installed, /aria-label="Enabled Course image 2027.1"[^>]*checked/);
+  assert.match(installed, /aria-checked="true"[^>]*aria-label="Enabled Course image 2027.1"/);
   assert.doesNotMatch(installed, /No images downloaded yet/);
 });
 

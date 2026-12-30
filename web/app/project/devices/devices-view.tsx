@@ -1,6 +1,7 @@
 // Renders C33 from project-scoped reads and actions supplied by the owning feature.
 "use client";
 
+import { Checkbox } from "../../../components/ui/checkbox.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, type Ref } from "react";
@@ -141,8 +142,8 @@ export function ProjectDevicesView({ projectName, state, onBackToOrbs, headingRe
                 </svg>
               </summary>
               <div>{columnOrder.map(column => <Label key={column}>
-                <input type="checkbox" checked={state.visibleColumns.includes(column)}
-                  onChange={event => state.onColumnChange(column, event.target.checked)} />{columns[column]}
+                <Checkbox checked={state.visibleColumns.includes(column)}
+                  onCheckedChange={next => state.onColumnChange(column, next === true)} />{columns[column]}
               </Label>)}</div>
             </details>
           </div>

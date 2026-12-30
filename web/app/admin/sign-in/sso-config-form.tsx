@@ -1,4 +1,5 @@
 // Renders the A13 sign-in configuration draft, validation and review feedback.
+import { Switch } from "../../../components/ui/switch.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useId } from "react";
 import type { ReactNode } from "react";
@@ -65,7 +66,7 @@ export function SsoConfigForm({
         <section className="sso-panel" aria-labelledby={`${id}-local`}>
           <h2 id={`${id}-local`}>Local accounts</h2>
           <p className="sso-toggle-row">
-            <input className="sso-switch" type="checkbox" role="switch" checked readOnly disabled
+            <Switch className="sso-switch" checked disabled
               aria-label="Local accounts" />
             <span>Always on: the way in when SSO is down</span>
           </p>
@@ -74,9 +75,9 @@ export function SsoConfigForm({
           <div className="sso-panel-header">
             <h2 id={`${id}-sso`}>Single sign-on (OIDC)</h2>
             <span className="sso-panel-note">Any OpenID Connect provider</span>
-            <input className="sso-switch sso-switch-end" type="checkbox" role="switch"
-              aria-label="Enable single sign-on" checked={draft.enabled} readOnly={pending}
-              onChange={event => onToggleEnabled(event.target.checked)} />
+            <Switch className="sso-switch sso-switch-end"
+              aria-label="Enable single sign-on" checked={draft.enabled} disabled={pending}
+              onCheckedChange={next => onToggleEnabled(next)} />
           </div>
           <form noValidate onSubmit={event => {
             event.preventDefault();

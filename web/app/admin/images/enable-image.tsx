@@ -1,5 +1,6 @@
 // Renders the current A25/A26 draft and emits explicit actions to its owner.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { RadioGroup, RadioGroupItem } from "../../../components/ui/radio-group.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -84,16 +85,16 @@ function ChooseStorage({ items, destination, disabled, onChange }: {
           onClick={() => setExpanded(open => !open)}>
           {current}
         </Button>
+        <RadioGroup asChild name={id} value={selected ? destination : ""} onValueChange={onChange} disabled={disabled}>
         <fieldset id={`${id}-options`} className="choose-storage-options" aria-label="Storage destinations"
           hidden={!expanded} disabled={disabled}>
           {options.map(option => <Label key={option.value} className="choose-storage-option">
-            <input className="sr-only" type="radio" name={id} value={option.value}
-              checked={!!selected && destination === option.value} disabled={!option.available}
-              onChange={() => onChange(option.value)} />
+            <RadioGroupItem className="sr-only" value={option.value} disabled={!option.available} />
             <span>{option.label}</span>
             <span>{option.detail}</span>
           </Label>)}
         </fieldset>
+        </RadioGroup>
       </>}
     </FormField>
     {!automatic && <p>No image destinations are available.</p>}
