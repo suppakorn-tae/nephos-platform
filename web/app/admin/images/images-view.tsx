@@ -95,6 +95,10 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion }: {
   const importedImage = owner.images.find(image => image.id === urlImport?.completedImage);
   const deletionImage = owner.deniedRead ? undefined : owner.images.find(image => image.id === deletionId);
 
+  const deletionRelease = deletionImage?.release_id
+    ? owner.releases?.find(release => release.id === deletionImage.release_id)
+    : undefined;
+
   function closeDeletion() {
     setDeletionId(undefined);
     requestAnimationFrame(() => {
@@ -239,7 +243,7 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion }: {
                     onClick={event => { disableTrigger.current = event.currentTarget; owner.openDisable(image.id); }}>
                     Disable
                   </Button>}
-                  {image.linked_orbs > 0 && !owner.deniedRead && <Button aria-haspopup="dialog"
+                  {(image.linked_orbs > 0 || !image.enabled) && !owner.deniedRead && <Button aria-haspopup="dialog"
                     aria-label={`Delete ${title}`} onClick={event => {
                       deletionTrigger.current = event.currentTarget;
                       setDeletionId(image.id);
@@ -295,6 +299,8 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion }: {
       onViewSource={source ? () => { window.open(source.href, "_blank", "noopener,noreferrer"); } : undefined}
       onCopySha256={checksum ? copySha256 : undefined} />}
     {deletionId && <ImageInUse image={deletionImage} state={imageDeletion?.state} onClose={closeDeletion}
+      displayName={deletionRelease && names[deletionRelease.family]}
+      canRedownload={!!deletionRelease && !deletionRelease.retired}
       onDelete={owner.loading || owner.error ? undefined : imageDeletion?.onDelete} />}
     {urlImport && importOpen && <ImportImage {...urlImport} permitted={canOpenImport}
       onClose={closeImport} onReview={importedImage && canOpenImport ? () => {
