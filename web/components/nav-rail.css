@@ -148,6 +148,32 @@
 }
 .nav-rail[data-flyout="open"] .nav-rail-icon { flex: none; }
 
+.nav-rail[data-flyout="open"][data-pin-hint] { overflow: visible; }
+.nav-rail[data-flyout="open"][data-pin-hint] .nav-rail-groups { overflow: auto; }
+.nav-rail[data-pin-hint] .nav-rail-pin-action { position: relative; z-index: 1; }
+.nav-rail[data-pin-hint] .nav-rail-pin-hint {
+  display: none;
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  inline-size: max-content;
+  padding: .1875rem 1.25rem;
+  background: var(--muted);
+  color: var(--surface);
+}
+.nav-rail[data-pin-hint] .nav-rail-pin-action:is(:hover, :has(.nav-rail-pin:focus-visible)) .nav-rail-pin-hint {
+  display: block;
+}
+.nav-rail[data-pin-hint] .nav-rail-pin-action .nav-rail-pin { padding: 0; }
+.nav-rail[data-pin-hint] .nav-rail-pin-action .nav-rail-pin:hover { background: transparent; }
+.nav-rail[data-pin-hint] .nav-rail-pin-action:is(:hover, :has(.nav-rail-pin:focus-visible)) .nav-rail-pin:not([aria-disabled="true"]) .button-label {
+  padding: .375rem;
+  border-radius: var(--control-radius);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
 @media (width < 48rem) {
   .nav-rail[data-flyout="closed"] .nav-rail-groups { display: none; }
 }

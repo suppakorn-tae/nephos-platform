@@ -42,4 +42,22 @@ test("the service trigger starts collapsed and controls a single set of permissi
   assert.match(markup, /href="\/snapshots\/" aria-label="Snapshots" aria-current="page"/);
   assert.match(markup, /aria-label="Administration" data-footer="true"/);
   assert.match(markup, /<button[^>]+aria-label="Audit"[^>]+aria-disabled="true"/);
+  assert.doesNotMatch(markup, /data-pin-hint/);
+});
+
+test("T3 opts into the pin hint without opening the rail or invoking callbacks on mount", () => {
+  const markup = renderToStaticMarkup(createElement(NavRail, {
+    label: "Service navigation",
+    items: [],
+    onActivate: assert.fail,
+    flyout: {
+      service: { label: "Archives", icon: "A" },
+      canPin: true,
+      onOpenChange: assert.fail,
+      onPin: assert.fail,
+    },
+  }));
+  assert.match(markup, /data-flyout="closed" data-pin-hint="true"/);
+  assert.match(markup, /aria-expanded="false"/);
+  assert.doesNotMatch(markup, /Keep menu open/);
 });
