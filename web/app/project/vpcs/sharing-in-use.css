@@ -1,0 +1,63 @@
+/* Lays out the N20 sharing constraint and workload relationship in the drawer frame. */
+.edit-user-drawer.sharing-in-use-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.sharing-in-use-body { padding-block-start: var(--gutter); }
+.sharing-in-use-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 8.25rem) minmax(0, 1fr);
+  gap: 1.375rem 1rem;
+  margin: 0;
+}
+.sharing-in-use-fields dt, .sharing-in-use-path div > span { color: var(--muted); }
+.sharing-in-use-fields dd { margin: 0; }
+.sharing-in-use-body .sharing-in-use-alert {
+  margin-block-start: 1.5rem;
+  padding: .625rem .75rem;
+  border-inline-start: 3px solid var(--danger-text);
+  border-radius: 0;
+  color: var(--text);
+}
+.sharing-in-use-alert h3 { margin-block-end: .375rem; font-size: var(--type-helper); }
+.sharing-in-use-alert h3 span { margin-inline-end: .25rem; color: var(--danger-text); }
+.sharing-in-use-body .sharing-in-use-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1.25rem;
+  margin-block-start: 2.625rem;
+  text-align: center;
+}
+.sharing-in-use-path div {
+  display: grid;
+  gap: .25rem;
+  padding: .625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--dialog-radius);
+  background: var(--surface-muted);
+}
+.sharing-in-use-path div:first-child {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.sharing-in-use-path div > span { font-size: var(--type-helper); }
+.sharing-in-use-link { border-block-start: 2px solid var(--muted); }
+.sharing-in-use-drawer .edit-user-footer button:first-child { min-inline-size: 5.5rem; }
+
+@media (width < 48rem) {
+  .edit-user-drawer.sharing-in-use-drawer { inset-block-start: 0; height: 100dvh; }
+  .sharing-in-use-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .sharing-in-use-body .sharing-in-use-path {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+    margin-block-start: 1.5rem;
+  }
+  .sharing-in-use-link {
+    justify-self: center;
+    height: .75rem;
+    border-block-start: 0;
+    border-inline-start: 2px solid var(--muted);
+  }
+}
