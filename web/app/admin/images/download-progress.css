@@ -76,3 +76,12 @@
 }
 .download-progress .feedback-alert, .download-progress .download-progress-id { margin-block-start: 1rem; }
 .download-progress .image-details-note { margin-block-start: 1rem; }
+.download-progress[data-failed] progress[value]::-webkit-progress-value { background: var(--danger-text); }
+.download-progress[data-failed] progress[value]::-moz-progress-bar { background: var(--danger-text); }
+.download-progress[data-failed] .feedback-alert {
+  border-inline-start: 3px solid var(--danger-text);
+  border-radius: 0;
+  padding: .625rem .75rem;
+  color: var(--text);
+}
+.download-progress[data-failed] .image-details-link { margin-block-start: .375rem; }
