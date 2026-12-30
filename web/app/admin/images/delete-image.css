@@ -1,0 +1,49 @@
+/* Composes the A33 impact review and confirmation on the shared dialog grid. */
+.confirm-dialog.delete-image-dialog {
+  margin: 0;
+  padding: 0;
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.delete-image-dialog:not([open]) { display: none; }
+.delete-image-dialog::backdrop { background: var(--overlay); }
+
+.delete-image-dialog header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .625rem;
+  padding: var(--panel-padding) var(--gutter) 0;
+}
+
+.delete-image-dialog header > svg { color: var(--danger-text); }
+
+.delete-image-dialog .delete-image-dismiss {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+.delete-image-dialog .confirm-dialog-form { gap: 0; }
+
+.delete-image-body {
+  display: grid;
+  gap: var(--gutter);
+  padding: var(--panel-padding) var(--gutter) var(--gutter);
+}
+
+.delete-image-dialog .confirm-dialog-actions {
+  border-block-start: 1px solid var(--line);
+  padding: .75rem var(--gutter);
+}
+
+.delete-image-dialog [type="submit"] { min-width: min(100%, 8.5rem); }
+.delete-image-dialog [type="submit"]:disabled {
+  border-color: var(--surface-hover);
+  background: var(--surface-hover);
+}
