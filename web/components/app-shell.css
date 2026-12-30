@@ -45,6 +45,9 @@
 .app-shell-project .switcher { min-width: 0; max-width: 100%; }
 .app-shell-project .switcher > button {
   anchor-name: --project-trigger;
+  inline-size: 12.5rem;
+  padding: 0 .5rem;
+  block-size: var(--target-size);
   --focus: var(--header-focus);
   box-sizing: border-box;
   max-inline-size: 100%;
@@ -55,14 +58,22 @@
   border-color: var(--header-border);
 }
 .app-shell-project .switcher > button > .button-label {
-  max-inline-size: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: .375rem;
   white-space: nowrap;
+  overflow: hidden;
 }
-.app-shell-project .switcher > button :is(.project-name > span, .button-label > span:not(.project-name)) {
-  margin-inline-start: .5rem;
+.app-shell-project :is(.picked-name, .picked-creator) { overflow: hidden; text-overflow: ellipsis; }
+.app-shell-project .picked-creator { color: var(--header-text); font-weight: 400; }
+.app-shell-project .project-initial {
+  flex: none; width: 16px; line-height: 16px; text-transform: uppercase;
+  background: #6040cf; color: white; font-size: 10px; border-radius: 3px;
 }
+.app-shell-project .switcher > button svg { margin-inline-start: auto; flex: none; }
+.app-shell-project .switcher > button .status-badge { flex: none; }
 .app-shell-project .switcher > button:enabled:not([aria-disabled="true"]):hover { color: var(--header-text); background: var(--header-hover); }
 .app-shell-project .switcher > button[aria-disabled="true"] { color: var(--header-text); opacity: .8; }
 .app-shell-project #project-picker {
@@ -133,6 +144,6 @@
 
 @media (max-width: 30rem) {
   .app-shell-project .switcher > button { padding-inline: .375rem; }
-  .app-shell-project .switcher > button :is(.project-name > span, .button-label > span:not(.project-name)),
+  .app-shell-project .switcher > button :is(.project-initial, .picked-creator, .status-badge),
   .app-shell-bar .account-menu-trigger svg { display: none; }
 }

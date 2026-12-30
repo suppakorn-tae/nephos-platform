@@ -1,5 +1,5 @@
 // Project identity is independent of the current membership role.
-import { Check, Search } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { StatusBadge } from "../../components/ui/status-badge";
@@ -43,10 +43,14 @@ export function ProjectSwitcher({ projects, accountId, active, select, pageNumbe
       ? `Switch project, ${active.name}, ${headings[current.group]}, ${current.label}`
       : "Switch project"}>
       {active ? <>
-        <ProjectName project={active} accountId={accountId} />
-        <span>· {current?.label}</span>
-      </> : "Select a project"}
-      <span aria-hidden="true">▾</span>
+        <span className="project-initial" aria-hidden="true">{active.name[0]}</span>
+        <strong className="picked-name">{active.name}</strong>
+        {current?.group === "shared" && <>
+          <StatusBadge variant="shared">Shared</StatusBadge>
+          <span className="picked-creator">· {current.label}</span>
+        </>}
+      </> : <span className="picked-name">Select a project</span>}
+      <ChevronDown size={14} aria-hidden="true" />
     </Button>
     <div id="project-picker" popover="auto" onToggle={event => {
       if (event.newState !== "open") return;

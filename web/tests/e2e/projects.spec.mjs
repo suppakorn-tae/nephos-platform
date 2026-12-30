@@ -306,14 +306,23 @@ test("shared Buttons show keyboard focus in both themes", async ({ page }) => {
   const picker = page.getByRole("button", { name: "Switch project" });
   await expect(picker).toBeEnabled();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Services", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(picker).toBeFocused();
   await expect(picker).toHaveCSS("outline-width", "3px");
   // This header Button uses the header's theme-independent focus token.
   await expect(picker).toHaveCSS("outline-color", "rgb(138, 180, 248)");
 
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
-  await page.keyboard.press("Tab");
-  await expect(refresh).toBeFocused();
+  for (const control of [
+    page.getByRole("button", { name: "Search services and features" }),
+    page.getByRole("button", { name: "Notifications", exact: true }),
+    page.getByRole("link", { name: "Account profile" }),
+    refresh,
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(control).toBeFocused();
+  }
   await expect(refresh).toHaveCSS("outline-color", "rgb(47, 92, 230)");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(refresh).toBeFocused();
@@ -581,4 +590,24 @@ test("a collection response from the previous session is ignored", async ({ page
   await expect(page.getByRole("listitem")).toContainText(item.name);
   await expect(page.getByText(previousItem.name)).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Notifications" })).toBeHidden();
+});
+
+test("selected project and chevron fit on one line inside the G3 header", async ({ page }) => {
+  const project = { ...item, name: "ml", created_by: { id: account.id, name: "Bob" } };
+  await page.route(endpoint, route => route.fulfill({ json: { items: [project], total_size: 1 } }));
+  await page.goto("/projects/");
+  const picker = page.getByRole("button", { name: /^Switch project/ });
+  await picker.click();
+  await page.locator("#project-picker").getByRole("button", { name: /ml owner/i }).click();
+  await expect(picker).not.toContainText("· You");
+  for (const width of [320, 1240]) {
+    await page.setViewportSize({ width, height: 900 });
+    const header = await page.getByRole("banner").boundingBox();
+    const button = await picker.boundingBox();
+    const name = await picker.locator(".picked-name").boundingBox();
+    const icon = await picker.locator("svg").boundingBox();
+    expect(button.y).toBeGreaterThanOrEqual(header.y);
+    expect(button.y + button.height).toBeLessThanOrEqual(header.y + header.height);
+    expect(Math.abs(name.y + name.height / 2 - icon.y - icon.height / 2)).toBeLessThan(2);
+  }
 });

@@ -171,9 +171,11 @@ for (const isAdmin of [true, false]) {
     await expect(page.getByRole("list", { name: "Projects" }).getByRole("listitem")).toHaveCount(2);
     const picker = banner.getByRole("button", { name: "Switch project" });
     await expect(picker).toBeEnabled();
-    // The directory has no logo target, so the picker stays the first stop (unchanged order).
+    // Services and the project picker precede the directory controls.
     await expect(banner.getByRole("link", { name: "Nephos home" })).toHaveCount(0);
     await expect(banner.getByRole("img", { name: "Nephos" })).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Services", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(picker).toBeFocused();
     await picker.blur();
