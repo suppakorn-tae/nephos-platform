@@ -1,0 +1,59 @@
+/* Places N22 below the console bar using the shared 520px drawer frame. */
+.edit-user-drawer.create-security-group-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.create-security-group-drawer .edit-user-header { padding-block-end: .6875rem; }
+
+.create-security-group-drawer .edit-user-header .dashboard-button {
+  min-block-size: var(--control-height);
+}
+
+.create-security-group-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--gutter) clamp(1rem, 4vw, 1.5rem);
+}
+
+.create-security-group-fields {
+  display: grid;
+  gap: 1.875rem;
+}
+
+.create-security-group-fields .form-field-label {
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+
+.create-security-group-fields .form-field-control {
+  inline-size: 100%;
+  min-height: var(--control-height);
+  padding: .3125rem .5625rem;
+}
+
+.create-security-group-body > * + * { margin-block-start: .75rem; }
+.create-security-group-body .create-security-group-hint { margin-block-start: .75rem; color: var(--muted); }
+
+.create-security-group-drawer .edit-user-footer { padding-block: .8125rem .875rem; }
+.create-security-group-drawer .edit-user-footer .dashboard-button {
+  box-sizing: border-box;
+  min-inline-size: 4.25rem;
+  min-block-size: var(--control-height);
+  padding: .3125rem .625rem;
+}
+
+.create-security-group-drawer .edit-user-footer [type="submit"] { min-inline-size: 7.5rem; }
+
+@media (width < 48rem) {
+  .edit-user-drawer.create-security-group-drawer { inset-block-start: 0; height: 100dvh; }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .create-security-group-fields .form-field-control,
+  .create-security-group-drawer .edit-user-header .dashboard-button,
+  .create-security-group-drawer .edit-user-footer .dashboard-button { min-block-size: var(--target-size); }
+  .create-security-group-drawer .edit-user-header .dashboard-button { min-inline-size: var(--target-size); }
+}
