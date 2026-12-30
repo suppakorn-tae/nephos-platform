@@ -1,4 +1,5 @@
 // Exercises the G14 Profile screen in a real browser with the exported dashboard styles.
+import { chooseOption } from "../choose-option.mjs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
@@ -96,8 +97,11 @@ test("the profile view renders the G14 layout from typed inputs", async ({ page 
   await expect(details.getByLabel("Username")).toBeDisabled();
   await expect(details.getByText("Set by an admin.")).toBeVisible();
   await expect(details.getByLabel(/Email/)).toHaveValue("tae@homelab.lan");
-  await expect(details.getByLabel("Time zone")).toHaveValue("Asia/Bangkok");
-  await expect(details.getByRole("option", { name: "Asia/Bangkok (UTC+7)" })).toBeAttached();
+  await expect(details.getByLabel("Time zone")).toHaveAttribute("data-value", "Asia/Bangkok");
+  await details.getByLabel("Time zone").click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.getByRole("option", { name: "Asia/Bangkok (UTC+7)" })).toBeAttached();
+  await page.keyboard.press("Escape");
   await expect(details.getByText("Nephos stores times in UTC and shows them in this zone.")).toBeVisible();
   await expect(details.getByRole("button", { name: "Change picture" })).toBeVisible();
   await expect(details.getByRole("button", { name: "Save" })).toHaveAttribute("data-variant", "primary");
@@ -120,8 +124,11 @@ test("changed fixtures follow the inputs and SSO accounts lose the password card
   await expect(details.getByLabel("Display name")).toHaveValue("Mai Chen");
   await expect(details.getByLabel("Username")).toHaveValue("tae");
   await expect(details.getByLabel(/Email/)).toHaveValue("");
-  await expect(details.getByLabel("Time zone")).toHaveValue("Europe/Paris");
-  await expect(details.getByRole("option", { name: "Europe/Paris (UTC+1)" })).toBeAttached();
+  await expect(details.getByLabel("Time zone")).toHaveAttribute("data-value", "Europe/Paris");
+  await details.getByLabel("Time zone").click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.getByRole("option", { name: "Europe/Paris (UTC+1)" })).toBeAttached();
+  await page.keyboard.press("Escape");
   const password = passwordRegion(page);
   await expect(password.getByLabel("Current password")).toBeDisabled();
   await expect(password.getByLabel("New password")).toBeDisabled();
@@ -296,7 +303,7 @@ test("saving sends a merge patch with If-Match and follows the refreshed profile
   const { state } = await openRoutedProfile(page, {});
   const details = detailsRegion(page);
   await details.getByLabel(/Email/).fill("tae.new@homelab.lan");
-  await details.getByLabel("Time zone").selectOption("Europe/Berlin");
+  await chooseOption(details.getByLabel("Time zone"), "Europe/Berlin");
   await details.getByRole("button", { name: "Save" }).click();
   await expect.poll(() => state.patches.length).toBe(1);
   expect(state.patches[0].headers["if-match"]).toBe('"me-1"');
@@ -341,7 +348,7 @@ test("a mismatch makes no request and a successful retry refreshes the account w
   const { state } = await openRoutedProfile(page, {});
   const details = detailsRegion(page);
   await details.getByLabel(/Email/).fill("draft@example.test");
-  await details.getByLabel("Time zone").selectOption("Asia/Tokyo");
+  await chooseOption(details.getByLabel("Time zone"), "Asia/Tokyo");
   const initialReads = state.reads;
   const password = passwordRegion(page);
   await password.getByLabel("Current password").fill("synthetic-current");
@@ -369,7 +376,7 @@ test("a mismatch makes no request and a successful retry refreshes the account w
   await expect(page.getByRole("status").filter({ hasText: "Password changed." })).toBeVisible();
   await expect(details.getByLabel("Display name")).toHaveValue("Updated display name");
   await expect(details.getByLabel(/Email/)).toHaveValue("draft@example.test");
-  await expect(details.getByLabel("Time zone")).toHaveValue("Asia/Tokyo");
+  await expect(details.getByLabel("Time zone")).toHaveAttribute("data-value", "Asia/Tokyo");
   expect(state.reads).toBe(initialReads + 1);
   expect(state.sessionReads).toBe(2);
   expect(state.patches).toEqual([]);
@@ -399,7 +406,7 @@ test("a delayed password refresh keeps newer Details and their ETag", async ({ p
   const details = detailsRegion(page);
   const save = details.getByRole("button", { name: "Save" });
   await details.getByLabel(/Email/).fill("saved@homelab.lan");
-  await details.getByLabel("Time zone").selectOption("Europe/Berlin");
+  await chooseOption(details.getByLabel("Time zone"), "Europe/Berlin");
   await save.click();
   await expect.poll(() => state.patches.length).toBe(1);
   await password.getByRole("button", { name: "Change password" }).click();
@@ -410,7 +417,7 @@ test("a delayed password refresh keeps newer Details and their ETag", async ({ p
   session.resolve();
   await expect(details.getByLabel("Display name")).toHaveValue("Updated after save");
   await expect(details.getByLabel(/Email/)).toHaveValue("saved@homelab.lan");
-  await expect(details.getByLabel("Time zone")).toHaveValue("Europe/Berlin");
+  await expect(details.getByLabel("Time zone")).toHaveAttribute("data-value", "Europe/Berlin");
   await details.getByLabel(/Email/).fill("next@homelab.lan");
   await save.click();
   await expect.poll(() => state.patches.length).toBe(2);
@@ -443,14 +450,14 @@ async function checkLateDetailsResponse(page, restoreOriginalEmail = false) {
   const zone = details.getByLabel("Time zone");
   const save = details.getByRole("button", { name: "Save" });
   if (!restoreOriginalEmail) await email.fill("saved@example.test");
-  await zone.selectOption("Asia/Tokyo");
+  await chooseOption(zone, "Asia/Tokyo");
   await save.click();
   // The write committed with the old policy, but its snapshot is still in flight.
   await expect.poll(() => state.etag).toBe('"me-2"');
   expect(state.patches[0].body).toEqual(restoreOriginalEmail
     ? { time_zone: "Asia/Tokyo" }
     : { email: "saved@example.test", time_zone: "Asia/Tokyo" });
-  await zone.selectOption("Europe/Berlin");
+  await chooseOption(zone, "Europe/Berlin");
   state.me.account.email = otherTabEmail;
   state.me.account.sign_in.sso_only = true;
   state.me.account.display_name = "Mai Chen (SSO required)";
@@ -479,7 +486,7 @@ async function checkLateDetailsResponse(page, restoreOriginalEmail = false) {
   await expect(details.getByLabel("Display name")).toHaveValue("Mai Chen (SSO required)");
   const expectedEmail = restoreOriginalEmail ? originalEmail : otherTabEmail;
   await expect(email).toHaveValue(expectedEmail);
-  await expect(zone).toHaveValue("Europe/Berlin");
+  await expect(zone).toHaveAttribute("data-value", "Europe/Berlin");
   expect(state.patches).toHaveLength(1);
   expect(state.me.account.email).toBe(otherTabEmail);
   if (process.env.PROFILE_SCREENSHOTS) {

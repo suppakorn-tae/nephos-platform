@@ -1,5 +1,6 @@
 // A62 renders the current device and its assignment draft supplied by A18.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
@@ -30,8 +31,8 @@ export function DeviceAssignment({
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
-  const passthrough = useRef<HTMLSelectElement>(null);
-  const project = useRef<HTMLSelectElement>(null);
+  const passthrough = useRef<HTMLButtonElement>(null);
+  const project = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -88,20 +89,20 @@ export function DeviceAssignment({
             </Alert>
           </div>}
           <FormField id="device-assignable" label="Passthrough" messages={fields.assignable}>
-            {control => <select {...control} ref={passthrough} value={String(draft.assignable)} disabled={pending}
-              onChange={event => onEdit("assignable", event.target.value === "true")}>
-              <option value="true">Enabled</option>
-              <option value="false">Disabled</option>
-            </select>}
+            {control => <Select {...control} ref={passthrough} value={String(draft.assignable)} disabled={pending}
+              onValueChange={next => onEdit("assignable", next === "true")}>
+              <SelectItem value="true">Enabled</SelectItem>
+              <SelectItem value="false">Disabled</SelectItem>
+            </Select>}
           </FormField>
           <FormField id="device-project_id" label="Project" hint={hint} messages={fields.project_id}>
-            {control => <select {...control} ref={project} value={draft.project_id} disabled={pending || loadingProjects}
-              onChange={event => onEdit("project_id", event.target.value)}>
-              <option value="">None</option>
+            {control => <Select {...control} ref={project} value={draft.project_id} disabled={pending || loadingProjects}
+              onValueChange={next => onEdit("project_id", next)}>
+              <SelectItem value="">None</SelectItem>
               {currentProject && !projects.some(item => item.id === currentProject.id) &&
-                <option value={currentProject.id}>{currentProject.name}</option>}
-              {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>}
+                <SelectItem value={currentProject.id}>{currentProject.name}</SelectItem>}
+              {projects.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+            </Select>}
           </FormField>
           {loadingProjects && <p role="status">Loading projects…</p>}
         </div>

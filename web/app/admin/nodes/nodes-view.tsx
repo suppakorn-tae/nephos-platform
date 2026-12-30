@@ -1,4 +1,5 @@
 // Presents the node list, its selected details and entry points into node actions.
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, useState } from "react";
@@ -112,8 +113,8 @@ export function NodesView({ owner }: { owner: Owner }) {
     {page && <section className="nodes-panel" aria-labelledby="nodes-heading">
       <header><h2 id="nodes-heading">Nodes <span>({page.total_size})</span></h2><Button onClick={owner.refresh}>Refresh</Button></header>
       <div className="nodes-tools"><Label>Filter nodes <Input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Filter nodes" /></Label>
-        <Label>Role <select value={role} onChange={e => setRole(e.target.value)}><option value="all">All roles</option><option value="voter">Voter</option><option value="learner">Learner</option><option value="compute">Compute</option></select></Label>
-        <Label>Order <select value={nav.sort} onChange={e => owner.change({ sort: e.target.value })}><option value="name asc">Name ascending</option><option value="name desc">Name descending</option></select></Label></div>
+        <Label>Role <Select value={role} onValueChange={next => setRole(next)}><SelectItem value="all">All roles</SelectItem><SelectItem value="voter">Voter</SelectItem><SelectItem value="learner">Learner</SelectItem><SelectItem value="compute">Compute</SelectItem></Select></Label>
+        <Label>Order <Select value={nav.sort} onValueChange={next => owner.change({ sort: next })}><SelectItem value="name asc">Name ascending</SelectItem><SelectItem value="name desc">Name descending</SelectItem></Select></Label></div>
       <p className="nodes-filter-note">Filters apply to this page.</p>
       <table><thead><tr>{["Node", "Role", "Status", "Leader rank", "Preferred", "vCPU allocated", "RAM allocated", "CPU usage", "RAM usage", "Certificate", "Action"].map(x => <th scope="col" key={x}>{x}</th>)}</tr></thead>
         <tbody>{rows.map(n => <Row key={n.id} node={n} open={(event, nextCommand) => {
@@ -123,7 +124,7 @@ export function NodesView({ owner }: { owner: Owner }) {
           void owner.open(n);
         }} />)}</tbody></table>
       {!rows.length && <p className="nodes-empty">{filter || role !== "all" ? "No nodes match these filters on this page." : "No nodes on this page."}</p>}
-      <footer><Label>Rows per page <select value={nav.size} onChange={e => owner.change({ size: Number(e.target.value) })}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></Label>
+      <footer><Label>Rows per page <Select value={nav.size} onValueChange={next => owner.change({ size: Number(next) })}>{[10, 25, 50, 100].map(n => <SelectItem key={n} value={n}>{n}</SelectItem>)}</Select></Label>
         <span>Page {nav.number} · {page.total_size} total</span><Button onClick={owner.previous} disabled={nav.number === 1}>Previous</Button><Button onClick={owner.next} disabled={!page.next_page_token}>Next</Button></footer>
     </section>}
     <p>Only nodes that can serve every configured VIP may vote. If no candidate can serve all configured VIPs, the voter set stays unchanged. A stand-in eligibility time indicates when a replacement could be promoted if the node remains down.</p>

@@ -1,4 +1,5 @@
 // Exercises U20-N5 from the VPC list through the callback-only sharing view.
+import { chooseOption } from "../choose-option.mjs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -90,7 +91,7 @@ fixture("U20-N5 matches the reference form, supports keyboard dismissal and fits
   await expect(dialog).toHaveAccessibleDescription(/lab can place Orbs in every subnet of train-net/);
   await expect(project).toHaveAccessibleDescription("Projects where you’re an owner.");
   await expect(project).toBeFocused();
-  await expect(project).toHaveValue("0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b24");
+  await expect(project).toHaveAttribute("data-value", "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b24");
   expect(await dialog.boundingBox()).toEqual({ x: 460, y: 305, width: 520, height: 290 });
   expect(await project.boundingBox()).toEqual({ x: 484, y: 391, width: 472, height: 32 });
 
@@ -166,9 +167,12 @@ fixture("U20-N5 preserves a rejected draft and follows owner permissions and rem
   const dialog = shareDialog(page);
   const project = dialog.getByRole("combobox", { name: "Project" });
   const share = dialog.getByRole("button", { name: "Share", exact: true });
-  await expect(project.locator("option")).toHaveCount(2);
+  await project.click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.getByRole("option")).toHaveCount(2);
+  await page.keyboard.press("Escape");
   await expect(share).toBeDisabled();
-  await project.selectOption({ label: "simulation" });
+  await chooseOption(project, { label: "simulation" });
   await expect(dialog).toHaveAccessibleDescription(/simulation can place Orbs.*edge-cache.*Only edge/);
   await share.click();
   await expect(dialog.getByRole("button", { name: "Sharing…" })).toBeDisabled();
@@ -176,7 +180,7 @@ fixture("U20-N5 preserves a rejected draft and follows owner permissions and rem
   finishFirstShare("Sharing was rejected. Review your selection.");
   await expect(dialog.getByRole("alert")).toHaveText("Sharing was rejected. Review your selection.");
   const target = "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b25";
-  await expect(project).toHaveValue(target);
+  await expect(project).toHaveAttribute("data-value", target);
   await expect(share).toBeEnabled();
   expect(writes).toHaveLength(1);
   await share.click();

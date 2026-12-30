@@ -32,7 +32,7 @@
 }
 .n21-search input { inline-size: 100%; padding-inline-start: 2rem; }
 .n21-search input::placeholder { color: var(--muted); opacity: 1; }
-.n21-tools select { inline-size: 5.5rem; }
+.n21-tools [data-slot="select-trigger"] { inline-size: 5.5rem; }
 .n21-panel table { inline-size: 100%; border-collapse: collapse; }
 .n21-panel thead { background: var(--surface-muted); font-size: var(--type-helper); }
 .n21-panel :is(th, td) {

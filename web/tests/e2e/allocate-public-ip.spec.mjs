@@ -1,4 +1,5 @@
 // Exercises the N26 drawer from its fixture owner in the exported dashboard theme.
+import { chooseOption } from "../choose-option.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { env } from "node:process";
@@ -89,18 +90,18 @@ test("U22-N26 emits the edited draft only on explicit submit and preserves it on
   });
   await mount(page);
   await open(page);
-  await pool(page).selectOption({ label: "lab-lan" });
-  await attachment(page).selectOption({ label: "train-3" });
+  await chooseOption(pool(page), { label: "lab-lan" });
+  await chooseOption(attachment(page), { label: "train-3" });
   expect(writes).toEqual([]);
 
   await submit(page).click();
   await expect(drawer(page).getByRole("alert").filter({ hasText: "The pool has no free addresses." })).toBeVisible();
-  await expect(pool(page)).toHaveValue("lab");
-  await expect(attachment(page)).toHaveValue("train");
+  await expect(pool(page)).toHaveAttribute("data-value", "lab");
+  await expect(attachment(page)).toHaveAttribute("data-value", "train");
   expect(writes).toEqual([{ pool_id: "lab", workload_id: "train" }]);
 
-  await attachment(page).selectOption({ label: "Leave unassigned" });
-  await expect(attachment(page)).toHaveValue("");
+  await chooseOption(attachment(page), { label: "Leave unassigned" });
+  await expect(attachment(page)).toHaveAttribute("data-value", "");
   expect(writes).toHaveLength(1);
   await submit(page).click();
   await expect(drawer(page)).toHaveCount(0);
@@ -117,9 +118,12 @@ test("U22-N26 follows alternate scope and denies submission after the owner revo
   await mount(page, "?alternate&revoke");
   await open(page);
   await expect(drawer(page).getByText("edge-cache", { exact: true })).toBeVisible();
-  await expect(pool(page)).toHaveValue("edge");
-  await expect(attachment(page)).toHaveValue("proxy");
-  await expect(pool(page).locator("option")).toHaveText(["Default pool", "edge-lan"]);
+  await expect(pool(page)).toHaveAttribute("data-value", "edge");
+  await expect(attachment(page)).toHaveAttribute("data-value", "proxy");
+  await pool(page).click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.getByRole("option")).toHaveText(["Default pool", "edge-lan"]);
+  await page.keyboard.press("Escape");
   await submit(page).click();
   await expect(drawer(page).getByRole("alert").filter({ hasText: "Allocation permission changed." })).toBeVisible();
   await expect(submit(page)).toBeDisabled();
@@ -141,12 +145,12 @@ test("U22-N26 opens only on explicit entry and reload performs no mutation", asy
 
   await page.goto(origin + "/project/public-ips/");
   await open(page);
-  await pool(page).selectOption("lab");
+  await chooseOption(pool(page), "lab");
   await page.reload();
   await expect(entry(page)).toBeVisible();
   await expect(drawer(page)).toHaveCount(0);
   await open(page);
-  await expect(pool(page)).toHaveValue("home");
+  await expect(pool(page)).toHaveAttribute("data-value", "home");
   expect(writes).toEqual([]);
 });
 
@@ -159,8 +163,8 @@ for (const [width, height, colorScheme] of [[1440, 900, "light"], [1440, 900, "d
     const dialog = drawer(page);
     await expect(dialog).toHaveCSS("background-color", colorScheme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
     await expect(dialog).toHaveAccessibleDescription(/counts against the project quota/);
-    await expect(pool(page)).toHaveValue("home");
-    await expect(attachment(page)).toHaveValue("");
+    await expect(pool(page)).toHaveAttribute("data-value", "home");
+    await expect(attachment(page)).toHaveAttribute("data-value", "");
     await expect(dialog.getByText("ml", { exact: true })).toBeVisible();
     await page.evaluate(async () => { await globalThis.document.fonts.ready; });
 

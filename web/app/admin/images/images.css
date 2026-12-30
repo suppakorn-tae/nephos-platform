@@ -46,7 +46,7 @@
 .images-panel h2 { flex: 1; margin: 0; font-size: var(--type-panel-title); }
 .images-panel h2 span { color: var(--muted); font-weight: normal; }
 .images-tools input { flex: 0 1 26rem; }
-.images-main :is(input:not([type=checkbox]), select) {
+.images-main :is(input:not([type=checkbox]), [data-slot="select-trigger"]) {
   min-width: 0;
   max-width: 100%;
   min-height: var(--target-size);

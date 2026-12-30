@@ -29,8 +29,8 @@ test("U18-A68 uses the current pool as a fallback and renders owner draft and pe
   const current = render({ ...callbacks, pool: home, draft: {}, canSave: true });
   assert.match(current, /value="home-lan"/);
   assert.match(current, /value="10\.10\.40\.100"/);
-  assert.match(current, /<option selected="">enp3s0<\/option>/);
-  assert.match(current, /<option value="yes" selected="">Yes<\/option>/);
+  assert.match(current, /value="enp3s0"><span[^>]*>enp3s0<\/span>/);
+  assert.match(current, /value="yes"><span[^>]*>Yes<\/span>/);
   assert.match(current, /<button type="submit"[^>]*data-variant="primary"/);
   assert.doesNotMatch(current, /aria-disabled|readonly/i);
 
@@ -40,9 +40,9 @@ test("U18-A68 uses the current pool as a fallback and renders owner draft and pe
   });
   assert.match(rejected, /<input[^>]*readonly=""[^>]*value="research-annex"/i);
   assert.match(rejected, /value="172\.20\.1\.10"/);
-  assert.match(rejected, /<option selected="">eth3<\/option>/);
-  assert.match(rejected, /<option value="no" selected="">No<\/option>/);
-  assert.match(rejected, /<select[^>]* disabled=""/);
+  assert.match(rejected, /value="eth3"><span[^>]*>eth3<\/span>/);
+  assert.match(rejected, /value="no"><span[^>]*>No<\/span>/);
+  assert.match(rejected, /<button[^>]*role="combobox"[^>]* disabled=""/);
   assert.match(rejected, /<button(?=[^>]*type="submit")[^>]*aria-disabled="true"/);
   assert.match(rejected, /role="alert"[^>]*>.*Pool changed during editing\./);
   assert.doesNotMatch(rejected, /forge-1|enp3s0|home-lan/);

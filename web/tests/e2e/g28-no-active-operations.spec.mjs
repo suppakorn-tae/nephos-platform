@@ -1,4 +1,5 @@
 // Exercises the exported operations entry, scoped requests, permissions and drawer states.
+import { chooseOption } from "../choose-option.mjs";
 import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
 
@@ -131,7 +132,7 @@ test("G28 filters on the server, pages, clears, and never writes", async ({ page
   await page.goto(operations(project));
   const panel = page.getByRole("dialog", { name: "Project operations" });
   const filter = panel.getByRole("combobox", { name: "State filter" });
-  await filter.selectOption("running");
+  await chooseOption(filter, "running");
   await expect(panel.getByRole("heading", { name: "No active operations" })).toBeVisible();
   await expect(panel.getByText("Matching jobs 0")).toBeVisible();
   await expect(panel.getByText("Clear the state filter to review completed and failed operations.")).toBeVisible();
@@ -144,9 +145,9 @@ test("G28 filters on the server, pages, clears, and never writes", async ({ page
   await expect.poll(() => panel.evaluate(el => el.querySelector(".operations-body").scrollWidth - el.querySelector(".operations-body").clientWidth)).toBe(0);
   await page.screenshot({ path: "/tmp/dex-forge/runs/U08-G28/filtered-zero-narrow-320.png" });
   await clear.click();
-  await expect(filter).toHaveValue("");
+  await expect(filter).toHaveAttribute("data-value", "");
   await expect(panel.getByRole("button", { name: "Create backup · web-1" })).toBeVisible();
-  await filter.selectOption("succeeded");
+  await chooseOption(filter, "succeeded");
   await expect(panel.getByText("Matching jobs 2")).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "light" });

@@ -1,5 +1,6 @@
 // Renders the A30 drawer from its owner's draft and operation state.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
@@ -124,19 +125,19 @@ export function ImportImage({
             {destinations.kind === "loading" && !operationId && <p role="status">Loading image destinations…</p>}
             {destinations.kind === "error" && <Alert tone="error">{destinations.message}</Alert>}
             {destinations.kind === "ready" && <FormField id={`${id}-destination`} label="Store the original on" hint={storageHint}>
-              {control => <select {...control} value={draft.destination}
-                onChange={event => onDraftChange({ ...draft, destination: event.target.value })}>
-                <option value="" disabled>Choose a destination</option>
-                {automatic && <option value="auto">Automatic</option>}
+              {control => <Select {...control} value={draft.destination}
+                onValueChange={next => onDraftChange({ ...draft, destination: next })}>
+                <SelectItem value="" disabled>Choose a destination</SelectItem>
+                {automatic && <SelectItem value="auto">Automatic</SelectItem>}
                 {items.map(item => {
                   const value = destinationValue(item);
                   if (!value) return null;
-                  return <option key={value} value={value} disabled={!item.available}>
+                  return <SelectItem key={value} value={value} disabled={!item.available}>
                     {item.location === "nas" ? "Shared image library" : item.node?.name}
                     {!item.available && ` · ${item.reason || "Unavailable"}`}
-                  </option>;
+                  </SelectItem>;
                 })}
-              </select>}
+              </Select>}
             </FormField>}
           </section>
         </fieldset>

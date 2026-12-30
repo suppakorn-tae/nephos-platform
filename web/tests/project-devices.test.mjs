@@ -1,4 +1,5 @@
 // Exercises the C33 screen through its fixture owner's entry, reads and callbacks in Chromium.
+import { chooseOption } from "./choose-option.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -142,7 +143,7 @@ test("C33 renders scoped devices and recovers from read states without a write",
     await expect(page.getByRole("button", { name: "Copy device ID for NVIDIA A100 80GB" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Previous page" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
-    await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveValue("25");
+    await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveAttribute("data-value", "25");
     await expect(page.getByText("1–4 of 4")).toBeVisible();
 
     const refresh = page.getByRole("button", { name: "Refresh devices" });
@@ -188,7 +189,7 @@ test("C33 renders scoped devices and recovers from read states without a write",
   await page.getByRole("button", { name: "Sort by device name" }).press("Enter");
   await expect(table.getByRole("columnheader").first()).toHaveAttribute("aria-sort", "ascending");
   await expect(table.getByRole("rowheader").first()).toContainText("Alpha adapter");
-  await page.getByRole("combobox", { name: "Rows per page" }).selectOption("10");
+  await chooseOption(page.getByRole("combobox", { name: "Rows per page" }), "10");
   await expect(page.getByText("1–3 of 3")).toBeVisible();
 
   const columns = page.locator("summary[aria-label='Choose columns']");

@@ -2,6 +2,7 @@
 "use client";
 
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { FormField } from "../../../components/forms/form-field";
@@ -70,11 +71,11 @@ export function CreateSecurityGroup({
               readOnly={pending} onChange={event => onDraftChange({ ...draft, name: event.target.value })} />}
           </FormField>
           <FormField id={`${id}-vpc`} label="VPC">
-            {control => <select {...control} value={hasVpc ? draft.vpc_id : ""} required disabled={pending || !vpcs.length}
-              onChange={event => onDraftChange({ ...draft, vpc_id: event.target.value })}>
-              {!hasVpc && <option value="" disabled>{vpcs.length ? "Select a VPC" : "No VPCs available"}</option>}
-              {vpcs.map(vpc => <option key={vpc.id} value={vpc.id}>{vpc.name}</option>)}
-            </select>}
+            {control => <Select {...control} value={hasVpc ? draft.vpc_id : ""} required disabled={pending || !vpcs.length}
+              onValueChange={next => onDraftChange({ ...draft, vpc_id: next })}>
+              {!hasVpc && <SelectItem value="" disabled>{vpcs.length ? "Select a VPC" : "No VPCs available"}</SelectItem>}
+              {vpcs.map(vpc => <SelectItem key={vpc.id} value={vpc.id}>{vpc.name}</SelectItem>)}
+            </Select>}
           </FormField>
           <FormField id={`${id}-description`} label="Description">
             {control => <Input {...control} type="text" value={draft.description}

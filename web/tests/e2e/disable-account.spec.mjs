@@ -1,4 +1,5 @@
 // Exercises A52 through the exported A11 route with a conditional users API fixture.
+import { chooseOption } from "../choose-option.mjs";
 import process from "node:process";
 import { join } from "node:path";
 import { URL } from "node:url";
@@ -143,9 +144,9 @@ test("sends exactly one conditional patch and preserves the filtered, sorted sec
   const kind = page.getByLabel("Account type");
   await expect(trigger(page)).toBeVisible();
   await filter.fill("Morgan");
-  await kind.selectOption("local");
+  await chooseOption(kind, "local");
   await page.getByRole("button", { name: "Sort by name, ascending" }).click();
-  await page.getByLabel("Rows per page").selectOption("10");
+  await chooseOption(page.getByLabel("Rows per page"), "10");
   await page.getByRole("button", { name: "Next" }).click();
   const pageTwo = page.getByRole("status").filter({ hasText: "11–11 of 11 · Page 2" });
   await expect(pageTwo).toBeVisible();
@@ -165,7 +166,7 @@ test("sends exactly one conditional patch and preserves the filtered, sorted sec
   await expect(drawer(page)).toBeHidden();
   await expect(userRow(page, targetName)).toContainText("Disabled");
   await expect(filter).toHaveValue("Morgan");
-  await expect(kind).toHaveValue("local");
+  await expect(kind).toHaveAttribute("data-value", "local");
   await expect(page.getByRole("button", { name: "Sort by name, descending" })).toBeVisible();
   await expect(pageTwo).toBeVisible();
   expect(state.lists.at(-1)).toMatchObject({ q: "Morgan", kind: "local", order_by: "name desc", page_token: "page-two" });

@@ -9,7 +9,7 @@
 .recipes-panel header h2, .recipes-detail h2 { margin: 0; font-size: var(--type-panel-title); }
 .recipes-panel header h2 span { color: var(--muted); font-weight: normal; }
 .recipes-tools label { display: grid; gap: .25rem; flex: 1 1 16rem; max-width: 26.25rem; min-width: 0; }
-.recipes-main :is(input, select, textarea):not(.add-recipe-drawer *) { max-width: 100%; min-width: 0; min-height: 2.75rem; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: .25rem; padding: .5rem; font: inherit; }
+.recipes-main :is(input, [data-slot="select-trigger"], textarea):not(.add-recipe-drawer *) { max-width: 100%; min-width: 0; min-height: 2.75rem; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: .25rem; padding: .5rem; font: inherit; }
 .recipes-main table { width: 100%; border-collapse: collapse; font-size: var(--type-helper); }
 .recipes-main :is(th, td) { text-align: left; padding: .6rem .5rem; border-block-start: 1px solid var(--line); vertical-align: top; }
 .recipes-main thead { background: var(--surface-muted); }

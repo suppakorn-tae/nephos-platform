@@ -91,7 +91,7 @@ test("A8 renders the owner's rows, filters, cursor and permitted commands", () =
   const html = render({
     read: { kind: "ready", page: { items: [examples[0], examples[2], alternate], total_size: 13 } },
     rows: [examples[2], alternate],
-    filters: { text: "thin", node: "", nodes: [["hestia", "Hestia rack"]], active: true },
+    filters: { text: "thin", node: "hestia", nodes: [["hestia", "Hestia rack"]], active: true },
     defaultsHref: "/admin/placement/",
   });
   for (const text of ["iron-thin", "sable-capacity-long-name", "41%", "94%", "1.64 of 4 TiB", "Blocked",

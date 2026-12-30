@@ -3,6 +3,7 @@
 
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useLayoutEffect, useRef, type RefObject } from "react";
@@ -109,7 +110,7 @@ function CreateVirtualIp({ editor, opener, onSubnetChange, onDraftChange, onCrea
   const { draft, subnets, orbs, pending, failure } = editor;
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const subnet = useRef<HTMLSelectElement>(null);
+  const subnet = useRef<HTMLButtonElement>(null);
   const canSubmit = subnets.some(option => option.id === draft.subnetId);
 
   useLayoutEffect(() => {
@@ -139,11 +140,11 @@ function CreateVirtualIp({ editor, opener, onSubnetChange, onDraftChange, onCrea
       </header>
       <div className="virtual-ip-body">
         <FormField id={`${id}-subnet`} label="Subnet">
-          {control => <select {...control} ref={subnet} value={canSubmit ? draft.subnetId : ""} required
-            disabled={pending} onChange={event => onSubnetChange(event.target.value)}>
-            {!canSubmit && <option value="" disabled>{subnets.length ? "Select a subnet" : "No subnets available"}</option>}
-            {subnets.map(option => <option key={option.id} value={option.id}>{option.name} · {option.cidr}</option>)}
-          </select>}
+          {control => <Select {...control} ref={subnet} value={canSubmit ? draft.subnetId : ""} required
+            disabled={pending} onValueChange={next => onSubnetChange(next)}>
+            {!canSubmit && <SelectItem value="" disabled>{subnets.length ? "Select a subnet" : "No subnets available"}</SelectItem>}
+            {subnets.map(option => <SelectItem key={option.id} value={option.id}>{option.name} · {option.cidr}</SelectItem>)}
+          </Select>}
         </FormField>
         <FormField id={`${id}-address`} label="Address" hint="A free address in the subnet.">
           {control => <Input {...control} className="form-field-control virtual-ip-address" value={draft.address}

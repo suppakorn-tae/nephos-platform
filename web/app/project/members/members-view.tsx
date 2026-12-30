@@ -1,5 +1,6 @@
 // Renders the member directory, role management menus and confirmation dialogs.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import * as AlertDialog from "../../../components/ui/alert-dialog.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -430,10 +431,10 @@ export function MembersView({
           </div>
           <div className="role">
             <FormField id="members-role" label="Role">
-              {control => <select {...control} value={navigation.role} disabled={!page || loading || pending}
-                onChange={event => onRoleChange(event.target.value as MembersRoleFilter)}>
-                {roleFilters.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>}
+              {control => <Select {...control} value={navigation.role} disabled={!page || loading || pending}
+                onValueChange={next => onRoleChange(next as MembersRoleFilter)}>
+                {roleFilters.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+              </Select>}
             </FormField>
           </div>
         </div>
@@ -466,10 +467,10 @@ export function MembersView({
             onClick={() => { onFilter(""); onRoleChange("all"); }}>Clear filters</Button> : undefined} />)}
         <footer>
           <FormField id="members-page-size" label="Rows per page">
-            {control => <select {...control} value={navigation.pageSize} disabled={!page || loading || pending}
-              onChange={event => onPageSize(Number(event.target.value))}>
-              {pageSizes.map(size => <option key={size}>{size}</option>)}
-            </select>}
+            {control => <Select {...control} value={navigation.pageSize} disabled={!page || loading || pending}
+              onValueChange={next => onPageSize(Number(next))}>
+              {pageSizes.map(size => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+            </Select>}
           </FormField>
           <span role="status">
             {page ? first + "–" + last + " of " + page.total_size + " · Page " + navigation.number : ""}

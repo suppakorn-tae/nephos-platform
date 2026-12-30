@@ -1,5 +1,6 @@
 // Exercises the A14 Projects screen in a real browser: fixture component states and the
 // routed export against stubbed API reads, including the 412 refresh-then-review flow.
+import { chooseOption } from "../choose-option.mjs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -169,7 +170,7 @@ test("page size and cursor paging emit their owner callbacks", async ({ page }) 
   }));
   await openProjects(page, { page: { items: many, total_size: 12 }, settings: SETTINGS, quotaDefaults: QUOTAS, isAdmin: true });
   await expect(page.getByRole("status").filter({ hasText: "1–12 of 12 · Page 1" })).toBeVisible();
-  await page.getByLabel("Rows per page").selectOption("10");
+  await chooseOption(page.getByLabel("Rows per page"), "10");
   await expect(page.getByRole("status").filter({ hasText: "1–10 of 12 · Page 1" })).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("status").filter({ hasText: "11–12 of 12 · Page 2" })).toBeVisible();

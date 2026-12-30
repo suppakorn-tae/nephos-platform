@@ -2,6 +2,7 @@
 // the G16 add-key drawer, the G20 detail drawer and the G21 remove confirmation.
 // Typed props and callbacks only; the owner supplies every read and mutation.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import { Alert } from "../../../components/feedback/alert.tsx";
@@ -275,10 +276,10 @@ export function SshKeysView({
         action={navigation.filter ? <Button onClick={() => onFilter("")}>Clear filters</Button> : undefined} />)}
       <footer>
         <FormField id="ssh-keys-page-size" label="Rows per page">
-          {control => <select {...control} value={navigation.pageSize} disabled={!page || loading}
-            onChange={event => onPageSize(Number(event.target.value))}>
-            {pageSizes.map(size => <option key={size}>{size}</option>)}
-          </select>}
+          {control => <Select {...control} value={navigation.pageSize} disabled={!page || loading}
+            onValueChange={next => onPageSize(Number(next))}>
+            {pageSizes.map(size => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+          </Select>}
         </FormField>
         <span role="status">
           {page ? first + "–" + last + " of " + page.total_size + " · Page " + navigation.number : ""}

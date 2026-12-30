@@ -2,6 +2,7 @@
 "use client";
 
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useEffect, useId, useRef, type FormEvent } from "react";
 import { Alert } from "../../../components/feedback/alert";
@@ -103,19 +104,19 @@ export function EditIpPool({ pool, draft, interfaces, canSave, busy, problem, on
             if (selection) choices.add(selection);
 
             return <FormField key={nodeId} id={`${id}-node-${nodeId}`} label={label}>
-              {control => <select {...control} value={selection} disabled={readOnly}
-                onChange={event => changeInterface(nodeId, event.target.value)}>
-                <option value="">Not selected</option>
-                {[...choices].map(choice => <option key={choice}>{choice}</option>)}
-              </select>}
+              {control => <Select {...control} value={selection} disabled={readOnly}
+                onValueChange={next => changeInterface(nodeId, next)}>
+                <SelectItem value="">Not selected</SelectItem>
+                {[...choices].map(choice => <SelectItem key={choice} value={choice}>{choice}</SelectItem>)}
+              </Select>}
             </FormField>;
           })}
           <FormField id={`${id}-default`} label="Default pool">
-            {control => <select {...control} value={(draft.is_default ?? pool.is_default) ? "yes" : "no"}
-              disabled={readOnly} onChange={event => onChange({ ...draft, is_default: event.target.value === "yes" })}>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-            </select>}
+            {control => <Select {...control} value={(draft.is_default ?? pool.is_default) ? "yes" : "no"}
+              disabled={readOnly} onValueChange={next => onChange({ ...draft, is_default: next === "yes" })}>
+              <SelectItem value="yes">Yes</SelectItem>
+              <SelectItem value="no">No</SelectItem>
+            </Select>}
           </FormField>
         </div>
         <p className="edit-ip-pool-hint">Keep allocated addresses inside the range. A node must be able to reach this LAN to serve addresses.</p>

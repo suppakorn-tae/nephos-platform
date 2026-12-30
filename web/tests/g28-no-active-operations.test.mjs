@@ -47,9 +47,9 @@ function render(props = {}) {
 
 test("filtered empty state offers history recovery and server count", () => {
   const markup = render({ stateFilter: "running", onStateFilter: inert, list: ready([]) });
-  assert.match(markup, /State filter[\s\S]*All states[\s\S]*Running/);
+  assert.match(markup, /State filter[\s\S]*data-value="running"[\s\S]*Running/);
   assert.match(markup, /Clear filter[\s\S]*Matching jobs[\s\S]*0[\s\S]*No active operations[\s\S]*Operation history/);
   assert.match(markup, /Clear the state filter to review completed and failed operations/);
-  assert.match(render({ stateFilter: "", onStateFilter: inert, list: ready([]) }), /No operations for this project/);
+  assert.match(render({ stateFilter: "", onStateFilter: inert, list: ready([]) }), /All states[\s\S]*No operations for this project/);
   assert.match(render({ stateFilter: "failed", onStateFilter: inert, list: { kind: "ready", value: { items: [failed], total_size: 9 } } }), /Matching jobs[\s\S]*9/);
 });

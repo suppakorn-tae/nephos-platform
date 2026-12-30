@@ -1,5 +1,6 @@
 // Renders the Images catalog and its available entry actions.
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useRef, useState, type ReactNode } from "react";
@@ -213,11 +214,11 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
         <div className="images-tools">
           <Input aria-label="Filter images" placeholder="Filter images" value={filter}
             onChange={event => { setFilter(event.target.value); setPage(1); }} />
-          <select aria-label="Filter by status" value={activeStatus}
-            onChange={event => { setStatusFilter(event.target.value); setPage(1); }}>
-            <option value="">Status</option>
-            {statuses.map(status => <option key={status}>{status}</option>)}
-          </select>
+          <Select aria-label="Filter by status" value={activeStatus}
+            onValueChange={next => { setStatusFilter(next); setPage(1); }}>
+            <SelectItem value="">Status</SelectItem>
+            {statuses.map(status => <SelectItem key={status} value={status}>{status}</SelectItem>)}
+          </Select>
         </div>
         <table aria-label="Image catalog">
           <thead><tr>{["Image", "Version", "Size", "Cached on", "Orbs", "Status", "Enabled"].map(label =>
@@ -279,9 +280,9 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion, imageActio
         </table>
         {!filtered.length && <p className="images-empty">{rows.length ? "No images match these filters." : "No images in the catalog."}</p>}
         <footer>
-          <Label>Rows per page <select value={perPage} onChange={event => { setPerPage(Number(event.target.value)); setPage(1); }}>
-            {[10, 25, 50, 100].map(count => <option key={count}>{count}</option>)}
-          </select></Label>
+          <Label>Rows per page <Select value={perPage} onValueChange={next => { setPerPage(Number(next)); setPage(1); }}>
+            {[10, 25, 50, 100].map(count => <SelectItem key={count} value={count}>{count}</SelectItem>)}
+          </Select></Label>
           <span aria-live="polite">{filtered.length ? (current - 1) * perPage + 1 : 0}–{Math.min(current * perPage, filtered.length)} of {filtered.length}</span>
           <Button disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</Button>
           <Button disabled={current * perPage >= filtered.length} onClick={() => setPage(current + 1)}>Next</Button>

@@ -60,7 +60,7 @@ function render(overrides = {}) {
   }));
 }
 const inputOf = (markup, id) => markup.match(new RegExp('<input[^>]*id="' + id + '"[^>]*>'))?.[0] ?? "";
-const selectOf = (markup, id) => markup.match(new RegExp('<select[^>]*id="' + id + '"[\\s\\S]*?</select>'))?.[0] ?? "";
+const selectOf = (markup, id) => markup.match(new RegExp('<button[^>]*id="' + id + '"[\\s\\S]*?</button>'))?.[0] ?? "";
 const buttonOf = (markup, label) => markup.match(/<button\b[^>]*>[\s\S]*?<\/button>/g)
   ?.find(button => button.includes(label)) ?? "";
 const passwordDraft = (overrides = {}) => ({ ...emptyPassword, ...overrides });

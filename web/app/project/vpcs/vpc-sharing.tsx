@@ -2,6 +2,7 @@
 "use client";
 
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { EmptyState } from "../../../components/feedback/read-state";
@@ -51,7 +52,7 @@ function ShareVpcDialog({ vpcName, ownerProjectName, editor }: {
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const projectField = useRef<HTMLSelectElement>(null);
+  const projectField = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const project = editor.projects.find(project => project.id === editor.projectId);
   const canEdit = !!editor.onShare && editor.projects.length > 0;
@@ -84,14 +85,14 @@ function ShareVpcDialog({ vpcName, ownerProjectName, editor }: {
           <Button className="vpc-share-close" aria-label="Close" title="Close" onClick={editor.onCancel}>×</Button>
         </header>
         <FormField id={`${id}-project`} label="Project" hint="Projects where you’re an owner.">
-          {control => <select {...control} ref={projectField} value={project?.id ?? ""}
+          {control => <Select {...control} ref={projectField} value={project?.id ?? ""}
             disabled={!canEdit || editor.pending}
-            onChange={event => editor.onProjectChange(event.target.value)}>
-            <option value="" disabled>{editor.projects.length ? "Select a project" : "No eligible projects"}</option>
-            {editor.projects.map(candidate => <option key={candidate.id} value={candidate.id}>
+            onValueChange={next => editor.onProjectChange(next)}>
+            <SelectItem value="" disabled>{editor.projects.length ? "Select a project" : "No eligible projects"}</SelectItem>
+            {editor.projects.map(candidate => <SelectItem key={candidate.id} value={candidate.id}>
               {candidate.name}
-            </option>)}
-          </select>}
+            </SelectItem>)}
+          </Select>}
         </FormField>
         <p id={`${id}-impact`} className="vpc-share-impact">
           {project ? `${project.name} can place Orbs in every subnet of ${vpcName}.`

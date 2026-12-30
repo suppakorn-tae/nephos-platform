@@ -1,4 +1,5 @@
 // Exercises the member directory and O12 actions using the exported dashboard in Chromium.
+import { chooseOption } from "../choose-option.mjs";
 import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
@@ -154,11 +155,11 @@ test("search narrows the page, distinguishes no-match and clears in place", asyn
 
 test("the role filter, sort, page size and paging all emit their owner callbacks", async ({ page }) => {
   await openMembers(page, { members: MEMBERS, projectName: "ml" });
-  await page.getByLabel("Role", { exact: true }).selectOption("viewer");
+  await chooseOption(page.getByLabel("Role", { exact: true }), "viewer");
   await expect(page.getByRole("list", { name: "Members" }).getByRole("listitem")).toHaveCount(1);
   await expect(rowOf(page, "Nok")).toBeVisible();
   expect(await eventsOf(page)).toContainEqual({ event: "role", role: "viewer" });
-  await page.getByLabel("Role", { exact: true }).selectOption("all");
+  await chooseOption(page.getByLabel("Role", { exact: true }), "all");
   await page.getByRole("button", { name: "Sort by name, ascending" }).click();
   expect(await eventsOf(page)).toContainEqual({ event: "sort", sort: "name-desc" });
   await expect(page.getByRole("button", { name: "Sort by name, descending" })).toBeVisible();
@@ -174,7 +175,7 @@ test("page size and cursor paging emit their owner callbacks", async ({ page }) 
   }));
   await openMembers(page, { members: many, projectName: "ml" });
   await expect(page.getByRole("status").filter({ hasText: "1–12 of 12 · Page 1" })).toBeVisible();
-  await page.getByLabel("Rows per page").selectOption("10");
+  await chooseOption(page.getByLabel("Rows per page"), "10");
   await expect(page.getByRole("status").filter({ hasText: "1–10 of 12 · Page 1" })).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("status").filter({ hasText: "11–12 of 12 · Page 2" })).toBeVisible();
@@ -357,11 +358,11 @@ test("the routed role filter rides the query and cursor paging follows the token
     role: index % 2 ? "viewer" : "owner", added_at: "2026-10-02T09:00:00Z", last_active_at: null,
   }));
   const { state } = await openRoutedMembers(page, { rows: many });
-  await page.getByLabel("Role", { exact: true }).selectOption("viewer");
+  await chooseOption(page.getByLabel("Role", { exact: true }), "viewer");
   await expect.poll(() => state.queries.at(-1)?.get("role")).toBe("viewer");
   await expect(page.getByRole("list", { name: "Members" }).getByRole("listitem")).toHaveCount(6);
-  await page.getByLabel("Role", { exact: true }).selectOption("all");
-  await page.getByLabel("Rows per page").selectOption("10");
+  await chooseOption(page.getByLabel("Role", { exact: true }), "all");
+  await chooseOption(page.getByLabel("Rows per page"), "10");
   await expect(page.getByRole("status").filter({ hasText: "1–10 of 12 · Page 1" })).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
   await expect.poll(() => state.queries.at(-1)?.get("page_token")).toBe("10");
@@ -556,7 +557,7 @@ test("role selection seeds CSRF, guards duplicate submits and updates the row fr
 
 test("a stale role refreshes the member and retains the choice for an explicit retry", async ({ page }) => {
   const { state } = await openRoutedMembers(page, { rows: MEMBERS, myRole: "owner" });
-  await page.getByLabel("Role", { exact: true }).selectOption("viewer");
+  await chooseOption(page.getByLabel("Role", { exact: true }), "viewer");
   await expect(page.getByRole("list", { name: "Members" }).getByRole("listitem")).toHaveCount(1);
   await changeRole(page, "Nok").click();
   // The concurrent edit moves this member out of the Viewer filter.
@@ -577,7 +578,7 @@ test("a stale role refreshes the member and retains the choice for an explicit r
   expect(state.writes.map(write => write.body)).toEqual([{ role: "member" }, { role: "member" }]);
   expect(state.sessions).toBe(1);
   await expect(page.getByPlaceholder("Filter members")).toBeFocused();
-  await page.getByLabel("Role", { exact: true }).selectOption("all");
+  await chooseOption(page.getByLabel("Role", { exact: true }), "all");
   await expect(roleControl(page, "Nok", "Member")).toBeVisible();
 });
 

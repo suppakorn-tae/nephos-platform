@@ -1,4 +1,5 @@
 // Exercises U19-N1 through the real Services entry with a fixture feature owner.
+import { chooseOption } from "../choose-option.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -107,7 +108,7 @@ for (const theme of ["light", "dark"]) {
     const table = collection.getByRole("table");
     await expect(table.getByRole("rowheader")).toHaveCount(4);
     await expect(collection.getByRole("button", { name: "Create VPC" })).toBeVisible();
-    await expect(collection.getByRole("combobox", { name: "Status" })).toHaveValue("");
+    await expect(collection.getByRole("combobox", { name: "Status" })).toHaveAttribute("data-value", "");
     await expect(collection.getByText("1–4 of 4")).toBeVisible();
     await expect(collection.getByRole("button", { name: "Previous page" })).toBeDisabled();
     await expect(collection.getByRole("button", { name: "Next page" })).toBeDisabled();
@@ -171,11 +172,11 @@ test("N1 uses viewer rows, pagination and filters on a narrow screen", async ({ 
     await expect(table.getByRole("rowheader")).toHaveCount(1);
     await expect(table.getByText("archive")).toBeVisible();
     await page.getByRole("button", { name: "Previous page" }).press("Enter");
-    await page.getByRole("combobox", { name: "Rows per page" }).selectOption("10");
+    await chooseOption(page.getByRole("combobox", { name: "Rows per page" }), "10");
     await expect(table.getByRole("rowheader")).toHaveCount(3);
     await filter.fill("172.26");
     await expect(page.getByRole("table", { name: "VPCs (1)" }).getByText("172.26.128.0/17")).toBeVisible();
-    await page.getByRole("combobox", { name: "Status" }).selectOption("record_only");
+    await chooseOption(page.getByRole("combobox", { name: "Status" }), "record_only");
     await expect(page.getByText("No VPCs match your filters.")).toBeVisible();
     await page.getByRole("button", { name: "Clear filters" }).press("Enter");
     await expect(filter).toBeFocused();

@@ -1,4 +1,5 @@
 /* global document, innerWidth, MutationObserver, window */
+import { chooseOption } from "../choose-option.mjs";
 import { env } from "node:process";
 import { URL } from "node:url";
 import { test, expect } from "@playwright/test";
@@ -30,14 +31,14 @@ test("list, filters, conditional assignment and stale recovery", async ({ page }
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; }); await page.screenshot({ path: `${dir}/dark-1440.png`, fullPage: true });
   await page.setViewportSize({ width: 320, height: 900 }); await page.screenshot({ path: `${dir}/narrow-320.png`, fullPage: true }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   for (const name of ["Device", "PCI address", "Node", "Passthrough", "Project", "Used by", "Actions"]) await expect(page.getByRole("columnheader", { name, exact: true })).toHaveCount(1);
-  await page.setViewportSize({ width: 1440, height: 900 }); await page.getByRole("combobox", { name: "Node" }).selectOption(node); await expect.poll(() => reads.some(url => new URL(url).searchParams.get("node") === node)).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 }); await chooseOption(page.getByRole("combobox", { name: "Node" }), node); await expect.poll(() => reads.some(url => new URL(url).searchParams.get("node") === node)).toBe(true);
   await page.getByLabel("Filter devices").fill("missing"); await expect(page.getByText("No devices match on this page.")).toBeVisible(); await page.getByLabel("Filter devices").fill("");
   await page.getByRole("button", { name: "Edit assignment for Accelerator" }).click();
   await expect(page.getByRole("heading", { name: "Device assignment" })).toBeVisible();
   await expect(page.getByLabel("Project", { exact: true })).not.toBeDisabled();
-  await page.getByLabel("Project", { exact: true }).selectOption(project); await page.screenshot({ path: `${dir}/edit-assignment.png`, fullPage: true });
-  await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByText(/This device changed/)).toBeVisible(); await expect(page.getByLabel("Project", { exact: true })).toHaveValue(project);
-  await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByText("research", { exact: true })).toBeVisible(); expect(patches).toEqual([{ tag: '"v1"', body: { project_id: project } }, { tag: '"v2"', body: { project_id: project } }]);
+  await chooseOption(page.getByLabel("Project", { exact: true }), project); await page.screenshot({ path: `${dir}/edit-assignment.png`, fullPage: true });
+  await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByText(/This device changed/)).toBeVisible(); await expect(page.getByLabel("Project", { exact: true })).toHaveAttribute("data-value", project);
+  await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByRole("dialog")).toHaveCount(0); await expect(page.getByText("research", { exact: true })).toBeVisible(); expect(patches).toEqual([{ tag: '"v1"', body: { project_id: project } }, { tag: '"v2"', body: { project_id: project } }]);
 });
 test("A63 shows the observed attachment and returns keyboard focus to A18", async ({ page }) => {
   let writes = 0;
@@ -74,7 +75,7 @@ test("A63 shows the observed attachment and returns keyboard focus to A18", asyn
   const open = async () => {
     await trigger.focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("combobox", { name: "Project", exact: true }).selectOption("");
+    await chooseOption(page.getByRole("combobox", { name: "Project", exact: true }), "");
     await page.getByRole("button", { name: "Save assignment" }).press("Enter");
     await expect(dialog).toBeVisible();
   };
@@ -172,7 +173,7 @@ test("A63 presents a reassignment conflict from the owner and clears access on d
   const save = page.getByRole("button", { name: "Save assignment", exact: true });
   const select = page.getByLabel("Project", { exact: true });
   await trigger.click();
-  await select.selectOption(project);
+  await chooseOption(select, project);
   await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await expect(page.getByText("Choose an eligible project.")).toBeVisible(); await expect(page.getByLabel("Passthrough")).toBeFocused();
   await save.click();
   const dialog = page.getByRole("dialog", { name: "Device in use" });
@@ -189,7 +190,7 @@ test("A63 presents a reassignment conflict from the owner and clears access on d
   expect(writes).toHaveLength(2);
 
   await trigger.click();
-  await select.selectOption(project);
+  await chooseOption(select, project);
   await save.click();
   await expect(page.getByRole("alert").filter({ hasText: "Only administrators can change devices." }))
     .toContainText("Access revoked.");
@@ -241,7 +242,7 @@ test("stale save response cannot reopen editor after permission loss", async ({ 
   });
   await page.goto("/admin/devices/"); await page.getByRole("button", { name: "Edit assignment for Accelerator" }).click();
   await expect(page.getByRole("heading", { name: "Device assignment" })).toBeVisible();
-  await page.getByLabel("Project", { exact: true }).selectOption(project); await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await started;
+  await chooseOption(page.getByLabel("Project", { exact: true }), project); await page.getByRole("button", { name: "Save assignment", exact: true }).click(); await started;
   // Release the held PATCH so the 412 returns and the dialog leaves the busy state.
   const response = page.waitForResponse(r => r.request().method() === "PATCH" && r.status() === 412); releasePatch(); await response;
   await expect(page.getByText(/This device changed/)).toBeVisible();

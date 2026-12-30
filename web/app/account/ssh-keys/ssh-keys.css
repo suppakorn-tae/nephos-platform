@@ -112,7 +112,7 @@
   .ssh-keys-main section > footer { padding-block: .375rem; }
   .ssh-keys-main .panel-heading .dashboard-button,
   .ssh-keys-main .tools input,
-  .ssh-keys-main section > footer :is(.dashboard-button, select),
+  .ssh-keys-main section > footer :is(.dashboard-button, [data-slot="select-trigger"]),
   .ssh-key-action-button.dashboard-button {
     min-block-size: var(--control-height);
     min-inline-size: var(--control-height);

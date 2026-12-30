@@ -1,5 +1,6 @@
 // Renders the project operations drawer, selected record and completion summary.
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state.tsx";
 import { FormField } from "../../../components/forms/form-field.tsx";
@@ -250,11 +251,11 @@ export function OperationsView({
           </> : <>
             <div className="operations-filter">
               <FormField id={titleId + "-state"} label="State filter">
-                {control => <select {...control} value={stateFilter}
-                  onChange={event => onStateFilter(event.target.value as Operation["state"] | "")}>
-                  <option value="">All states</option>
-                  {Object.entries(states).map(([value, state]) => <option key={value} value={value}>{state.label}</option>)}
-                </select>}
+                {control => <Select {...control} value={stateFilter}
+                  onValueChange={next => onStateFilter(next as Operation["state"] | "")}>
+                  <SelectItem value="">All states</SelectItem>
+                  {Object.entries(states).map(([value, state]) => <SelectItem key={value} value={value}>{state.label}</SelectItem>)}
+                </Select>}
               </FormField>
               {filteredEmpty && <Button ref={clearFilter} variant="primary" onClick={() => onStateFilter("")}>Clear filter</Button>}
             </div>

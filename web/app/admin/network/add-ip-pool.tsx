@@ -1,5 +1,6 @@
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useId, useRef, type FormEvent } from "react";
@@ -115,13 +116,13 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
             const selection = draft.bindings.find(binding => binding.node_id === node.id)?.interface ?? "";
             return node.interfaces?.length
               ? <FormField key={node.id} id={`${id}-${node.id}`} label={node.name}>
-                  {control => <select {...control} value={selection} disabled={busy}
-                    onChange={event => selectInterface(node.id, event.target.value)}>
-                    <option value="">Not selected</option>
-                    {node.interfaces.map(item => <option key={item.name} value={item.name}>
+                  {control => <Select {...control} value={selection} disabled={busy}
+                    onValueChange={next => selectInterface(node.id, next)}>
+                    <SelectItem value="">Not selected</SelectItem>
+                    {node.interfaces.map(item => <SelectItem key={item.name} value={item.name}>
                       {item.name}{item.vlan_id !== undefined && ` · VLAN ${item.vlan_id}`}{!item.link_up && " · Link down"}
-                    </option>)}
-                  </select>}
+                    </SelectItem>)}
+                  </Select>}
                 </FormField>
               : <div key={node.id} className="add-ip-pool-node">
                   <span>{node.name}</span><span className="form-field-hint">{node.unavailable ?? "No interfaces reported"}</span>

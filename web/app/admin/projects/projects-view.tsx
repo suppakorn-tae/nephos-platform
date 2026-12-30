@@ -2,6 +2,7 @@
 // creating-projects and default-quotas panels. The owner supplies reads, drafts feedback and
 // every mutation callback; this screen only renders and emits.
 import { RadioGroup, RadioGroupItem } from "../../../components/ui/radio-group.tsx";
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useEffect, useRef, useState } from "react";
@@ -314,10 +315,10 @@ export function ProjectsAdminView({
           action={navigation.filter ? <Button onClick={() => onFilter("")}>Clear filters</Button> : undefined} />)}
         <footer>
           <FormField id="projects-page-size" label="Rows per page">
-            {control => <select {...control} value={navigation.pageSize} disabled={!page || loading}
-              onChange={event => onPageSize(Number(event.target.value))}>
-              {pageSizes.map(size => <option key={size}>{size}</option>)}
-            </select>}
+            {control => <Select {...control} value={navigation.pageSize} disabled={!page || loading}
+              onValueChange={next => onPageSize(Number(next))}>
+              {pageSizes.map(size => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+            </Select>}
           </FormField>
           <span role="status">
             {page ? first + "–" + last + " of " + page.total_size + " · Page " + navigation.number : ""}

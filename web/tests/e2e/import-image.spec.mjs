@@ -1,4 +1,5 @@
 /* global document, getComputedStyle, innerWidth, sessionStorage */
+import { chooseOption } from "../choose-option.mjs";
 import process from "node:process";
 import { URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -106,7 +107,7 @@ async function fill(page, draft) {
     ["Default user (optional)", draft.default_user]]) {
     await drawer(page).getByRole("textbox", { name: label, exact: true }).fill(value);
   }
-  await storage(page).selectOption(draft.destination);
+  await chooseOption(storage(page), draft.destination);
 }
 
 test("A30 opens from Images with keyboard focus and fits both themes and narrow viewports", async ({ page }) => {
@@ -114,14 +115,18 @@ test("A30 opens from Images with keyboard focus and fits both themes and narrow 
   await entry(page).press("Enter");
   await expect(source(page)).toBeFocused();
   await expect(source(page)).toHaveValue("");
-  await expect(storage(page)).toHaveValue("auto");
+  await expect(storage(page)).toHaveAttribute("data-value", "auto");
   expect(data.destinationPages).toEqual([null, "more"]);
   await expect(drawer(page).getByText("forge-1 has 318 GiB free.", { exact: false })).toBeVisible();
-  await expect(drawer(page).getByRole("option", { name: "atlas · Offline" })).toBeDisabled();
   await expect(submit(page)).toBeDisabled();
   await screenshot(page, "draft");
   await page.keyboard.press("Tab");
   await expect(drawer(page).getByRole("textbox", { name: "Image name" })).toBeFocused();
+  await storage(page).click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.getByRole("option", { name: "atlas · Offline" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(storage(page)).toBeFocused();
   await fill(page, referenceDraft);
   await expect(submit(page)).toBeEnabled();
   await page.keyboard.press("Tab");
@@ -176,11 +181,11 @@ test("A30 retains rejected values and retries operation reads before opening the
   await expect(name).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(source(page)).toHaveValue(alternateDraft.source_url);
-  await expect(storage(page)).toHaveValue(forge.id);
+  await expect(storage(page)).toHaveAttribute("data-value", forge.id);
   await screenshot(page, "rejection");
 
   await name.fill(`${alternateDraft.name}-v2`);
-  await storage(page).selectOption("nas");
+  await chooseOption(storage(page), "nas");
   await expect(drawer(page).getByText("Shared image library · 82 GiB free")).toBeVisible();
   await submit(page).click();
   await expect(drawer(page).getByText("Could not follow the import operation. Retrying automatically.")).toBeVisible();
@@ -319,6 +324,7 @@ test("A30 saves a pending POST across reload and blocks retry after the replay w
   const retry = drawer(page).getByRole("button", { name: "Retry import request" });
   await expect(retry).toBeEnabled();
   expect(data.writes).toHaveLength(1);
+  await expect(storage(page)).toHaveAttribute("data-value", alternateDraft.destination);
   await page.clock.setFixedTime(submittedAt + 24 * 60 * 60 * 1000);
   await retry.click();
   await expect(drawer(page).getByText(/retry window has expired/)).toBeVisible();
@@ -422,7 +428,7 @@ test("A30 preserves changed inputs when the owner's permission recheck denies im
   data.revoke();
   await submit(page).click();
   await expect(drawer(page).getByText("Only administrators can import images.")).toBeVisible();
-  await expect(storage(page)).toHaveValue("nas");
+  await expect(storage(page)).toHaveAttribute("data-value", "nas");
   await expect(source(page)).toHaveValue(alternateDraft.source_url);
   await expect(source(page)).toBeDisabled();
   await expect(submit(page)).toBeDisabled();

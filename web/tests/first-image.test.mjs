@@ -1,4 +1,5 @@
 /* global document, getComputedStyle, innerWidth */
+import { chooseOption } from "./choose-option.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -148,7 +149,7 @@ test("A23 through the exported Images entry, including keyboard, reload and reco
   await expect(main.getByRole("button", { name: "Import URL" })).toBeDisabled();
   await expect(table.getByRole("row")).toHaveCount(8);
   await expect(main.getByText(/No images downloaded yet/)).toBeVisible();
-  await expect(main.getByRole("combobox", { name: "Rows per page" })).toHaveValue("25");
+  await expect(main.getByRole("combobox", { name: "Rows per page" })).toHaveAttribute("data-value", "25");
   assert.deepEqual(requests.filter(({ path }) => path === catalogPath || path === imagesPath)
     .map(({ path, token }) => [path, token]), [[catalogPath, null], [catalogPath, "more"], [imagesPath, null]]);
   assert.deepEqual(writes(), []);
@@ -188,7 +189,7 @@ test("A23 through the exported Images entry, including keyboard, reload and reco
   await filter.fill("Debian");
   await expect(table.getByRole("row")).toHaveCount(2);
   await filter.clear();
-  await main.getByRole("combobox", { name: "Filter by status" }).selectOption("Available");
+  await chooseOption(main.getByRole("combobox", { name: "Filter by status" }), "Available");
   const enable = firstRow.getByRole("button", { name: "Enable", exact: true });
   await enable.focus();
   await page.keyboard.press("Enter");

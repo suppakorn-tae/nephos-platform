@@ -1,4 +1,5 @@
 // Renders the A15 size catalog and mounts its action surfaces.
+import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -60,7 +61,7 @@ export function SizesView({ owner }: { owner: Owner }) {
     {owner.page && <section className="sizes-panel" aria-labelledby="sizes-heading">
       <header><h2 id="sizes-heading">Sizes <span>({owner.page.total_size})</span></h2></header>
       <div className="sizes-tools"><Label>Filter sizes <Input ref={filterInput} placeholder="Filter sizes" value={filter} onChange={e => setFilter(e.target.value)} /></Label>
-        <Label>Series <select value={series} onChange={e => setSeries(e.target.value)}><option value="">All series</option>{seriesOptions.map(value => <option key={value} value={value}>{value}</option>)}</select></Label>
+        <Label>Series <Select value={series} onValueChange={next => setSeries(next)}><SelectItem value="">All series</SelectItem>{seriesOptions.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</Select></Label>
         <Button onClick={() => { setFilter(""); setSeries(""); }}>Clear filters</Button></div>
       <p className="sizes-filter-note">Filters apply to this page.</p>
       <table><thead><tr>{["Size", "vCPU", "RAM", "Orbs using it", "Availability", "Actions"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
@@ -74,7 +75,7 @@ export function SizesView({ owner }: { owner: Owner }) {
               }} />
           </td></tr>)}</tbody></table>
       {!rows.length && <p className="sizes-empty">No sizes match on this page.</p>}
-      <footer><Label>Rows per page <select value={owner.nav.size} onChange={e => owner.resize(Number(e.target.value))}>{[10, 25, 50, 100].map(n => <option key={n}>{n}</option>)}</select></Label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
+      <footer><Label>Rows per page <Select value={owner.nav.size} onValueChange={next => owner.resize(Number(next))}>{[10, 25, 50, 100].map(n => <SelectItem key={n} value={n}>{n}</SelectItem>)}</Select></Label><span>Page {owner.nav.number} · {owner.page.total_size} total</span><Button disabled={owner.nav.number === 1} onClick={owner.previous}>Previous</Button><Button disabled={!owner.page.next_page_token} onClick={owner.next}>Next</Button></footer>
     </section>}
     <p>Editing a size leaves existing allocations unchanged.</p>
     {owner.surface === "create-size" && <AddSize draft={owner.draft} fields={owner.fields}

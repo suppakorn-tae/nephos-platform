@@ -1,4 +1,5 @@
 // Exercises A20 through the actual A19 entry point in the static export.
+import { chooseOption } from "../choose-option.mjs";
 import { join } from "node:path";
 import { env, stdout } from "node:process";
 import { URL } from "node:url";
@@ -115,9 +116,12 @@ test("A20 entry, keyboard exit, themes, responsive geometry and reload", async (
   await expect(drawer(page).getByLabel("Subnet")).toBeFocused();
   await fill(page, draft);
   const forge = drawer(page).getByRole("combobox", { name: "forge-1" });
-  await expect(forge.getByRole("option", { name: "enp3s0.120 · VLAN 120" })).toHaveCount(1);
-  await forge.selectOption("enp3s0.120");
-  await drawer(page).getByRole("combobox", { name: "hestia" }).selectOption("enp2s0");
+  await forge.click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.getByRole("option", { name: "enp3s0.120 · VLAN 120" })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await chooseOption(forge, "enp3s0.120");
+  await chooseOption(drawer(page).getByRole("combobox", { name: "hestia" }), "enp2s0");
   await expect(drawer(page).getByText("Offline", { exact: true })).toBeVisible();
   await expect(drawer(page).getByText("50 addresses", { exact: true })).toBeVisible();
   await expect(drawer(page).getByRole("switch")).not.toBeChecked();
@@ -184,7 +188,7 @@ test("A20 refreshes partial inventory and keeps the draft while a node recovers"
   const forge = drawer(page).getByRole("combobox", { name: "forge-1", exact: true });
   const recovered = drawer(page).getByRole("combobox", { name: "forge-2", exact: true });
   const defaultPool = drawer(page).getByRole("switch");
-  await forge.selectOption("enp3s0.120");
+  await chooseOption(forge, "enp3s0.120");
   await defaultPool.check();
 
   await expect(drawer(page).getByText("Offline", { exact: true })).toBeVisible();
@@ -205,8 +209,8 @@ test("A20 refreshes partial inventory and keeps the draft while a node recovers"
   await expect(drawer(page).getByLabel("First address")).toHaveValue(draft.range_start);
   await expect(drawer(page).getByLabel("Last address")).toHaveValue(draft.range_end);
   await expect(defaultPool).toBeChecked();
-  await expect(forge).toHaveValue("enp3s0.120");
-  await recovered.selectOption("eth9");
+  await expect(forge).toHaveAttribute("data-value", "enp3s0.120");
+  await chooseOption(recovered, "eth9");
   await expect(save(page)).toBeEnabled();
   expect(state.writes).toEqual([]);
   await screenshot(page, "recovered-dark");
@@ -220,12 +224,12 @@ test("A20 keeps safe input through rejection and conflict and uses refreshed inv
   await open(page);
   await fill(page, draft);
   const forge = drawer(page).getByRole("combobox", { name: "forge-1" });
-  await forge.selectOption("enp3s0.120");
+  await chooseOption(forge, "enp3s0.120");
   state.failure = { status: 422, detail: "The range overlaps the router’s DHCP range." };
   await save(page).click();
   await expect(drawer(page).getByRole("alert")).toContainText(state.failure.detail);
   await expect(name(page)).toHaveValue(draft.name);
-  await expect(forge).toHaveValue("enp3s0.120");
+  await expect(forge).toHaveAttribute("data-value", "enp3s0.120");
   await screenshot(page, "rejection");
   state.failure = { status: 409, detail: "The selected serving interface is no longer available." };
   await save(page).click();
@@ -237,12 +241,12 @@ test("A20 keeps safe input through rejection and conflict and uses refreshed inv
   state.updatedInventory = true;
   await drawer(page).getByRole("button", { name: "Refresh interfaces" }).click();
   await expect(drawer(page).getByRole("alert")).toContainText("Some selected interfaces are unavailable");
-  await expect(forge).toHaveValue("");
+  await expect(forge).toHaveAttribute("data-value", "");
   await expect(drawer(page).getByLabel("Last address")).toHaveValue(draft.range_end);
   await expect(save(page)).toBeDisabled();
   await fill(page, { name: "office", subnet_cidr: "172.30.0.0/23", range_start: "172.30.0.250", range_end: "172.30.1.9" });
   await expect(drawer(page).getByText("16 addresses", { exact: true })).toBeVisible();
-  await forge.selectOption("eth9");
+  await chooseOption(forge, "eth9");
   await drawer(page).getByRole("switch").check();
   state.failure = undefined;
   await save(page).click();
@@ -260,7 +264,7 @@ test("A20 rechecks access before writing and hides the entry after permission lo
   const state = await mockNetwork(page);
   await open(page);
   await fill(page, draft);
-  await drawer(page).getByRole("combobox", { name: "hestia" }).selectOption("enp2s0");
+  await chooseOption(drawer(page).getByRole("combobox", { name: "hestia" }), "enp2s0");
   state.admin = false;
   await save(page).click();
   const denial = page.getByRole("alert").filter({ hasText: "Only administrators can manage network settings." });

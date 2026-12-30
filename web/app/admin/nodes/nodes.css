@@ -11,7 +11,7 @@
 .nodes-tools label { display: grid; gap: .25rem; min-width: 0; }
 .nodes-tools label:first-child { flex: 1 1 16rem; max-width: 26.25rem; }
 .nodes-tools input { width: 100%; min-width: 0; }
-.nodes-main :is(input, select) { max-width: 100%; min-height: 2.75rem; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: .25rem; padding: .5rem; font: inherit; }
+.nodes-main :is(input, [data-slot="select-trigger"]) { max-width: 100%; min-height: 2.75rem; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: .25rem; padding: .5rem; font: inherit; }
 .nodes-filter-note, .nodes-empty { margin: 0; padding: .5rem var(--panel-padding); }
 .nodes-main table { width: 100%; border-collapse: collapse; font-size: var(--type-helper); }
 .nodes-main :is(th, td) { text-align: left; padding: .6rem .4rem; border-block-start: 1px solid var(--line); vertical-align: top; }
