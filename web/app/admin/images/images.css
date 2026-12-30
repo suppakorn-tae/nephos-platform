@@ -17,6 +17,25 @@
 }
 .images-heading { justify-content: space-between; }
 .images-heading h1 { margin: 0; }
+.catalog-offline.feedback-alert[data-tone="error"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem 1rem;
+  margin-block-start: .75rem;
+  padding: .25rem var(--panel-padding);
+  background: var(--warning-tint);
+  color: var(--text);
+}
+.catalog-offline > [role="alert"] { flex: 1 1 24rem; }
+.catalog-offline .catalog-offline-retry {
+  margin-block-start: 0;
+  margin-inline-start: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-text);
+}
+.catalog-offline-retry:hover { text-decoration: underline; }
 .images-panel {
   margin-block: .75rem;
   border: 1px solid var(--line);

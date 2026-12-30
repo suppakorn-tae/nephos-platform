@@ -5,6 +5,7 @@ import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { joinImages, type Row, type useImages } from "./use-images";
+import { CatalogOffline } from "./catalog-offline";
 import { DisableImage } from "./disable-image";
 import { EnableImage, names } from "./enable-image";
 import { ImportImage, type ImportImageProps } from "./import-image";
@@ -185,7 +186,16 @@ export function ImagesView({ owner, upload, urlImport, imageDeletion }: {
       }}>Retry loading images</Button>}
     </Alert>}
     {owner.releases && <>
-      {owner.notice.refresh && <Alert tone="error">{owner.notice.refresh}</Alert>}
+      {owner.notice.refresh && !owner.deniedRead && <CatalogOffline
+        releases={owner.releases}
+        installedImagesAvailable={owner.images.some(image => image.state === "ready" && image.original_available)}
+        refreshDenied={owner.deniedRefresh}
+        refreshPending={owner.loading || !!owner.busy.refresh}
+        onRetry={() => {
+          // The owner clears the failure while retrying. Keep focus on the persistent control.
+          refreshButton.current?.focus();
+          void owner.refresh();
+        }} />}
       <section className="images-panel" aria-labelledby="images-title">
         <header>
           <h2 id="images-title">Images <span>({rows.length})</span></h2>
