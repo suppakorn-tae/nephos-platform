@@ -430,3 +430,140 @@ for (const [width, height, scheme] of [[1440, 900, "light"], [1440, 900, "dark"]
     }
   });
 }
+
+const deletion = page => page.getByRole("alertdialog", { name: /^Delete / });
+const remove = (page, name = "api.train-net") => page.getByRole("button", { name: `Delete ${name}` });
+
+test("N34 reviews the selected record, restores focus on dismissal and delegates only explicit confirmation", async ({ page }) => {
+  const actions = [];
+  const deletes = [];
+  const requests = [];
+  await page.exposeFunction("observeDnsAction", action => actions.push(action));
+  await page.exposeFunction("observeDnsDelete", request => deletes.push(request));
+  page.on("request", request => {
+    if (request.method() !== "GET" || new URL(request.url()).pathname.startsWith("/api/")) requests.push(request.url());
+  });
+  await mount(page, "?deletion&stale");
+  const dialog = deletion(page);
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  const close = dialog.getByRole("button", { name: "Close" });
+  const confirm = dialog.getByRole("button", { name: "Delete record" });
+  await expect(dialog).toHaveCount(0);
+  await remove(page).press("Enter");
+  await expect(dialog).toHaveAccessibleDescription(
+    "This removes the manual CNAME. The A and PTR records created for lb-1 stay in place.",
+  );
+  await expect(dialog).toHaveAccessibleName("Delete api.train-net?");
+  await expect(cancel).toBeFocused();
+  await expect(cancel).toHaveCSS("outline-style", "solid");
+  await expect(close).toBeVisible();
+  await expect(confirm).toBeVisible();
+  await expect.poll(() => actions).toEqual([
+    { kind: "delete", projectId: "project-ml", vpcId: "vpc-train", recordId: "manual-cname" },
+  ]);
+  await page.keyboard.press("Tab");
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(remove(page)).toBeFocused();
+
+  await remove(page).press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(remove(page)).toBeFocused();
+  await remove(page).click();
+  await close.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(remove(page)).toBeFocused();
+  await remove(page).press("Enter");
+  await page.reload();
+  await enter(page);
+  await expect(dialog).toHaveCount(0);
+  expect(deletes).toEqual([]);
+
+  await remove(page).press("Enter");
+  await confirm.press("Enter");
+  const intent = { projectId: "project-ml", vpcId: "vpc-train", recordId: "manual-cname", ifMatch: '"dns-delete-current"' };
+  await expect.poll(() => deletes).toEqual([intent]);
+  await expect(dialog.getByRole("alert")).toContainText("dns-delete-test");
+  await expect(confirm).toBeDisabled();
+  await confirm.press("Enter");
+  expect(deletes).toHaveLength(1);
+  await dialog.getByRole("button", { name: "Refresh record" }).press("Enter");
+  await expect(confirm).toBeEnabled();
+  expect(deletes).toHaveLength(1);
+  await confirm.press("Enter");
+  await expect.poll(() => deletes).toEqual([intent, { ...intent, ifMatch: '"dns-delete-fresh"' }]);
+  await expect(dialog).toHaveCount(0);
+  await expect(remove(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Records" })).toBeFocused();
+  await expect(records(page)).toContainText("lb-1.train-net");
+  await expect(records(page)).toContainText("11.1.20.10.in-addr.arpa");
+  expect(requests).toEqual([]);
+});
+
+test("N34 follows alternate record data and current delete permission", async ({ page }) => {
+  const deletes = [];
+  await page.exposeFunction("observeDnsDelete", request => deletes.push(request));
+  await mount(page, "?alternate&deletion&revoked");
+  const trigger = remove(page, "proxy.edge-net");
+  await trigger.press("Enter");
+  const dialog = deletion(page);
+  await expect(dialog).toHaveAccessibleName("Delete proxy.edge-net?");
+  await expect(dialog).toHaveAccessibleDescription("This removes the manual AAAA. Automatic A and PTR records stay in place.");
+  await expect(dialog.getByRole("status")).toContainText("You don’t have permission");
+  const confirm = dialog.getByRole("button", { name: "Delete record" });
+  await expect(confirm).toBeDisabled();
+  await confirm.press("Enter");
+  await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  await page.goto(fixturePath + "?alternate&deletion&viewer");
+  await enter(page);
+  await expect(trigger).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  expect(deletes).toEqual([]);
+});
+
+for (const [width, height, scheme] of [[1440, 900, "light"], [1440, 900, "dark"], [320, 640, "light"]]) {
+  test(`N34 fits the reference confirmation at ${width}px in ${scheme} mode`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await mount(page, "?deletion");
+    await remove(page).press("Enter");
+    const dialog = deletion(page);
+    const cancel = dialog.getByRole("button", { name: "Cancel" });
+    const confirm = dialog.getByRole("button", { name: "Delete record" });
+    await expect(cancel).toBeFocused();
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    await expect(confirm).toHaveAttribute("data-variant", "destructive");
+    const box = await dialog.boundingBox();
+    expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
+    expect(box.y + box.height / 2).toBeCloseTo(height / 2, 0);
+    expect((await cancel.boundingBox()).x).toBeLessThan((await confirm.boundingBox()).x);
+    if (width === 1440) {
+      expect(box.width).toBe(520);
+      expect(Math.abs(box.height - 185)).toBeLessThanOrEqual(12);
+    }
+    expect(await dialog.evaluate(element => element.scrollWidth === element.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+    expect(await dialog.evaluate(element => {
+      const channels = globalThis.getComputedStyle(element).backgroundColor.match(/\d+/g)?.slice(0, 3).map(Number);
+      return channels?.every(channel => channel < 128);
+    })).toBe(scheme === "dark");
+
+    if (env.U23_N34_SCREENSHOTS) {
+      await mkdir(env.U23_N34_SCREENSHOTS, { recursive: true });
+      await page.evaluate(async () => {
+        await globalThis.document.fonts.ready;
+        globalThis.scrollTo(0, 0);
+      });
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: join(env.U23_N34_SCREENSHOTS, `U23-N34-${width}-${scheme}.png`) });
+    }
+  });
+}
