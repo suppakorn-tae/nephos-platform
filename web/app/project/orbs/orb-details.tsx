@@ -10,6 +10,7 @@ import type { Problem, Ref } from "../../../data/contract";
 import { OrbConnectMenu, type OrbConnectMenuProps } from "./orb-connect-menu";
 import { OrbEditLabels } from "./orb-edit-labels";
 import { OrbMoreMenu, type OrbMoreAction } from "./orb-more-menu";
+import { OrbMove, type OrbMoveProps } from "./orb-move";
 import "./orb-details.css";
 
 type OrbScope = { project: string; orb: string };
@@ -88,6 +89,8 @@ export type OrbDetailsProps = {
   metrics?: Partial<Record<Metric, MetricRead>>;
   /** Supply only actions authorized for the current scope and lifecycle. */
   actions?: Actions;
+  /** Supply while the owner is reviewing the Move to node action. */
+  move?: Omit<OrbMoveProps, "target" | "orb">;
   onBackToOrbs: (target: Pick<OrbScope, "project">) => void;
 };
 
@@ -172,7 +175,7 @@ function MetricCard({ title, read, target, capacity }: {
   </section>;
 }
 
-export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions, onBackToOrbs }: OrbDetailsProps) {
+export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions, move, onBackToOrbs }: OrbDetailsProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { heading.current?.focus(); }, [target.project, target.orb]);
@@ -306,5 +309,6 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
       <p>{problem?.status === 403 ? "You no longer have access to this Orb." : "Orb details could not be loaded."}</p>
       {problem?.request_id && <p>Request ID <code>{problem.request_id}</code></p>}
     </Alert>}
+    {orb && move && <OrbMove {...move} target={target} orb={orb} />}
   </section>;
 }
