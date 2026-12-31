@@ -1,4 +1,4 @@
-// Renders N11 and its N33 and N34 overlays from the owner's scoped state.
+// Renders N11 and its N33–N35 overlays from the owner's scoped state.
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from "react";
@@ -106,6 +106,17 @@ export type DnsRecordDeletion = Scope & {
   onCancel: () => void;
 };
 
+export type AutomaticDnsRecordTarget = Scope & { recordId: string };
+
+type AutomaticDnsRecordDetails = {
+  onOpen: (target: AutomaticDnsRecordTarget) => void;
+  selection?: AutomaticDnsRecordTarget & {
+    canTakeNextStep: boolean;
+    onNextStep: (target: AutomaticDnsRecordTarget) => void;
+    onClose: () => void;
+  };
+};
+
 type Props = {
   projectName: string;
   vpcs: readonly { id: string; name: string }[];
@@ -119,6 +130,7 @@ type Props = {
   showRecordActionHints?: boolean;
   editor?: DnsRecordEditor;
   deletion?: DnsRecordDeletion;
+  automaticDetails?: AutomaticDnsRecordDetails;
 };
 
 function EditRecordHint() {
@@ -151,13 +163,14 @@ function EditRecordHint() {
   return <span ref={hintRef} className="dns-edit-hint" data-dismissed={dismissed} aria-hidden="true">Edit record</span>;
 }
 
-function RecordsTable({ rows, visible, sort, onSort, onAction, showRecordActionHints }: {
+function RecordsTable({ rows, visible, sort, onSort, onAction, showRecordActionHints, onOpenAutomatic }: {
   rows: Ready["rows"];
   visible: readonly Column[];
   sort: DnsRecordsQuery["orderBy"];
   onSort: () => void;
   onAction: (action: RowAction) => void;
   showRecordActionHints?: Props["showRecordActionHints"];
+  onOpenAutomatic?: (recordId: string) => void;
 }) {
   const SortIcon = sort === "name asc" ? ArrowUp : sort === "name desc" ? ArrowDown : ArrowUpDown;
   return <table role="table" aria-label="DNS records">
@@ -190,6 +203,9 @@ function RecordsTable({ rows, visible, sort, onSort, onAction, showRecordActionH
           {cells[column]}
         </td>)}
         <td role="cell"><div className="dns-row-actions">
+          {automatic && onOpenAutomatic && <Button className="dns-text-button dns-automatic-open"
+            aria-label={`View details for ${row.name}`}
+            onClick={() => onOpenAutomatic(row.id)}>Details</Button>}
           {!automatic && row.canUpdate && <Button className="dns-text-button dns-edit" aria-label={`Edit ${row.name}`}
             onClick={() => onAction({ kind: "edit", recordId: row.id })}><Pencil size={14} aria-hidden="true" /> Edit</Button>}
           <Button className="dns-text-button dns-copy" aria-label={`Copy ${row.name}`}
@@ -204,11 +220,15 @@ function RecordsTable({ rows, visible, sort, onSort, onAction, showRecordActionH
 }
 
 export function DnsRecordsView({ projectName, vpcs, query, state, pageSizes, canAdd, onList, onAction, headingRef,
-  showRecordActionHints, editor, deletion }: Props) {
+  showRecordActionHints, editor, deletion, automaticDetails }: Props) {
   const headingId = useId();
   const sizeId = useId();
   const [visible, setVisible] = useState<readonly Column[]>(columnKeys);
   const scope = { projectId: query.projectId, vpcId: query.vpcId };
+  const selection = automaticDetails?.selection;
+  const automaticRecord = state.kind === "ready" && selection?.projectId === scope.projectId &&
+    selection.vpcId === scope.vpcId &&
+    state.rows.find(row => row.id === selection.recordId && row.source === "automatic");
   const filtersApplied = !!(query.q || query.type || query.source);
   const changeQuery = (patch: Partial<DnsRecordsQuery>) => onList({ ...query, pageToken: undefined, ...patch });
 
@@ -269,6 +289,7 @@ export function DnsRecordsView({ projectName, vpcs, query, state, pageSizes, can
       {state.kind === "ready" && <>
         {state.rows.length > 0 ? <RecordsTable rows={state.rows} visible={columnKeys.filter(column => visible.includes(column))}
           showRecordActionHints={showRecordActionHints}
+          onOpenAutomatic={automaticDetails && (recordId => automaticDetails.onOpen({ ...scope, recordId }))}
           sort={query.orderBy} onSort={() => changeQuery({ orderBy: query.orderBy === "name asc" ? "name desc" : "name asc" })}
           onAction={action => onAction({ ...scope, ...action })} /> :
           <EmptyState message={filtersApplied ? "No records match your filters." : "No DNS records."} />}
@@ -297,7 +318,61 @@ export function DnsRecordsView({ projectName, vpcs, query, state, pageSizes, can
       <EditDnsRecord key={editor.record.id} editor={editor} vpcName={vpcs.find(vpc => vpc.id === scope.vpcId)?.name} />}
     {deletion?.projectId === scope.projectId && deletion.vpcId === scope.vpcId &&
       <DeleteDnsRecord key={deletion.record.id} deletion={deletion} />}
+    {selection && automaticRecord &&
+      <AutomaticDnsRecord key={automaticRecord.id} record={automaticRecord} selection={selection} />}
   </RouteShell>;
+}
+
+function AutomaticDnsRecord({ record, selection }: {
+  record: DnsRecordRow;
+  selection: NonNullable<AutomaticDnsRecordDetails["selection"]>;
+}) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const { projectId, vpcId, recordId, canTakeNextStep, onNextStep, onClose } = selection;
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    const trigger = document.activeElement;
+    const heading = element?.closest("main")?.querySelector("h1");
+    element?.showModal();
+    close.current?.focus();
+    return () => {
+      element?.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+      else heading?.focus();
+    };
+  }, []);
+
+  return <ModalDialog ref={dialog} className="edit-user-drawer dns-automatic-record"
+    aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <header className="edit-user-header">
+      <div>
+        <h2 id={`${id}-title`}>Automatic DNS record</h2>
+        <p>DNS records</p>
+      </div>
+      <Button aria-label="Dismiss automatic DNS record" onClick={onClose}><X size={14} aria-hidden="true" /></Button>
+    </header>
+    <div className="edit-user-body dns-automatic-body">
+      <dl>
+        <dt>Name</dt><dd><strong>{record.name}</strong></dd>
+        <dt>Type</dt><dd>{record.type}</dd>
+        <dt>Value</dt><dd><code>{record.value}</code></dd>
+        <dt>Source</dt><dd>{sources[record.source]}</dd>
+      </dl>
+      <section className="dns-automatic-guidance">
+        <h3>Next step</h3>
+        <p id={`${id}-description`}>Change the associated workload to update this record. Its reverse record follows the address.</p>
+      </section>
+    </div>
+    <footer className="edit-user-footer">
+      <Button ref={close} onClick={onClose}>Close</Button>
+      <Button variant="primary" aria-disabled={!canTakeNextStep}
+        onClick={() => onNextStep({ projectId, vpcId, recordId })}>Next step</Button>
+    </footer>
+  </ModalDialog>;
 }
 
 function DeleteDnsRecord({ deletion }: { deletion: DnsRecordDeletion }) {

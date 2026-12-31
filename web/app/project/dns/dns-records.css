@@ -108,7 +108,7 @@
 @media (min-width: 60rem) and (pointer: fine) {
   .dns-row-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dns-records .dns-row-actions .dashboard-button { padding-inline: .125rem; white-space: nowrap; }
-  .dns-edit { grid-column: 1; }
+  .dns-edit, .dns-automatic-open { grid-column: 1; }
   .dns-copy { grid-column: 2; }
   .dns-delete { grid-column: 3; }
 }
@@ -127,7 +127,7 @@
   .dns-row-actions { justify-content: start; }
 }
 /* N33 uses the shared drawer grid over the records collection. */
-.dns-record-editor.edit-user-drawer {
+.dns-record-editor.edit-user-drawer, .dns-automatic-record.edit-user-drawer {
   inset-block-start: var(--top-bar-height);
   height: calc(100dvh - var(--top-bar-height));
   max-height: calc(100dvh - var(--top-bar-height));
@@ -182,4 +182,25 @@
 
 @media (min-width: 64rem) and (pointer: fine) {
   .dns-delete-footer .dashboard-button { min-block-size: var(--control-height); padding-block: 0; }
+}
+
+.dns-automatic-record .edit-user-footer { padding-block: .8125rem; }
+.dns-automatic-body { padding-block-start: 1.625rem; }
+.dns-automatic-body dl {
+  display: grid;
+  grid-template-columns: minmax(0, 28%) minmax(0, 1fr);
+  gap: 1.375rem 1rem;
+  margin: 0;
+}
+.dns-automatic-body dt { color: var(--muted); }
+.dns-automatic-body dd { margin: 0; }
+.dns-automatic-body code { font: 400 var(--type-code)/var(--leading-code) var(--font-code); }
+.dns-automatic-guidance {
+  padding-block-start: .875rem;
+  border-block-start: 1px solid var(--line);
+}
+.dns-automatic-guidance p { color: var(--muted); }
+
+@media (min-width: 48rem) and (pointer: fine) {
+  .dns-automatic-record .dashboard-button { min-block-size: var(--control-height); padding-block: 0; }
 }

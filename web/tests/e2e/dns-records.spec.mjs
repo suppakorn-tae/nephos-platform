@@ -567,3 +567,124 @@ for (const [width, height, scheme] of [[1440, 900, "light"], [1440, 900, "dark"]
     }
   });
 }
+
+const automaticDrawer = page => page.getByRole("dialog", { name: "Automatic DNS record" });
+const automaticEntry = (page, name = "lb-1.train-net") => page.getByRole("button", { name: `View details for ${name}` });
+const automaticGuidance = "Change the associated workload to update this record. Its reverse record follows the address.";
+
+test("N35 opens from an automatic row and delegates explicit, scoped navigation", async ({ page }) => {
+  const opens = [];
+  const nextSteps = [];
+  const mutations = [];
+  await page.exposeFunction("observeAutomaticDnsOpen", target => opens.push(target));
+  await page.exposeFunction("observeAutomaticDnsNextStep", target => nextSteps.push(target));
+  page.on("request", request => {
+    if (!["GET", "HEAD"].includes(request.method())) mutations.push(request.url());
+  });
+  await mount(page, "?automatic");
+  const entry = automaticEntry(page);
+  const drawer = automaticDrawer(page);
+  const close = drawer.getByRole("button", { name: "Close", exact: true });
+  const next = drawer.getByRole("button", { name: "Next step" });
+  const target = { projectId: "project-ml", vpcId: "vpc-train", recordId: "auto-a" };
+
+  await expect(automaticEntry(page, "api.train-net")).toHaveCount(0);
+  await expect(drawer).toHaveCount(0);
+  await filter(page).fill("lb-1");
+  await entry.press("Enter");
+  await expect(drawer).toHaveAccessibleDescription(automaticGuidance);
+  await expect(drawer.locator("dd")).toHaveText(["lb-1.train-net", "A", "10.20.1.11", "Automatic"]);
+  await expect(close).toBeFocused();
+  await expect(close).toHaveCSS("outline-style", "solid");
+  await expect(next).toBeVisible();
+  await expect.poll(() => opens).toEqual([target]);
+  expect(nextSteps).toEqual([]);
+  await page.keyboard.press("Tab");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(entry).toBeFocused();
+  await expect(filter(page)).toHaveValue("lb-1");
+
+  await entry.press("Enter");
+  await close.press("Enter");
+  await expect(drawer).toHaveCount(0);
+  await expect(entry).toBeFocused();
+  await entry.press("Enter");
+  await page.reload();
+  await enter(page);
+  await expect(drawer).toHaveCount(0);
+  expect(nextSteps).toEqual([]);
+  expect(opens).toHaveLength(3);
+
+  await entry.press("Enter");
+  await next.press("Enter");
+  await expect.poll(() => nextSteps).toEqual([target]);
+  await expect(drawer).toHaveCount(0);
+  await expect(entry).toBeFocused();
+  expect(mutations).toEqual([]);
+});
+
+test("N35 follows a different automatic record and keeps the viewer exit available", async ({ page }) => {
+  const nextSteps = [];
+  await page.exposeFunction("observeAutomaticDnsNextStep", target => nextSteps.push(target));
+  await mount(page, "?automatic&alternate&viewer");
+  const entry = automaticEntry(page, "40.2.0.192.in-addr.arpa");
+  await entry.press("Enter");
+  const drawer = automaticDrawer(page);
+  await expect(drawer.locator("dd")).toHaveText([
+    "40.2.0.192.in-addr.arpa", "PTR", "worker-with-a-long-hostname.edge-net", "Automatic",
+  ]);
+  const next = drawer.getByRole("button", { name: "Next step" });
+  await expect(next).toBeDisabled();
+  await next.press("Enter");
+  await drawer.getByRole("button", { name: "Dismiss automatic DNS record" }).press("Enter");
+  await expect(drawer).toHaveCount(0);
+  await expect(entry).toBeFocused();
+  expect(nextSteps).toEqual([]);
+});
+
+for (const [width, height, scheme] of [[1440, 900, "light"], [1440, 900, "dark"], [320, 640, "light"]]) {
+  test(`N35 fits the reference drawer at ${width}px in ${scheme} mode`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    const narrow = width === 320;
+    await mount(page, narrow ? "?automatic&alternate" : "?automatic");
+    await automaticEntry(page, narrow ? "40.2.0.192.in-addr.arpa" : undefined).press("Enter");
+    const drawer = automaticDrawer(page);
+    const close = drawer.getByRole("button", { name: "Close", exact: true });
+    await expect(close).toBeFocused();
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await expect(drawer.getByRole("button", { name: "Next step" })).toBeInViewport({ ratio: 1 });
+    await expect(drawer.getByText(automaticGuidance)).toBeInViewport({ ratio: 1 });
+    expect(await drawer.boundingBox()).toEqual({
+      x: Math.max(0, width - 520), y: 48, width: Math.min(width, 520), height: height - 48,
+    });
+    expect(await drawer.evaluate(element => element.scrollWidth === element.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+    expect(await drawer.evaluate(element => {
+      const channels = globalThis.getComputedStyle(element).backgroundColor.match(/\d+/g)?.slice(0, 3).map(Number);
+      return channels?.every(channel => channel < 128);
+    })).toBe(scheme === "dark");
+
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    const session = await page.context().newCDPSession(page);
+    try {
+      await session.send("DOM.enable");
+      await session.send("CSS.enable");
+      const { root } = await session.send("DOM.getDocument");
+      for (const [selector, family] of [[".dns-automatic-record h2", "Inter"], [".dns-automatic-body code", "IBM Plex Mono"]]) {
+        const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+        const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
+        expect(fonts.some(font => font.familyName.startsWith(family) && font.isCustomFont && font.glyphCount > 0)).toBe(true);
+      }
+    } finally {
+      await session.detach();
+    }
+    if (env.U23_N35_SCREENSHOTS) {
+      await mkdir(env.U23_N35_SCREENSHOTS, { recursive: true });
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: join(env.U23_N35_SCREENSHOTS, `U23-N35-${width}-${scheme}.png`) });
+    }
+  });
+}

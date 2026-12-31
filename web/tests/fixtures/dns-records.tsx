@@ -1,9 +1,9 @@
-// Mounts the DNS collection and simulates owner reads and N33 and N34 state.
+// Mounts the DNS collection and simulates owner reads and N33–N35 state.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Globe, LayoutGrid } from "lucide-react";
 import {
-  DnsRecordsView, type DeleteDnsRecordRequest, type DnsRecordAction, type DnsRecordDeletion,
+  DnsRecordsView, type AutomaticDnsRecordTarget, type DeleteDnsRecordRequest, type DnsRecordAction, type DnsRecordDeletion,
   type DnsRecordEditor, type DnsRecordRow, type DnsRecordsQuery,
   type UpdateDnsRecordRequest,
 } from "../../app/project/dns/dns-records-view";
@@ -45,6 +45,8 @@ declare global {
     observeDnsList?: (query: DnsRecordsQuery) => void;
     observeDnsUpdate?: (request: UpdateDnsRecordRequest) => void;
     observeDnsDelete?: (request: DeleteDnsRecordRequest) => void;
+    observeAutomaticDnsOpen?: (target: AutomaticDnsRecordTarget) => void;
+    observeAutomaticDnsNextStep?: (target: AutomaticDnsRecordTarget) => void;
   }
 }
 
@@ -59,8 +61,15 @@ function Fixture() {
   const [nextAction, setNextAction] = useState(false);
   const [editor, setEditor] = useState<DnsRecordEditor>();
   const [deletion, setDeletion] = useState<DnsRecordDeletion>();
+  const [automaticSelection, setAutomaticSelection] = useState<AutomaticDnsRecordTarget>();
   const [removedRecordId, setRemovedRecordId] = useState<string>();
-  const rows = (query.vpcId === data.query.vpcId ? data.rows : []).filter(row =>
+  const automaticDetailsEnabled = params.has("automatic");
+  const sourceRows: DnsRecordRow[] = automaticDetailsEnabled && data === alternate ? [
+    { id: "auto-edge", name: "40.2.0.192.in-addr.arpa", type: "PTR", value: "worker-with-a-long-hostname.edge-net",
+      ttl: 45, source: "automatic" },
+    ...data.rows,
+  ] : data.rows;
+  const rows = (query.vpcId === data.query.vpcId ? sourceRows : []).filter(row =>
     row.id !== removedRecordId &&
     (!query.type || query.type === row.type) && (!query.source || query.source === row.source) &&
     [row.name, row.value].some(value => value.toLowerCase().includes(query.q.toLowerCase())));
@@ -109,6 +118,21 @@ function Fixture() {
       showRecordActionHints={params.has("actions")}
       editor={editor}
       deletion={deletion}
+      automaticDetails={automaticDetailsEnabled ? {
+        onOpen: target => {
+          window.observeAutomaticDnsOpen?.(target);
+          setAutomaticSelection(target);
+        },
+        selection: automaticSelection && {
+          ...automaticSelection,
+          canTakeNextStep: !viewer,
+          onNextStep: target => {
+            window.observeAutomaticDnsNextStep?.(target);
+            setAutomaticSelection(undefined);
+          },
+          onClose: () => setAutomaticSelection(undefined),
+        },
+      } : undefined}
       onAction={action => {
         window.observeDnsAction?.(action);
         if (action.kind === "add") setNextAction(true);
