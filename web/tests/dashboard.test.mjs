@@ -35,7 +35,17 @@ jsx.deregister();
 
 const PROJECT = "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07";
 const hoursAgo = hours => new Date(Date.now() - hours * 3600_000).toISOString();
-const yesterday = () => hoursAgo(26);
+// Anchor to yesterday's local midnight. It is always >= 24h in the past (now is at
+// least today 00:00) and always falls on yesterday's calendar day, so agoLabel()
+// renders "yesterday" at any wall-clock time. hoursAgo(26) used to cross into the
+// day before yesterday while the clock was in 00:00-02:00, failing the /yesterday/
+// assertion (see issue #1706).
+const yesterday = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+};
 
 function activity() {
   return [
