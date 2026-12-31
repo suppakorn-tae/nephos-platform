@@ -1,0 +1,56 @@
+/* N17 uses the shared edit drawer frame and the network context grid. */
+.edit-user-drawer.rename-vpc-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.rename-vpc-drawer::backdrop {
+  background: linear-gradient(transparent var(--top-bar-height), var(--overlay) var(--top-bar-height));
+}
+
+.rename-vpc-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--gutter);
+}
+
+.rename-vpc-context {
+  display: grid;
+  grid-template-columns: min(9.25rem, 40%) minmax(0, 1fr);
+  margin: 0;
+}
+
+.rename-vpc-context dt,
+.rename-vpc-body .rename-vpc-hint { color: var(--muted); }
+.rename-vpc-context dd { margin: 0; }
+.rename-vpc-body .form-field { margin-block: 1.25rem 2rem; }
+.rename-vpc-body .form-field-label {
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+
+.rename-vpc-body .form-field-control {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: .3125rem .5625rem;
+}
+
+.rename-vpc-body .rename-vpc-hint { margin-block-start: .875rem; }
+.rename-vpc-body .read-error { margin-block-start: var(--panel-gap); }
+.rename-vpc-drawer .edit-user-header { padding-block-end: .875rem; }
+.rename-vpc-drawer .edit-user-footer { padding-block: .8125rem .875rem; }
+.rename-vpc-drawer .dashboard-button { min-block-size: var(--control-height); }
+.rename-vpc-drawer .edit-user-footer .dashboard-button { padding: .3125rem .75rem; }
+.rename-vpc-drawer [type="submit"] { min-inline-size: 6rem; }
+
+@media (width < 48rem) {
+  .edit-user-drawer.rename-vpc-drawer { inset-block-start: 0; height: 100dvh; }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .rename-vpc-body .form-field-control,
+  .rename-vpc-drawer .dashboard-button { min-block-size: var(--target-size); }
+  .rename-vpc-drawer .edit-user-header .dashboard-button { min-inline-size: var(--target-size); }
+}
