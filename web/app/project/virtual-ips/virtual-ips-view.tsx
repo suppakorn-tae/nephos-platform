@@ -1,8 +1,10 @@
-// Renders the N10 VPC tab and create drawer from the owner's scoped data.
+// Renders the N10 VPC tab and its create and N30 allowed-Orbs drawers.
 "use client";
 
+import { ChevronDown, X } from "lucide-react";
 import { ModalDialog } from "../../../components/ui/dialog.tsx";
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../components/ui/collapsible";
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
@@ -43,10 +45,29 @@ type CreateEditor = {
   failure?: readonly string[];
 };
 
+// updateVirtualIp replaces allowed_workload_ids and accepts the reviewed representation's If-Match.
+export type UpdateVirtualIpRequest = {
+  projectId: string;
+  vipId: string;
+  ifMatch: string;
+  body: { allowed_workload_ids: string[] };
+};
+
+export type AllowedOrbsEditor = Omit<UpdateVirtualIpRequest, "body"> & {
+  allowedOrbIds: readonly string[];
+  /** Eligible Orbs for this VIP's subnet, supplied by the owner. */
+  orbs: readonly NamedResource[];
+  pending?: boolean;
+  failure?: readonly string[];
+  onDraftChange: (allowedOrbIds: string[]) => void;
+  onSave: (request: UpdateVirtualIpRequest) => void;
+};
+
 export type VirtualIpsViewProps = {
   virtualIps: readonly VirtualIpRow[];
   canCreate: boolean;
   editor: CreateEditor | null;
+  allowedOrbsEditor?: AllowedOrbsEditor | null;
   onOpenCreate: () => void;
   onSubnetChange: (subnetId: string) => void;
   onDraftChange: (draft: VirtualIpDraft) => void;
@@ -60,9 +81,11 @@ export type VirtualIpsViewProps = {
 const addressOrder = new Intl.Collator("en", { numeric: true });
 
 export function VirtualIpsView(props: VirtualIpsViewProps) {
-  const { virtualIps, canCreate, editor, onOpenCreate, onUpdate, onDelete } = props;
+  const { virtualIps, canCreate, editor, allowedOrbsEditor, onOpenCreate, onUpdate, onDelete } = props;
   const titleId = useId();
   const createButton = useRef<HTMLButtonElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const selectedIp = virtualIps.find(row => row.id === allowedOrbsEditor?.vipId);
   const hasActions = virtualIps.some(row => row.canUpdate || row.canDelete);
   const rows = virtualIps.toSorted((left, right) => addressOrder.compare(right.address, left.address));
 
@@ -93,7 +116,8 @@ export function VirtualIpsView(props: VirtualIpsViewProps) {
               {row.state === "held" ? "Held" : "Unheld"}
             </StatusBadge></td>
             {hasActions && <td><div className="virtual-ips-actions">
-              {row.canUpdate && <Button aria-label={`Edit ${row.address}`} onClick={() => onUpdate(row.id)}>Edit</Button>}
+              {row.canUpdate && <Button aria-label={`Edit ${row.address}`} aria-haspopup="dialog"
+                onClick={event => { editButton.current = event.currentTarget; onUpdate(row.id); }}>Edit</Button>}
               {row.canDelete && <Button aria-label={`Delete ${row.address}`} onClick={() => onDelete(row.id)}>Delete</Button>}
             </div></td>}
           </tr>)}</tbody>
@@ -101,7 +125,105 @@ export function VirtualIpsView(props: VirtualIpsViewProps) {
       </div>}
     {canCreate && editor && <CreateVirtualIp editor={editor} opener={createButton} onSubnetChange={props.onSubnetChange}
       onDraftChange={props.onDraftChange} onCreate={props.onCreate} onCancel={props.onCancel} />}
+    {allowedOrbsEditor && selectedIp && <AllowedOrbs key={selectedIp.id} editor={allowedOrbsEditor}
+      row={selectedIp} opener={editButton} onCancel={props.onCancel} />}
   </section>;
+}
+
+function AllowedOrbs({ editor, row, opener, onCancel }: {
+  editor: AllowedOrbsEditor;
+  row: VirtualIpRow;
+  opener: RefObject<HTMLButtonElement | null>;
+  onCancel: () => void;
+}) {
+  const { allowedOrbIds, orbs, pending, failure, onDraftChange, onSave, projectId, vipId, ifMatch } = editor;
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const picker = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const readOnly = !row.canUpdate || pending;
+  const selected = allowedOrbIds.map(orbId =>
+    orbs.find(orb => orb.id === orbId) ?? row.allowed.find(orb => orb.id === orbId) ?? { id: orbId, name: orbId });
+  const otherOrbs = selected.filter(orb => orb.id !== row.holder?.id);
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    const trigger = opener.current;
+    element?.showModal();
+    (picker.current?.disabled ? close.current : picker.current)?.focus();
+    return () => {
+      element?.close();
+      trigger?.focus();
+    };
+  }, [opener]);
+
+  return <ModalDialog ref={dialog} className="edit-user-drawer virtual-ip-drawer allowed-orbs-drawer"
+    aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
+    onCancel={event => { event.preventDefault(); onCancel(); }}>
+    <form onSubmit={event => {
+      event.preventDefault();
+      if (!readOnly) onSave({ projectId, vipId, ifMatch, body: { allowed_workload_ids: [...allowedOrbIds] } });
+    }}>
+      <header className="edit-user-header">
+        <h2 id={`${id}-title`}>Allowed Orbs</h2>
+        <p id={`${id}-description`}>Networking / Save changes</p>
+        <Button ref={close} aria-label="Close Allowed Orbs" onClick={onCancel}><X size={14} aria-hidden="true" /></Button>
+      </header>
+      <div className="virtual-ip-body allowed-orbs-body">
+        <dl className="allowed-orbs-details">
+          <dt>Virtual IP</dt><dd><code>{row.address}</code></dd>
+          <dt>Subnet</dt><dd>{row.subnet.name}</dd>
+        </dl>
+        <Collapsible className="allowed-orbs-picker" disabled={readOnly}>
+          <Label id={`${id}-picker-label`} htmlFor={`${id}-picker`}>Allowed Orbs</Label>
+          <CollapsibleTrigger asChild>
+            <Button ref={picker} id={`${id}-picker`} aria-labelledby={`${id}-picker-label`}
+              aria-describedby={`${id}-selection ${id}-hint`}>
+              <span id={`${id}-selection`}>{selected.map(orb => orb.name).join(", ") || "None"}</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <fieldset disabled={readOnly}>
+              <legend className="visually-hidden">Eligible Orbs</legend>
+              {!orbs.length && <p>No eligible Orbs.</p>}
+              {orbs.map(orb => <Label key={orb.id}>
+                <Checkbox checked={allowedOrbIds.includes(orb.id)} onCheckedChange={checked => {
+                  if (readOnly) return;
+                  onDraftChange(checked === true ? [...allowedOrbIds, orb.id] :
+                    allowedOrbIds.filter(orbId => orbId !== orb.id));
+                }} />
+                {orb.name}
+              </Label>)}
+            </fieldset>
+          </CollapsibleContent>
+        </Collapsible>
+        <dl className="allowed-orbs-details">
+          <dt>Current holder</dt><dd>{row.holder?.name ?? (row.state === "unheld" ? "nobody" : "Unavailable")}</dd>
+        </dl>
+        <p id={`${id}-hint`}>Only selected Orbs on this subnet may hold the virtual IP.</p>
+        {!row.canUpdate && <p role="status">You don’t have permission to edit allowed Orbs.</p>}
+        <ValidationMessage scope="form" messages={failure ?? []} />
+        <div className="allowed-orbs-map" role="group" aria-label="Virtual IP and Orbs">
+          <div className="allowed-orbs-card allowed-orbs-address">
+            <span>Virtual IP</span><strong><code>{row.address}</code></strong>
+          </div>
+          {(row.holder || otherOrbs.length > 0) && <ul className="allowed-orbs-branches">
+            {row.holder && <li className="allowed-orbs-card allowed-orbs-holder">
+              <span>Current holder</span><strong>{row.holder.name}</strong>
+            </li>}
+            {otherOrbs.map(orb => <li key={orb.id} className="allowed-orbs-card">
+              <span>Allowed</span><strong>{orb.name}</strong>
+            </li>)}
+          </ul>}
+        </div>
+      </div>
+      <footer className="edit-user-footer">
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button type="submit" variant="primary" pending={pending} disabled={!row.canUpdate}>Save changes</Button>
+      </footer>
+    </form>
+  </ModalDialog>;
 }
 
 function CreateVirtualIp({ editor, opener, onSubnetChange, onDraftChange, onCreate, onCancel }: Pick<

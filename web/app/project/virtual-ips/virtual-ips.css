@@ -1,4 +1,4 @@
-/* N10 table and create form on the shared dashboard controls and drawer frame. */
+/* N10 table and VIP drawers on the shared dashboard controls and drawer frame. */
 .virtual-ips, .virtual-ips * { box-sizing: border-box; }
 .virtual-ips {
   background: var(--surface);
@@ -84,12 +84,113 @@
 .virtual-ip-notice span { color: var(--info-text); }
 .virtual-ip-drawer .edit-user-footer { padding-block: .8125rem .875rem; }
 
+.allowed-orbs-body { gap: .875rem; padding-block-start: 1.625rem; }
+.allowed-orbs-details {
+  display: grid;
+  grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+  gap: 1.375rem 1.25rem;
+  margin: 0;
+}
+.allowed-orbs-details dt, .allowed-orbs-body > p { color: var(--text-secondary); }
+.allowed-orbs-details dd { margin: 0; }
+.allowed-orbs-picker { display: grid; gap: .25rem; margin-block: .375rem 1.125rem; min-width: 0; }
+.allowed-orbs-picker > label { font-size: var(--type-helper); font-weight: var(--weight-semibold); }
+.allowed-orbs-picker > .dashboard-button { width: 100%; padding-inline: .5625rem; font-weight: 400; }
+.allowed-orbs-picker > .dashboard-button .button-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  width: 100%;
+  text-align: start;
+}
+.allowed-orbs-picker svg { flex-shrink: 0; color: var(--muted); }
+.allowed-orbs-picker fieldset {
+  padding: .375rem .5625rem;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+}
+.allowed-orbs-map {
+  --branch-gap: 5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 10fr) minmax(0, 11fr);
+  align-items: center;
+  gap: var(--branch-gap);
+  margin-block-start: 3.5rem;
+}
+.allowed-orbs-branches {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.allowed-orbs-card {
+  display: grid;
+  align-content: center;
+  gap: .375rem;
+  min-height: 3.875rem;
+  padding: .5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface-muted);
+  line-height: var(--leading-helper);
+  text-align: center;
+}
+.allowed-orbs-card span { color: var(--text-secondary); font-size: var(--type-helper); }
+.allowed-orbs-address {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--surface));
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.allowed-orbs-holder {
+  border-color: color-mix(in srgb, var(--success-text) 45%, var(--surface));
+  background: var(--success-tint);
+  color: var(--success-text);
+}
+@media (width >= 36rem) {
+  .allowed-orbs-branches::before, .allowed-orbs-branches > li::before {
+    content: "";
+    position: absolute;
+    border-block-start: 2px solid var(--muted);
+  }
+  .allowed-orbs-branches::before {
+    inset-block-start: 50%;
+    inset-inline-end: calc(100% + var(--branch-gap) * .6 - 2px);
+    width: calc(var(--branch-gap) * .4 + 2px);
+  }
+  .allowed-orbs-branches > li { position: relative; }
+  .allowed-orbs-branches > li::before {
+    inset-block-start: 50%;
+    inset-inline-end: 100%;
+    width: calc(var(--branch-gap) * .6);
+  }
+  .allowed-orbs-branches > li:not(:only-child)::after {
+    content: "";
+    position: absolute;
+    inset-block: calc(-.5rem - 1px);
+    inset-inline-start: calc(-.6 * var(--branch-gap));
+    border-inline-start: 2px solid var(--muted);
+  }
+  .allowed-orbs-branches > li:first-child::after { inset-block-start: 50%; }
+  .allowed-orbs-branches > li:last-child::after { inset-block-end: 50%; }
+}
+@media (width < 36rem) {
+  .allowed-orbs-map { grid-template-columns: 1fr; gap: .5rem; margin-block-start: .5rem; }
+  .allowed-orbs-branches { gap: .5rem; }
+  .allowed-orbs-details { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; }
+  .allowed-orbs-picker { margin-block-end: .25rem; }
+  .allowed-orbs-card { min-height: 3rem; gap: .125rem; }
+}
+
 @media (width >= 48rem) {
   .virtual-ips .dashboard-button, .virtual-ip-drawer :is(.dashboard-button, .form-field-control) {
     min-height: var(--control-height);
     padding-block: .25rem;
   }
   .virtual-ips-actions .dashboard-button { min-height: 1.6875rem; padding: .125rem .25rem; }
+  .allowed-orbs-drawer .edit-user-header { padding-block: 1rem .8125rem; }
 }
 @media (width < 48rem) {
   .edit-user-drawer.virtual-ip-drawer { inset-block-start: 0; height: 100dvh; }
