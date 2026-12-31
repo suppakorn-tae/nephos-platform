@@ -1,4 +1,4 @@
-// C12 renders authorized snapshots and hands navigation and action intents to its owner.
+// C12 and C30 render authorized snapshots and hand navigation and action intents to their owner.
 "use client";
 
 import { Copy, Play, RotateCw, Square } from "lucide-react";
@@ -11,6 +11,7 @@ import { OrbConnectMenu, type OrbConnectMenuProps } from "./orb-connect-menu";
 import { OrbEditLabels } from "./orb-edit-labels";
 import { OrbMoreMenu, type OrbMoreAction } from "./orb-more-menu";
 import { OrbMove, type OrbMoveProps } from "./orb-move";
+import { OrbUnknownActions, OrbUnknownOverview, type OrbUnknownBackupPolicy, type OrbUnknownRead } from "./orb-unknown";
 import "./orb-details.css";
 
 type OrbScope = { project: string; orb: string };
@@ -41,6 +42,7 @@ export type GetOrbDetails = Ref & {
   labels?: Readonly<Record<string, string>>;
   connect?: { ssh_command?: string | null; inside_vpc_ip?: string };
   device?: Ref | null;
+  backup_policy?: OrbUnknownBackupPolicy | null;
   etag: string;
 };
 type BackupPolicy = { workload: Ref; enabled: boolean; next_run_at?: string };
@@ -83,7 +85,7 @@ type Actions = {
 export type OrbDetailsProps = {
   target: OrbScope;
   projectName: string;
-  state: { orb: GetOrbDetails; updateFailure?: Problem } | { problem: Problem };
+  state: { orb: GetOrbDetails; updateFailure?: Problem; unknown?: OrbUnknownRead } | { problem: Problem };
   backupPolicy?: BackupPolicy;
   /** Query results already scoped to this Orb by the owner, with their requested windows. */
   metrics?: Partial<Record<Metric, MetricRead>>;
@@ -175,12 +177,14 @@ function MetricCard({ title, read, target, capacity }: {
   </section>;
 }
 
-export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions, move, onBackToOrbs }: OrbDetailsProps) {
+export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, move, onBackToOrbs }: OrbDetailsProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { heading.current?.focus(); }, [target.project, target.orb]);
 
   const orb = "orb" in state && state.orb.project_id === target.project && state.orb.id === target.orb ? state.orb : undefined;
+  const unknownRead = orb?.state === "unknown" && "orb" in state ? state.unknown : undefined;
+  const actions = unknownRead && allowed ? { ...allowed, tabs: { ...allowed.tabs, Console: undefined } } : allowed;
   const problem = "problem" in state ? state.problem : undefined;
   const network = orb?.interface;
   const command = orb?.connect?.ssh_command;
@@ -219,7 +223,10 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
         {orb && <StatusBadge variant={stateTone[orb.state]}>{stateLabel[orb.state]}</StatusBadge>}
         {orb?.hostname && <strong className="orb-details-hostname">Hostname {orb.hostname}</strong>}
       </div>
-      {orb && <div className="orb-details-actions">
+      {orb && (unknownRead
+        ? <OrbUnknownActions orb={orb} onCopyId={moreActions?.includes("copy-id")
+          ? () => actions?.more?.onAction("copy-id", target) : undefined} />
+        : <div className="orb-details-actions">
         <Button disabled={!updateActions?.name} onClick={() => update("name")}>Rename</Button>
         <OrbConnectMenu scope={target} {...actions?.connect}
           ssh={command ? {
@@ -233,7 +240,7 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
         })}
         <OrbMoreMenu key={JSON.stringify([target.project, target.orb])} orb={orb} allowedActions={moreActions ?? []}
           onAction={action => actions?.more?.onAction(action, target)} />
-      </div>}
+      </div>)}
     </header>
 
     {orb ? <>
@@ -247,6 +254,7 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
         {stale && actions?.refresh && <p><Button onClick={() => actions.refresh?.(target)}>Refresh details</Button></p>}
         {updateFailure.request_id && <p>Request ID <code>{updateFailure.request_id}</code></p>}
       </Alert>}
+      {unknownRead ? <OrbUnknownOverview orb={orb} read={unknownRead} /> : <>
       <div className="orb-details-overview">
         <section className="orb-details-panel orb-details-facts" aria-labelledby={`${id}-facts`}>
           <header>
@@ -305,6 +313,7 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
         <MetricCard title={metricTitles.memory} read={metrics?.memory} target={orb} capacity={ram} />
         <MetricCard title={metricTitles.network} read={metrics?.network} target={orb} />
       </div>
+      </>}
     </> : <Alert tone="error">
       <p>{problem?.status === 403 ? "You no longer have access to this Orb." : "Orb details could not be loaded."}</p>
       {problem?.request_id && <p>Request ID <code>{problem.request_id}</code></p>}

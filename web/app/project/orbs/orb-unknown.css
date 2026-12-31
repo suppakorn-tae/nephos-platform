@@ -1,0 +1,54 @@
+/* Aligns the C30 warning and panels within the shared Orb details layout. */
+.orb-details .orb-unknown-actions .dashboard-button:disabled {
+  background: var(--surface-hover);
+  border-color: var(--line);
+}
+.orb-details .orb-unknown-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  flex-wrap: wrap;
+  margin-block-end: var(--panel-gap);
+  padding: .125rem .875rem;
+  border: 1px solid color-mix(in srgb, var(--warning-text) 45%, var(--warning-tint));
+  color: var(--text);
+}
+.orb-details .orb-unknown-notice > :not(:first-child) { margin: 0; }
+.orb-unknown-notice [role="status"] {
+  display: flex;
+  align-items: baseline;
+  gap: .625rem;
+  padding-block: .4375rem;
+}
+.orb-unknown-notice svg { flex: none; color: var(--warning-text); align-self: flex-start; margin-block-start: .125rem; }
+.orb-unknown-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 42fr) minmax(0, 57fr);
+  gap: var(--panel-gap);
+}
+.orb-unknown-panels > section { box-sizing: border-box; min-height: 13.75rem; }
+.orb-details .orb-unknown-panels :is(dl, ul) { margin-block-start: 1rem; }
+.orb-unknown-panels dl {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  gap: .625rem 1rem;
+}
+.orb-details .orb-unknown-panels dt { margin: 0; font-size: inherit; }
+.orb-unknown-panels ul { padding: 0; list-style: none; }
+.orb-unknown-panels li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .125rem 1rem;
+  margin-block-end: 1rem;
+}
+.orb-unknown-panels li time { color: var(--text-secondary); font-size: var(--type-helper); }
+.orb-details .orb-unknown-panels .orb-details-note { margin-block-start: 1rem; }
+
+@media (width < 48rem) {
+  .orb-unknown-panels { grid-template-columns: minmax(0, 1fr); }
+  .orb-unknown-panels > section { min-height: 0; }
+  .orb-unknown-panels dl { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .625rem; }
+  .orb-details .orb-unknown-notice .orb-details-link { min-height: var(--target-size); }
+}
