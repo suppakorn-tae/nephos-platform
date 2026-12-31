@@ -3,6 +3,7 @@ import { useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { OrbsListFrame, type OrbRowAction } from "../../app/project/orbs/orbs-list";
 import type { DeleteOrbIntent, DeleteOrbState } from "../../app/project/orbs/delete-orb";
+import type { DeleteProgressState } from "../../app/project/orbs/delete-progress";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
 import { Button } from "../../components/ui/button";
@@ -11,24 +12,37 @@ import "./orbs-loading.css";
 
 type ListProps = Extract<ComponentProps<typeof OrbsListFrame>, { c1: object }>;
 type Review = Omit<DeleteOrbState, "onDelete" | "onCancel">;
+type Progress = Omit<DeleteProgressState, "onViewOperation">;
 type Data = {
   project: string;
   projectName: string;
   page: ListProps["c1"]["page"];
   review: Review;
+  progress?: Progress;
+  resume?: boolean;
 };
 declare global {
   var c29Data: Data;
   var c29Entries: OrbRowAction[];
   var c29Intents: DeleteOrbIntent[];
   var c29SetReview: (review: Review) => void;
+  var c47SetProgress: (progress: Progress) => void;
+  var c47Views: Parameters<DeleteProgressState["onViewOperation"]>[0][];
 }
 
-function Fixture({ project, projectName, page, review: initial }: Data) {
+function Fixture({ project, projectName, page, review: initial, progress: accepted, resume = false }: Data) {
   const [review, setReview] = useState(initial);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(resume);
+  const [progress, setProgress] = useState(resume ? accepted : undefined);
   const narrow = matchMedia("(width < 48rem)").matches;
   globalThis.c29SetReview = setReview;
+  globalThis.c47SetProgress = setProgress;
+
+  function close() {
+    setOpen(false);
+    setReview(initial);
+    setProgress(undefined);
+  }
 
   return <AppShell menuPlacement="rail" menu={!narrow && <NavRail label="Compute" items={[
     { id: "orbs", label: "Orbs", href: "#orbs", icon: <Server size={16} />, group: "Compute", current: "page" },
@@ -58,11 +72,16 @@ function Fixture({ project, projectName, page, review: initial }: Data) {
           ...review,
           onDelete: intent => {
             globalThis.c29Intents.push(intent);
-            setReview(current => ({ ...current, failure: { message: "The Orb changed. Review its current disks.", requestId: "request-42" } }));
+            if (accepted) setProgress(accepted);
+            else setReview(current => ({ ...current, failure: { message: "The Orb changed. Review its current disks.", requestId: "request-42" } }));
           },
-          onCancel: () => {
-            setOpen(false);
-            setReview(initial);
+          onCancel: close,
+          progress: progress && {
+            ...progress,
+            onViewOperation: input => {
+              globalThis.c47Views.push(input);
+              close();
+            },
           },
         } : undefined,
       }}
@@ -76,4 +95,5 @@ function Fixture({ project, projectName, page, review: initial }: Data) {
 
 globalThis.c29Entries = [];
 globalThis.c29Intents = [];
+globalThis.c47Views = [];
 createRoot(document.getElementById("fixture")!).render(<Fixture {...globalThis.c29Data} />);

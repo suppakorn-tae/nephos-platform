@@ -11,6 +11,7 @@ import { Checkbox } from "../../../components/ui/checkbox";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import type { Ref as ResourceRef } from "../../../data/contract";
+import { DeleteProgress, type DeleteProgressState } from "./delete-progress";
 import "./delete-orb.css";
 
 // The generated contract does not expose getOrb or deleteOrb in this revision.
@@ -35,6 +36,7 @@ export type DeleteOrbState = {
   canDelete: boolean;
   pending?: boolean;
   failure?: { message: string; requestId?: string };
+  progress?: DeleteProgressState;
   onDelete: (intent: DeleteOrbIntent) => void;
   onCancel: () => void;
 };
@@ -44,6 +46,11 @@ type Props = { state: DeleteOrbState };
 export function DeleteOrb({ state }: Props) {
   const opener = useRef<HTMLElement | null>(null);
   const { projectId, orb, etag, canDelete, pending, onCancel } = state;
+
+  if (state.progress) return <DeleteProgress state={state.progress} onClose={() => {
+    onCancel();
+    opener.current?.focus();
+  }} />;
 
   return <AlertDialog.Root open onOpenChange={open => {
     if (!open && !pending) onCancel();
