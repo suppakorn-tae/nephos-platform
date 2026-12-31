@@ -174,3 +174,73 @@
   }
   .orbs-list-placeholder { margin-block-start: .25rem; }
 }
+
+.orbs-list-count {
+  color: var(--text-secondary);
+  font-size: var(--type-panel-title);
+  font-weight: 400;
+}
+.orbs-list[data-no-results] .orbs-list-panel { padding-block-end: 0; }
+.orbs-list-miss-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: .5rem;
+  padding: .6875rem var(--panel-padding) 0;
+}
+.orbs-list[data-no-results] .orbs-list-tools {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.orbs-list-search-icon {
+  position: absolute;
+  inset-inline-start: calc(var(--panel-padding) + .625rem);
+  inset-block-start: calc(.625rem + (var(--control-height) - 1rem) / 2);
+  color: var(--muted);
+  pointer-events: none;
+}
+.orbs-list[data-no-results] .orbs-list-tools input { padding-inline-start: 2rem; }
+.orbs-list-filter-chip.dashboard-button,
+.orbs-list-clear-toolbar.dashboard-button {
+  max-inline-size: 100%;
+  border-color: transparent;
+  color: var(--accent-text);
+  font-size: var(--type-helper);
+}
+.orbs-list-filter-chip.dashboard-button {
+  background: var(--accent-tint);
+  border-radius: 100vmax;
+}
+.orbs-list-filter-chip svg { display: inline; vertical-align: middle; }
+.orbs-list-clear-toolbar.dashboard-button { background: transparent; }
+.orbs-list[data-no-results] .orbs-list-rows { min-block-size: 0; }
+.orbs-list[data-no-results] .read-state {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  box-sizing: border-box;
+  min-block-size: 16.25rem;
+  overflow-wrap: anywhere;
+}
+.orbs-list[data-no-results] .read-state-icon { margin-block-end: 1rem; }
+.orbs-list[data-no-results] .read-state-title {
+  margin-block-end: .125rem;
+  font-size: var(--type-panel-title);
+}
+.orbs-list[data-no-results] .read-state [role="status"] { color: var(--text-secondary); }
+.orbs-list[data-no-results] .read-state .dashboard-button { margin-block-start: .75rem; }
+
+@media (width >= 48rem) {
+  .orbs-list[data-no-results] .orbs-list-panel .dashboard-button {
+    min-block-size: var(--control-height);
+    min-inline-size: var(--control-height);
+    padding: 0 .625rem;
+  }
+  .orbs-list[data-no-results] .orbs-list-filter-chip.dashboard-button { min-block-size: 1.5rem; }
+}
+@media (width < 48rem) {
+  .orbs-list-search-icon { inset-block-start: calc(.625rem + (var(--target-size) - 1rem) / 2); }
+  .orbs-list[data-no-results] .read-state { border-block-start: 1px solid var(--line); }
+}
