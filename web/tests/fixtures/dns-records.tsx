@@ -98,6 +98,7 @@ function Fixture() {
         { kind: "ready", total: rows.length, page, rows: rows.slice(offset, offset + query.pageSize).map(row =>
           viewer ? { ...row, canUpdate: false, canDelete: false } : row) }}
       pageSizes={[1, 25, 50]} canAdd={!viewer} onList={list}
+      showRecordActionHints={params.has("actions")}
       onAction={action => {
         window.observeDnsAction?.(action);
         if (action.kind === "add") setNextAction(true);

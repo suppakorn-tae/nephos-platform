@@ -66,6 +66,38 @@
 .dns-page-size .form-field-control { width: auto; }
 .dns-page-number { padding: .25rem .625rem; color: var(--accent-text); background: var(--accent-tint); border-radius: var(--control-radius); }
 
+/* N32 hints sit above the existing Edit control without affecting row layout. */
+.dns-row-actions:has(> .dns-edit-hint) { position: relative; }
+.dns-edit-hint {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset-block-end: calc(100% + .25rem);
+  inset-inline-start: 0;
+  padding: .375rem .5rem;
+  border: 1px solid var(--header-border);
+  border-radius: var(--control-radius);
+  background: var(--header);
+  color: var(--header-text);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+  white-space: nowrap;
+}
+.dns-edit-hint::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: .3125rem;
+}
+.dns-edit:focus-visible ~ .dns-edit-hint[data-dismissed="false"] { display: block; }
+@media (hover: hover) {
+  .dns-edit:hover ~ .dns-edit-hint[data-dismissed="false"],
+  .dns-edit-hint[data-dismissed="false"]:hover { display: block; }
+}
+@media (min-width: 60rem) and (pointer: fine) {
+  .dns-edit-hint { grid-column: 1; }
+}
+
 @media (min-width: 48rem) and (pointer: fine) {
   .dns-records :is(.dashboard-button, .form-field-control) { min-height: var(--control-height); padding-block: 0; }
   .dns-records :is(.dns-columns-button, .dns-pagination .dashboard-button) { min-width: var(--control-height); padding-inline: 0; }
