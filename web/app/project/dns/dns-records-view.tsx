@@ -1,7 +1,7 @@
 // Renders N11 from the owner's scoped read. Row actions open the owning editor or review.
 "use client";
 
-import { useId, useState, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, Copy, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
@@ -73,14 +73,46 @@ type Props = {
   onList: (query: DnsRecordsQuery) => void;
   onAction: (action: DnsRecordAction) => void;
   headingRef?: Ref<HTMLHeadingElement>;
+  showRecordActionHints?: boolean;
 };
 
-function RecordsTable({ rows, visible, sort, onSort, onAction }: {
+function EditRecordHint() {
+  const hintRef = useRef<HTMLSpanElement>(null);
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    const hint = hintRef.current;
+    const edit = hint?.parentElement?.querySelector(".dns-edit");
+    if (!edit) return;
+
+    function reset() { setDismissed(false); }
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === "Escape" && (edit?.matches(":hover, :focus-visible") || hint?.matches(":hover"))) {
+        setDismissed(true);
+      }
+    }
+
+    edit.addEventListener("focus", reset);
+    edit.addEventListener("pointerenter", reset);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      edit.removeEventListener("focus", reset);
+      edit.removeEventListener("pointerenter", reset);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, []);
+
+  // The button already names the action and record for assistive technology.
+  return <span ref={hintRef} className="dns-edit-hint" data-dismissed={dismissed} aria-hidden="true">Edit record</span>;
+}
+
+function RecordsTable({ rows, visible, sort, onSort, onAction, showRecordActionHints }: {
   rows: Ready["rows"];
   visible: readonly Column[];
   sort: DnsRecordsQuery["orderBy"];
   onSort: () => void;
   onAction: (action: RowAction) => void;
+  showRecordActionHints?: Props["showRecordActionHints"];
 }) {
   const SortIcon = sort === "name asc" ? ArrowUp : sort === "name desc" ? ArrowDown : ArrowUpDown;
   return <table role="table" aria-label="DNS records">
@@ -119,13 +151,15 @@ function RecordsTable({ rows, visible, sort, onSort, onAction }: {
             onClick={() => onAction({ kind: "copy", recordId: row.id, value: row.value })}><Copy size={14} aria-hidden="true" /> Copy</Button>
           {!automatic && row.canDelete && <Button className="dns-text-button dns-delete" aria-label={`Delete ${row.name}`}
             onClick={() => onAction({ kind: "delete", recordId: row.id })}><Trash2 size={14} aria-hidden="true" /> Delete</Button>}
+          {showRecordActionHints && !automatic && row.canUpdate && <EditRecordHint />}
         </div></td>
       </tr>;
     })}</tbody>
   </table>;
 }
 
-export function DnsRecordsView({ projectName, vpcs, query, state, pageSizes, canAdd, onList, onAction, headingRef }: Props) {
+export function DnsRecordsView({ projectName, vpcs, query, state, pageSizes, canAdd, onList, onAction, headingRef,
+  showRecordActionHints }: Props) {
   const headingId = useId();
   const sizeId = useId();
   const [visible, setVisible] = useState<readonly Column[]>(columnKeys);
@@ -189,6 +223,7 @@ export function DnsRecordsView({ projectName, vpcs, query, state, pageSizes, can
         requestId={state.requestId} action={<Button onClick={() => onList(query)}>Retry</Button>} />}
       {state.kind === "ready" && <>
         {state.rows.length > 0 ? <RecordsTable rows={state.rows} visible={columnKeys.filter(column => visible.includes(column))}
+          showRecordActionHints={showRecordActionHints}
           sort={query.orderBy} onSort={() => changeQuery({ orderBy: query.orderBy === "name asc" ? "name desc" : "name asc" })}
           onAction={action => onAction({ ...scope, ...action })} /> :
           <EmptyState message={filtersApplied ? "No records match your filters." : "No DNS records."} />}

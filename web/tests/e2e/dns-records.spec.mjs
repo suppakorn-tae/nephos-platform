@@ -68,6 +68,7 @@ test("N11 mounts from DNS, exposes keyboard controls and emits scoped action int
   await page.exposeFunction("observeDnsAction", action => actions.push(action));
   await page.exposeFunction("observeDnsList", query => reads.push(query));
   await mount(page);
+  await expect(page.locator(".dns-edit-hint")).toHaveCount(0);
   await expect(panel(page)).toHaveAccessibleName("Records (5)");
   await expect(page.getByRole("heading", { level: 1, name: "Records" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -199,6 +200,118 @@ for (const [width, height, scheme] of [[1440, 900, "light"], [1440, 900, "dark"]
       await page.mouse.move(0, 0);
       await page.screenshot({
         path: join(env.U23_N11_SCREENSHOTS, `U23-N11-${width}-${scheme}.png`), fullPage: width === 320,
+      });
+    }
+  });
+}
+
+const editHint = page => page.locator(".dns-edit-hint:visible");
+
+async function focusRecordEdit(page) {
+  await page.getByRole("button", { name: "Copy 11.1.20.10.in-addr.arpa" }).focus();
+  await page.keyboard.press("Tab");
+  const edit = page.getByRole("button", { name: "Edit api.train-net" });
+  await expect(edit).toBeFocused();
+  await expect(edit).toHaveCSS("outline-style", "solid");
+  await expect(editHint(page)).toHaveText("Edit record");
+  return edit;
+}
+
+test("N32 enters from the DNS list, dismisses without moving focus and delegates row actions", async ({ page }) => {
+  const actions = [];
+  const requests = [];
+  await page.exposeFunction("observeDnsAction", action => actions.push(action));
+  page.on("request", request => {
+    if (request.method() !== "GET" || new URL(request.url()).pathname.startsWith("/api/")) requests.push(request.url());
+  });
+  await mount(page, "?actions");
+  await expect(editHint(page)).toHaveCount(0);
+  const edit = await focusRecordEdit(page);
+  const manual = records(page).getByRole("row").filter({ has: edit });
+  const copy = manual.getByRole("button", { name: "Copy api.train-net" });
+  const remove = manual.getByRole("button", { name: "Delete api.train-net" });
+  await expect(copy).toBeVisible();
+  await expect(remove).toBeVisible();
+  await expect(records(page).getByRole("row").filter({ hasText: "10.20.1.11" }).getByRole("button")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(editHint(page)).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  expect(actions).toEqual([]);
+  await page.keyboard.press("Tab");
+  await expect(copy).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(editHint(page)).toHaveText("Edit record");
+  await page.keyboard.press("Enter");
+  await copy.press("Enter");
+  await remove.press("Enter");
+  const scope = { projectId: "project-ml", vpcId: "vpc-train", recordId: "manual-cname" };
+  await expect.poll(() => actions).toEqual([
+    { ...scope, kind: "edit" }, { ...scope, kind: "copy", value: "lb-1.train-net" }, { ...scope, kind: "delete" },
+  ]);
+  await page.reload();
+  await enter(page);
+  await expect(manual).toBeVisible();
+  await expect(editHint(page)).toHaveCount(0);
+  expect(actions).toHaveLength(3);
+  expect(requests).toEqual([]);
+});
+
+test("N32 follows alternate records and independent permissions", async ({ page }) => {
+  const actions = [];
+  await page.exposeFunction("observeDnsAction", action => actions.push(action));
+  await mount(page, "?alternate&actions");
+  await expect(records(page)).toContainText("2001:db8::5");
+  await expect(page.getByRole("button", { name: "Delete proxy.edge-net" })).toBeVisible();
+  await expect(page.locator(".dns-edit-hint")).toHaveCount(0);
+  await page.getByRole("button", { name: "Next page" }).click();
+  const edit = page.getByRole("button", { name: "Edit owner.edge-net" });
+  await expect(page.getByRole("button", { name: "Delete owner.edge-net" })).toHaveCount(0);
+  await edit.hover();
+  await expect(editHint(page)).toHaveText("Edit record");
+  await page.keyboard.press("Escape");
+  await expect(editHint(page)).toHaveCount(0);
+  await edit.press("Enter");
+  await expect.poll(() => actions).toEqual([
+    { kind: "edit", projectId: "project-edge", vpcId: "vpc-edge", recordId: "manual-label" },
+  ]);
+
+  await page.goto(fixturePath + "?alternate&viewer&actions");
+  await enter(page);
+  await expect(page.getByRole("button", { name: "Copy proxy.edge-net" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Add record|Edit |Delete )/ })).toHaveCount(0);
+  await expect(page.locator(".dns-edit-hint")).toHaveCount(0);
+});
+
+for (const [width, height, scheme] of [[1440, 900, "light"], [1440, 900, "dark"], [320, 640, "light"]]) {
+  test(`N32 aligns the focused Edit hint at ${width}px in ${scheme} mode`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await mount(page, "?actions");
+    const edit = await focusRecordEdit(page);
+    const hint = await editHint(page).boundingBox();
+    const button = await edit.boundingBox();
+    const bounds = await panel(page).boundingBox();
+    expect(hint.x).toBeGreaterThanOrEqual(bounds.x);
+    expect(hint.x + hint.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+    expect(hint.x).toBeLessThan(button.x + button.width);
+    expect(button.y - hint.y - hint.height).toBeGreaterThanOrEqual(0);
+    expect(button.y - hint.y - hint.height).toBeLessThanOrEqual(6);
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+    if (width === 1440) {
+      expect(bounds.x).toBe(80);
+      expect(bounds.width).toBe(1336);
+      expect(Math.abs(bounds.y - 201)).toBeLessThanOrEqual(5);
+      expect((await records(page).getByRole("row").filter({ has: edit }).boundingBox()).height).toBe(40);
+    }
+
+    if (env.U23_N32_SCREENSHOTS) {
+      await mkdir(env.U23_N32_SCREENSHOTS, { recursive: true });
+      await page.evaluate(async () => {
+        await globalThis.document.fonts.ready;
+        globalThis.scrollTo(0, 0);
+      });
+      await page.screenshot({
+        path: join(env.U23_N32_SCREENSHOTS, `U23-N32-${width}-${scheme}.png`), fullPage: width === 320,
       });
     }
   });
