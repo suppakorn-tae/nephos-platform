@@ -1,0 +1,55 @@
+/* Places the N19 confirmation in the center of the VPC collection. */
+.confirm-dialog.delete-empty-vpc {
+  margin: 0;
+  padding: 0;
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.delete-empty-vpc:not([open]) { display: none; }
+.delete-empty-vpc::backdrop { background: var(--overlay); }
+
+.delete-empty-vpc-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.delete-empty-vpc-header > svg { margin-block-start: .3125rem; color: var(--danger-text); }
+.delete-empty-vpc-header .dashboard-button {
+  margin-block-start: -.25rem;
+  margin-inline-end: -.5rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+
+.delete-empty-vpc .confirm-dialog-description {
+  padding: 1rem var(--gutter) 2.375rem;
+  color: var(--text-secondary);
+}
+
+.delete-empty-vpc .confirm-dialog-actions {
+  border-block-start: 1px solid var(--line);
+  padding: .8125rem var(--gutter);
+}
+
+.delete-empty-vpc [data-variant="destructive"] { min-inline-size: min(100%, 7.75rem); }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .delete-empty-vpc .dashboard-button {
+    min-block-size: var(--control-height);
+    min-inline-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+  .delete-empty-vpc [data-variant="destructive"] { min-inline-size: 7.75rem; }
+}
+
+@media (width < 48rem) {
+  .delete-empty-vpc .confirm-dialog-description { padding-block-end: var(--gutter); }
+}
