@@ -17,6 +17,7 @@ import { Select, SelectItem } from "../../../components/ui/select";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Page, Ref, StreamEventsOutput } from "../../../data/contract";
 import { DeleteOrb, type DeleteOrbState } from "./delete-orb";
+import { OrbBulkMenu, OrbBulkToolbar, type OrbBulkActionsState } from "./orb-bulk-actions";
 import "../../account/services-menu.css";
 import "./orbs-list.css";
 
@@ -201,6 +202,7 @@ type C1Props = Pick<Props, "request" | "projectName" | "headingRef" | "onBackToP
       onChange: (target: { project: string; orbIds: readonly string[] }) => void;
       onOpenActions: (target: { project: string; orbIds: readonly string[] }) => void;
     };
+    c3?: OrbBulkActionsState;
   };
 };
 
@@ -354,6 +356,7 @@ function PopulatedOrbsList({
   const ids = page.items.map(orb => orb.id);
   const selected = new Set(selectedIds);
   const selectedOnPage = ids.filter(id => selected.has(id)).length;
+  const bulk = c1.c3 && selection && { state: c1.c3, target: { project, orbIds: selectedIds } };
   const showRowActions = hasRowActions(page, project, rowActions);
   const createdSort = order_by === "created_at desc" ? "descending"
     : ["created_at", "created_at asc"].includes(order_by) ? "ascending" : "none";
@@ -390,12 +393,13 @@ function PopulatedOrbsList({
         <Button className="orbs-icon-button" aria-label="Refresh Orbs" title="Refresh Orbs" onClick={() => onFilter(request)}>
           <RefreshCw size={16} aria-hidden="true" />
         </Button>
+        {bulk && selection ? <OrbBulkMenu key={project} {...bulk} onOpen={selection.onOpenActions} /> :
         <Button aria-disabled={!selection || !selectedIds.length}
           aria-description={!selection ? "Requires a project member or owner."
             : !selectedIds.length ? "Select one or more Orbs." : undefined}
           onClick={() => selection?.onOpenActions({ project, orbIds: selectedIds })}>
           Actions <ChevronDown size={14} aria-hidden="true" />
-        </Button>
+        </Button>}
         <Button variant="primary" aria-disabled={!onCreateOrb}
           aria-description={onCreateOrb ? undefined : "Requires a project member or owner."}
           onClick={() => onCreateOrb?.(project)}><Plus size={16} aria-hidden="true" /> Create Orb</Button>
@@ -444,6 +448,7 @@ function PopulatedOrbsList({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {bulk && selectedIds.length > 0 && <OrbBulkToolbar {...bulk} />}
       <div className="orbs-populated-table">
         <table role="table" aria-label="Orbs">
           <thead role="rowgroup"><tr role="row">
