@@ -1,0 +1,23 @@
+/* Apply the shared header colors to the test shell's placeholder search and account slots. */
+.app-shell-bar .t6-search {
+  box-sizing: border-box;
+  width: min(30rem, 100%);
+  background: var(--header-control);
+  color: var(--header-text);
+  border-color: var(--header-border);
+}
+.t6-search::placeholder { color: var(--header-text); }
+.t6-account {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  background: var(--accent);
+  color: var(--surface);
+}
+@media (width < 48rem) {
+  .app-shell-bar :is([data-slot="search"], [data-slot="cluster"], [data-slot="notifications"], [data-slot="help"]) {
+    display: none;
+  }
+}

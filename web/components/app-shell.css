@@ -76,7 +76,7 @@
 .app-shell-project .picked-creator { color: var(--header-text); font-weight: 400; }
 .app-shell-project .project-initial {
   flex: none; width: 16px; line-height: 16px; text-transform: uppercase;
-  background: #6040cf; color: white; font-size: 10px; border-radius: 3px;
+  background: var(--project-mark); color: white; font-size: 10px; border-radius: 3px;
 }
 .app-shell-project .switcher > button svg { margin-inline-start: auto; flex: none; }
 .app-shell-project .switcher > button .status-badge { flex: none; }

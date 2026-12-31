@@ -1,4 +1,4 @@
-// Renders grouped side navigation with optional service flyout behavior.
+// Renders grouped side navigation with service and project flyouts.
 "use client";
 
 import { Pin } from "lucide-react";
@@ -22,6 +22,13 @@ export type NavRailService = ServiceIdentity & {
   items: readonly NavRailItem[];
 };
 
+export type NavRailProject = {
+  id: string;
+  name: string;
+  description?: string | null;
+  items: readonly NavRailItem[];
+};
+
 type FlyoutOptions = {
   footerGroup?: string;
   /** Enable the pin affordance and specify whether it can be activated. */
@@ -37,23 +44,45 @@ type NavRailViewProps = {
   label: string;
   items: readonly NavRailItem[];
   onActivate: (item: NavRailItem & { href: string }, event: MouseEvent<HTMLAnchorElement>) => void;
-  flyout?: FlyoutOptions & { service: ServiceIdentity };
+  flyout?: FlyoutOptions & { identity: ServiceIdentity; open?: boolean };
 };
 
-type NavRailProps = NavRailViewProps | (Omit<NavRailViewProps, "items" | "flyout"> & {
-  items?: never;
-  flyout: FlyoutOptions & { service: NavRailService };
-});
+type NavRailProps = Pick<NavRailViewProps, "label" | "onActivate"> & (
+  | { items: readonly NavRailItem[]; flyout?: FlyoutOptions & { service: ServiceIdentity } }
+  | { items?: never; flyout: FlyoutOptions & { service: NavRailService } }
+  | { items?: never; flyout: FlyoutOptions & {
+      project: NavRailProject;
+      /** The selection owner opens the project menu after entering the dashboard. */
+      open: boolean;
+      onOpenChange: (open: boolean) => void;
+    } }
+);
 
 const hoverLayout = "(min-width: 48rem) and (hover: hover)";
 const phoneLayout = "(width < 48rem)";
 const overlayLayout = "(width < 64rem)";
 
 export function NavRail(props: NavRailProps) {
-  if (props.items !== undefined) return <NavRailView {...props} />;
-  // Switch the menu as one unit. Temporary flyout and tooltip state belongs to the old service.
-  const { flyout, ...rest } = props;
-  return <NavRailView key={flyout.service.id} {...rest} items={flyout.service.items} flyout={flyout} />;
+  const { label, onActivate } = props;
+  if (props.items !== undefined) {
+    const { flyout, items } = props;
+    return <NavRailView label={label} onActivate={onActivate} items={items}
+      flyout={flyout && { ...flyout, identity: flyout.service }} />;
+  }
+  const { flyout } = props;
+  // Switch the flyout as a unit so transient state follows its navigation scope.
+  if ("project" in flyout) {
+    const { project, ...options } = flyout;
+    const identity = {
+      label: project.description ? `${project.name} · ${project.description}` : project.name,
+      icon: <span className="nav-rail-project-mark">{project.name[0]}</span>,
+    };
+    return <NavRailView key={`project:${project.id}`} label={label} onActivate={onActivate} items={project.items}
+      flyout={{ ...options, identity }} />;
+  }
+  const { service, ...options } = flyout;
+  return <NavRailView key={`service:${service.id}`} label={label} onActivate={onActivate} items={service.items}
+    flyout={{ ...options, identity: service }} />;
 }
 
 function NavRailView({ label, items, onActivate, flyout }: NavRailViewProps) {
@@ -65,7 +94,8 @@ function NavRailView({ label, items, onActivate, flyout }: NavRailViewProps) {
   const [mode, setMode] = useState<"hover" | "explicit">();
   const pinned = flyout?.pinned === true;
   if (pinned && mode) setMode(undefined);
-  const expanded = !!flyout && (pinned || !!mode);
+  const controlledOpen = flyout?.open;
+  const expanded = !!flyout && (pinned || (controlledOpen ?? !!mode));
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
   const [dismissed, setDismissed] = useState<string>();
@@ -91,7 +121,9 @@ function NavRailView({ label, items, onActivate, flyout }: NavRailViewProps) {
       }
       if (rail.current?.contains(active)) {
         event.preventDefault();
-        if (showPinHint || active === pin.current || window.matchMedia(phoneLayout).matches) trigger.current?.focus();
+        if (controlledOpen !== undefined || showPinHint || active === pin.current || window.matchMedia(phoneLayout).matches) {
+          trigger.current?.focus();
+        }
       }
       setDismissed(target);
       setMode(undefined);
@@ -99,7 +131,7 @@ function NavRailView({ label, items, onActivate, flyout }: NavRailViewProps) {
     }
     document.addEventListener("keydown", dismiss);
     return () => document.removeEventListener("keydown", dismiss);
-  }, [expanded, onOpenChange, onPinnedChange, pinned, showPinHint, target]);
+  }, [controlledOpen, expanded, onOpenChange, onPinnedChange, pinned, showPinHint, target]);
 
   useEffect(() => {
     if (!visible) return;
@@ -185,14 +217,14 @@ function NavRailView({ label, items, onActivate, flyout }: NavRailViewProps) {
     {flyout ? <>
       <div className="nav-rail-service">
         <Button ref={trigger} className="nav-rail-trigger" aria-expanded={expanded} aria-controls={groupsId}
-          aria-label={`${flyout.service.label} side menu`}
+          aria-label={`${flyout.identity.label} side menu`}
           aria-disabled={pinned && !onPinnedChange || undefined}
           onClick={() => {
             if (pinned) onPinnedChange?.(false);
             else changeFlyout(expanded ? undefined : "explicit");
           }}>
-          <span className="nav-rail-icon" aria-hidden="true">{flyout.service.icon}</span>
-          <span className="nav-rail-text" hidden={!expanded}>{flyout.service.label}</span>
+          <span className="nav-rail-icon" aria-hidden="true">{flyout.identity.icon}</span>
+          <span className="nav-rail-text" hidden={!expanded}>{flyout.identity.label}</span>
         </Button>
         {pinControl && (flyout.canPin !== undefined ? <div className="nav-rail-pin-action">
           {pinControl}

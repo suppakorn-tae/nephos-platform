@@ -111,12 +111,30 @@
 .nav-rail[data-flyout="open"] .nav-rail-trigger { padding-inline: .75rem; }
 .nav-rail-trigger .nav-rail-icon { inline-size: 1rem; }
 .nav-rail-trigger .nav-rail-icon .services-menu-icon { inline-size: 1.375rem; block-size: 1.375rem; }
+.nav-rail[data-flyout="open"] .nav-rail-trigger:has(.nav-rail-project-mark) { padding-inline: .5rem; }
+.nav-rail-project-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border-radius: var(--control-radius);
+  background: var(--project-mark);
+  color: white;
+  font-size: var(--type-helper);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+}
+.nav-rail-trigger:has(.nav-rail-project-mark) .nav-rail-icon { inline-size: auto; flex: none; }
 .nav-rail-trigger .button-label,
 .nav-rail[data-flyout="open"] .nav-rail-control > .button-label {
   display: flex;
   align-items: center;
   gap: .75rem;
   min-inline-size: 0;
+}
+.nav-rail-trigger:has(.nav-rail-project-mark) .button-label {
+  gap: .625rem;
+  text-align: start;
 }
 .nav-rail-text { overflow-wrap: anywhere; }
 .nav-rail-groups { flex: 1; display: flex; flex-direction: column; }
