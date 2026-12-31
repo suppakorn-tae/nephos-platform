@@ -1,0 +1,46 @@
+/* Places the N2 form in the shared right-hand drawer. */
+.edit-user-drawer.create-vpc-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.create-vpc-body {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem clamp(1rem, 4vw, 1.5rem);
+}
+
+.create-vpc-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .625rem;
+}
+
+.create-vpc-drawer [data-cidr] {
+  font: var(--type-code) / var(--leading-code) var(--font-code);
+}
+
+@media (width >= 64rem) and (pointer: fine) {
+  .create-vpc-body { gap: .875rem; }
+  .create-vpc-body .form-field { gap: .25rem; }
+  .create-vpc-drawer :is(.form-field-control, .dashboard-button) {
+    min-block-size: var(--control-height);
+    min-inline-size: var(--control-height);
+    padding-block: 0;
+  }
+  .create-vpc-drawer .edit-user-footer { padding-block: .875rem; }
+}
+
+@media (width < 48rem) {
+  .edit-user-drawer.create-vpc-drawer { inset-block-start: 0; height: 100dvh; }
+}
+
+@media (width < 24rem) {
+  .create-vpc-range :is(.form-field-control, .dashboard-button) { padding-inline: .5rem; }
+}
