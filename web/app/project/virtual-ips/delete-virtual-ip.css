@@ -1,0 +1,51 @@
+.confirm-dialog.delete-virtual-ip {
+  margin: 0;
+  padding: 0;
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.delete-virtual-ip:not([open]) { display: none; }
+.delete-virtual-ip::backdrop { background: var(--overlay); }
+
+.delete-virtual-ip-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .625rem;
+  padding: 1rem var(--gutter) 0;
+}
+
+.delete-virtual-ip-header > svg { color: var(--danger-text); }
+.delete-virtual-ip-header .dashboard-button {
+  margin-inline-end: -.5rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+
+.delete-virtual-ip-impact {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem var(--gutter) var(--gutter);
+  color: var(--text-secondary);
+}
+
+.delete-virtual-ip .confirm-dialog-actions {
+  border-block-start: 1px solid var(--line);
+  padding: .8125rem var(--gutter);
+}
+
+.delete-virtual-ip [data-variant="destructive"] { min-inline-size: min(100%, 7.75rem); }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .delete-virtual-ip .dashboard-button {
+    min-block-size: var(--control-height);
+    min-inline-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+  .delete-virtual-ip [data-variant="destructive"] { min-inline-size: 7.75rem; }
+}
