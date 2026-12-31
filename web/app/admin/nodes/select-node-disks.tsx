@@ -1,4 +1,4 @@
-// A80 renders the enrollment owner's draft and normalized lsblk report.
+// A80 and A81 render the enrollment owner's draft and normalized lsblk report.
 import { ChevronRight, Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -34,6 +34,11 @@ export type NodeDiskSelection = {
   onReportChange?: (report: string) => void;
   onImportInventory?: (report: string) => void;
   onDiskSelect?: (path: string, checked: boolean) => void;
+  picker?: {
+    checkedDeviceIds: readonly string[];
+    onToggleDevice?: (deviceId: string, checked: boolean) => void;
+    onDone: (paths: readonly string[]) => void;
+  };
 };
 
 type Props = {
@@ -56,18 +61,30 @@ function DiskDetails({ disk }: { disk: NodeDisk }) {
   </span>;
 }
 
+function PickerDiskDetails({ disk }: { disk: NodeDisk }) {
+  return <>
+    <span className={disk.kind === "partition" ? "node-picker-partition" : undefined}>
+      {disk.kind === "disk" ? <strong>{disk.model || "Unknown model"}</strong>
+        : disk.partition == null ? "Partition" : `Partition ${disk.partition}`}
+      <code>{disk.path}</code>
+    </span>
+    <span className="node-picker-capacity">{capacity.format(disk.sizeBytes / 2 ** 30)} GiB</span>
+  </>;
+}
+
 export function SelectNodeDisks({ selection, state, denied, nameInput, onGenerate, onClose }: Props) {
   const { draft, inventory, report, importPending, importError, onNameChange, onReportChange,
-    onImportInventory, onDiskSelect } = selection;
+    onImportInventory, onDiskSelect, picker } = selection;
   const { pending, error, validation, requestId } = state;
   const locked = pending || importPending;
   const selected = draft.disk_device ? [draft.disk_device, ...(draft.additional_disk_devices ?? [])] : [];
   const canImport = !!(onImportInventory && onReportChange);
-  const canPick = !!(inventory && onDiskSelect);
+  const canPick = !!(inventory && (picker ? picker.onToggleDevice : onDiskSelect));
   const diskDescription = validation?.disks.length ? "node-disk-guidance node-disk-error" : "node-disk-guidance";
   const [importOpen, setImportOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const showPicker = pickerOpen && canPick;
+  const showInventory = showPicker && !!picker;
   const reportInput = useRef<HTMLTextAreaElement>(null);
   const addDisk = useRef<HTMLButtonElement>(null);
   const pickerTitle = useRef<HTMLHeadingElement>(null);
@@ -87,7 +104,13 @@ export function SelectNodeDisks({ selection, state, denied, nameInput, onGenerat
   useLayoutEffect(() => { if (importOpen) reportInput.current?.focus(); }, [importOpen]);
   useLayoutEffect(() => { if (importError) reportInput.current?.focus(); }, [importError]);
 
-  const generateDisabled = denied || locked || !selection.canGenerate;
+  const generateDisabled = denied || locked || showInventory || !selection.canGenerate;
+  const inventoryPaths = new Set(inventory?.map(disk => disk.path));
+  // Device paths are the inventory IDs. Retain the owner's pool order.
+  const checkedPaths = picker
+    ? [...new Set(picker.checkedDeviceIds)].filter(path => inventoryPaths.has(path))
+    : selected;
+  const diskCount = inventory?.filter(disk => disk.kind === "disk").length ?? 0;
   return <div className="edit-user-form">
     <div className="edit-user-body add-node-body node-disk-body">
       {error && <Alert tone="error">{error}{requestId && ` Request ID ${requestId}.`}</Alert>}
@@ -108,23 +131,36 @@ export function SelectNodeDisks({ selection, state, denied, nameInput, onGenerat
               else setImportOpen(true);
             }}><Plus aria-hidden="true" size={16} />Add disk or partition</Button>}
         </div>
-        <p id="node-disk-guidance">{selected.length
+        <p id="node-disk-guidance">{showInventory ? `Example inventory · ${diskCount} ${diskCount === 1 ? "disk" : "disks"}`
+          : selected.length
           ? "Strata initializes the selected devices without further confirmation."
           : "Choose and confirm in the terminal, or specify disks here for automation."}</p>
         <ValidationMessage id="node-disk-error" messages={validation?.disks ?? []} />
         {showPicker ? <>
-          {inventory?.length ? <ul className="node-disk-list">{inventory.map(disk => <li key={disk.path}>
-            <Label className="node-disk-choice">
-              <Checkbox checked={selected.includes(disk.path)}
-                disabled={locked || (!!disk.unavailableReason && !selected.includes(disk.path))}
-                onCheckedChange={checked => onDiskSelect?.(disk.path, checked === true)} />
-              <DiskDetails disk={disk} />
-            </Label>
-          </li>)}</ul> : <EmptyState message="No disks or partitions were reported." />}
-          <Button disabled={locked} onClick={() => {
+          {inventory?.length ? <ul className={showInventory ? "node-disk-list node-picker-list" : "node-disk-list"}>
+            {inventory.map(disk => {
+              const checked = checkedPaths.includes(disk.path);
+              const unavailable = !!disk.unavailableReason && !checked;
+              return <li key={disk.path}>
+                {showInventory && unavailable ? <div className="node-picker-row">
+                  <PickerDiskDetails disk={disk} />
+                  <span className="node-picker-reason">{disk.unavailableReason}</span>
+                </div> : <Label className={showInventory ? "node-picker-row" : "node-disk-choice"}>
+                  {showInventory && <PickerDiskDetails disk={disk} />}
+                  <Checkbox checked={checked} disabled={locked || unavailable}
+                    onCheckedChange={next => (picker ? picker.onToggleDevice : onDiskSelect)?.(disk.path, next === true)} />
+                  {showInventory
+                    ? disk.unavailableReason && <span className="node-picker-reason">{disk.unavailableReason}</span>
+                    : <DiskDetails disk={disk} />}
+                </Label>}
+              </li>;
+            })}
+          </ul> : <EmptyState message="No disks or partitions were reported." />}
+          <Button className={showInventory ? "node-picker-done" : undefined} disabled={locked} onClick={() => {
             restorePickerFocus.current = true;
             setPickerOpen(false);
-          }}>Done ({selected.length} selected)</Button>
+            picker?.onDone(checkedPaths);
+          }}>Done ({checkedPaths.length} selected)</Button>
         </> : selected.length > 0 && <ol className="node-disk-list">{selected.map(path => {
           const disk = inventory?.find(item => item.path === path);
           return <li key={path}>{disk ? <DiskDetails disk={disk} /> : path}</li>;
