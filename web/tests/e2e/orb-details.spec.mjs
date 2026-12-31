@@ -76,6 +76,8 @@ for (const [theme, width, colorScheme] of [["light", 1440, "light"], ["dark", 14
     await expect(facts).toHaveCSS("background-color", colorScheme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
     const connect = screen.getByRole("region", { name: "Connect" });
     await expect(connect).toContainText("ssh ubuntu@10.10.40.121");
+    await expect(connect.getByRole("button", { name: "SSH connection" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "SSH connection" })).toHaveCount(0);
     const boxes = await Promise.all([facts, connect, screen.getByRole("region", { name: "CPU utilization" }),
       screen.getByRole("region", { name: "Memory used" })].map(locator => locator.boundingBox()));
     for (const [first, second] of [[boxes[0], boxes[1]], [boxes[2], boxes[3]]]) {
@@ -169,5 +171,115 @@ test("C12 shows the stale update response and the request ID", async ({ page }) 
   await alert.getByRole("button", { name: "Refresh details" }).press("Enter");
   const target = { project: "project-ml", orb: "orb-dev" };
   await expect.poll(() => actions).toEqual([["getOrb", target], ["refresh", target]]);
+  expect(requests).toEqual([]);
+});
+
+const sshEntry = page => page.getByRole("button", { name: "SSH connection", exact: true });
+const sshDrawer = page => page.getByRole("dialog", { name: "SSH connection" });
+
+for (const [theme, width, colorScheme] of [["light", 1440, "light"], ["dark", 1440, "dark"], ["320", 320, "light"]]) {
+  test(`C37 opens from C12 and offers copy and exit by keyboard (${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const { actions, requests } = await open(page, "?ssh=ready");
+    const dialog = sshDrawer(page);
+    await expect(dialog).toHaveCount(0);
+    await sshEntry(page).press("Enter");
+    const close = dialog.getByRole("button", { name: "Close" });
+    const copy = dialog.getByRole("button", { name: "Copy command" });
+    await expect(close).toBeFocused();
+    await expect(dialog).toHaveAccessibleDescription("Project ml");
+    await expect(dialog.locator("dt")).toHaveText(["Orb", "User", "Address", "Command"]);
+    await expect(dialog.locator("dd")).toHaveText(["dev-1", "ubuntu", "10.10.40.121", "ssh ubuntu@10.10.40.121"]);
+    await expect(dialog.getByRole("heading", { name: "Next step" })).toBeVisible();
+    await expect(dialog).toContainText("The private address works from inside the VPC.");
+    await expect(copy).toBeEnabled();
+    await expect(dialog).toHaveCSS("background-color", colorScheme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
+
+    const box = await dialog.boundingBox();
+    expect(box.x).toBe(width - Math.min(width, 520));
+    expect(box.y).toBe(48);
+    expect(box.y + box.height).toBe(900);
+    expect(box.x + box.width).toBe(width);
+    const copyBox = await copy.boundingBox();
+    expect(copyBox.y + copyBox.height).toBeGreaterThan(870);
+    if (width === 320) {
+      expect(copyBox.height).toBeGreaterThanOrEqual(44);
+      const closeBox = await close.boundingBox();
+      expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(width - 16);
+    }
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+
+    await page.keyboard.press("Tab");
+    await expect(copy).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    if (theme === "light") {
+      const devtools = await page.context().newCDPSession(page);
+      await devtools.send("DOM.enable");
+      await devtools.send("CSS.enable");
+      const { root } = await devtools.send("DOM.getDocument");
+      for (const [selector, family] of [[".orb-ssh-command", "IBM Plex Mono"], [".orb-ssh-facts dt", "Inter"]]) {
+        const { nodeId } = await devtools.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+        const { fonts } = await devtools.send("CSS.getPlatformFontsForNode", { nodeId });
+        expect(fonts.some(font => font.familyName.startsWith(family) && font.isCustomFont && font.glyphCount > 0)).toBe(true);
+      }
+      await devtools.detach();
+    }
+    if (env.C37_EVIDENCE) {
+      await mkdir(env.C37_EVIDENCE, { recursive: true });
+      await page.screenshot({ path: join(env.C37_EVIDENCE, `C37-${theme}.png`) });
+    }
+
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(sshEntry(page)).toBeFocused();
+    const target = { project: "project-ml", orb: "orb-dev" };
+    const expected = [["getOrb", target], ["getOrbSshConfig", target],
+      ["copy-ssh-connection", { scope: target, command: "ssh ubuntu@10.10.40.121" }], ["close-ssh-connection", target]];
+    await expect.poll(() => actions).toEqual(expected);
+    await sshEntry(page).press("Enter");
+    await expect(close).toBeFocused();
+    await expect.poll(() => actions).toEqual([...expected, ["getOrbSshConfig", target]]);
+    await page.reload();
+    await expect(sshEntry(page)).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    expect(actions).toEqual([...expected, ["getOrbSshConfig", target]]);
+    expect(requests).toEqual([]);
+  });
+}
+
+test("C37 shows scoped values and disables copy when the owner withholds the action", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const { actions, requests } = await open(page, "?ssh=ready&viewer", "edge-cache");
+  await sshEntry(page).press("Enter");
+  const dialog = sshDrawer(page);
+  await expect(dialog).toHaveAccessibleDescription("Project edge");
+  await expect(dialog.locator("dd")).toHaveText(["edge-cache", "operator", "192.0.2.72", "ssh -p 2222 operator@192.0.2.72"]);
+  await expect(dialog.getByText(/private address works/)).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Copy command" })).toBeDisabled();
+  expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(320);
+  await dialog.getByRole("button", { name: "Close" }).press("Enter");
+  await expect(sshEntry(page)).toBeFocused();
+  const target = { project: "project-edge", orb: "orb-edge" };
+  await expect.poll(() => actions).toEqual([["getOrb", target], ["getOrbSshConfig", target], ["close-ssh-connection", target]]);
+  expect(requests).toEqual([]);
+});
+
+test("C37 handles a denied read without exposing the command in the drawer", async ({ page }) => {
+  const { requests } = await open(page, "?ssh=denied");
+  await sshEntry(page).press("Enter");
+  const dialog = sshDrawer(page);
+  await expect(dialog.getByRole("alert")).toContainText("You no longer have access to this Orb.");
+  await expect(dialog.getByRole("alert")).toContainText("ssh-denied-1");
+  await expect(dialog.getByRole("button", { name: "Copy command" })).toHaveCount(0);
+  await expect(dialog.locator(".orb-ssh-command")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(sshEntry(page)).toBeFocused();
   expect(requests).toEqual([]);
 });

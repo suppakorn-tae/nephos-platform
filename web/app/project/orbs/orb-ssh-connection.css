@@ -1,0 +1,98 @@
+/* Positions the C37 drawer and its copy action over Orb Details. */
+.orb-ssh-overlay {
+  position: fixed;
+  inset: var(--top-bar-height) 0 0;
+  z-index: 20;
+  background: var(--overlay);
+}
+
+.orb-ssh-drawer {
+  position: fixed;
+  inset-block: var(--top-bar-height) 0;
+  inset-inline-end: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(32.5rem, 100%);
+  box-sizing: border-box;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.orb-ssh-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: var(--panel-padding) var(--gutter);
+  border-block-end: 1px solid var(--line);
+}
+
+.orb-ssh-drawer .orb-ssh-header h2 {
+  font-size: var(--type-dialog-title);
+  line-height: var(--leading-dialog-title);
+  font-weight: var(--weight-semibold);
+}
+
+.orb-ssh-header p { color: var(--text-secondary); }
+
+.orb-ssh-close.dashboard-button {
+  flex: none;
+  inline-size: var(--target-size);
+  block-size: var(--target-size);
+  margin: -.5rem -.75rem 0 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.orb-ssh-close.dashboard-button:hover { background: var(--surface-hover); }
+
+.orb-ssh-body {
+  flex: 1;
+  overflow: auto;
+  padding: var(--gutter);
+}
+
+.orb-ssh-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 8.25rem) minmax(0, 1fr);
+  gap: 1.25rem var(--panel-gap);
+  padding-block-start: .25rem;
+}
+
+.orb-ssh-command { white-space: pre-wrap; }
+
+.orb-ssh-next {
+  margin-block-start: var(--gutter);
+  padding-block-start: .875rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.orb-ssh-next h3 {
+  margin: 0 0 .625rem;
+  font-size: var(--type-panel-title);
+  line-height: var(--leading-panel-title);
+  font-weight: var(--weight-semibold);
+}
+
+.orb-ssh-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: .75rem var(--gutter);
+  border-block-start: 1px solid var(--line);
+}
+
+@media (width >= 48rem) and (pointer: fine) {
+  .orb-ssh-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+}
+
+@media (width < 36rem) {
+  .orb-ssh-close.dashboard-button { margin-inline-end: 0; }
+  .orb-ssh-facts { grid-template-columns: minmax(0, 4.5rem) minmax(0, 1fr); gap: 1rem .75rem; }
+}
