@@ -6,12 +6,13 @@ import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { DashboardPopover } from "../../../components/ui/popover.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
-import { useId, useRef, useState, type ReactNode, type Ref } from "react";
+import { Activity, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import type { Ref as ResourceRef } from "../../../data/contract";
 import { GroupInUse, type BlockedGroupDelete } from "./group-in-use";
+import { SecurityGroupPresets, type SecurityGroupPresetsState } from "./security-group-presets";
 import "./security-group-actions.css";
 
 type GroupCommand = (id: string, trigger: HTMLButtonElement) => void;
@@ -36,6 +37,7 @@ type Props = {
   onBackToVpc?: () => void;
   headingRef?: Ref<HTMLHeadingElement>;
   blockedDelete?: BlockedGroupDelete;
+  detailState?: SecurityGroupPresetsState;
   /** State of the N6 listSecurityGroups read. */
   listState?:
     | { kind: "loading" | "ready" }
@@ -211,7 +213,7 @@ function GroupCollection({ groups, onCreate }: Pick<Props, "groups" | "onCreate"
   </section>;
 }
 
-export function SecurityGroupActions({ project, groups, onCreate, onBackToVpc, headingRef, blockedDelete, listState }: Props) {
+export function SecurityGroupActions({ project, groups, onCreate, onBackToVpc, headingRef, blockedDelete, listState, detailState }: Props) {
   const collection = <RouteShell scope="public" className={listState ? "n21 n6" : "n21"}>
     <nav aria-label="Breadcrumb">
       <span>{project.name}</span><span aria-hidden="true">›</span>
@@ -230,7 +232,8 @@ export function SecurityGroupActions({ project, groups, onCreate, onBackToVpc, h
   </RouteShell>;
 
   return <>
-    {collection}
+    <Activity mode={detailState ? "hidden" : "visible"}>{collection}</Activity>
+    {detailState && <SecurityGroupPresets project={project} onBackToVpc={onBackToVpc} state={detailState} />}
     {blockedDelete && <GroupInUse {...blockedDelete} />}
   </>;
 }
