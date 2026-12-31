@@ -17,18 +17,14 @@ import type { Ref as ResourceRef } from "../../../data/contract";
 import { CreateVpc, type CreateVpcEditor } from "./create-vpc";
 import { DeleteEmptyVpc, type EmptyVpcDelete } from "./delete-empty-vpc";
 import { VpcInUse, type BlockedVpcDelete } from "./vpc-in-use";
+import { VpcSubnets, type VpcSubnetsState } from "./vpc-subnets";
+import { statuses, type Status } from "./vpc-status";
 import "./vpcs.css";
 
 const columns = { range: "Range", subnets: "Subnets", owner: "Owner project", sharing: "Shared with", status: "Status" } as const;
 type Column = keyof typeof columns;
 const columnOrder = Object.keys(columns) as Column[];
 
-const statuses = {
-  active: { label: "Healthy", tone: "success" },
-  record_only: { label: "Record only", tone: "neutral" },
-  in_conflict: { label: "In conflict", tone: "warning" },
-} as const;
-type Status = keyof typeof statuses;
 type Filters = { query: string; status: Status | "" };
 type Sort = "ascending" | "descending";
 type Action = "subnets" | "rename" | "share" | "reviewDelete";
@@ -73,6 +69,7 @@ type Ready = {
   onSortChange: (sort: Sort) => void;
   onColumnChange: (column: Column, visible: boolean) => void;
   onPageSizeChange: (size: number) => void;
+  subnets?: VpcSubnetsState;
   createVpc?: CreateVpcEditor;
   blockedDelete?: BlockedVpcDelete;
   emptyDelete?: EmptyVpcDelete;
@@ -249,6 +246,9 @@ export function VpcsView({ projectName, state, onBackToProject, headingRef }: {
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
   const titleId = useId();
+  if (state.kind === "ready" && state.subnets) return <VpcSubnets state={state.subnets} projectName={projectName}
+    onBackToProject={onBackToProject} />;
+
   const stale = state.kind === "ready" ? state.staleDelete : undefined;
   const collection = <RouteShell scope="public" className="n1">
     <nav aria-label="Breadcrumb">
