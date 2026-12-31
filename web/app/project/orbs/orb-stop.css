@@ -1,0 +1,68 @@
+.orb-stop-trigger .button-label { display: inline-flex; align-items: center; gap: .5rem; }
+
+.confirm-dialog.orb-stop-dialog {
+  --orb-stop-inset: var(--gutter);
+  width: min(30rem, calc(100% - 2 * var(--gutter)));
+  gap: 0;
+  padding: var(--orb-stop-inset) var(--orb-stop-inset) 0;
+  border-color: var(--line);
+  box-shadow: 0 .125rem .375rem var(--shadow);
+}
+
+.orb-stop-dialog .confirm-dialog-title {
+  padding-inline-end: var(--control-height);
+  margin-block-end: var(--panel-gap);
+}
+
+.orb-stop-dialog .confirm-dialog-description {
+  color: var(--text-secondary);
+  margin-block-end: var(--panel-gap);
+}
+
+.orb-stop-dialog .confirm-dialog-close {
+  position: absolute;
+  inset-block-start: calc(var(--orb-stop-inset) - .375rem);
+  inset-inline-end: calc(var(--orb-stop-inset) - .375rem);
+  min-inline-size: var(--control-height);
+  min-block-size: var(--control-height);
+  padding: 0;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.orb-stop-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: .5rem;
+}
+
+.orb-stop-option p {
+  grid-column: 2;
+  margin: 0;
+  color: var(--danger-text);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+
+.orb-stop-dialog .confirm-dialog-actions {
+  padding: .75rem var(--orb-stop-inset) .875rem;
+  margin-inline: calc(-1 * var(--orb-stop-inset));
+  border-block-start: 1px solid var(--line);
+}
+
+.orb-stop-dialog .confirm-dialog-actions .dashboard-button {
+  min-block-size: var(--control-height);
+  padding: .25rem .6875rem;
+}
+
+@media (width < 48rem) {
+  .orb-stop-dialog .confirm-dialog-close {
+    min-inline-size: var(--target-size);
+    min-block-size: var(--target-size);
+  }
+
+  .orb-stop-dialog .confirm-dialog-actions .dashboard-button {
+    min-block-size: var(--target-size);
+  }
+}
