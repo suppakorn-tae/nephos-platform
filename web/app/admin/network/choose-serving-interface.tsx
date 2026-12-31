@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
@@ -9,7 +9,9 @@ import { Button } from "../../../components/ui/button";
 import { ModalDialog } from "../../../components/ui/dialog";
 import { Input } from "../../../components/ui/input";
 import { Select, SelectItem } from "../../../components/ui/select";
-import type { ListNodeInterfacesInput, ListNodeInterfacesOutput, PoolBinding, Problem } from "../../../data/contract";
+import type {
+  ListNodeInterfacesInput, ListNodeInterfacesOutput, PoolBinding, Problem, UpdateIpPoolInput, UpdateIpPoolOutput,
+} from "../../../data/contract";
 import "../users/_edit-user/edit-user.css";
 import "./choose-serving-interface.css";
 
@@ -25,6 +27,12 @@ export type ChooseServingInterfaceProps = {
   nodeName: string;
   inventory: Inventory;
   selected?: PoolBinding;
+  // The owner supplies this only when revalidation of the attempted update found a missing binding.
+  missingBinding?: {
+    update: UpdateIpPoolInput;
+    poolName: UpdateIpPoolOutput["name"];
+    problem?: Pick<Problem, "request_id">;
+  };
   blockedRemoval?: string;
   onSelect?: (binding: PoolBinding) => void;
   onApply?: (binding: PoolBinding) => void;
@@ -33,12 +41,14 @@ export type ChooseServingInterfaceProps = {
 };
 
 export function ChooseServingInterface({
-  node, nodeName, inventory, selected, blockedRemoval, onSelect, onApply, onRefresh, onClose,
+  node, nodeName, inventory, selected, missingBinding, blockedRemoval, onSelect, onApply, onRefresh, onClose,
 }: ChooseServingInterfaceProps) {
   const id = useId();
   const drawer = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const picker = useRef<HTMLButtonElement>(null);
+  const unavailable = missingBinding?.update.bindings?.find(binding => binding.node_id === node);
+  const showUnavailable = unavailable !== undefined;
   const loading = inventory.kind === "loading";
   const items = inventory.kind === "ready" ? inventory.data.items : [];
   const selectedName = selected?.node_id === node ? selected.interface : undefined;
@@ -54,12 +64,15 @@ export function ChooseServingInterface({
     const dialog = drawer.current;
     const opener = document.activeElement;
     dialog?.showModal();
-    (picker.current?.disabled === false ? picker.current : title.current)?.focus();
     return () => {
       dialog?.close();
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
   }, []);
+
+  useLayoutEffect(() => {
+    (picker.current?.disabled === false ? picker.current : title.current)?.focus();
+  }, [showUnavailable]);
 
   function readOnlyField(key: string, label: string, value: string, placeholder = false) {
     return <FormField id={`${id}-${key}`} label={label}>
@@ -69,16 +82,40 @@ export function ChooseServingInterface({
   }
 
   return <ModalDialog ref={drawer} className="edit-user-drawer serving-interface-drawer"
+    data-interface-unavailable={showUnavailable ? "" : undefined}
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-subtitle`}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="edit-user-header">
       <div>
-        <h2 id={`${id}-title`} ref={title} tabIndex={-1}>Choose serving interface</h2>
-        <p id={`${id}-subtitle`}>Administration / Apply selection</p>
+        <h2 id={`${id}-title`} ref={title} tabIndex={-1}>
+          {showUnavailable ? "Interface unavailable" : "Choose serving interface"}
+        </h2>
+        <p id={`${id}-subtitle`}>{showUnavailable ? "Network settings" : "Administration / Apply selection"}</p>
       </div>
       <Button aria-label="Close" onClick={onClose}><X size={14} aria-hidden="true" /></Button>
     </header>
-    <form className="edit-user-form" onSubmit={event => {
+    {missingBinding && unavailable ? <>
+      <div className="edit-user-body">
+        <dl className="interface-unavailable-details">
+          <dt>Pool</dt><dd><strong>{missingBinding.poolName}</strong></dd>
+          <dt>Node</dt><dd>{nodeName}</dd>
+          <dt>Interface</dt><dd>{unavailable.interface}</dd>
+          <dt>Status</dt><dd>Missing from Strata inventory</dd>
+        </dl>
+        <div className="interface-unavailable-feedback">
+          <TriangleAlert size={14} aria-hidden="true" />
+          <ErrorState title="Interface missing from inventory"
+            instruction={onRefresh
+              ? `Return to the interface picker, refresh the list and select an interface from ${nodeName}.`
+              : "Close this drawer to return to the pool editor."}
+            requestId={missingBinding.problem?.request_id} />
+        </div>
+      </div>
+      <footer className="edit-user-footer">
+        <Button onClick={onClose}>Close</Button>
+        {onRefresh && <Button variant="primary" onClick={() => onRefresh({ node })}>Choose another interface</Button>}
+      </footer>
+    </> : <form className="edit-user-form" onSubmit={event => {
       event.preventDefault();
       if (current) onApply?.({ node_id: node, interface: current.name });
     }}>
@@ -119,6 +156,6 @@ export function ChooseServingInterface({
         <Button onClick={onClose}>Cancel</Button>
         {onApply && <Button type="submit" variant="primary" aria-disabled={!current}>Apply selection</Button>}
       </footer>
-    </form>
+    </form>}
   </ModalDialog>;
 }
