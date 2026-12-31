@@ -1,4 +1,4 @@
-// A80 and A81 render the enrollment owner's draft and normalized lsblk report.
+// A80–A82 render the enrollment owner's draft and normalized lsblk report.
 import { ChevronRight, Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -20,6 +20,7 @@ export type NodeDisk = {
   path: string;
   model?: string;
   sizeBytes: number;
+  // The inventory owner supplies occupied, read-only and overlap reasons.
   unavailableReason?: string;
 } & ({ kind: "disk" } | { kind: "partition"; partition?: number });
 
@@ -46,6 +47,8 @@ type Props = {
   state: Extract<Enrollment, { kind: "edit" }>;
   denied: boolean;
   nameInput: RefObject<HTMLInputElement | null>;
+  pickerOpen: boolean;
+  onPickerOpenChange: (open: boolean) => void;
   onGenerate: (draft: NodeDiskSelection["draft"]) => void;
   onClose: () => void;
 };
@@ -72,7 +75,7 @@ function PickerDiskDetails({ disk }: { disk: NodeDisk }) {
   </>;
 }
 
-export function SelectNodeDisks({ selection, state, denied, nameInput, onGenerate, onClose }: Props) {
+export function SelectNodeDisks({ selection, state, denied, nameInput, pickerOpen, onPickerOpenChange, onGenerate, onClose }: Props) {
   const { draft, inventory, report, importPending, importError, onNameChange, onReportChange,
     onImportInventory, onDiskSelect, picker } = selection;
   const { pending, error, validation, requestId } = state;
@@ -82,7 +85,6 @@ export function SelectNodeDisks({ selection, state, denied, nameInput, onGenerat
   const canPick = !!(inventory && (picker ? picker.onToggleDevice : onDiskSelect));
   const diskDescription = validation?.disks.length ? "node-disk-guidance node-disk-error" : "node-disk-guidance";
   const [importOpen, setImportOpen] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const showPicker = pickerOpen && canPick;
   const showInventory = showPicker && !!picker;
   const reportInput = useRef<HTMLTextAreaElement>(null);
@@ -110,6 +112,8 @@ export function SelectNodeDisks({ selection, state, denied, nameInput, onGenerat
   const checkedPaths = picker
     ? [...new Set(picker.checkedDeviceIds)].filter(path => inventoryPaths.has(path))
     : selected;
+  const hasUnavailableSelection = showInventory && inventory?.some(disk =>
+    disk.unavailableReason && checkedPaths.includes(disk.path));
   const diskCount = inventory?.filter(disk => disk.kind === "disk").length ?? 0;
   return <div className="edit-user-form">
     <div className="edit-user-body add-node-body node-disk-body">
@@ -126,7 +130,7 @@ export function SelectNodeDisks({ selection, state, denied, nameInput, onGenerat
             : selected.length ? "Selected devices" : "Detect on the new node"}</h3>
           {!showPicker && (canPick || canImport) && <Button ref={addDisk} disabled={locked}
             aria-describedby={diskDescription} onClick={() => {
-              if (canPick) setPickerOpen(true);
+              if (canPick) onPickerOpenChange(true);
               else if (importOpen) reportInput.current?.focus();
               else setImportOpen(true);
             }}><Plus aria-hidden="true" size={16} />Add disk or partition</Button>}
@@ -148,7 +152,10 @@ export function SelectNodeDisks({ selection, state, denied, nameInput, onGenerat
                 </div> : <Label className={showInventory ? "node-picker-row" : "node-disk-choice"}>
                   {showInventory && <PickerDiskDetails disk={disk} />}
                   <Checkbox checked={checked} disabled={locked || unavailable}
-                    onCheckedChange={next => (picker ? picker.onToggleDevice : onDiskSelect)?.(disk.path, next === true)} />
+                    onCheckedChange={next => {
+                      (picker ? picker.onToggleDevice : onDiskSelect)?.(disk.path, next === true);
+                      if (showInventory && disk.unavailableReason) pickerTitle.current?.focus();
+                    }} />
                   {showInventory
                     ? disk.unavailableReason && <span className="node-picker-reason">{disk.unavailableReason}</span>
                     : <DiskDetails disk={disk} />}
@@ -156,11 +163,16 @@ export function SelectNodeDisks({ selection, state, denied, nameInput, onGenerat
               </li>;
             })}
           </ul> : <EmptyState message="No disks or partitions were reported." />}
-          <Button className={showInventory ? "node-picker-done" : undefined} disabled={locked} onClick={() => {
-            restorePickerFocus.current = true;
-            setPickerOpen(false);
-            picker?.onDone(checkedPaths);
-          }}>Done ({checkedPaths.length} selected)</Button>
+          {hasUnavailableSelection && <p className="node-picker-review" id="node-picker-review" role="status">
+            Uncheck unavailable devices to apply this selection.
+          </p>}
+          <Button className={showInventory ? "node-picker-done" : undefined} disabled={locked}
+            aria-disabled={hasUnavailableSelection} aria-describedby={hasUnavailableSelection ? "node-picker-review" : undefined}
+            onClick={() => {
+              restorePickerFocus.current = true;
+              onPickerOpenChange(false);
+              picker?.onDone(checkedPaths);
+            }}>Done ({checkedPaths.length} selected)</Button>
         </> : selected.length > 0 && <ol className="node-disk-list">{selected.map(path => {
           const disk = inventory?.find(item => item.path === path);
           return <li key={path}>{disk ? <DiskDetails disk={disk} /> : path}</li>;
@@ -185,7 +197,7 @@ export function SelectNodeDisks({ selection, state, denied, nameInput, onGenerat
       </Collapsible>}
       {!error && requestId && <p>Request ID {requestId}.</p>}
     </div>
-    <footer className="edit-user-footer">
+    <footer className={showInventory ? "edit-user-footer node-picker-footer" : "edit-user-footer"}>
       <Button disabled={locked} onClick={onClose}>Cancel</Button>
       <Button variant="primary" pending={!!pending} pendingLabel="Generating…"
         aria-disabled={!!generateDisabled} onClick={() => onGenerate(draft)}>Generate join command</Button>

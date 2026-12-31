@@ -1,3 +1,4 @@
+/* Shared Add node storage layout for A80–A82. */
 .add-node-drawer .add-node-body.node-disk-body { padding-block-start: 1rem; }
 .node-disk-heading {
   display: flex;
@@ -61,7 +62,13 @@
 .node-picker-capacity, .node-picker-reason { color: var(--muted); text-align: end; }
 .node-picker-row [data-slot="checkbox"] { justify-self: end; }
 .node-picker-row [data-slot="checkbox"] + .node-picker-reason { grid-column: 1 / -1; }
+.node-picker-row:has([data-slot="checkbox"]:enabled) { cursor: pointer; }
+.node-picker-review { margin-block: -0.75rem 0.75rem; color: var(--muted); }
 .node-picker-done { min-inline-size: 11rem; }
+.node-picker-footer [data-variant="primary"][aria-disabled="true"] {
+  background: var(--line);
+  border-color: var(--line);
+}
 @media (width < 48rem) {
   .node-picker-row { grid-template-columns: minmax(0, 1fr) auto auto; }
   .node-picker-partition { padding-inline-start: .5rem; }
