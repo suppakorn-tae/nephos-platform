@@ -1,4 +1,4 @@
-// Mounts C19 under an Orb details tab and exercises the existing Connect menu entry.
+// Mounts C19 and C20 under an Orb details tab using the existing Connect menu entry.
 import { ChevronDown, CircleHelp, Layers, LayoutGrid, RotateCw, Server, Square } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -41,6 +41,32 @@ const alternate = {
   } satisfies Connected,
 };
 
+const sshOnlyReference = {
+  ...reference,
+  scope: { project: "project-ml", orb: "orb-dev-2" },
+  orbName: "dev-2",
+  guestUser: "ubuntu",
+  canOpenSsh: true,
+  state: {
+    ...reference.state,
+    output: [
+      "[    0.000000] Linux version 6.8.0-49-generic (buildd@lcy02-amd64-103)",
+      "[    1.412907] Run /init as init process",
+      "[    4.118230] cloud-init[612]: Cloud-init v. 24.3 running 'modules:config'",
+      "[    4.920114] cloud-init[612]: ssh_pwauth: false, no password set for ubuntu",
+      "[  OK  ] Started ssh.service - OpenBSD Secure Shell server.",
+      "[  OK  ] Reached target multi-user.target - Multi-User System.", "",
+      "Ubuntu 24.04.1 LTS dev-2 ttyS0", "", "dev-2 login: _",
+    ].join("\n"),
+  },
+};
+
+const sshOnlyAlternate = {
+  ...alternate,
+  guestUser: "operator",
+  canOpenSsh: false,
+};
+
 declare global {
   interface Window {
     observeConsole?: (event: { action: string; scope: Scope; text?: string }) => void;
@@ -49,7 +75,10 @@ declare global {
 
 function Fixture() {
   const params = new URLSearchParams(location.search);
-  const data = params.has("alternate") ? alternate : reference;
+  const useAlternate = params.has("alternate");
+  const sshOnly = params.has("ssh-only") && !params.has("has-password")
+    ? (useAlternate ? sshOnlyAlternate : sshOnlyReference) : undefined;
+  const data = sshOnly ?? (useAlternate ? alternate : reference);
   const [selected, setSelected] = useState(params.get("tab") === "console");
   const [failed, setFailed] = useState(params.has("failure"));
   const [fullScreen, setFullScreen] = useState(false);
@@ -102,6 +131,11 @@ function Fixture() {
       </nav>
       {selected && <OrbConsole scope={data.scope} fullScreen={fullScreen}
         state={failed ? { kind: "error", reason: "The node disconnected. Retry to reopen the stream.", requestId: "c19-fixture" } : data.state}
+        sshKeysOnly={sshOnly && {
+          orbName: sshOnly.orbName,
+          guestUser: sshOnly.guestUser,
+          onOpenSsh: sshOnly.canOpenSsh ? scope => record("open-ssh", scope) : undefined,
+        }}
         onCopy={(scope, text) => record("copy", scope, text)}
         onFullScreen={(scope, panel) => {
           record("full-screen", scope, panel.getAttribute("aria-label") ?? undefined);

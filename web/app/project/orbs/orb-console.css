@@ -1,4 +1,4 @@
-/* C19 terminal surface and responsive console toolbar. */
+/* C19 terminal surface and C20 SSH guidance inside the responsive console. */
 .orb-console {
   display: grid;
   min-width: 0;
@@ -89,5 +89,63 @@
 
   .orb-console-toolbar {
     padding-block: .5rem;
+  }
+}
+
+.orb-console-ssh-warning.feedback-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem .75rem;
+  min-height: 2.375rem;
+  margin-bottom: .25rem;
+  padding: .125rem .75rem;
+  border: 1px solid color-mix(in srgb, var(--warning-text) 35%, var(--warning-tint));
+  color: var(--text);
+}
+
+.orb-console-ssh-warning > [role="status"] {
+  display: flex;
+  align-items: flex-start;
+  flex: 1 1 36rem;
+  gap: .625rem;
+  min-width: 0;
+}
+
+.orb-console-ssh-warning svg {
+  flex: none;
+  margin-top: .125rem;
+  color: var(--warning-text);
+}
+
+.orb-console-ssh-warning p,
+.orb-console-ssh-warning.feedback-alert > .dashboard-button {
+  margin: 0;
+}
+
+.orb-console-ssh-warning .dashboard-button {
+  min-height: var(--control-height);
+  padding: .25rem .625rem;
+}
+
+.orb-console:has(> .orb-console-ssh-warning) .orb-console-output {
+  height: max(16rem, calc(100dvh - 23.75rem));
+}
+
+.orb-console:fullscreen:has(> .orb-console-ssh-warning) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.orb-console:fullscreen:has(> .orb-console-ssh-warning) .orb-console-output {
+  height: auto;
+}
+
+@media (pointer: coarse), (width < 48rem) {
+  .orb-console-ssh-warning.feedback-alert {
+    padding-block: .5rem;
+  }
+
+  .orb-console-ssh-warning .dashboard-button {
+    min-height: var(--target-size);
   }
 }
