@@ -1,0 +1,66 @@
+/* Positions the N24 row action and centered confirmation on the shared dashboard grid. */
+.remove-rule-entry.dashboard-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--danger-text);
+  font-weight: normal;
+  padding-inline: .25rem;
+}
+
+.remove-rule-entry .button-label {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+}
+
+.confirm-dialog.remove-rule-dialog {
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.remove-rule-dialog:not([open]) { display: none; }
+.remove-rule-dialog::backdrop { background: var(--overlay); }
+
+.remove-rule-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.remove-rule-header > svg {
+  margin-block-start: .3125rem;
+  color: var(--danger-text);
+}
+
+.remove-rule-header .dashboard-button {
+  margin-block: calc((var(--leading-dialog-title) - var(--target-size)) / 2);
+  margin-inline-end: -.75rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+
+.remove-rule-dialog .confirm-dialog-description {
+  padding: var(--panel-gap) var(--gutter) var(--gutter);
+  line-height: var(--leading-helper);
+}
+.remove-rule-feedback { margin: 0 var(--gutter) var(--panel-gap); }
+.remove-rule-footer { border-block-start: 1px solid var(--line); padding: .75rem var(--gutter); }
+.remove-rule-footer [data-variant="destructive"] {
+  min-inline-size: min(100%, 7.75rem);
+  padding-inline: .75rem;
+}
+
+@media (min-width: 64rem) and (pointer: fine) {
+  .remove-rule-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: 0;
+  }
+}
