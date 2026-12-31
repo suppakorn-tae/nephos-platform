@@ -11,6 +11,7 @@ import { EmptyState } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import type { Ref as ResourceRef } from "../../../data/contract";
+import { GroupInUse, type BlockedGroupDelete } from "./group-in-use";
 import "./security-group-actions.css";
 
 type GroupCommand = (id: string, trigger: HTMLButtonElement) => void;
@@ -34,6 +35,7 @@ type Props = {
   onCreate?: (trigger: HTMLButtonElement) => void;
   onBackToVpc?: () => void;
   headingRef?: Ref<HTMLHeadingElement>;
+  blockedDelete?: BlockedGroupDelete;
 };
 
 const columns = {
@@ -205,8 +207,8 @@ function GroupCollection({ groups, onCreate }: Pick<Props, "groups" | "onCreate"
   </section>;
 }
 
-export function SecurityGroupActions({ project, groups, onCreate, onBackToVpc, headingRef }: Props) {
-  return <RouteShell scope="public" className="n21">
+export function SecurityGroupActions({ project, groups, onCreate, onBackToVpc, headingRef, blockedDelete }: Props) {
+  const collection = <RouteShell scope="public" className="n21">
     <nav aria-label="Breadcrumb">
       <span>{project.name}</span><span aria-hidden="true">›</span>
       {onBackToVpc ? <Button className="n21-link" onClick={onBackToVpc}>VPC</Button> : <span>VPC</span>}
@@ -218,4 +220,9 @@ export function SecurityGroupActions({ project, groups, onCreate, onBackToVpc, h
     <p className="n21-intro">Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked.</p>
     <GroupCollection key={project.id} groups={groups} onCreate={onCreate} />
   </RouteShell>;
+
+  return <>
+    {collection}
+    {blockedDelete && <GroupInUse {...blockedDelete} />}
+  </>;
 }
