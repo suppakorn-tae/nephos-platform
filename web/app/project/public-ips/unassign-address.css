@@ -1,0 +1,98 @@
+.confirm-dialog.unassign-address-dialog {
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.unassign-address-dialog:not([open]) { display: none; }
+.unassign-address-dialog::backdrop { background: var(--overlay); }
+
+.unassign-address-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.unassign-address-header > svg {
+  margin-block-start: .3125rem;
+  color: var(--danger-text);
+}
+
+.unassign-address-header .dashboard-button {
+  margin-block: calc((var(--leading-dialog-title) - var(--target-size)) / 2);
+  margin-inline-end: -.75rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+
+.unassign-address-body {
+  display: grid;
+  gap: var(--gutter);
+  padding: var(--panel-gap) var(--gutter) var(--gutter);
+}
+
+.unassign-address-body .confirm-dialog-description { line-height: var(--leading-helper); }
+
+.unassign-address-mapping {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--panel-gap);
+  align-items: center;
+  text-align: center;
+  color: var(--muted);
+}
+
+.unassign-address-mapping dl {
+  margin: 0;
+  padding: .625rem;
+  border: 1px solid color-mix(in srgb, var(--control-border) 40%, var(--line));
+  border-radius: var(--dialog-radius);
+  background: var(--surface-muted);
+}
+
+.unassign-address-mapping dt {
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+
+.unassign-address-mapping dd {
+  margin: .25rem 0 0;
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+
+.unassign-address-mapping dl:last-child {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--accent-tint);
+}
+
+.unassign-address-mapping dl:last-child dd { color: var(--accent-text); }
+
+.unassign-address-footer {
+  border-block-start: 1px solid var(--line);
+  padding: .75rem var(--gutter);
+}
+
+.unassign-address-footer [data-variant="destructive"] {
+  min-inline-size: min(100%, 7.75rem);
+  padding-inline: .25rem;
+}
+
+@media (min-width: 64rem) and (pointer: fine) {
+  .unassign-address-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: 0;
+  }
+}
+
+@media (max-width: 30rem) {
+  .unassign-address-mapping { grid-template-columns: 1fr; gap: .5rem; }
+  .unassign-address-mapping > svg { justify-self: center; rotate: 90deg; }
+}
