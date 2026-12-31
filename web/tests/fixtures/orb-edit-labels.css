@@ -1,0 +1,61 @@
+/* Styles the Orb Details backdrop used in the C35 browser fixture. */
+.c35-fixture { padding: .625rem var(--gutter) var(--gutter); }
+.c35-fixture > nav { color: var(--text-secondary); }
+.c35-fixture > header h1 {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: .25rem 0 0;
+  font-size: var(--type-page-title);
+  line-height: var(--leading-page-title);
+}
+.c35-fixture-project.dashboard-button {
+  border-color: transparent;
+  background: var(--header-control);
+}
+.c35-fixture-tabs {
+  display: flex;
+  gap: .75rem;
+  margin: .75rem 0 1rem;
+  overflow: hidden;
+  border-block-end: 1px solid var(--line);
+}
+.c35-fixture-tabs span { padding: .75rem; white-space: nowrap; }
+.c35-fixture-tabs span:first-child { border-block-end: 2px solid var(--accent); color: var(--accent-text); }
+.c35-fixture-panels {
+  display: grid;
+  grid-template-columns: 4fr 3fr;
+  gap: var(--panel-gap);
+  align-items: start;
+}
+.c35-fixture-panels > section {
+  padding: var(--panel-padding);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+}
+.c35-fixture-panels > section > h2,
+.c35-fixture-tools > h2 {
+  margin: 0;
+  font-size: var(--type-panel-title);
+  line-height: var(--leading-panel-title);
+}
+.c35-fixture-tools { display: flex; justify-content: space-between; align-items: center; }
+.c35-fixture dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.c35-fixture dt { color: var(--text-secondary); }
+.c35-fixture dd { margin: .125rem 0 0; }
+.c35-fixture dd .status-badge { margin-inline-end: .25rem; }
+.c35-fixture code {
+  display: block;
+  margin-block-start: .75rem;
+  padding: .625rem .875rem;
+  background: var(--header);
+  color: var(--header-text);
+  border-radius: var(--control-radius);
+  overflow-wrap: anywhere;
+}
+
+@media (width < 48rem) {
+  .c35-fixture-panels { grid-template-columns: 1fr; }
+  .c35-fixture dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
