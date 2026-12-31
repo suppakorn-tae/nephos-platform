@@ -39,6 +39,7 @@
   --accent-tint: light-dark(#edf2ff, #1d2a40);
   --header: light-dark(#0f1623, #1c1e21);
   --header-control: light-dark(#1d2636, #2a2d31);
+  --project-mark: #6040cf;
   --header-text: light-dark(#e8ecf2, #e8eaed);
   --success-text: light-dark(#127342, #5bc48a);
   --success-tint: light-dark(#e7f5ed, #16291e);
