@@ -30,13 +30,13 @@ const reference = {
   page: { items, total_size: items.length },
   nodes: [forge, secondary, hestia],
   member: true,
-  rowActions: {
-    "dev-1": ["console", "stop", "restart", "more"],
-    "train-3": ["console", "stop", "restart", "more"],
-    "db-1": ["details", "more"],
-    "web-1": ["console", "stop", "restart", "more"],
-    "scratch-2": ["details", "start", "more"],
-    "ci-runner": ["details", "more"],
+  allowedByOrb: {
+    "dev-1": ["console", "stopOrb", "restartOrb"],
+    "train-3": ["console", "stopOrb", "restartOrb"],
+    "db-1": ["details"],
+    "web-1": ["console", "stopOrb", "restartOrb"],
+    "scratch-2": ["details", "startOrb"],
+    "ci-runner": ["details"],
   },
 };
 
@@ -157,13 +157,23 @@ for (const [name, width, colorScheme] of [["light", 1440, "light"], ["dark", 144
     await results.getByRole("checkbox", { name: "Select dev-1" }).press("Space");
     await expect(results.getByRole("checkbox", { name: "Select Orbs on this page" })).toHaveAttribute("aria-checked", "mixed");
     await actions.press("Enter");
-    await results.getByRole("button", { name: "Console dev-1" }).press("Enter");
+    const table = results.getByRole("table", { name: "Orbs" });
+    await expect(table.getByRole("columnheader", { name: "Actions", exact: true })).toHaveCount(1);
+    const menuTrigger = table.getByRole("button", { name: "Actions for dev-1" });
+    await menuTrigger.press("Enter");
+    const menu = page.getByRole("menu", { name: "Actions for dev-1" });
+    await expect(menu.getByRole("menuitem")).toHaveText(width === 320 ? ["Stop", "Restart", "Console"] : ["Console"]);
+    await menu.getByRole("menuitem", { name: "Console" }).press("Enter");
+    await expect(menuTrigger).toBeFocused();
+    await table.getByRole("button", { name: "Actions for db-1" }).press("Enter");
+    await page.getByRole("menuitem", { name: "View details" }).press("Enter");
 
     const { project } = reference.request;
     expect(await intents(page)).toEqual([
       ["listOrbs", reference.request], ["streamEvents", { project }], ["open-create", project],
       ["open-orb", { project, orbId: "dev-1" }], ["open-actions", { project, orbIds: ["dev-1"] }],
-      ["row-action", { project, orbId: "dev-1", action: "console" }],
+      ["row-action", { project, orb: "dev-1", operation: "console" }],
+      ["row-action", { project, orb: "db-1", operation: "details" }],
     ]);
     await main.getByRole("button", { name: reference.projectName }).press("Enter");
     await expect(entry).toBeFocused();
@@ -195,7 +205,9 @@ test("C1 renders the owner's changed data and permissions and delegates scoped r
   await expect(main.getByRole("button", { name: "Create Orb" })).toBeDisabled();
   await expect(main.getByRole("button", { name: "Actions", exact: true })).toBeDisabled();
   await expect(table.getByRole("checkbox")).toHaveCount(0);
-  await expect(table.getByRole("button", { name: "stop batch-9" })).toHaveCount(0);
+  await expect(table.getByRole("columnheader", { name: "Actions", exact: true })).toHaveCount(0);
+  await expect(table.getByRole("button", { name: "Stop batch-9", includeHidden: true })).toHaveCount(0);
+  await expect(table.getByRole("button", { name: "Actions for batch-9", includeHidden: true })).toHaveCount(0);
   await expect(table.getByRole("columnheader", { name: "Sort by creation date" })).toHaveAttribute("aria-sort", "ascending");
   await main.getByRole("button", { name: "Create Orb" }).press("Enter");
 

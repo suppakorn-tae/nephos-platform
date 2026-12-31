@@ -2,15 +2,15 @@
 "use client";
 
 import {
-  ArrowDown, ArrowUp, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Columns3, Ellipsis,
-  Play, Plus, RefreshCw, Search, Square, Terminal, X,
+  ArrowDown, ArrowUp, ArrowUpRight, Camera, ChevronDown, ChevronLeft, ChevronRight, Columns3,
+  EllipsisVertical, Play, Plus, RefreshCw, RotateCw, Search, Square, Terminal, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref as ReactRef } from "react";
 import { EmptyState, Skeleton } from "../../../components/feedback/read-state";
 import { Button } from "../../../components/ui/button";
 import { Checkbox } from "../../../components/ui/checkbox";
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu";
 import { Input } from "../../../components/ui/input";
 import { Select, SelectItem } from "../../../components/ui/select";
@@ -48,6 +48,85 @@ type OrbListItem = {
 
 export type ListOrbsOutput = Page & { items: readonly OrbListItem[] };
 
+const powerActions = [
+  { operation: "startOrb", label: "Start", Icon: Play },
+  { operation: "stopOrb", label: "Stop", Icon: Square },
+  { operation: "restartOrb", label: "Restart", Icon: RotateCw },
+] as const;
+
+const menuActions = [
+  { operation: "takeOrbSnapshot", label: "Take snapshot", Icon: Camera },
+  { operation: "console", label: "Console", Icon: Terminal },
+  { operation: "details", label: "View details", Icon: ArrowUpRight },
+] as const;
+
+export type OrbRowAction = {
+  operation: (typeof powerActions | typeof menuActions)[number]["operation"];
+  project: string;
+  orb: string;
+};
+
+type RowActions = {
+  /** Commands the owner permits for each Orb in its current state. */
+  allowedByOrb: Readonly<Partial<Record<string, readonly OrbRowAction["operation"][]>>>;
+  /** Hand off the intent to the owner for review or dispatch. */
+  onAction: (action: OrbRowAction) => void;
+};
+
+function hasRowActions(page: ListOrbsOutput, rowActions?: RowActions) {
+  return page.items.some(orb => rowActions?.allowedByOrb[orb.id]?.length);
+}
+
+function OrbRowActions({ orb, project, rowActions }: {
+  orb: OrbListItem;
+  project: string;
+  rowActions: RowActions;
+}) {
+  const allowed = rowActions.allowedByOrb[orb.id];
+  if (!allowed?.length) return null;
+
+  const power = powerActions.filter(({ operation }) => allowed.includes(operation));
+  const menu = menuActions.filter(({ operation }) => allowed.includes(operation));
+  const choose = (operation: OrbRowAction["operation"]) => rowActions.onAction({ operation, project, orb: orb.id });
+  const menuLabel = `Actions for ${orb.name}`;
+
+  return <div className="orbs-row-actions">
+    {power.map(({ operation, label, Icon }) =>
+      <Button key={operation} data-operation={operation} className="orbs-row-power"
+        aria-label={`${label} ${orb.name}`} data-hint={label} onClick={() => choose(operation)}>
+        <Icon size={16} aria-hidden="true" />
+      </Button>)}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button className="orbs-row-menu-trigger" data-narrow-only={!menu.length || undefined}
+          aria-label={menuLabel} data-hint="Actions">
+          <EllipsisVertical size={16} aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="orbs-row-menu" aria-label={menuLabel} align="end" collisionPadding={12}>
+        {power.map(({ operation, label, Icon }) =>
+          <DropdownMenuItem key={operation} data-narrow-only onSelect={() => choose(operation)}>
+            <Icon size={16} aria-hidden="true" />{label}
+          </DropdownMenuItem>)}
+        {menu.map(({ operation, label, Icon }) =>
+          <DropdownMenuItem key={operation} onSelect={() => choose(operation)}>
+            <Icon size={16} aria-hidden="true" />{label}
+          </DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </div>;
+}
+
+function OrbRowActionCell({ orb, project, rowActions }: {
+  orb: OrbListItem;
+  project: string;
+  rowActions: RowActions;
+}) {
+  return <td role="cell" className="orbs-row-action-cell">
+    <OrbRowActions orb={orb} project={project} rowActions={rowActions} />
+  </td>;
+}
+
 const columns = {
   name: "Name",
   status: "Status",
@@ -64,6 +143,7 @@ const columnOrder = Object.keys(columns) as Column[];
 
 type Props = {
   c1?: undefined;
+  rowActions?: RowActions;
   request: ListOrbsInput;
   projectName: string;
   state: { kind: "loading" } | {
@@ -82,18 +162,9 @@ type Props = {
 };
 
 type ExtraColumn = Exclude<Column, "name">;
-const rowActions = {
-  console: { label: "Console", Icon: Terminal },
-  start: { label: "Start", Icon: Play },
-  stop: { label: "Stop", Icon: Square },
-  restart: { label: "Restart", Icon: RefreshCw },
-  details: { label: "View details", Icon: ArrowUpRight },
-  more: { label: "More actions for", Icon: Ellipsis },
-} as const;
-type RowAction = keyof typeof rowActions;
 type OrbTarget = { project: string; orbId: string };
 
-type C1Props = Pick<Props, "request" | "projectName" | "headingRef" | "onBackToProject" | "onFilter" | "onCreateOrb"> & {
+type C1Props = Pick<Props, "request" | "projectName" | "headingRef" | "onBackToProject" | "onFilter" | "onCreateOrb" | "rowActions"> & {
   c1: {
     page: ListOrbsOutput;
     pageNumber: number;
@@ -111,8 +182,6 @@ type C1Props = Pick<Props, "request" | "projectName" | "headingRef" | "onBackToP
       onChange: (target: { project: string; orbIds: readonly string[] }) => void;
       onOpenActions: (target: { project: string; orbIds: readonly string[] }) => void;
     };
-    rowActions?: Readonly<Partial<Record<string, readonly RowAction[]>>>;
-    onRowAction?: (target: OrbTarget & { action: RowAction }) => void;
   };
 };
 
@@ -122,9 +191,10 @@ export function OrbsListFrame(props: Props | C1Props) {
 }
 
 function OrbsListReadState({
-  request, projectName, state, rowSlots, headingRef, onBackToProject, onFilter, onCreateOrb, onReadGuide,
+  request, projectName, state, rowSlots, headingRef, onBackToProject, onFilter, onCreateOrb, onReadGuide, rowActions,
 }: Props) {
   const loading = state.kind === "loading";
+  const showRowActions = state.kind === "ready" && hasRowActions(state.page, rowActions);
   const firstOrb = state.kind === "ready" && state.page.total_size === 0 &&
     state.page.items.length === 0 && !state.page.next_page_token &&
     !request.page_token && !request.q && !request.state?.length && !request.node && !request.label?.length;
@@ -212,6 +282,7 @@ function OrbsListReadState({
           <thead role="rowgroup"><tr role="row">
             {columnOrder.map(column => <th className={`orbs-column-${column}`} key={column}
               role="columnheader" scope="col">{columns[column]}</th>)}
+            {showRowActions && <th className="orbs-column-actions" role="columnheader" scope="col" aria-label="Actions" />}
           </tr></thead>
           {state.kind === "loading"
             ? <tbody aria-hidden="true">{Array.from({ length: rowSlots }, (_, index) =>
@@ -224,7 +295,9 @@ function OrbsListReadState({
                 return <tr role="row" key={orb.id}>{columnOrder.map(column => <td role="cell" key={column}>
                   <span className="orbs-list-cell-label" aria-hidden="true">{columns[column]}</span>
                   {cells[column]}
-                </td>)}</tr>;
+                </td>)}
+                  {showRowActions && rowActions && <OrbRowActionCell orb={orb} project={request.project} rowActions={rowActions} />}
+                </tr>;
               })}</tbody>}
         </table>
         {noResults && <EmptyState icon={<Search size={28} strokeWidth={1.6} />}
@@ -254,7 +327,7 @@ const createdDate = new Intl.DateTimeFormat("en-GB", {
 const capacity = new Intl.NumberFormat("en");
 
 function PopulatedOrbsList({
-  c1, request, projectName, headingRef, onBackToProject, onFilter, onCreateOrb,
+  c1, request, projectName, headingRef, onBackToProject, onFilter, onCreateOrb, rowActions,
 }: C1Props) {
   const { project, state = [], node = "", page_size = 50, order_by = "created_at desc" } = request;
   const { page, selection, selectedIds, hiddenColumns, event } = c1;
@@ -262,7 +335,7 @@ function PopulatedOrbsList({
   const ids = page.items.map(orb => orb.id);
   const selected = new Set(selectedIds);
   const selectedOnPage = ids.filter(id => selected.has(id)).length;
-  const hasRowActions = c1.onRowAction && ids.some(id => c1.rowActions?.[id]?.length);
+  const showRowActions = hasRowActions(page, rowActions);
   const createdSort = order_by === "created_at desc" ? "descending"
     : ["created_at", "created_at asc"].includes(order_by) ? "ascending" : "none";
   const pageSizes = [...new Set([...c1.pageSizes, page_size])].sort((a, b) => a - b);
@@ -368,7 +441,7 @@ function PopulatedOrbsList({
                 {createdSort === "ascending" && <ArrowUp size={12} aria-hidden="true" />}
               </Button> : columns[column]}
             </th>)}
-            {hasRowActions && <th scope="col" role="columnheader" className="orbs-row-controls"><span className="sr-only">Row actions</span></th>}
+            {showRowActions && <th className="orbs-column-actions" role="columnheader" scope="col" aria-label="Actions" />}
           </tr></thead>
           <tbody role="rowgroup">{page.items.map(orb => {
             const [status, variant] = statuses[orb.state];
@@ -392,15 +465,7 @@ function PopulatedOrbsList({
               {visible.map(column => <td key={column} role="cell" className={`orbs-column-${column}`}>
                 <span className="orbs-list-cell-label" aria-hidden="true">{columns[column]}</span>{cells[column]}
               </td>)}
-              {hasRowActions && <td role="cell" className="orbs-row-controls">
-                <div>{c1.rowActions?.[orb.id]?.map(action => {
-                  const { label, Icon } = rowActions[action];
-                  return <Button className="orbs-icon-button" key={action} aria-label={`${label} ${orb.name}`}
-                    title={`${label} ${orb.name}`} onClick={() => c1.onRowAction?.({ ...target, action })}>
-                    <Icon size={14} aria-hidden="true" />
-                  </Button>;
-                })}</div>
-              </td>}
+              {showRowActions && rowActions && <OrbRowActionCell orb={orb} project={project} rowActions={rowActions} />}
             </tr>;
           })}</tbody>
         </table>

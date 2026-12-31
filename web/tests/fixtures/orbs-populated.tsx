@@ -12,7 +12,8 @@ import "./orbs-loading.css";
 
 type Frame = Extract<ComponentProps<typeof OrbsListFrame>, { c1: object }>;
 type C1 = Frame["c1"];
-type Data = Pick<Frame, "request" | "projectName"> & Pick<C1, "page" | "nodes" | "rowActions" | "previousToken"> & {
+type Data = Pick<Frame, "request" | "projectName"> & Pick<C1, "page" | "nodes" | "previousToken"> & {
+  allowedByOrb?: NonNullable<Frame["rowActions"]>["allowedByOrb"];
   member: boolean;
   pageNumber?: number;
   offset?: number;
@@ -25,7 +26,7 @@ declare global {
   var c1SetEvent: (event: StreamEventsOutput) => void;
 }
 
-function Fixture({ projectName, request: initial, page, nodes, member, rowActions, pageNumber = 1, offset = 0,
+function Fixture({ projectName, request: initial, page, nodes, member, allowedByOrb, pageNumber = 1, offset = 0,
   event: initialEvent, previousToken }: Data) {
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState(initial);
@@ -82,13 +83,12 @@ function Fixture({ projectName, request: initial, page, nodes, member, rowAction
             setRequest(next);
             setEvent(undefined);
           }}
+          rowActions={allowedByOrb && { allowedByOrb, onAction: target => report("row-action", target) }}
           c1={{
             page, nodes, pageNumber, offset, previousToken, event, selectedIds, hiddenColumns,
             pageSizes: [25, 50, 100],
             onColumnsChange: setColumns,
             onOpenOrb: target => report("open-orb", target),
-            rowActions,
-            onRowAction: target => report("row-action", target),
             selection: member ? {
               onChange: ({ orbIds }) => setSelection(orbIds),
               onOpenActions: target => report("open-actions", target),
