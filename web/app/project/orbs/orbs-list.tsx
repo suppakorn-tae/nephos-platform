@@ -1,8 +1,8 @@
-// T7 occupies the Orbs list frame while its owner resolves listOrbs.
+// The Orbs list frame renders the listOrbs state supplied by its owner.
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode, type Ref as ReactRef } from "react";
-import { Skeleton } from "../../../components/feedback/read-state";
+import { EmptyState, Skeleton } from "../../../components/feedback/read-state";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import type { Page, Ref } from "../../../data/contract";
@@ -67,19 +67,23 @@ type Props = {
   onFilter: (request: ListOrbsInput) => void;
   /** Supply when the current account may open Create Orb. */
   onCreateOrb?: (project: string) => void;
+  onReadGuide?: () => void;
 };
 
 export function OrbsListFrame({
-  request, projectName, state, rowSlots, headingRef, onBackToProject, onFilter, onCreateOrb,
+  request, projectName, state, rowSlots, headingRef, onBackToProject, onFilter, onCreateOrb, onReadGuide,
 }: Props) {
   const loading = state.kind === "loading";
+  const firstOrb = state.kind === "ready" && state.page.total_size === 0 &&
+    state.page.items.length === 0 && !state.page.next_page_token &&
+    !request.page_token && !request.q && !request.state?.length && !request.node && !request.label?.length;
   const [announceLoading, setAnnounceLoading] = useState(false);
 
   // Populate the existing live region after it mounts. Re-rendering a pending read
   // leaves its text alone, including when the owner updates the filter draft.
   useEffect(() => setAnnounceLoading(loading), [loading]);
 
-  return <main className="orbs-list">
+  return <main className="orbs-list" data-first-orb={firstOrb || undefined}>
     <nav aria-label="Breadcrumb">
       <Button className="orbs-list-project" onClick={() => onBackToProject(request.project)}>{projectName}</Button>
       <span aria-hidden="true">›</span><span aria-current="page">Orbs</span>
@@ -88,12 +92,23 @@ export function OrbsListFrame({
       <h1 ref={headingRef} tabIndex={-1}>
         <span className="services-menu-icon" data-service="orbs" aria-hidden="true" />Orbs
       </h1>
-      <Button className="orbs-list-create" aria-disabled={!onCreateOrb}
+      {!firstOrb && <Button className="orbs-list-create" aria-disabled={!onCreateOrb}
         aria-description={onCreateOrb ? undefined : "Requires a project member or owner."}
-        onClick={() => onCreateOrb?.(request.project)}><span aria-hidden="true">+</span> Create Orb</Button>
+        onClick={() => onCreateOrb?.(request.project)}><span aria-hidden="true">+</span> Create Orb</Button>}
     </header>
     <p className="orbs-list-intro">Virtual machines in this project. Each Orb runs on one node.</p>
-    <section className="orbs-list-panel" aria-label="Orb results">
+    {firstOrb ? <section className="orbs-list-panel orbs-list-empty" aria-label="Orb results">
+      <EmptyState
+        icon={<span className="services-menu-icon" data-service="orbs" />}
+        title={`No Orbs in ${projectName} yet`}
+        message="An Orb is a virtual machine. Pick an image and a size to create one."
+        action={(onReadGuide || onCreateOrb) && <div className="orbs-list-empty-actions">
+          {onReadGuide && <Button onClick={onReadGuide}>Read the guide</Button>}
+          {onCreateOrb && <Button variant="primary" onClick={() => onCreateOrb(request.project)}>
+            <span aria-hidden="true">+</span> Create Orb
+          </Button>}
+        </div>} />
+    </section> : <section className="orbs-list-panel" aria-label="Orb results">
       <div className="orbs-list-tools">
         <div className="orbs-list-progress" data-loading={loading || undefined}>
           <Skeleton layout="status" label={loading && announceLoading ? "Loading Orbs…" : ""} />
@@ -124,6 +139,6 @@ export function OrbsListFrame({
               })}</tbody>}
         </table>
       </div>
-    </section>
+    </section>}
   </main>;
 }
