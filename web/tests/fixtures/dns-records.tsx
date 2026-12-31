@@ -1,9 +1,10 @@
-// Mounts N11 from the DNS rail entry and simulates the feature owner's scoped reads.
+// Mounts the DNS collection and simulates owner reads and N33 editor state.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Globe, LayoutGrid } from "lucide-react";
 import {
-  DnsRecordsView, type DnsRecordAction, type DnsRecordRow, type DnsRecordsQuery,
+  DnsRecordsView, type DnsRecordAction, type DnsRecordEditor, type DnsRecordRow, type DnsRecordsQuery,
+  type UpdateDnsRecordRequest,
 } from "../../app/project/dns/dns-records-view";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
@@ -41,6 +42,7 @@ declare global {
   interface Window {
     observeDnsAction?: (action: DnsRecordAction) => void;
     observeDnsList?: (query: DnsRecordsQuery) => void;
+    observeDnsUpdate?: (request: UpdateDnsRecordRequest) => void;
   }
 }
 
@@ -53,6 +55,7 @@ function Fixture() {
   const [query, setQuery] = useState<DnsRecordsQuery>(data.query);
   const [failed, setFailed] = useState(params.has("failure"));
   const [nextAction, setNextAction] = useState(false);
+  const [editor, setEditor] = useState<DnsRecordEditor>();
   const rows = (query.vpcId === data.query.vpcId ? data.rows : []).filter(row =>
     (!query.type || query.type === row.type) && (!query.source || query.source === row.source) &&
     [row.name, row.value].some(value => value.toLowerCase().includes(query.q.toLowerCase())));
@@ -99,9 +102,35 @@ function Fixture() {
           viewer ? { ...row, canUpdate: false, canDelete: false } : row) }}
       pageSizes={[1, 25, 50]} canAdd={!viewer} onList={list}
       showRecordActionHints={params.has("actions")}
+      editor={editor}
       onAction={action => {
         window.observeDnsAction?.(action);
         if (action.kind === "add") setNextAction(true);
+        if (action.kind === "edit" && params.has("editor")) {
+          const record = rows.find(row => row.id === action.recordId);
+          const vpc = data.vpcs.find(vpc => vpc.id === action.vpcId);
+          if (!record || !vpc || viewer) return;
+          setEditor({
+            projectId: action.projectId, vpcId: action.vpcId, ifMatch: '"dns-current"',
+            record: { ...record, name: record.name.replace(`.${vpc.name}`, "") },
+            draft: { value: record.value, ttl: String(record.ttl) },
+            canUpdate: !!record.canUpdate && !params.has("revoked"),
+            onDraftChange: draft => setEditor(current => current && { ...current, draft }),
+            onSave: request => {
+              window.observeDnsUpdate?.(request);
+              if (params.has("stale") && request.ifMatch === '"dns-current"') {
+                setEditor(current => current && { ...current, failure: {
+                  kind: "stale", instruction: "Refresh the record and review your changes before saving again.",
+                  requestId: "dns-edit-test",
+                  onRefresh: () => setEditor(current => current && { ...current, failure: undefined, ifMatch: '"dns-fresh"' }),
+                } });
+              } else {
+                setEditor(undefined);
+              }
+            },
+            onCancel: () => setEditor(undefined),
+          });
+        }
       }}
       headingRef={heading => { if (heading && document.activeElement?.getAttribute("href") === "#dns") heading.focus(); }} />}
     {nextAction && <p role="status">Add record requested</p>}

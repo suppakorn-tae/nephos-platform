@@ -1,11 +1,13 @@
-// Renders N11 from the owner's scoped read. Row actions open the owning editor or review.
+// Renders N11 and its N33 editor from the owner's scoped state.
 "use client";
 
-import { useEffect, useId, useRef, useState, type Ref } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, Copy, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, Copy, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
+import { FormField } from "../../../components/forms/form-field";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
+import { ModalDialog } from "../../../components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu";
@@ -14,6 +16,7 @@ import { Label } from "../../../components/ui/label";
 import { Select, SelectItem } from "../../../components/ui/select";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import "../../account/services-menu.css";
+import "../../admin/users/_edit-user/edit-user.css";
 import "./dns-records.css";
 
 const recordTypes = ["A", "AAAA", "CNAME", "TXT", "SRV", "PTR"] as const;
@@ -63,6 +66,29 @@ type RowAction = { kind: "edit" | "delete"; recordId: string } |
   { kind: "copy"; recordId: string; value: string };
 export type DnsRecordAction = Scope & ({ kind: "add" } | RowAction);
 
+export type EditDnsRecordDraft = { value: string; ttl: string };
+
+// The dashboard binding does not yet include updateDnsRecord. This intent
+// carries its OpenAPI path parameters, If-Match header and merge patch.
+export type UpdateDnsRecordRequest = Scope & {
+  recordId: string;
+  ifMatch: string;
+  body: { value?: string; ttl?: number };
+};
+
+export type DnsRecordEditor = Scope & {
+  record: Pick<DnsRecordRow, "id" | "name" | "type" | "source">;
+  ifMatch: string;
+  canUpdate: boolean;
+  draft: EditDnsRecordDraft;
+  pending?: boolean;
+  failure?: { instruction: string; requestId?: string } &
+    ({ kind: "rejected" } | { kind: "stale"; onRefresh: () => void });
+  onDraftChange: (draft: EditDnsRecordDraft) => void;
+  onSave: (request: UpdateDnsRecordRequest) => void;
+  onCancel: () => void;
+};
+
 type Props = {
   projectName: string;
   vpcs: readonly { id: string; name: string }[];
@@ -74,6 +100,7 @@ type Props = {
   onAction: (action: DnsRecordAction) => void;
   headingRef?: Ref<HTMLHeadingElement>;
   showRecordActionHints?: boolean;
+  editor?: DnsRecordEditor;
 };
 
 function EditRecordHint() {
@@ -159,7 +186,7 @@ function RecordsTable({ rows, visible, sort, onSort, onAction, showRecordActionH
 }
 
 export function DnsRecordsView({ projectName, vpcs, query, state, pageSizes, canAdd, onList, onAction, headingRef,
-  showRecordActionHints }: Props) {
+  showRecordActionHints, editor }: Props) {
   const headingId = useId();
   const sizeId = useId();
   const [visible, setVisible] = useState<readonly Column[]>(columnKeys);
@@ -248,5 +275,77 @@ export function DnsRecordsView({ projectName, vpcs, query, state, pageSizes, can
         </footer>
       </>}
     </section>
+    {editor?.projectId === scope.projectId && editor.vpcId === scope.vpcId &&
+      <EditDnsRecord key={editor.record.id} editor={editor} vpcName={vpcs.find(vpc => vpc.id === scope.vpcId)?.name} />}
   </RouteShell>;
+}
+
+function EditDnsRecord({ editor, vpcName }: { editor: DnsRecordEditor; vpcName?: string }) {
+  const { record, draft, failure, pending = false, onCancel, onDraftChange, onSave } = editor;
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const value = useRef<HTMLInputElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const allowed = editor.canUpdate && record.source === "user";
+  const readOnly = !allowed || pending;
+  const ttl = Number(draft.ttl);
+  const validTtl = Number.isInteger(ttl) && ttl >= 1 && ttl <= 86400;
+  const canSave = !readOnly && validTtl && failure?.kind !== "stale";
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    const trigger = document.activeElement;
+    element?.showModal();
+    (value.current?.readOnly ? close.current : value.current)?.focus();
+    return () => {
+      element?.close();
+      if (trigger instanceof HTMLElement) trigger.focus();
+    };
+  }, []);
+
+  return <ModalDialog ref={dialog} className="edit-user-drawer dns-record-editor"
+    aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
+    onCancel={event => { event.preventDefault(); onCancel(); }}>
+    <form className="edit-user-form" autoComplete="off" onSubmit={event => {
+      event.preventDefault();
+      if (canSave) onSave({
+        projectId: editor.projectId, vpcId: editor.vpcId, recordId: record.id,
+        ifMatch: editor.ifMatch, body: { value: draft.value, ttl },
+      });
+    }}>
+      <header className="edit-user-header">
+        <div>
+          <h2 id={`${id}-title`}>Edit DNS record</h2>
+          <p id={`${id}-description`}>Networking / Save record</p>
+        </div>
+        <Button ref={close} aria-label="Close edit DNS record" onClick={onCancel}><X size={14} aria-hidden="true" /></Button>
+      </header>
+      <div className="edit-user-body dns-record-editor-body">
+        <dl><dt>VPC</dt><dd>{vpcName ?? "Unavailable"}</dd></dl>
+        <FormField id={`${id}-name`} label="Name">
+          {control => <Input {...control} value={record.name} readOnly />}
+        </FormField>
+        <dl><dt>Type</dt><dd>{record.type}</dd></dl>
+        <FormField id={`${id}-value`} label="Value">
+          {control => <Input {...control} ref={value} value={draft.value} readOnly={readOnly} spellCheck={false}
+            onChange={event => onDraftChange({ ...draft, value: event.target.value })} />}
+        </FormField>
+        <FormField id={`${id}-ttl`} label="TTL in seconds"
+          hint="Clients may continue using the old value until their cached record expires."
+          messages={!validTtl && draft.ttl !== "" ? ["Enter a whole number from 1 to 86400 seconds."] : undefined}>
+          {control => <Input {...control} type="number" min={1} max={86400} step={1} required
+            value={draft.ttl} readOnly={readOnly} onChange={event => onDraftChange({ ...draft, ttl: event.target.value })} />}
+        </FormField>
+        {!allowed && <p role="status">You don’t have permission to edit this DNS record.</p>}
+        {failure && <ErrorState title="Couldn’t save DNS record" instruction={failure.instruction}
+          requestId={failure.requestId} action={failure.kind === "stale" && allowed &&
+            <Button aria-disabled={pending} onClick={failure.onRefresh}>Refresh record</Button>} />}
+      </div>
+      <footer className="edit-user-footer">
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button type="submit" variant="primary" aria-disabled={!canSave}
+          pending={pending} pendingLabel="Saving…">Save record</Button>
+      </footer>
+    </form>
+  </ModalDialog>;
 }
