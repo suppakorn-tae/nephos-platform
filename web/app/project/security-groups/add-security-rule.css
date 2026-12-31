@@ -1,0 +1,43 @@
+/* Positions the N8 form and pinned actions within the existing drawer frame. */
+.edit-user-drawer.add-rule-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.add-rule-drawer::backdrop {
+  background: linear-gradient(transparent var(--top-bar-height), var(--overlay) var(--top-bar-height));
+}
+
+.add-rule-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem clamp(1rem, 4vw, 1.5rem);
+}
+
+.add-rule-body > * + * { margin-block-start: 1.375rem; }
+.add-rule-protocol-ports {
+  display: grid;
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  align-items: start;
+  gap: 1rem;
+}
+.add-rule-body .form-field { gap: .25rem; }
+.add-rule-body .form-field-label { font-size: var(--type-helper); line-height: var(--leading-helper); }
+.add-rule-body .form-field-label span { margin-inline-start: .25rem; color: var(--muted); font-weight: 400; }
+.add-rule-body .form-field-control { inline-size: 100%; min-block-size: var(--control-height); padding: .3125rem .5625rem; }
+.add-rule-body [data-cidr] { font: var(--type-code)/var(--leading-code) var(--font-code); }
+.add-rule-drawer .dashboard-button { min-block-size: var(--control-height); }
+.add-rule-drawer .edit-user-footer { padding-block: .8125rem .875rem; }
+
+@media (width < 48rem) {
+  .edit-user-drawer.add-rule-drawer { inset-block-start: 0; height: 100dvh; }
+  .add-rule-protocol-ports { grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .add-rule-body .form-field-control,
+  .add-rule-drawer .dashboard-button { min-block-size: var(--target-size); }
+  .add-rule-drawer .edit-user-header .dashboard-button { min-inline-size: var(--target-size); }
+}

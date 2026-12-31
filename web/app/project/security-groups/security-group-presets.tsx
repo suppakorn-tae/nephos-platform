@@ -1,4 +1,4 @@
-// Renders the selected security group and its preset actions from owner-supplied state.
+// Renders the selected security group, its preset actions and its optional Add rule drawer.
 "use client";
 
 import { ChevronDown, Info, Plus } from "lucide-react";
@@ -11,6 +11,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu";
 import type { Ref as ResourceRef } from "../../../data/contract";
+import { AddSecurityRule, type AddSecurityRuleState } from "./add-security-rule";
 import {
   portRange, RemoveRuleAction, type RemoveSecurityRuleIntent, type SecurityRuleSummary,
 } from "./remove-rule";
@@ -50,6 +51,7 @@ export type SecurityGroupPresetsState = {
   /** Opens the N23 editor, which owns the updateSecurityGroup patch. */
   onRename?: Command<GroupScope>;
   onAddRule?: Command<{ projectId: string; groupId: string; direction: Direction }>;
+  addRuleState?: AddSecurityRuleState;
   /** Opens N24 review for removeSecurityRule. */
   onReviewRemove?: Command<RemoveSecurityRuleIntent>;
   onApplyPreset?: Command<GroupScope & { body: { preset_id: string } }>;
@@ -184,5 +186,7 @@ export function SecurityGroupPresets({ project, onBackToVpc, state }: {
       <span><strong>Presets are copied, not linked.</strong>{" "}
         Editing these rules never changes the preset, and a changed preset never changes this group.</span>
     </Alert>}
+    {tab !== "orbs" && scope && onAddRule && state.addRuleState &&
+      <AddSecurityRule {...scope} direction={tab} groupName={group.name} state={state.addRuleState} />}
   </RouteShell>;
 }
