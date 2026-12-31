@@ -41,6 +41,12 @@
   min-block-size: calc(100dvh - var(--top-bar-height));
 }
 
+@media (width >= 64rem) {
+  .app-shell-with-rail:has(> .nav-rail[data-pinned]) {
+    grid-template-columns: var(--pinned-nav-width) minmax(0, 1fr);
+  }
+}
+
 /* G9's trigger and top-layer picker are shared by the directory and project pages. */
 .app-shell-project .switcher { min-width: 0; max-width: 100%; }
 .app-shell-project .switcher > button {

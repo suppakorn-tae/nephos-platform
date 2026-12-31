@@ -1,5 +1,6 @@
 // Mounts the service flyout over a synthetic resource list in the shared shell.
 import { Bell, ChevronDown, CircleHelp, Cpu, Layers, LayoutGrid, Plus, RefreshCw, Server, ShieldCheck } from "lucide-react";
+import { useState } from "react";
 import { AppShell } from "../../components/app-shell.tsx";
 import { NavRail, type NavRailItem } from "../../components/nav-rail.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -28,17 +29,21 @@ export type SideMenuData = {
   }[];
 };
 
-export function SideMenuFixture({ data, pinHint = false, onOpenChange, onPin, onActivate }: {
+export function SideMenuFixture({ data, pinHint = false, initialPinned, onOpenChange, onPin, onPinnedChange, onActivate }: {
   data: SideMenuData;
   pinHint?: boolean;
+  initialPinned?: boolean;
   onOpenChange: (open: boolean) => void;
   onPin: () => void;
+  onPinnedChange?: (pinned: boolean) => void;
   onActivate: (id: string, href: string) => void;
 }) {
   const { service, project, initials, canPin, items, resources } = data;
+  const [pinned, setPinned] = useState(initialPinned);
+  const [active, setActive] = useState<string>();
   const entries = items.map(({ icon, ...item }) => {
     const Icon = icons[icon];
-    return { ...item, icon: <Icon size={16} /> };
+    return { ...item, icon: <Icon size={16} />, current: active ? (active === item.id ? "page" as const : undefined) : item.current };
   });
   return <AppShell menuPlacement="rail"
     menu={<NavRail label="Service navigation" items={entries}
@@ -47,9 +52,17 @@ export function SideMenuFixture({ data, pinHint = false, onOpenChange, onPin, on
         footerGroup: "Administration",
         onOpenChange,
         ...(pinHint ? { canPin, onPin } : { onPin: canPin ? onPin : undefined }),
+        ...(pinned !== undefined && {
+          pinned,
+          onPinnedChange(next: boolean) {
+            setPinned(next);
+            onPinnedChange?.(next);
+          },
+        }),
       }}
       onActivate={(item, event) => {
         event.preventDefault();
+        if (pinned !== undefined) setActive(item.id);
         onActivate(item.id, item.href);
       }} />}
     services={<span className="t2-fixture-services"><LayoutGrid size={16} aria-hidden="true" /> Services</span>}

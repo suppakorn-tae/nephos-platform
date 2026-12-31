@@ -1,4 +1,4 @@
-// Serves the shared shell and synthetic service navigation for T2 and T3.
+// Serves the shared shell and synthetic service navigation for T2–T4.
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test as base } from "@playwright/test";
@@ -52,8 +52,10 @@ export const test = base.extend({
           import { SideMenuFixture } from "./side-menu-hover";
           createRoot(document.getElementById("fixture")).render(
             <SideMenuFixture data={globalThis.t2Data} pinHint={globalThis.pinHint}
+              initialPinned={globalThis.initialPinned}
               onOpenChange={open => globalThis.t2Events.push(open ? "open" : "close")}
               onPin={() => globalThis.t2Events.push("pin")}
+              onPinnedChange={pinned => globalThis.t2Events.push({ pinned })}
               onActivate={(id, href) => globalThis.t2Events.push({ id, href })} />
           );
         `,
@@ -70,18 +72,19 @@ export const test = base.extend({
     });
   }, { scope: "worker" }],
   mount: async ({ page, assets }, use) => {
-    await use(async (data, { pinHint = false } = {}) => {
+    await use(async (data, { pinHint = false, initialPinned } = {}) => {
       const requests = [];
       page.on("request", request => {
         if (!["GET", "HEAD"].includes(request.method()) || new URL(request.url()).pathname.startsWith("/api/")) {
           requests.push(`${request.method()} ${request.url()}`);
         }
       });
-      await page.addInitScript(({ data, pinHint }) => {
+      await page.addInitScript(({ data, pinHint, initialPinned }) => {
         globalThis.t2Data = data;
         globalThis.pinHint = pinHint;
+        globalThis.initialPinned = initialPinned;
         globalThis.t2Events = [];
-      }, { data, pinHint });
+      }, { data, pinHint, initialPinned });
       await page.route("**/fixture-t2.js", route => route.fulfill({ contentType: "text/javascript", body: assets.script }));
       await page.route("**/fixture-t2/", route => route.fulfill({ contentType: "text/html", body: `
         <!doctype html><html lang="en"><meta charset="utf-8">
@@ -120,7 +123,7 @@ export const test = base.extend({
       await page.goto("/fixture-t2/");
       const rail = page.getByRole("navigation", { name: "Service navigation" });
       const trigger = rail.getByRole("button", { name: `${data.service.label} side menu` });
-      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(trigger).toHaveAttribute("aria-expanded", String(initialPinned ?? false));
       return { rail, trigger, requests };
     });
   },

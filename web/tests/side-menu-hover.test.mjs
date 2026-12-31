@@ -61,3 +61,29 @@ test("T3 opts into the pin hint without opening the rail or invoking callbacks o
   assert.match(markup, /aria-expanded="false"/);
   assert.doesNotMatch(markup, /Keep menu open/);
 });
+
+test("T4 renders the owner's pin, selection and route permissions on mount without emitting actions", () => {
+  const markup = renderToStaticMarkup(createElement(NavRail, {
+    label: "Storage navigation",
+    flyout: {
+      service: { label: "Volume", icon: "V" },
+      pinned: true,
+      canPin: false,
+      onPin: assert.fail,
+      onPinnedChange: assert.fail,
+      onOpenChange: assert.fail,
+    },
+    items: [
+      { id: "copies", label: "Copies", icon: "C", href: "/copies/", group: "Storage", current: "location" },
+      { id: "audit", label: "Audit", icon: "A", href: null, group: "Storage" },
+    ],
+    onActivate: assert.fail,
+  }));
+  assert.match(markup, /data-flyout="open" data-pinned="true"/);
+  assert.match(markup, /aria-expanded="true"[^>]+aria-label="Volume side menu"/);
+  assert.match(markup, /aria-label="Keep menu open" aria-pressed="true"(?![^>]*aria-disabled)/);
+  assert.match(markup, /class="nav-rail-text">Copies<\/span>/);
+  assert.match(markup, /href="\/copies\/" aria-label="Copies" aria-current="location"/);
+  assert.match(markup, /<button[^>]+aria-label="Audit"[^>]+aria-disabled="true"/);
+  assert.equal([...markup.matchAll(/<a /g)].length, 1);
+});

@@ -26,11 +26,15 @@ type NavRailProps = {
     canPin?: boolean;
     onOpenChange?: (open: boolean) => void;
     onPin?: () => void;
+    /** Controlled pin state. The caller owns any persistence. */
+    pinned?: boolean;
+    onPinnedChange?: (pinned: boolean) => void;
   };
 };
 
 const hoverLayout = "(min-width: 48rem) and (hover: hover)";
 const phoneLayout = "(width < 48rem)";
+const overlayLayout = "(width < 64rem)";
 
 export function NavRail({ label, items, onActivate, flyout }: NavRailProps) {
   const tooltipId = useId();
@@ -39,14 +43,17 @@ export function NavRail({ label, items, onActivate, flyout }: NavRailProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const pin = useRef<HTMLButtonElement>(null);
   const [mode, setMode] = useState<"hover" | "explicit">();
-  const expanded = !!flyout && !!mode;
+  const pinned = flyout?.pinned === true;
+  if (pinned && mode) setMode(undefined);
+  const expanded = !!flyout && (pinned || !!mode);
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
   const [dismissed, setDismissed] = useState<string>();
   const target = hovered ?? focused;
   const visible = expanded || target === dismissed ? undefined : target;
   const onOpenChange = flyout?.onOpenChange;
-  const showPinHint = flyout?.canPin !== undefined;
+  const onPinnedChange = flyout?.onPinnedChange;
+  const showPinHint = !pinned && flyout?.canPin !== undefined;
   const pinLabel = "Keep menu open";
 
   useEffect(() => {
@@ -54,6 +61,14 @@ export function NavRail({ label, items, onActivate, flyout }: NavRailProps) {
     function dismiss(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       const active = document.activeElement;
+      if (pinned) {
+        if (onPinnedChange && window.matchMedia(overlayLayout).matches && rail.current?.contains(active)) {
+          event.preventDefault();
+          trigger.current?.focus();
+          onPinnedChange(false);
+        }
+        return;
+      }
       if (rail.current?.contains(active)) {
         event.preventDefault();
         if (showPinHint || active === pin.current || window.matchMedia(phoneLayout).matches) trigger.current?.focus();
@@ -64,7 +79,7 @@ export function NavRail({ label, items, onActivate, flyout }: NavRailProps) {
     }
     document.addEventListener("keydown", dismiss);
     return () => document.removeEventListener("keydown", dismiss);
-  }, [expanded, onOpenChange, showPinHint, target]);
+  }, [expanded, onOpenChange, onPinnedChange, pinned, showPinHint, target]);
 
   useEffect(() => {
     if (!visible) return;
@@ -103,7 +118,7 @@ export function NavRail({ label, items, onActivate, flyout }: NavRailProps) {
             onClick={event => {
               if (!event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
                 onActivate({ ...item, href }, event);
-                if (expanded) {
+                if (expanded && !pinned) {
                   if (window.matchMedia(phoneLayout).matches) trigger.current?.focus();
                   changeFlyout();
                 }
@@ -122,13 +137,20 @@ export function NavRail({ label, items, onActivate, flyout }: NavRailProps) {
     </ul>);
 
   const pinControl = flyout && expanded && <Button ref={pin} className="nav-rail-pin" aria-label={pinLabel}
-    aria-disabled={flyout.canPin === false || !flyout.onPin} onClick={flyout.onPin}>
+    aria-pressed={onPinnedChange || pinned ? pinned : undefined}
+    aria-disabled={(!pinned && flyout.canPin === false) || !(onPinnedChange || (!pinned && flyout.onPin))}
+    onClick={() => {
+      if (pinned) trigger.current?.focus();
+      if (onPinnedChange) onPinnedChange(!pinned);
+      else flyout.onPin?.();
+    }}>
     <Pin size={16} aria-hidden="true" />
   </Button>;
 
   return <nav className="nav-rail" aria-label={label} ref={rail}
     data-flyout={flyout ? (expanded ? "open" : "closed") : undefined}
     data-pin-hint={showPinHint || undefined}
+    data-pinned={pinned || undefined}
     onPointerEnter={flyout && (event => {
       if (!expanded && event.pointerType === "mouse" && window.matchMedia(hoverLayout).matches) {
         changeFlyout("hover");
@@ -138,16 +160,21 @@ export function NavRail({ label, items, onActivate, flyout }: NavRailProps) {
       if (mode === "hover") changeFlyout(document.activeElement === pin.current ? "explicit" : undefined);
     })}
     onBlur={flyout && (event => {
-      if (expanded && !event.currentTarget.contains(event.relatedTarget)) changeFlyout();
+      if (expanded && !pinned && !event.currentTarget.contains(event.relatedTarget)) changeFlyout();
     })}>
     {flyout ? <>
       <div className="nav-rail-service">
         <Button ref={trigger} className="nav-rail-trigger" aria-expanded={expanded} aria-controls={groupsId}
-          aria-label={`${flyout.service.label} side menu`} onClick={() => changeFlyout(expanded ? undefined : "explicit")}>
+          aria-label={`${flyout.service.label} side menu`}
+          aria-disabled={pinned && !onPinnedChange || undefined}
+          onClick={() => {
+            if (pinned) onPinnedChange?.(false);
+            else changeFlyout(expanded ? undefined : "explicit");
+          }}>
           <span className="nav-rail-icon" aria-hidden="true">{flyout.service.icon}</span>
           <span className="nav-rail-text" hidden={!expanded}>{flyout.service.label}</span>
         </Button>
-        {pinControl && (showPinHint ? <div className="nav-rail-pin-action">
+        {pinControl && (flyout.canPin !== undefined ? <div className="nav-rail-pin-action">
           {pinControl}
           <span className="nav-rail-tooltip-label nav-rail-pin-hint" aria-hidden="true">{pinLabel}</span>
         </div> : pinControl)}
