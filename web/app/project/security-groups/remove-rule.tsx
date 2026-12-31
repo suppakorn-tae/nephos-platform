@@ -37,7 +37,7 @@ type RemovalScope = {
   canRemove: boolean;
 };
 
-function portRange(rule: SecurityRuleSummary) {
+export function portRange(rule: Pick<SecurityRuleSummary, "port_from" | "port_to">) {
   if (rule.port_from == null) return null;
   return rule.port_to == null || rule.port_to === rule.port_from
     ? String(rule.port_from) : `${rule.port_from}–${rule.port_to}`;
