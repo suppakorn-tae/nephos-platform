@@ -1,11 +1,13 @@
 // Renders the selected node and its scoped metrics. The owner reads and navigates.
 import { CalendarDays, Maximize2, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { useCallback, useRef } from "react";
 import type { ReactNode } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { Switch } from "../../../components/ui/switch";
 import type { ClusterStatus, GetNodeOutput } from "../../../data/contract";
+import { RemoveNode, type RemoveNodeReview } from "./remove-node";
 import "./node-overview.css";
 
 const ranges = ["1 hour", "6 hours", "12 hours", "1 day", "2 days", "7 days", "14 days", "30 days", "Custom"] as const;
@@ -41,6 +43,7 @@ export type NodeOverviewInput = {
   refreshSeconds: number;
   autoRefresh: boolean;
   canRemove: boolean;
+  removal?: RemoveNodeReview;
   onRange: (nodeId: string, range: Range) => void;
   onAutoRefresh: (nodeId: string, enabled: boolean) => void;
   onRefresh: (nodeId: string, target: "node" | "metrics") => void;
@@ -93,7 +96,6 @@ function chartPath({ points, interval }: Trace, start: number, end: number, ceil
 }
 
 const ticks = [0, 1, 2, 3, 4];
-const focusHeading = (heading: HTMLHeadingElement | null) => { heading?.focus(); };
 function chartCeiling(max: number) {
   const scale = 10 ** Math.floor(Math.log10(Math.max(max, 4) / 4));
   return Math.ceil(Math.max(max, 4) / (4 * scale)) * 4 * scale;
@@ -134,6 +136,12 @@ function MetricChart({ title, hint, traces, start, end, time, unit = "", minimum
 }
 
 export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; overview: NodeOverviewInput; onBack: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const removeTrigger = useRef<HTMLButtonElement>(null);
+  const focusHeading = useCallback((element: HTMLHeadingElement | null) => {
+    heading.current = element;
+    element?.focus();
+  }, []);
   const { id, name, allocated } = node;
   const { metrics, window, refreshSeconds, outage } = overview;
   const down = node.health === "unreachable";
@@ -191,7 +199,8 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
         <Button className="node-overview-icon" aria-label="Refresh node" onClick={() => overview.onRefresh(id, "node")}>
           <RefreshCw size={14} aria-hidden="true" />
         </Button>
-        {overview.canRemove && <Button className="node-overview-remove" onClick={() => overview.onRemove(id)}>
+        {overview.canRemove && <Button ref={removeTrigger} className="node-overview-remove" aria-haspopup="dialog"
+          onClick={() => overview.onRemove(id)}>
           <Trash2 size={14} aria-hidden="true" />Remove node
         </Button>}
       </div>
@@ -247,5 +256,7 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
       {chartTitles.map((title, index) => <MetricChart key={title} title={title} {...charts[index]} start={start} end={end} time={time}
         expand={() => overview.onExpand(id, title)} />)}
     </div>
+    {overview.removal && <RemoveNode key={id} {...overview.removal} node={node} canRemove={overview.canRemove}
+      trigger={removeTrigger} fallback={heading} />}
   </section>;
 }
