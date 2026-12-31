@@ -7,7 +7,8 @@ import { useEffect, useId, useRef, type FormEvent } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { FormField } from "../../../components/forms/form-field";
 import { Button } from "../../../components/ui/button";
-import type { HostInterface, IpPoolCreate } from "../../../data/contract";
+import type { HostInterface, IpPoolCreate, ListNodeInterfacesInput } from "../../../data/contract";
+import { ChooseServingInterface, type ChooseServingInterfaceProps } from "./choose-serving-interface";
 
 export type ServingNode = { id: string; name: string } & (
   { interfaces: HostInterface[]; unavailable?: never } | { interfaces?: never; unavailable: string }
@@ -22,7 +23,13 @@ type Props = {
   onSubmit: (draft: IpPoolCreate) => void;
   onClose: () => void;
   onRefresh: () => void;
+  servingInterface?: {
+    onOpen?: (input: Pick<ListNodeInterfacesInput, "node">) => void;
+    drawer?: ChooseServingInterfaceProps;
+  };
 };
+
+export type ServingInterfaceEditor = Props["servingInterface"];
 
 function addressValue(value: string) {
   const octets = value.trim().split(".");
@@ -30,7 +37,7 @@ function addressValue(value: string) {
   return octets.reduce((number, octet) => number * 256 + Number(octet), 0);
 }
 
-export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onClose, onRefresh }: Props) {
+export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onClose, onRefresh, servingInterface }: Props) {
   const id = useId();
   const modal = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -87,7 +94,8 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
     });
   }
 
-  return <ModalDialog ref={modal} className="confirm-dialog network-editor add-ip-pool"
+  return <><ModalDialog ref={modal} className="confirm-dialog network-editor add-ip-pool"
+    data-interface-picker={servingInterface?.drawer ? "" : undefined}
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="add-ip-pool-header">
@@ -114,6 +122,15 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
           {nodes?.length === 0 && <p>No serving nodes are available.</p>}
           {nodes?.map(node => {
             const selection = draft.bindings.find(binding => binding.node_id === node.id)?.interface ?? "";
+            if (servingInterface) return <div key={node.id} className="add-ip-pool-node">
+              <span>{node.name}</span>
+              <div>
+                {servingInterface.onOpen && <Button disabled={busy}
+                  aria-label={`Choose serving interface for ${node.name}`}
+                  onClick={() => servingInterface.onOpen?.({ node: node.id })}>Choose interface</Button>}
+                <span className="form-field-hint">{selection || node.unavailable || "No interface selected"}</span>
+              </div>
+            </div>;
             return node.interfaces?.length
               ? <FormField key={node.id} id={`${id}-${node.id}`} label={node.name}>
                   {control => <Select {...control} value={selection} disabled={busy}
@@ -142,5 +159,7 @@ export function AddIpPool({ draft, nodes, busy, problem, onChange, onSubmit, onC
         <Button type="submit" variant="primary" disabled={submitDisabled}>Add pool</Button>
       </div>
     </form>
-  </ModalDialog>;
+  </ModalDialog>
+  {servingInterface?.drawer && <ChooseServingInterface key={servingInterface.drawer.node} {...servingInterface.drawer} />}
+  </>;
 }
