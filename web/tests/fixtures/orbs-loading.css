@@ -1,0 +1,22 @@
+.app-shell-bar .t7-shell-control {
+  min-block-size: var(--control-height);
+  min-inline-size: var(--control-height);
+  padding: 0 .5rem;
+  background: var(--header-control);
+  color: var(--header-text);
+  border-color: transparent;
+}
+.t7-shell-control .button-label { display: flex; align-items: center; gap: .375rem; }
+.t7-shell-search, .t7-shell-cluster {
+  padding: .375rem .75rem;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--header-control);
+  color: var(--header-text);
+  font: inherit;
+}
+.t7-shell-search { inline-size: min(100%, 30rem); box-sizing: border-box; }
+.app-shell-bar .t7-shell-account { border-radius: 50%; background: var(--accent); color: var(--header); }
+@media (width < 48rem) {
+  .app-shell-bar .t7-shell-control { min-block-size: var(--target-size); }
+}
