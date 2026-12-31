@@ -1,0 +1,63 @@
+.c13-fixture {
+  padding: .625rem var(--gutter) var(--gutter);
+}
+
+.app-shell-project .c13-fixture-project {
+  border-color: transparent;
+  background: var(--header-control);
+}
+
+.c13-fixture nav { color: var(--text-secondary); }
+.c13-fixture header,
+.c13-fixture h1,
+.c13-fixture-tools {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.c13-fixture header { justify-content: space-between; margin-block-start: .25rem; }
+.c13-fixture h1 { margin: 0; font: 700 var(--type-page-title)/var(--leading-page-title) var(--font-ui); }
+.c13-fixture h1 .status-badge { margin-inline-start: .375rem; }
+.c13-fixture-tools > .dashboard-button:disabled { min-height: var(--control-height); padding-block: .3125rem; }
+.c13-fixture-tools > .dashboard-button:disabled .button-label { display: flex; align-items: center; gap: .5rem; }
+.c13-fixture-tabs {
+  display: flex;
+  gap: 1.25rem;
+  padding-block-start: .75rem;
+  margin-block-end: 1rem;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+.c13-fixture-tabs span { padding: .5rem; white-space: nowrap; }
+.c13-fixture-tabs span:first-child { border-bottom: 2px solid var(--accent); color: var(--accent-text); }
+
+.c13-fixture-panels {
+  display: grid;
+  grid-template-columns: 4fr 3fr;
+  gap: var(--panel-gap);
+  align-items: start;
+}
+.c13-fixture section {
+  padding: var(--panel-padding);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+}
+.c13-fixture h2 { font: 700 var(--type-panel-title)/var(--leading-panel-title) var(--font-ui); margin: 0 0 .75rem; }
+.c13-fixture dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.c13-fixture dt { color: var(--text-secondary); }
+.c13-fixture dd { margin: .125rem 0 0; }
+.c13-fixture section code {
+  display: block;
+  padding: .625rem .875rem;
+  background: var(--header);
+  color: var(--header-text);
+  border-radius: var(--control-radius);
+  overflow-wrap: anywhere;
+}
+
+@media (width < 48rem) {
+  .c13-fixture-panels { grid-template-columns: 1fr; }
+  .c13-fixture dl { grid-template-columns: repeat(2, 1fr); }
+}
