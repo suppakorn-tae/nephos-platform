@@ -1,12 +1,21 @@
 // The Orbs list frame renders the listOrbs state supplied by its owner.
 "use client";
 
-import { RefreshCw, Search, X } from "lucide-react";
+import {
+  ArrowDown, ArrowUp, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Columns3, Ellipsis,
+  Play, Plus, RefreshCw, Search, Square, Terminal, X,
+} from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref as ReactRef } from "react";
 import { EmptyState, Skeleton } from "../../../components/feedback/read-state";
 import { Button } from "../../../components/ui/button";
+import { Checkbox } from "../../../components/ui/checkbox";
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger,
+} from "../../../components/ui/dropdown-menu";
 import { Input } from "../../../components/ui/input";
-import type { Page, Ref } from "../../../data/contract";
+import { Select, SelectItem } from "../../../components/ui/select";
+import { StatusBadge } from "../../../components/ui/status-badge";
+import type { Page, Ref, StreamEventsOutput } from "../../../data/contract";
 import "../../account/services-menu.css";
 import "./orbs-list.css";
 
@@ -54,6 +63,7 @@ type Column = keyof typeof columns;
 const columnOrder = Object.keys(columns) as Column[];
 
 type Props = {
+  c1?: undefined;
   request: ListOrbsInput;
   projectName: string;
   state: { kind: "loading" } | {
@@ -71,7 +81,47 @@ type Props = {
   onReadGuide?: () => void;
 };
 
-export function OrbsListFrame({
+type ExtraColumn = Exclude<Column, "name">;
+const rowActions = {
+  console: { label: "Console", Icon: Terminal },
+  start: { label: "Start", Icon: Play },
+  stop: { label: "Stop", Icon: Square },
+  restart: { label: "Restart", Icon: RefreshCw },
+  details: { label: "View details", Icon: ArrowUpRight },
+  more: { label: "More actions for", Icon: Ellipsis },
+} as const;
+type RowAction = keyof typeof rowActions;
+type OrbTarget = { project: string; orbId: string };
+
+type C1Props = Pick<Props, "request" | "projectName" | "headingRef" | "onBackToProject" | "onFilter" | "onCreateOrb"> & {
+  c1: {
+    page: ListOrbsOutput;
+    pageNumber: number;
+    offset: number;
+    previousToken?: string;
+    pageSizes: readonly number[];
+    nodes: readonly Ref[];
+    /** Most recent stream event still relevant to this snapshot. The owner clears it after reconciliation. */
+    event?: StreamEventsOutput;
+    selectedIds: readonly string[];
+    hiddenColumns: readonly ExtraColumn[];
+    onColumnsChange: (columns: readonly ExtraColumn[]) => void;
+    onOpenOrb: (target: OrbTarget) => void;
+    selection?: {
+      onChange: (target: { project: string; orbIds: readonly string[] }) => void;
+      onOpenActions: (target: { project: string; orbIds: readonly string[] }) => void;
+    };
+    rowActions?: Readonly<Partial<Record<string, readonly RowAction[]>>>;
+    onRowAction?: (target: OrbTarget & { action: RowAction }) => void;
+  };
+};
+
+export function OrbsListFrame(props: Props | C1Props) {
+  if (props.c1) return <PopulatedOrbsList {...props} />;
+  return <OrbsListReadState {...props} />;
+}
+
+function OrbsListReadState({
   request, projectName, state, rowSlots, headingRef, onBackToProject, onFilter, onCreateOrb, onReadGuide,
 }: Props) {
   const loading = state.kind === "loading";
@@ -185,5 +235,195 @@ export function OrbsListFrame({
           action={<Button onClick={clearFilters}>Clear filters</Button>} />}
       </div>
     </section>}
+  </main>;
+}
+
+const statuses = {
+  pending: ["Pending", "info"],
+  creating: ["Creating", "info"],
+  running: ["Running", "success"],
+  stopped: ["Stopped", "neutral"],
+  unknown: ["Unknown", "warning"],
+  failed: ["Failed", "error"],
+  deleting: ["Deleting", "warning"],
+} as const satisfies Record<WorkloadState, readonly [string, string]>;
+
+const createdDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+});
+const capacity = new Intl.NumberFormat("en");
+
+function PopulatedOrbsList({
+  c1, request, projectName, headingRef, onBackToProject, onFilter, onCreateOrb,
+}: C1Props) {
+  const { project, state = [], node = "", page_size = 50, order_by = "created_at desc" } = request;
+  const { page, selection, selectedIds, hiddenColumns, event } = c1;
+  const visible = columnOrder.filter(column => column === "name" || !hiddenColumns.includes(column));
+  const ids = page.items.map(orb => orb.id);
+  const selected = new Set(selectedIds);
+  const selectedOnPage = ids.filter(id => selected.has(id)).length;
+  const hasRowActions = c1.onRowAction && ids.some(id => c1.rowActions?.[id]?.length);
+  const createdSort = order_by === "created_at desc" ? "descending"
+    : ["created_at", "created_at asc"].includes(order_by) ? "ascending" : "none";
+  const pageSizes = [...new Set([...c1.pageSizes, page_size])].sort((a, b) => a - b);
+  const stale = event?.type === "resync" && (!event.project_id || event.project_id === project)
+    || event?.project_id === project && event.type === "resource.changed"
+      && "resource_type" in event.data && event.data.resource_type === "orb";
+
+  function filter(patch: Partial<ListOrbsInput>) {
+    onFilter({ ...request, ...patch, page_token: undefined });
+  }
+
+  function select(orbIds: readonly string[], checked: boolean) {
+    const next = new Set(selectedIds);
+    for (const id of orbIds) {
+      if (checked) next.add(id);
+      else next.delete(id);
+    }
+    selection?.onChange({ project, orbIds: [...next] });
+  }
+
+  return <main className="orbs-list orbs-populated">
+    <nav aria-label="Breadcrumb">
+      <Button className="orbs-list-project" onClick={() => onBackToProject(project)}>{projectName}</Button>
+      <span aria-hidden="true">›</span><span aria-current="page">Orbs</span>
+    </nav>
+    <h1 ref={headingRef} tabIndex={-1}>
+      <span className="services-menu-icon" data-service="orbs" aria-hidden="true" />Orbs
+      <span className="orbs-list-count">({page.total_size})</span>
+    </h1>
+    <p className="orbs-list-intro">Virtual machines in this project. Each Orb runs on one node.</p>
+    <section className="orbs-list-panel" aria-label="Orb results">
+      <div className="orbs-populated-actions">
+        <Button className="orbs-icon-button" aria-label="Refresh Orbs" title="Refresh Orbs" onClick={() => onFilter(request)}>
+          <RefreshCw size={16} aria-hidden="true" />
+        </Button>
+        <Button aria-disabled={!selection || !selectedIds.length}
+          aria-description={!selection ? "Requires a project member or owner."
+            : !selectedIds.length ? "Select one or more Orbs." : undefined}
+          onClick={() => selection?.onOpenActions({ project, orbIds: selectedIds })}>
+          Actions <ChevronDown size={14} aria-hidden="true" />
+        </Button>
+        <Button variant="primary" aria-disabled={!onCreateOrb}
+          aria-description={onCreateOrb ? undefined : "Requires a project member or owner."}
+          onClick={() => onCreateOrb?.(project)}><Plus size={16} aria-hidden="true" /> Create Orb</Button>
+      </div>
+      {stale && <p className="orbs-populated-notice" role="status">Refresh Orbs to check for changes.</p>}
+      <div className="orbs-populated-filters">
+        <div className="orbs-populated-search">
+          <Search size={16} aria-hidden="true" />
+          <Input type="search" aria-label="Filter by name, IP or label" placeholder="Filter by name, IP or label"
+            className="form-field-control" maxLength={128} value={request.q ?? ""}
+            onChange={event => filter({ q: event.target.value || undefined })} />
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button aria-label="Filter by status">
+              {state.length ? `Status (${state.length})` : "Status"} <ChevronDown size={14} aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {(Object.keys(statuses) as WorkloadState[]).map(value =>
+              <DropdownMenuCheckboxItem key={value} checked={state.includes(value)}
+                onCheckedChange={checked => {
+                  const next = checked ? [...state, value] : state.filter(item => item !== value);
+                  filter({ state: next.length ? next : undefined });
+                }}>{statuses[value][0]}</DropdownMenuCheckboxItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Select aria-label="Filter by node" value={node} onValueChange={value => filter({ node: value || undefined })}>
+          <SelectItem value="">Node</SelectItem>
+          {node && !c1.nodes.some(item => item.id === node) && <SelectItem value={node}>Unavailable node</SelectItem>}
+          {c1.nodes.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+        </Select>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button className="orbs-icon-button orbs-columns" aria-label="Columns" title="Columns">
+              <Columns3 size={16} aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {columnOrder.filter(column => column !== "name").map(column =>
+              <DropdownMenuCheckboxItem key={column} checked={!hiddenColumns.includes(column)}
+                onCheckedChange={checked => c1.onColumnsChange(checked
+                  ? hiddenColumns.filter(item => item !== column) : [...hiddenColumns, column])}>
+                {columns[column]}
+              </DropdownMenuCheckboxItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <div className="orbs-populated-table">
+        <table role="table" aria-label="Orbs">
+          <thead role="rowgroup"><tr role="row">
+            {selection && <th scope="col" role="columnheader" className="orbs-row-select">
+              <Checkbox aria-label="Select Orbs on this page" disabled={!ids.length}
+                checked={selectedOnPage === 0 ? false : selectedOnPage === ids.length || "indeterminate"}
+                onCheckedChange={checked => select(ids, checked === true)} />
+            </th>}
+            {visible.map(column => <th key={column} role="columnheader" scope="col" className={`orbs-column-${column}`}
+              aria-sort={column === "created" ? createdSort : undefined}>
+              {column === "created" ? <Button className="orbs-text-button" aria-label="Sort by creation date"
+                onClick={() => filter({ order_by: createdSort === "descending" ? "created_at asc" : "created_at desc" })}>
+                Created {createdSort === "descending" && <ArrowDown size={12} aria-hidden="true" />}
+                {createdSort === "ascending" && <ArrowUp size={12} aria-hidden="true" />}
+              </Button> : columns[column]}
+            </th>)}
+            {hasRowActions && <th scope="col" role="columnheader" className="orbs-row-controls"><span className="sr-only">Row actions</span></th>}
+          </tr></thead>
+          <tbody role="rowgroup">{page.items.map(orb => {
+            const [status, variant] = statuses[orb.state];
+            const target = { project, orbId: orb.id };
+            const cells: Record<Column, ReactNode> = {
+              name: <Button className="orbs-text-button orbs-name" onClick={() => c1.onOpenOrb(target)}>{orb.name}</Button>,
+              status: <StatusBadge variant={variant}>{status}</StatusBadge>,
+              image: orb.image?.name ?? "—",
+              size: <>{orb.size?.name ?? "Custom"} · {capacity.format(orb.millivcpu / 1000)} vCPU · {
+                orb.ram_mib % 1024 ? `${capacity.format(orb.ram_mib)} MiB` : `${capacity.format(orb.ram_mib / 1024)} GiB`}</>,
+              privateIp: orb.interface?.private_ip ? <code>{orb.interface.private_ip}</code> : "—",
+              publicIp: orb.interface?.public_ip?.address ? <code>{orb.interface.public_ip.address}</code> : "—",
+              node: orb.home_node.name,
+              created: <time dateTime={orb.created_at}>{createdDate.format(new Date(orb.created_at))}</time>,
+            };
+            return <tr role="row" key={orb.id}>
+              {selection && <td role="cell" className="orbs-row-select">
+                <Checkbox aria-label={`Select ${orb.name}`} checked={selected.has(orb.id)}
+                  onCheckedChange={checked => select([orb.id], checked === true)} />
+              </td>}
+              {visible.map(column => <td key={column} role="cell" className={`orbs-column-${column}`}>
+                <span className="orbs-list-cell-label" aria-hidden="true">{columns[column]}</span>{cells[column]}
+              </td>)}
+              {hasRowActions && <td role="cell" className="orbs-row-controls">
+                <div>{c1.rowActions?.[orb.id]?.map(action => {
+                  const { label, Icon } = rowActions[action];
+                  return <Button className="orbs-icon-button" key={action} aria-label={`${label} ${orb.name}`}
+                    title={`${label} ${orb.name}`} onClick={() => c1.onRowAction?.({ ...target, action })}>
+                    <Icon size={14} aria-hidden="true" />
+                  </Button>;
+                })}</div>
+              </td>}
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>
+      <footer className="orbs-populated-footer">
+        <div>
+          <span>Rows per page</span>
+          <Select aria-label="Rows per page" value={page_size} onValueChange={value => filter({ page_size: Number(value) })}>
+            {pageSizes.map(size => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+          </Select>
+        </div>
+        <div>
+          <span>{ids.length ? `${c1.offset + 1}–${c1.offset + ids.length}` : "0"} of {page.total_size}</span>
+          <Button className="orbs-icon-button" aria-label="Previous page"
+            disabled={!request.page_token || (c1.pageNumber > 2 && !c1.previousToken)}
+            onClick={() => onFilter({ ...request, page_token: c1.previousToken })}><ChevronLeft size={16} aria-hidden="true" /></Button>
+          <span className="orbs-current-page" aria-current="page" aria-label={`Page ${c1.pageNumber}`}>{c1.pageNumber}</span>
+          <Button className="orbs-icon-button" aria-label="Next page" disabled={!page.next_page_token}
+            onClick={() => onFilter({ ...request, page_token: page.next_page_token ?? undefined })}>
+            <ChevronRight size={16} aria-hidden="true" />
+          </Button>
+        </div>
+      </footer>
+    </section>
   </main>;
 }

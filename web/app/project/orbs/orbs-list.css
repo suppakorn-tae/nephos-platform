@@ -244,3 +244,155 @@
   .orbs-list-search-icon { inset-block-start: calc(.625rem + (var(--target-size) - 1rem) / 2); }
   .orbs-list[data-no-results] .read-state { border-block-start: 1px solid var(--line); }
 }
+
+.orbs-populated .orbs-list-panel { padding-block-end: 0; }
+.orbs-populated h1 { inline-size: fit-content; margin-block-start: .25rem; }
+.orbs-populated .orbs-list-intro { margin-block: .625rem .75rem; }
+.orbs-populated-actions,
+.orbs-populated-filters,
+.orbs-populated-footer,
+.orbs-populated-footer > div,
+.orbs-row-controls > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.orbs-populated-actions { justify-content: flex-end; padding: .6875rem var(--panel-padding) 0; }
+.orbs-populated-filters { padding: .6875rem var(--panel-padding); }
+.orbs-populated-search {
+  position: relative;
+  inline-size: min(100%, 26.25rem);
+}
+.orbs-populated-search svg {
+  position: absolute;
+  inset-inline-start: .625rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.orbs-populated-search input { inline-size: 100%; padding-inline-start: 2rem; }
+.orbs-populated-filters [data-slot="select-trigger"] { max-inline-size: min(100%, 14rem); }
+.orbs-populated-filters [data-slot="select-value"] { min-inline-size: 0; overflow-wrap: anywhere; }
+.orbs-columns { margin-inline-start: auto; }
+.orbs-populated-notice { margin: .6875rem var(--panel-padding) 0; color: var(--text-secondary); }
+.orbs-populated-table {
+  --orb-table-heading: 2.25rem;
+  --orb-table-row: var(--row-height);
+}
+.orbs-row-controls > div { justify-content: flex-end; gap: .125rem; }
+.orbs-populated .orbs-column-created time { color: var(--text-secondary); }
+.orbs-populated .orbs-text-button.dashboard-button {
+  min-inline-size: 0;
+  padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.orbs-populated .orbs-name.dashboard-button { color: var(--accent-text); }
+.orbs-populated .dashboard-button .button-label { display: inline-flex; align-items: center; gap: .375rem; }
+.orbs-populated .orbs-icon-button { min-inline-size: var(--control-height); padding-inline: .375rem; }
+.orbs-row-controls .orbs-icon-button.dashboard-button,
+.orbs-columns.dashboard-button,
+.orbs-populated-footer .orbs-icon-button.dashboard-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.orbs-populated .status-badge {
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.orbs-populated .status-badge > span { inline-size: .5rem; block-size: .5rem; }
+.orbs-populated .status-badge[data-variant="success"] { color: var(--text); }
+.orbs-populated .status-badge[data-variant="success"] > span { background: var(--success-text); }
+.orbs-populated .status-badge[data-variant="neutral"] > span { background: transparent; border: 1px solid currentColor; }
+.orbs-populated-footer {
+  justify-content: space-between;
+  padding: .375rem var(--panel-padding);
+  color: var(--text-secondary);
+  font-size: var(--type-helper);
+}
+.orbs-current-page {
+  min-inline-size: 1.625rem;
+  padding-block: .25rem;
+  border-radius: var(--control-radius);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  text-align: center;
+  font-weight: var(--weight-semibold);
+}
+@media (width >= 68rem) {
+  .orbs-populated { padding-block-start: .5rem; }
+  .orbs-populated h1 { margin-block-start: 0; }
+  .orbs-populated .orbs-list-project.dashboard-button { min-block-size: 1.5rem; }
+  .orbs-populated .orbs-row-select { inline-size: 2.625rem; padding-inline-end: 0; }
+  .orbs-populated .orbs-row-select + :is(th, td) { padding-inline-start: 0; }
+  .orbs-populated .orbs-row-controls { inline-size: 10rem; padding-inline-start: 0; }
+  .orbs-populated .orbs-column-name { inline-size: 13%; }
+  .orbs-populated .orbs-column-size { inline-size: 16%; }
+  .orbs-populated .orbs-column-created { inline-size: 11%; }
+  .orbs-populated .orbs-column-publicIp { padding-inline-end: .375rem; }
+  .orbs-populated .dashboard-button, .orbs-populated [data-slot="select-trigger"] {
+    min-block-size: var(--control-height);
+    padding-block: 0;
+  }
+  .orbs-populated .orbs-populated-search input { min-block-size: var(--control-height); padding-block: 0; }
+  .orbs-populated .orbs-row-controls .dashboard-button { min-inline-size: 1.75rem; }
+}
+@media (width < 68rem) {
+  .orbs-populated table, .orbs-populated tbody { display: block; }
+  .orbs-populated thead { display: block; }
+  .orbs-populated thead tr {
+    min-block-size: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: none;
+  }
+  .orbs-populated thead th:not(.orbs-row-select, .orbs-column-created) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .orbs-populated thead th.orbs-column-created { grid-column: 2; }
+  .orbs-populated tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    min-block-size: 0;
+    padding: .5rem var(--panel-padding);
+    gap: .5rem .75rem;
+    border-block-start: 1px solid var(--line);
+  }
+  .orbs-populated thead {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .orbs-populated :is(th, td) { inline-size: auto; block-size: auto; padding: 0; border: 0; }
+  .orbs-populated th { background: transparent; }
+  .orbs-populated .orbs-row-select { align-self: center; }
+  .orbs-populated td:is(.orbs-row-select, .orbs-row-controls) { inline-size: auto; grid-column: 1 / -1; }
+  .orbs-row-controls > div { justify-content: flex-start; }
+  .orbs-populated .orbs-list-cell-label {
+    display: block;
+    color: var(--muted);
+    font-size: var(--type-helper);
+    font-weight: var(--weight-semibold);
+  }
+  .orbs-populated .orbs-icon-button,
+  .orbs-populated [data-slot="select-trigger"] { min-block-size: var(--target-size); }
+  .orbs-populated .orbs-icon-button { min-inline-size: var(--target-size); }
+  .orbs-populated-footer { border-block-start: 1px solid var(--line); }
+}

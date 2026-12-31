@@ -1,0 +1,103 @@
+// Supplies C1 with a scoped list, event snapshot and action permissions.
+import { Bell, CircleHelp, HardDrive, Layers, LayoutGrid, Server } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { createRoot } from "react-dom/client";
+import { OrbsListFrame } from "../../app/project/orbs/orbs-list";
+import { AppShell } from "../../components/app-shell";
+import { NavRail } from "../../components/nav-rail";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import type { StreamEventsOutput } from "../../data/contract";
+import "./orbs-loading.css";
+
+type Frame = Extract<ComponentProps<typeof OrbsListFrame>, { c1: object }>;
+type C1 = Frame["c1"];
+type Data = Pick<Frame, "request" | "projectName"> & Pick<C1, "page" | "nodes" | "rowActions" | "previousToken"> & {
+  member: boolean;
+  pageNumber?: number;
+  offset?: number;
+  event?: StreamEventsOutput;
+};
+
+declare global {
+  var c1Data: Data;
+  var c1Intents: unknown[];
+  var c1SetEvent: (event: StreamEventsOutput) => void;
+}
+
+function Fixture({ projectName, request: initial, page, nodes, member, rowActions, pageNumber = 1, offset = 0,
+  event: initialEvent, previousToken }: Data) {
+  const [open, setOpen] = useState(false);
+  const [request, setRequest] = useState(initial);
+  const [event, setEvent] = useState(initialEvent);
+  const [selectedIds, setSelection] = useState<C1["selectedIds"]>([]);
+  const [hiddenColumns, setColumns] = useState<C1["hiddenColumns"]>([]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const entry = useRef<HTMLElement>(null);
+  const projectEntry = useRef<HTMLButtonElement>(null);
+  const narrow = matchMedia("(width < 48rem)").matches;
+
+  useLayoutEffect(() => {
+    (open ? heading.current : entry.current?.isConnected ? entry.current : projectEntry.current)?.focus();
+  }, [open]);
+
+  globalThis.c1SetEvent = setEvent;
+  function report(action: string, value: unknown) {
+    globalThis.c1Intents.push([action, value]);
+  }
+
+  function enter(trigger: HTMLElement) {
+    entry.current = trigger;
+    report("listOrbs", request);
+    report("streamEvents", { project: request.project });
+    setOpen(true);
+  }
+
+  return <AppShell menuPlacement="rail" menu={!narrow && <NavRail label="Compute" items={[
+    { id: "orbs", label: "Orbs", href: "#orbs", icon: <Server size={16} />, group: "Compute", current: open ? "page" : undefined },
+    { id: "images", label: "Images", href: "#images", icon: <Layers size={16} />, group: "Compute" },
+    { id: "devices", label: "Devices", href: "#devices", icon: <HardDrive size={16} />, group: "Compute" },
+  ]} flyout={{ service: { label: "Compute", icon: <span className="services-menu-icon" data-service="orbs" /> } }}
+    onActivate={(item, e) => {
+      e.preventDefault();
+      if (item.id === "orbs") enter(e.currentTarget);
+    }} />}
+    services={!narrow && <Button className="t7-shell-control"><LayoutGrid size={14} /> Services</Button>}
+    project={<Button className="t7-shell-control">{projectName}</Button>}
+    search={!narrow && <Input className="t7-shell-search" aria-label="Search resources, services and docs"
+      placeholder="Search resources, services and docs" readOnly />}
+    cluster={!narrow && <span className="t7-shell-cluster">1 node down</span>}
+    notifications={!narrow && <Button className="t7-shell-control" aria-label="Notifications"><Bell size={16} /></Button>}
+    help={!narrow && <Button className="t7-shell-control" aria-label="Help"><CircleHelp size={16} /></Button>}
+    account={<Button className="t7-shell-control t7-shell-account" aria-label="Account">TK</Button>}>
+    {open
+      ? <OrbsListFrame projectName={projectName} request={request} headingRef={heading}
+          onBackToProject={project => {
+            report("back", project);
+            setOpen(false);
+          }}
+          onCreateOrb={member ? project => report("open-create", project) : undefined}
+          onFilter={next => {
+            report("listOrbs", next);
+            setRequest(next);
+            setEvent(undefined);
+          }}
+          c1={{
+            page, nodes, pageNumber, offset, previousToken, event, selectedIds, hiddenColumns,
+            pageSizes: [25, 50, 100],
+            onColumnsChange: setColumns,
+            onOpenOrb: target => report("open-orb", target),
+            rowActions,
+            onRowAction: target => report("row-action", target),
+            selection: member ? {
+              onChange: ({ orbIds }) => setSelection(orbIds),
+              onOpenActions: target => report("open-actions", target),
+            } : undefined,
+          }} />
+      : <main className="orbs-list"><Button ref={projectEntry}
+          onClick={e => enter(e.currentTarget)}>Open Orbs</Button></main>}
+  </AppShell>;
+}
+
+globalThis.c1Intents = [];
+createRoot(document.getElementById("fixture")!).render(<Fixture {...globalThis.c1Data} />);
