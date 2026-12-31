@@ -1,12 +1,13 @@
 // Renders the selected node and its scoped metrics. The owner reads and navigates.
 import { CalendarDays, Maximize2, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
-import { useCallback, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { Switch } from "../../../components/ui/switch";
 import type { ClusterStatus, GetNodeOutput } from "../../../data/contract";
+import { NodeWorkloads, type NodeWorkloadsInput } from "./node-workloads";
 import { RemoveNode, type RemoveNodeReview } from "./remove-node";
 import "./node-overview.css";
 
@@ -44,6 +45,7 @@ export type NodeOverviewInput = {
   autoRefresh: boolean;
   canRemove: boolean;
   removal?: RemoveNodeReview;
+  workloads?: NodeWorkloadsInput;
   onRange: (nodeId: string, range: Range) => void;
   onAutoRefresh: (nodeId: string, enabled: boolean) => void;
   onRefresh: (nodeId: string, target: "node" | "metrics") => void;
@@ -138,6 +140,15 @@ function MetricChart({ title, hint, traces, start, end, time, unit = "", minimum
 export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; overview: NodeOverviewInput; onBack: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const removeTrigger = useRef<HTMLButtonElement>(null);
+  const workloadsTrigger = useRef<HTMLButtonElement>(null);
+  const workloadsHeading = useRef<HTMLHeadingElement>(null);
+  const showingWorkloads = overview.workloads !== undefined;
+  const wasShowingWorkloads = useRef(false);
+  useLayoutEffect(() => {
+    if (showingWorkloads) workloadsHeading.current?.focus();
+    else if (wasShowingWorkloads.current) workloadsTrigger.current?.focus();
+    wasShowingWorkloads.current = showingWorkloads;
+  }, [showingWorkloads]);
   const focusHeading = useCallback((element: HTMLHeadingElement | null) => {
     heading.current = element;
     element?.focus();
@@ -185,7 +196,8 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
   const memoryHint = down && allocated?.ram_mib !== undefined ? "Allocation retained" :
     memoryUsed === undefined || memoryUsed > 100 ? "Live memory unavailable" : `${value(node.ram_mib / 1024 * (1 - memoryUsed / 100), " GiB")} free`;
   const loadReading = loadValues.every(reading => reading === undefined) ? "Unavailable" : loadValues.map(reading => value(reading)).join(" / ");
-  return <section className="node-overview" data-down={down || undefined} aria-label="Node overview">
+  return <section className="node-overview" data-down={down || undefined}
+    aria-label={showingWorkloads ? "Node details" : "Node overview"}>
     <nav className="node-overview-breadcrumb" aria-label="Breadcrumb">
       <a href="/admin/overview/">Cluster</a><span aria-hidden="true">›</span>
       <Button onClick={onBack}>Nodes</Button><span aria-hidden="true">›</span><span aria-current="page">{name}</span>
@@ -207,9 +219,15 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
       <p>{role}</p>
     </header>
     <nav className="node-overview-tabs" aria-label="Node views">
-      <span aria-current="page">Overview</span>
-      {tabs.map(tab => <Button key={tab} onClick={() => overview.onTab(id, tab)}>{tab}</Button>)}
+      {overview.workloads
+        ? <Button onClick={() => overview.workloads?.onOverview(id)}>Overview</Button>
+        : <span aria-current="page">Overview</span>}
+      {tabs.map(tab => tab === "Workloads" && showingWorkloads
+        ? <span key={tab} aria-current="page">Workloads</span>
+        : <Button key={tab} ref={tab === "Workloads" ? workloadsTrigger : undefined}
+          onClick={() => overview.onTab(id, tab)}>{tab}</Button>)}
     </nav>
+    {overview.workloads ? <NodeWorkloads node={node} workloads={overview.workloads} heading={workloadsHeading} /> : <>
     {down && <Alert className="feedback-alert node-overview-outage" tone="error">
       <TriangleAlert size={16} aria-hidden="true" />
       <p>
@@ -256,6 +274,7 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
       {chartTitles.map((title, index) => <MetricChart key={title} title={title} {...charts[index]} start={start} end={end} time={time}
         expand={() => overview.onExpand(id, title)} />)}
     </div>
+    </>}
     {overview.removal && <RemoveNode key={id} {...overview.removal} node={node} canRemove={overview.canRemove}
       trigger={removeTrigger} fallback={heading} />}
   </section>;
