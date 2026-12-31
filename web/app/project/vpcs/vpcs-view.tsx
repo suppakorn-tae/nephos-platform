@@ -14,6 +14,7 @@ import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Ref as ResourceRef } from "../../../data/contract";
+import { CreateVpc, type CreateVpcEditor } from "./create-vpc";
 import { DeleteEmptyVpc, type EmptyVpcDelete } from "./delete-empty-vpc";
 import { VpcInUse, type BlockedVpcDelete } from "./vpc-in-use";
 import "./vpcs.css";
@@ -72,6 +73,7 @@ type Ready = {
   onSortChange: (sort: Sort) => void;
   onColumnChange: (column: Column, visible: boolean) => void;
   onPageSizeChange: (size: number) => void;
+  createVpc?: CreateVpcEditor;
   blockedDelete?: BlockedVpcDelete;
   emptyDelete?: EmptyVpcDelete;
   // Review reloads the current representation before the owner can offer another delete.
@@ -288,6 +290,7 @@ export function VpcsView({ projectName, state, onBackToProject, headingRef }: {
 
   return <>
     {collection}
+    {state.kind === "ready" && state.createVpc && <CreateVpc projectName={projectName} editor={state.createVpc} />}
     {state.kind === "ready" && state.blockedDelete && <VpcInUse {...state.blockedDelete} />}
     {state.kind === "ready" && state.emptyDelete && <DeleteEmptyVpc {...state.emptyDelete} />}
   </>;
