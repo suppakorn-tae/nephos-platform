@@ -1,4 +1,4 @@
-// Renders N1 and N13 from scoped VPC rows, view state and permitted callbacks.
+// Renders the VPC collection and its row action and blocked-delete states.
 "use client";
 
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
@@ -14,6 +14,7 @@ import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Ref as ResourceRef } from "../../../data/contract";
+import { VpcInUse, type BlockedVpcDelete } from "./vpc-in-use";
 import "./vpcs.css";
 
 const columns = { range: "Range", subnets: "Subnets", owner: "Owner project", sharing: "Shared with", status: "Status" } as const;
@@ -70,6 +71,7 @@ type Ready = {
   onSortChange: (sort: Sort) => void;
   onColumnChange: (column: Column, visible: boolean) => void;
   onPageSizeChange: (size: number) => void;
+  blockedDelete?: BlockedVpcDelete;
   // Review reloads the current representation before the owner can offer another delete.
   staleDelete?: { id: string; name: string; onRefreshAndReview: (id: string) => void };
 };
@@ -244,7 +246,7 @@ export function VpcsView({ projectName, state, onBackToProject, headingRef }: {
 }) {
   const titleId = useId();
   const stale = state.kind === "ready" ? state.staleDelete : undefined;
-  return <RouteShell scope="public" className="n1">
+  const collection = <RouteShell scope="public" className="n1">
     <nav aria-label="Breadcrumb">
       {onBackToProject ? <Button className="n1-link" onClick={onBackToProject}>{projectName}</Button> : <span>{projectName}</span>}
       <span aria-hidden="true">›</span><span>VPC</span>
@@ -281,4 +283,9 @@ export function VpcsView({ projectName, state, onBackToProject, headingRef }: {
         </Alert>)}
     </NoPermission>
   </RouteShell>;
+
+  return <>
+    {collection}
+    {state.kind === "ready" && state.blockedDelete && <VpcInUse {...state.blockedDelete} />}
+  </>;
 }
