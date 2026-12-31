@@ -1,0 +1,35 @@
+/* Provides the surrounding C12 toolbar and contextual panels for C14 evidence. */
+.c14-fixture { padding: .625rem var(--gutter) var(--gutter); }
+.c14-path { margin: 0 0 .25rem; color: var(--muted); font-size: var(--type-helper); }
+.c14-toolbar, .c14-heading, .c14-actions { display: flex; flex-wrap: wrap; align-items: center; }
+.c14-toolbar { justify-content: space-between; gap: .75rem; }
+.c14-heading { gap: .75rem; }
+.c14-heading h1 { margin: 0; font-size: var(--type-page-title); line-height: var(--leading-page-title); }
+.c14-actions { gap: .375rem; }
+.c14-actions .button-label { display: flex; align-items: center; gap: .375rem; }
+.c14-actions .dashboard-button { padding-inline: .6875rem; }
+.c14-tabs { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: .875rem 0 1rem; border-bottom: 1px solid var(--line); }
+.c14-tabs span { padding: .5rem .375rem; }
+.c14-tabs span:first-child { color: var(--accent-text); border-bottom: 1px solid var(--accent); }
+.c14-panels, .c14-panels-side { display: grid; gap: var(--panel-gap); }
+.c14-panels { grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); }
+.c14-panels section {
+  min-inline-size: 0;
+  min-block-size: 8.5rem;
+  box-sizing: border-box;
+  padding: var(--panel-padding);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+}
+.c14-panels h2 { margin: 0; font-size: var(--type-panel-title); }
+.c14-panels dt { color: var(--muted); }
+.c14-panels dd { margin: 0 0 1rem; }
+.c14-panels pre { padding: .5rem .75rem; background: var(--header); color: var(--header-text); overflow: auto; border-radius: var(--control-radius); }
+@media (width >= 48rem) {
+  .c14-actions .dashboard-button { min-block-size: var(--control-height); padding-block: .3125rem; }
+}
+@media (width < 48rem) {
+  .c14-panels { grid-template-columns: minmax(0, 1fr); }
+  .c14-actions { justify-content: flex-end; inline-size: 100%; }
+}
