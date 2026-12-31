@@ -1,4 +1,4 @@
-// Renders C33 from project-scoped reads and actions supplied by the owning feature.
+// Renders C33 and its C50 drawer from project-scoped reads and owner actions.
 "use client";
 
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
@@ -14,6 +14,7 @@ import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Device, DeviceList } from "../../../data/contract";
+import { DeviceUnavailable, type DeviceUnavailableState } from "./device-unavailable";
 import "./devices.css";
 
 const columns = { kind: "Kind", node: "Node", usedBy: "Used by", status: "Status" } as const;
@@ -30,6 +31,7 @@ type Ready = {
   sort: Direction;
   visibleColumns: readonly Column[];
   selectedId?: Device["id"];
+  unavailable?: DeviceUnavailableState;
   cursor: {
     number: number;
     first: number;
@@ -194,5 +196,7 @@ export function ProjectDevicesView({ projectName, state, onBackToOrbs, headingRe
           <strong>An Orb with a device stays on that device’s node.</strong></div>
       </Alert>}
     </NoPermission>
+    {state.kind === "ready" && state.unavailable && <DeviceUnavailable key={state.unavailable.deviceId}
+      device={state.rows.find(device => device.id === state.unavailable?.deviceId)} state={state.unavailable} />}
   </RouteShell>;
 }

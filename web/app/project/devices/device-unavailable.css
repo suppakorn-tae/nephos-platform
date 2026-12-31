@@ -1,0 +1,22 @@
+.operations-drawer.c50 {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.c50 .operations-header { padding-block-start: var(--panel-padding); }
+.c50 .operations-body { padding-block-start: calc(var(--gutter) + .125rem); gap: var(--gutter); }
+.c50 .operation-refusal-metadata { gap: 1.375rem; }
+.c50 .operations-footer { flex-wrap: wrap; }
+.c50-notice { box-sizing: border-box; padding-block: .625rem .375rem; }
+.c50-notice strong { display: flex; align-items: center; gap: .5rem; font-size: var(--type-helper); }
+.c50-notice svg { flex: none; color: var(--danger-text); }
+.c50-notice p { color: var(--text-secondary); line-height: var(--leading-helper); }
+
+@media (width < 48rem) {
+  .operations-drawer.c50 { inset-block-start: 0; height: 100dvh; }
+  .c50 .operation-refusal-metadata > div { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+@media (width >= 48rem) and (pointer: fine) {
+  .c50 .dashboard-button { min-block-size: var(--control-height); }
+  .c50 .operations-close { min-inline-size: var(--control-height); }
+}
