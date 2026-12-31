@@ -1,4 +1,4 @@
-// Renders the VPC collection and its row action and blocked-delete states.
+// Renders the VPC collection and its row action and delete states.
 "use client";
 
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
@@ -14,6 +14,7 @@ import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Ref as ResourceRef } from "../../../data/contract";
+import { DeleteEmptyVpc, type EmptyVpcDelete } from "./delete-empty-vpc";
 import { VpcInUse, type BlockedVpcDelete } from "./vpc-in-use";
 import "./vpcs.css";
 
@@ -72,6 +73,7 @@ type Ready = {
   onColumnChange: (column: Column, visible: boolean) => void;
   onPageSizeChange: (size: number) => void;
   blockedDelete?: BlockedVpcDelete;
+  emptyDelete?: EmptyVpcDelete;
   // Review reloads the current representation before the owner can offer another delete.
   staleDelete?: { id: string; name: string; onRefreshAndReview: (id: string) => void };
 };
@@ -287,5 +289,6 @@ export function VpcsView({ projectName, state, onBackToProject, headingRef }: {
   return <>
     {collection}
     {state.kind === "ready" && state.blockedDelete && <VpcInUse {...state.blockedDelete} />}
+    {state.kind === "ready" && state.emptyDelete && <DeleteEmptyVpc {...state.emptyDelete} />}
   </>;
 }
