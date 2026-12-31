@@ -1,0 +1,59 @@
+.confirm-dialog.orb-private-key {
+  gap: 12px;
+  width: min(35rem, calc(100% - 2 * var(--gutter)));
+  padding: 12px var(--gutter);
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.orb-private-key-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.orb-private-key .orb-private-key-icon {
+  flex: none;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+}
+
+.orb-private-key-preview {
+  display: flex;
+  align-items: flex-start;
+  min-height: 150px;
+  border-radius: var(--control-radius);
+  background: light-dark(var(--header), var(--canvas));
+  color: var(--header-text);
+}
+
+.orb-private-key-preview pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.orb-private-key-preview .orb-private-key-icon:not([aria-disabled="true"]):hover {
+  background: var(--header-control);
+}
+
+.orb-private-key-acknowledgement {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target-size);
+}
+
+.orb-private-key-actions {
+  margin-inline: calc(-1 * var(--gutter));
+  border-top: 1px solid var(--line);
+  padding: 12px var(--gutter) 0;
+}
+
+@media (max-width: 30rem) {
+  .orb-private-key-actions > * { width: 100%; }
+}
