@@ -7,6 +7,7 @@ import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { Switch } from "../../../components/ui/switch";
 import type { ClusterStatus, GetNodeOutput } from "../../../data/contract";
+import { NodeStorage, type NodeStorageInput } from "./node-storage";
 import { NodeWorkloads, type NodeWorkloadsInput } from "./node-workloads";
 import { RemoveNode, type RemoveNodeReview } from "./remove-node";
 import "./node-overview.css";
@@ -46,6 +47,7 @@ export type NodeOverviewInput = {
   canRemove: boolean;
   removal?: RemoveNodeReview;
   workloads?: NodeWorkloadsInput;
+  storage?: NodeStorageInput;
   onRange: (nodeId: string, range: Range) => void;
   onAutoRefresh: (nodeId: string, enabled: boolean) => void;
   onRefresh: (nodeId: string, target: "node" | "metrics") => void;
@@ -143,12 +145,22 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
   const workloadsTrigger = useRef<HTMLButtonElement>(null);
   const workloadsHeading = useRef<HTMLHeadingElement>(null);
   const showingWorkloads = overview.workloads !== undefined;
+  const storage = showingWorkloads ? undefined : overview.storage;
+  const showingStorage = storage !== undefined;
+  const storageTrigger = useRef<HTMLButtonElement>(null);
+  const storageHeading = useRef<HTMLHeadingElement>(null);
+  const wasShowingStorage = useRef(false);
   const wasShowingWorkloads = useRef(false);
   useLayoutEffect(() => {
     if (showingWorkloads) workloadsHeading.current?.focus();
     else if (wasShowingWorkloads.current) workloadsTrigger.current?.focus();
     wasShowingWorkloads.current = showingWorkloads;
   }, [showingWorkloads]);
+  useLayoutEffect(() => {
+    if (showingStorage) storageHeading.current?.focus();
+    else if (wasShowingStorage.current && !showingWorkloads) storageTrigger.current?.focus();
+    wasShowingStorage.current = showingStorage;
+  }, [showingStorage, showingWorkloads]);
   const focusHeading = useCallback((element: HTMLHeadingElement | null) => {
     heading.current = element;
     element?.focus();
@@ -197,7 +209,7 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
     memoryUsed === undefined || memoryUsed > 100 ? "Live memory unavailable" : `${value(node.ram_mib / 1024 * (1 - memoryUsed / 100), " GiB")} free`;
   const loadReading = loadValues.every(reading => reading === undefined) ? "Unavailable" : loadValues.map(reading => value(reading)).join(" / ");
   return <section className="node-overview" data-down={down || undefined}
-    aria-label={showingWorkloads ? "Node details" : "Node overview"}>
+    aria-label={showingWorkloads || showingStorage ? "Node details" : "Node overview"}>
     <nav className="node-overview-breadcrumb" aria-label="Breadcrumb">
       <a href="/admin/overview/">Cluster</a><span aria-hidden="true">›</span>
       <Button onClick={onBack}>Nodes</Button><span aria-hidden="true">›</span><span aria-current="page">{name}</span>
@@ -221,13 +233,17 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
     <nav className="node-overview-tabs" aria-label="Node views">
       {overview.workloads
         ? <Button onClick={() => overview.workloads?.onOverview(id)}>Overview</Button>
-        : <span aria-current="page">Overview</span>}
+        : storage ? <Button onClick={() => storage.onOverview(id)}>Overview</Button>
+          : <span aria-current="page">Overview</span>}
       {tabs.map(tab => tab === "Workloads" && showingWorkloads
         ? <span key={tab} aria-current="page">Workloads</span>
-        : <Button key={tab} ref={tab === "Workloads" ? workloadsTrigger : undefined}
-          onClick={() => overview.onTab(id, tab)}>{tab}</Button>)}
+        : tab === "Storage" && showingStorage
+          ? <span key={tab} aria-current="page">Storage</span>
+          : <Button key={tab} ref={tab === "Workloads" ? workloadsTrigger : tab === "Storage" ? storageTrigger : undefined}
+            onClick={() => overview.onTab(id, tab)}>{tab}</Button>)}
     </nav>
-    {overview.workloads ? <NodeWorkloads node={node} workloads={overview.workloads} heading={workloadsHeading} /> : <>
+    {overview.workloads ? <NodeWorkloads node={node} workloads={overview.workloads} heading={workloadsHeading} />
+      : storage ? <NodeStorage node={node} storage={storage} heading={storageHeading} /> : <>
     {down && <Alert className="feedback-alert node-overview-outage" tone="error">
       <TriangleAlert size={16} aria-hidden="true" />
       <p>
