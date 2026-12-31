@@ -1,0 +1,99 @@
+/* Lays out the C35 drawer and its pinned actions using dashboard tokens. */
+.orb-edit-labels-trigger.dashboard-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-text);
+}
+.orb-edit-labels-trigger.dashboard-button:hover { background: var(--surface-hover); }
+
+.orb-labels-overlay {
+  position: fixed;
+  inset: var(--top-bar-height) 0 0;
+  z-index: 20;
+  background: var(--overlay);
+}
+.orb-labels-drawer {
+  position: fixed;
+  inset-block: var(--top-bar-height) 0;
+  inset-inline-end: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(32.5rem, 100%);
+  box-sizing: border-box;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--shadow);
+}
+.orb-labels-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: var(--panel-padding) var(--gutter);
+  border-block-end: 1px solid var(--line);
+}
+.orb-labels-header h2 {
+  margin: 0;
+  font-size: var(--type-dialog-title);
+  line-height: var(--leading-dialog-title);
+  font-weight: var(--weight-semibold);
+}
+.orb-labels-header p,
+.orb-labels-hint {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.orb-labels-close.dashboard-button {
+  flex: none;
+  inline-size: var(--target-size);
+  block-size: var(--target-size);
+  margin: -.5rem -.75rem 0 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.orb-labels-close.dashboard-button:hover { background: var(--surface-hover); }
+
+.orb-labels-form {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+.orb-labels-fields {
+  flex: 1;
+  overflow: auto;
+  padding: var(--gutter);
+  padding-block-start: calc(var(--gutter) + .125rem);
+}
+.orb-labels-row { display: grid; gap: 1rem; }
+.orb-labels-row + .orb-labels-row {
+  margin-block-start: 1.25rem;
+  padding-block-start: 1.625rem;
+  border-block-start: 1px solid var(--line);
+}
+.orb-labels-row .form-field { gap: .375rem; }
+.orb-labels-row .form-field-label {
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+.orb-labels-fields .feedback-alert,
+.orb-labels-hint { margin-block: .75rem; }
+.orb-labels-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+  padding: .75rem var(--gutter);
+  border-block-start: 1px solid var(--line);
+}
+@media (width >= 48rem) and (pointer: fine) {
+  .orb-labels-row .form-field-control,
+  .orb-labels-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+}
