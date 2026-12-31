@@ -1,4 +1,4 @@
-// Supplies two synthetic scopes and a review handoff for the N21 browser and component tests.
+// Supplies synthetic scopes and owner transitions for the N6 and N21 tests.
 import { useLayoutEffect, useRef, useState } from "react";
 import { ServicesMenu, serviceCatalogue } from "../../app/account/services-menu";
 import { SecurityGroupActions, type SecurityGroupRow } from "../../app/project/security-groups/security-group-actions";
@@ -48,9 +48,11 @@ const rail = [
 }));
 
 export function SecurityGroupActionsFixture() {
-  const viewer = new URLSearchParams(location.search).has("viewer");
+  const params = new URLSearchParams(location.search);
+  const viewer = params.has("viewer");
   const data = viewer ? alternate : reference;
   const [active, setActive] = useState(false);
+  const [listStatus, setListStatus] = useState(params.get("list"));
   const [review, setReview] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -91,6 +93,16 @@ export function SecurityGroupActionsFixture() {
       onOpen={() => {}} onActivate={() => {}} onToggleFavorite={() => {}} />}
     project={<span>{data.project.name}</span>}>
     {active ? <SecurityGroupActions project={data.project} groups={groups} headingRef={heading}
+      listState={listStatus === "loading" ? { kind: "loading" } : listStatus === "error" ? {
+        kind: "error",
+        instruction: "Try loading the collection again.",
+        requestId: "request-n6",
+        onRetry: () => {
+          record("retry")();
+          setListStatus(null);
+          heading.current?.focus();
+        },
+      } : params.has("n6") ? { kind: "ready" } : undefined}
       onBackToVpc={() => setActive(false)} onCreate={viewer ? undefined : () => record("create")()} />
       : <main className="route-shell"><h1>VPCs</h1></main>}
     {review && <dialog ref={dialog} aria-label="Review group deletion" onClose={() => {
