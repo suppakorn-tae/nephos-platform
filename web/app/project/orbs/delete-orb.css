@@ -1,0 +1,82 @@
+.confirm-dialog.delete-orb-dialog {
+  width: min(33.75rem, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.delete-orb-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.delete-orb-header > svg { margin-block-start: .3125rem; color: var(--danger-text); }
+.delete-orb-header .delete-orb-close {
+  margin-block: calc((var(--leading-dialog-title) - var(--target-size)) / 2);
+  margin-inline-end: -.5rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+
+.delete-orb-body {
+  display: grid;
+  gap: .5rem;
+  padding: 1.25rem var(--gutter);
+}
+
+.delete-orb-body > p { margin: 0; }
+.delete-orb-body .confirm-dialog-description { line-height: var(--leading-helper); }
+.delete-orb-body .form-field { margin-block-start: .375rem; gap: .25rem; }
+.delete-orb-body .form-field-label { font-size: var(--type-helper); }
+
+.delete-orb-disks {
+  position: relative;
+  min-inline-size: 0;
+  margin: 0 -.5rem;
+  padding: 1.625rem .5rem .375rem;
+  border: 0;
+  border-radius: var(--panel-radius);
+  background: var(--surface-muted);
+}
+
+.delete-orb-disks legend {
+  position: absolute;
+  inset-block-start: .375rem;
+  padding: 0;
+  font-size: var(--type-helper);
+  font-weight: var(--weight-semibold);
+}
+
+.delete-orb-disk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .5rem;
+  min-block-size: 1.875rem;
+}
+
+.delete-orb-disk label { flex: 1; min-inline-size: 0; cursor: pointer; }
+.delete-orb-disk-kind { margin-inline-start: auto; color: var(--muted); font-size: var(--type-helper); }
+.delete-orb-footer { border-block-start: 1px solid var(--line); padding: .75rem var(--gutter); }
+.delete-orb-footer [aria-disabled="true"]:not([aria-busy="true"])[data-variant="destructive"] {
+  border-color: transparent;
+  background: var(--surface-hover);
+}
+
+@media (min-width: 64rem) and (pointer: fine) {
+  .delete-orb-footer .dashboard-button { min-block-size: var(--control-height); padding-block: 0; }
+  .delete-orb-body .form-field-control { min-block-size: var(--control-height); padding-block: .25rem; }
+}
+
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .delete-orb-disk { min-block-size: 2.75rem; }
+  .delete-orb-disk label { padding-block: .75rem; }
+  .delete-orb-disk-kind { margin-inline-start: 0; }
+  .delete-orb-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

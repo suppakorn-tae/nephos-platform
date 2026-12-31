@@ -3,7 +3,7 @@
 
 import {
   ArrowDown, ArrowUp, ArrowUpRight, Camera, ChevronDown, ChevronLeft, ChevronRight, Columns3,
-  EllipsisVertical, Play, Plus, RefreshCw, RotateCw, Search, Square, Terminal, X,
+  EllipsisVertical, Play, Plus, RefreshCw, RotateCw, Search, Square, Terminal, Trash2, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref as ReactRef } from "react";
 import { EmptyState, Skeleton } from "../../../components/feedback/read-state";
@@ -16,6 +16,7 @@ import { Input } from "../../../components/ui/input";
 import { Select, SelectItem } from "../../../components/ui/select";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Page, Ref, StreamEventsOutput } from "../../../data/contract";
+import { DeleteOrb, type DeleteOrbState } from "./delete-orb";
 import "../../account/services-menu.css";
 import "./orbs-list.css";
 
@@ -58,6 +59,7 @@ const menuActions = [
   { operation: "takeOrbSnapshot", label: "Take snapshot", Icon: Camera },
   { operation: "console", label: "Console", Icon: Terminal },
   { operation: "details", label: "View details", Icon: ArrowUpRight },
+  { operation: "delete", label: "Delete", Icon: Trash2 },
 ] as const;
 
 export type OrbRowAction = {
@@ -71,10 +73,14 @@ type RowActions = {
   allowedByOrb: Readonly<Partial<Record<string, readonly OrbRowAction["operation"][]>>>;
   /** Hand off the intent to the owner for review or dispatch. */
   onAction: (action: OrbRowAction) => void;
+  /** The owner's reviewed deletion state, scoped to one Orb. */
+  deleteOrb?: DeleteOrbState;
 };
 
-function hasRowActions(page: ListOrbsOutput, rowActions?: RowActions) {
-  return page.items.some(orb => rowActions?.allowedByOrb[orb.id]?.length);
+function hasRowActions(page: ListOrbsOutput, project: string, rowActions?: RowActions) {
+  const review = rowActions?.deleteOrb;
+  return page.items.some(orb => rowActions?.allowedByOrb[orb.id]?.length
+    || (review?.projectId === project && review.orb.id === orb.id));
 }
 
 function OrbRowActions({ orb, project, rowActions }: {
@@ -82,6 +88,7 @@ function OrbRowActions({ orb, project, rowActions }: {
   project: string;
   rowActions: RowActions;
 }) {
+  const deleteSelected = useRef(false);
   const allowed = rowActions.allowedByOrb[orb.id];
   if (!allowed?.length) return null;
 
@@ -103,13 +110,23 @@ function OrbRowActions({ orb, project, rowActions }: {
           <EllipsisVertical size={16} aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="orbs-row-menu" aria-label={menuLabel} align="end" collisionPadding={12}>
+      <DropdownMenuContent className="orbs-row-menu" aria-label={menuLabel} align="end" collisionPadding={12}
+        onCloseAutoFocus={() => {
+          if (!deleteSelected.current) return;
+          deleteSelected.current = false;
+          choose("delete");
+        }}>
         {power.map(({ operation, label, Icon }) =>
           <DropdownMenuItem key={operation} data-narrow-only onSelect={() => choose(operation)}>
             <Icon size={16} aria-hidden="true" />{label}
           </DropdownMenuItem>)}
         {menu.map(({ operation, label, Icon }) =>
-          <DropdownMenuItem key={operation} onSelect={() => choose(operation)}>
+          <DropdownMenuItem key={operation} variant={operation === "delete" ? "destructive" : undefined}
+            onSelect={() => {
+              // Let the menu restore focus before the confirmation dialog captures its opener.
+              if (operation === "delete") deleteSelected.current = true;
+              else choose(operation);
+            }}>
             <Icon size={16} aria-hidden="true" />{label}
           </DropdownMenuItem>)}
       </DropdownMenuContent>
@@ -122,8 +139,10 @@ function OrbRowActionCell({ orb, project, rowActions }: {
   project: string;
   rowActions: RowActions;
 }) {
+  const review = rowActions.deleteOrb;
   return <td role="cell" className="orbs-row-action-cell">
     <OrbRowActions orb={orb} project={project} rowActions={rowActions} />
+    {review?.projectId === project && review.orb.id === orb.id && <DeleteOrb state={review} />}
   </td>;
 }
 
@@ -194,7 +213,7 @@ function OrbsListReadState({
   request, projectName, state, rowSlots, headingRef, onBackToProject, onFilter, onCreateOrb, onReadGuide, rowActions,
 }: Props) {
   const loading = state.kind === "loading";
-  const showRowActions = state.kind === "ready" && hasRowActions(state.page, rowActions);
+  const showRowActions = state.kind === "ready" && hasRowActions(state.page, request.project, rowActions);
   const firstOrb = state.kind === "ready" && state.page.total_size === 0 &&
     state.page.items.length === 0 && !state.page.next_page_token &&
     !request.page_token && !request.q && !request.state?.length && !request.node && !request.label?.length;
@@ -335,7 +354,7 @@ function PopulatedOrbsList({
   const ids = page.items.map(orb => orb.id);
   const selected = new Set(selectedIds);
   const selectedOnPage = ids.filter(id => selected.has(id)).length;
-  const showRowActions = hasRowActions(page, rowActions);
+  const showRowActions = hasRowActions(page, project, rowActions);
   const createdSort = order_by === "created_at desc" ? "descending"
     : ["created_at", "created_at asc"].includes(order_by) ? "ascending" : "none";
   const pageSizes = [...new Set([...c1.pageSizes, page_size])].sort((a, b) => a - b);
