@@ -119,3 +119,15 @@
   .n21-actions [data-slot="popover-trigger"] { margin-inline-start: auto; }
   .n21-actions:has(> div:empty) { display: none; }
 }
+
+.n6 .n21-actions > div { gap: .375rem; }
+
+@media (min-width: 64rem) and (pointer: fine) {
+  .n21.n6 .n21-actions > div { display: grid; gap: .25rem; }
+  .n6 .n21-panel footer { padding-block: .375rem; }
+}
+
+@media (min-width: 80rem) and (pointer: fine) {
+  .n6 .n21-panel [data-column="preset"] { width: 22.5%; }
+  .n6 .n21-panel .n21-actions { width: 12%; }
+}

@@ -1,4 +1,4 @@
-// Renders N21 from the active project's groups and owner-authorized transitions.
+// Renders the N6 collection and N21 row actions from owner-supplied data and callbacks.
 "use client";
 
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
@@ -7,7 +7,7 @@ import { DashboardPopover } from "../../../components/ui/popover.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { useId, useRef, useState, type ReactNode, type Ref } from "react";
-import { EmptyState } from "../../../components/feedback/read-state";
+import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import type { Ref as ResourceRef } from "../../../data/contract";
@@ -36,6 +36,10 @@ type Props = {
   onBackToVpc?: () => void;
   headingRef?: Ref<HTMLHeadingElement>;
   blockedDelete?: BlockedGroupDelete;
+  /** State of the N6 listSecurityGroups read. */
+  listState?:
+    | { kind: "loading" | "ready" }
+    | { kind: "error"; instruction: string; requestId?: string; onRetry?: () => void };
 };
 
 const columns = {
@@ -207,8 +211,8 @@ function GroupCollection({ groups, onCreate }: Pick<Props, "groups" | "onCreate"
   </section>;
 }
 
-export function SecurityGroupActions({ project, groups, onCreate, onBackToVpc, headingRef, blockedDelete }: Props) {
-  const collection = <RouteShell scope="public" className="n21">
+export function SecurityGroupActions({ project, groups, onCreate, onBackToVpc, headingRef, blockedDelete, listState }: Props) {
+  const collection = <RouteShell scope="public" className={listState ? "n21 n6" : "n21"}>
     <nav aria-label="Breadcrumb">
       <span>{project.name}</span><span aria-hidden="true">›</span>
       {onBackToVpc ? <Button className="n21-link" onClick={onBackToVpc}>VPC</Button> : <span>VPC</span>}
@@ -218,7 +222,11 @@ export function SecurityGroupActions({ project, groups, onCreate, onBackToVpc, h
       <span className="services-menu-icon" data-service="vpc" aria-hidden="true" />Security groups
     </h1>
     <p className="n21-intro">Firewall rules for Orbs. Inside a VPC everything is allowed by default; inbound from outside is blocked.</p>
-    <GroupCollection key={project.id} groups={groups} onCreate={onCreate} />
+    {listState?.kind === "loading" ? <Skeleton label="Loading security groups…" />
+      : listState?.kind === "error" ? <ErrorState title="Couldn’t load security groups"
+        instruction={listState.instruction} requestId={listState.requestId}
+        action={listState.onRetry && <Button onClick={listState.onRetry}>Retry</Button>} />
+      : <GroupCollection key={project.id} groups={groups} onCreate={onCreate} />}
   </RouteShell>;
 
   return <>

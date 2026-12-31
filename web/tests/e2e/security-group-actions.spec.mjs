@@ -1,6 +1,8 @@
 // Exercises U21-N21 under the shared shell with a fixture-owned entry and review transition.
 import { chooseOption } from "../choose-option.mjs";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { env } from "node:process";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
@@ -59,6 +61,105 @@ async function enter(page) {
 const actions = page => page.evaluate(() => globalThis.n21Actions);
 const more = page => page.getByRole("button", { name: "More actions for web", exact: true });
 const remove = page => page.getByRole("button", { name: "Delete group", exact: true });
+
+test("U21-N6 enters the collection, hands off the selected group, and exits without a write", async ({ page }) => {
+  const writes = [];
+  page.on("request", request => {
+    if (!["GET", "HEAD"].includes(request.method())) writes.push(request.url());
+  });
+  await page.goto(`${fixturePath}?n6`);
+  await enter(page);
+  const panel = page.getByRole("region", { name: "Security groups (4)" });
+  await page.keyboard.press("Tab");
+  await expect(panel.getByRole("button", { name: "Create group" })).toBeFocused();
+  await expect(panel.getByRole("searchbox", { name: "Filter groups" })).toBeVisible();
+  await expect(panel.getByRole("combobox", { name: "VPC", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Choose columns" })).toBeVisible();
+  await expect(panel.getByRole("combobox", { name: "Rows per page" })).toBeVisible();
+  await expect(panel.getByRole("row", { name: /web default 3 All open/ })).toBeVisible();
+  await panel.getByRole("button", { name: "web", exact: true }).press("Enter");
+  expect(await actions(page)).toEqual([["details", "group-3"]]);
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: "VPC" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "VPCs", exact: true })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await page.reload();
+  await enter(page);
+  await expect(panel).toBeVisible();
+  expect(await actions(page)).toEqual([]);
+  expect(writes).toEqual([]);
+});
+
+test("U21-N6 renders loading and failed reads and returns a viewer to their collection on retry", async ({ page }) => {
+  await page.goto(`${fixturePath}?n6&list=loading`);
+  await enter(page);
+  await expect(page.getByRole("status")).toHaveText("Loading security groups…");
+  await expect(page.getByRole("table")).toHaveCount(0);
+
+  await page.goto(`${fixturePath}?n6&list=error&viewer`);
+  await enter(page);
+  const unavailable = page.getByRole("alert");
+  await expect(unavailable).toContainText("Couldn’t load security groups");
+  await expect(unavailable).toContainText("request-n6");
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Retry" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(unavailable).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Security groups", exact: true, level: 1 })).toBeFocused();
+  const table = page.getByRole("table", { name: "Security groups (2)" });
+  await expect(table).toContainText("research-net");
+  await expect(table).toContainText("weather-orb");
+  await expect(table).toContainText("metrics");
+  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /Create group|Rename|Add rule|More actions/ })).toHaveCount(0);
+  expect(await actions(page)).toEqual([["retry"]]);
+});
+
+test("U21-N6 matches the reference collection layout and fits both themes at each width", async ({ page }, testInfo) => {
+  await page.goto(`${fixturePath}?n6`);
+  await enter(page);
+  const panel = page.getByRole("region", { name: "Security groups (4)" });
+  const table = panel.getByRole("table");
+  const heading = page.getByRole("heading", { name: "Security groups", exact: true, level: 1 });
+  await heading.blur();
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "Name", "VPC", "Inbound rules", "Outbound", "Used by", "From preset", "Actions",
+  ]);
+  await expect(panel.getByText("1–4 of 4")).toBeVisible();
+  const bounds = await panel.boundingBox();
+  expect(bounds.x).toBeCloseTo(81, -1);
+  expect(bounds.y).toBeCloseTo(153, -1);
+  expect(bounds.x + bounds.width).toBeCloseTo(1418, -1);
+  expect((await heading.boundingBox()).y).toBeLessThan(bounds.y);
+  const webRow = table.getByRole("row", { name: /web default 3 All open/ });
+  const [row, details, overflow] = await Promise.all([
+    webRow.boundingBox(), webRow.getByRole("button", { name: "View details for web" }).boundingBox(), more(page).boundingBox(),
+  ]);
+  expect(row.height).toBeCloseTo(40, -1);
+  expect(details.y).toBeCloseTo(overflow.y, 0);
+  await page.evaluate(() => globalThis.document.fonts.ready.then(() => undefined));
+  const background = () => panel.evaluate(element => globalThis.getComputedStyle(element).backgroundColor);
+  const light = await background();
+  const capture = (filename, fullPage = false) => page.screenshot({
+    path: env.N6_EVIDENCE_DIR ? join(env.N6_EVIDENCE_DIR, filename) : testInfo.outputPath(filename),
+    fullPage,
+  });
+  for (const theme of ["light", "dark"]) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: theme });
+    if (theme === "dark") await expect.poll(background).not.toBe(light);
+    await capture(`N6-${theme}.png`);
+    for (const width of [1024, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(table.getByRole("rowheader").last()).toBeVisible();
+      expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+      const row = await table.getByRole("row").last().boundingBox();
+      expect(row.x).toBeGreaterThanOrEqual(0);
+      expect(row.x + row.width).toBeLessThanOrEqual(width);
+      if (width === 320 && theme === "dark") await capture("N6-320.png", true);
+    }
+  }
+});
 
 test("U21-N21 opens the selected row's next step and restores focus without resubmission", async ({ page }) => {
   const requests = [];
