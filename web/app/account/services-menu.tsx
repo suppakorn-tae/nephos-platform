@@ -4,7 +4,7 @@
 import { DashboardPopover } from "../../components/ui/popover.tsx";
 import { Input } from "../../components/ui/input.tsx";
 import { Label } from "../../components/ui/label.tsx";
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Button } from "../../components/ui/button.tsx";
 import "./services-menu.css";
 
@@ -54,7 +54,7 @@ export type ServicesMenuProps = {
   favoriteIds: readonly string[];
   recentSearches?: readonly string[];
   onOpen: () => void;
-  onActivate: (id: string) => void;
+  onActivate: (id: string, event?: MouseEvent<HTMLAnchorElement>) => void;
   onToggleFavorite: (id: string) => void;
   onRememberSearch?: (query: string) => void;
   onAccountAction?: (action: AccountAction) => void;
@@ -114,7 +114,7 @@ function serviceIcon(id: string) {
 function ServiceRow({ entry, favorite, activate, toggleFavorite, terms = [] }: {
   entry: ServiceEntry | FeatureEntry;
   favorite?: boolean;
-  activate: () => void;
+  activate: (event?: MouseEvent<HTMLAnchorElement>) => void;
   toggleFavorite?: () => void;
   terms?: readonly string[];
 }) {
@@ -136,8 +136,8 @@ function ServiceRow({ entry, favorite, activate, toggleFavorite, terms = [] }: {
 
   return <li className="services-menu-row">
     {entry.href ? <a href={entry.href} className="services-menu-entry" data-service-entry onClick={activate}
-      onAuxClick={event => { if (event.button === 1) activate(); }}>{details}</a>
-      : <Button className="services-menu-entry" data-service-entry aria-disabled={unavailable} onClick={activate}>{details}</Button>}
+      onAuxClick={event => { if (event.button === 1) activate(event); }}>{details}</a>
+      : <Button className="services-menu-entry" data-service-entry aria-disabled={unavailable} onClick={() => activate()}>{details}</Button>}
     {entry.href && toggleFavorite &&
       <Button className="services-menu-star" aria-label={`Favorite ${entry.label}`} aria-pressed={favorite}
         title={favorite ? `Remove ${entry.label} from favorites` : `Add ${entry.label} to favorites`}
@@ -182,8 +182,8 @@ export function ServicesMenu({
     search.current?.focus();
   }
 
-  function activate(entry: ServiceEntry | SearchResult) {
-    if (!("kind" in entry) || entry.kind === "Services") onActivate(entry.id);
+  function activate(entry: ServiceEntry | SearchResult, event?: MouseEvent<HTMLAnchorElement>) {
+    if (!("kind" in entry) || entry.kind === "Services") onActivate(entry.id, event);
     if ("accountAction" in entry) pendingAccountAction.current = entry.accountAction;
     setOpen(false);
   }
@@ -290,7 +290,7 @@ export function ServicesMenu({
               return entries.length > 0 && <section key={heading} aria-label={heading} className="services-menu-results">
                 <h2>{heading}</h2>
                 <ul>{entries.map(entry => <ServiceRow key={entry.id} entry={entry} terms={terms}
-                  favorite={favoriteIds.includes(entry.id)} activate={() => activate(entry)}
+                  favorite={favoriteIds.includes(entry.id)} activate={event => activate(entry, event)}
                   toggleFavorite={entry.kind === "Services" ? () => onToggleFavorite(entry.id) : undefined} />)}</ul>
               </section>;
             })}
@@ -312,8 +312,8 @@ export function ServicesMenu({
             <h2>{heading}</h2>
             <ul className="services-menu-shortcuts">
               {entries.map(entry => <li key={entry.id}>
-                <a href={entry.href ?? undefined} data-service-entry onClick={() => activate(entry)}
-                  onAuxClick={event => { if (event.button === 1) activate(entry); }}>
+                <a href={entry.href ?? undefined} data-service-entry onClick={event => activate(entry, event)}
+                  onAuxClick={event => { if (event.button === 1) activate(entry, event); }}>
                   {serviceIcon(entry.id)}{entry.label}
                 </a>
               </li>)}
@@ -326,7 +326,7 @@ export function ServicesMenu({
                 <h3>{heading}</h3>
                 <ul>
                   {entries.map(entry => <ServiceRow key={entry.id} entry={entry} favorite={favoriteIds.includes(entry.id)}
-                    activate={() => activate(entry)} toggleFavorite={() => onToggleFavorite(entry.id)} />)}
+                    activate={event => activate(entry, event)} toggleFavorite={() => onToggleFavorite(entry.id)} />)}
                 </ul>
               </section>)}
             </div>

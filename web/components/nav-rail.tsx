@@ -15,28 +15,48 @@ export type NavRailItem = {
   current?: "page" | "location";
 };
 
-type NavRailProps = {
+type ServiceIdentity = { label: string; icon: ReactNode };
+
+export type NavRailService = ServiceIdentity & {
+  id: string;
+  items: readonly NavRailItem[];
+};
+
+type FlyoutOptions = {
+  footerGroup?: string;
+  /** Enable the pin affordance and specify whether it can be activated. */
+  canPin?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onPin?: () => void;
+  /** Controlled pin state. The caller owns any persistence. */
+  pinned?: boolean;
+  onPinnedChange?: (pinned: boolean) => void;
+};
+
+type NavRailViewProps = {
   label: string;
   items: readonly NavRailItem[];
   onActivate: (item: NavRailItem & { href: string }, event: MouseEvent<HTMLAnchorElement>) => void;
-  flyout?: {
-    service: { label: string; icon: ReactNode };
-    footerGroup?: string;
-    /** Enable the pin affordance and specify whether it can be activated. */
-    canPin?: boolean;
-    onOpenChange?: (open: boolean) => void;
-    onPin?: () => void;
-    /** Controlled pin state. The caller owns any persistence. */
-    pinned?: boolean;
-    onPinnedChange?: (pinned: boolean) => void;
-  };
+  flyout?: FlyoutOptions & { service: ServiceIdentity };
 };
+
+type NavRailProps = NavRailViewProps | (Omit<NavRailViewProps, "items" | "flyout"> & {
+  items?: never;
+  flyout: FlyoutOptions & { service: NavRailService };
+});
 
 const hoverLayout = "(min-width: 48rem) and (hover: hover)";
 const phoneLayout = "(width < 48rem)";
 const overlayLayout = "(width < 64rem)";
 
-export function NavRail({ label, items, onActivate, flyout }: NavRailProps) {
+export function NavRail(props: NavRailProps) {
+  if (props.items !== undefined) return <NavRailView {...props} />;
+  // Switch the menu as one unit. Temporary flyout and tooltip state belongs to the old service.
+  const { flyout, ...rest } = props;
+  return <NavRailView key={flyout.service.id} {...rest} items={flyout.service.items} flyout={flyout} />;
+}
+
+function NavRailView({ label, items, onActivate, flyout }: NavRailViewProps) {
   const tooltipId = useId();
   const groupsId = useId();
   const rail = useRef<HTMLElement>(null);

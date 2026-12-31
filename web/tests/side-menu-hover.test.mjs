@@ -87,3 +87,30 @@ test("T4 renders the owner's pin, selection and route permissions on mount witho
   assert.match(markup, /<button[^>]+aria-label="Audit"[^>]+aria-disabled="true"/);
   assert.equal([...markup.matchAll(/<a /g)].length, 1);
 });
+
+test("T5 renders only the supplied active service and its permitted destinations", () => {
+  const render = (id, label, items) => renderToStaticMarkup(createElement(NavRail, {
+    label: "Service navigation",
+    flyout: {
+      service: { id, label, icon: "◇", items },
+      pinned: true,
+      onPinnedChange: assert.fail,
+    },
+    onActivate: assert.fail,
+  }));
+  const copies = { id: "copies", label: "Copies", icon: "C", href: "/copies/", group: "Storage", current: "page" };
+  const before = render("archive", "Archive", [copies]);
+  assert.match(before, /aria-label="Archive side menu"/);
+  assert.match(before, /href="\/copies\/" aria-label="Copies" aria-current="page"/);
+
+  const changed = render("network", "Network", [
+    { id: "rules", label: "Access rules", icon: "R", group: "Network", href: "/rules/", current: "page" },
+    { id: "connections", label: "Connections", icon: "N", group: "Network", href: null },
+  ]);
+  assert.match(changed, /data-flyout="open" data-pinned="true"/);
+  assert.match(changed, /aria-label="Network side menu"/);
+  assert.match(changed, /href="\/rules\/" aria-label="Access rules" aria-current="page"/);
+  assert.match(changed, /<button[^>]+aria-label="Connections"[^>]+aria-disabled="true"/);
+  assert.equal([...changed.matchAll(/<a /g)].length, 1);
+  assert.doesNotMatch(changed, /Archive|Copies/);
+});
