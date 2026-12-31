@@ -1,0 +1,8 @@
+.orbs-row-menu .stopped-orb-action[data-variant="destructive"],
+.orbs-row-menu .stopped-orb-action[data-variant="destructive"] svg {
+  color: var(--danger-text);
+}
+
+.orbs-row-menu .stopped-orb-action[data-variant="destructive"][data-highlighted] {
+  background: var(--danger-tint);
+}

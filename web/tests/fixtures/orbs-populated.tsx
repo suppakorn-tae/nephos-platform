@@ -12,8 +12,10 @@ import "./orbs-loading.css";
 
 type Frame = Extract<ComponentProps<typeof OrbsListFrame>, { c1: object }>;
 type C1 = Frame["c1"];
+type RowActions = NonNullable<Frame["rowActions"]>;
 type Data = Pick<Frame, "request" | "projectName"> & Pick<C1, "page" | "nodes" | "previousToken"> & {
-  allowedByOrb?: NonNullable<Frame["rowActions"]>["allowedByOrb"];
+  allowedByOrb?: RowActions["allowedByOrb"];
+  stoppedActionsByOrb?: NonNullable<RowActions["stoppedActions"]>["allowedByOrb"];
   member: boolean;
   pageNumber?: number;
   offset?: number;
@@ -26,8 +28,8 @@ declare global {
   var c1SetEvent: (event: StreamEventsOutput) => void;
 }
 
-function Fixture({ projectName, request: initial, page, nodes, member, allowedByOrb, pageNumber = 1, offset = 0,
-  event: initialEvent, previousToken }: Data) {
+function Fixture({ projectName, request: initial, page, nodes, member, allowedByOrb, stoppedActionsByOrb,
+  pageNumber = 1, offset = 0, event: initialEvent, previousToken }: Data) {
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState(initial);
   const [event, setEvent] = useState(initialEvent);
@@ -83,7 +85,15 @@ function Fixture({ projectName, request: initial, page, nodes, member, allowedBy
             setRequest(next);
             setEvent(undefined);
           }}
-          rowActions={allowedByOrb && { allowedByOrb, onAction: target => report("row-action", target) }}
+          rowActions={(allowedByOrb || stoppedActionsByOrb) && {
+            allowedByOrb: allowedByOrb ?? {},
+            onAction: target => report("row-action", target),
+            stoppedActions: stoppedActionsByOrb && {
+              allowedByOrb: stoppedActionsByOrb,
+              onOpenChange: (open, target) => report("stopped-menu", { open, ...target }),
+              onAction: (operation, target) => report("stopped-action", { operation, ...target }),
+            },
+          }}
           c1={{
             page, nodes, pageNumber, offset, previousToken, event, selectedIds, hiddenColumns,
             pageSizes: [25, 50, 100],

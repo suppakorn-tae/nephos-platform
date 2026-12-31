@@ -18,6 +18,7 @@ import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Page, Ref, StreamEventsOutput } from "../../../data/contract";
 import { DeleteOrb, type DeleteOrbState } from "./delete-orb";
 import { OrbBulkMenu, OrbBulkToolbar, type OrbBulkActionsState } from "./orb-bulk-actions";
+import { StoppedOrbActions, type StoppedOrbActionsConfig } from "./stopped-orb-actions";
 import "../../account/services-menu.css";
 import "./orbs-list.css";
 
@@ -76,11 +77,13 @@ type RowActions = {
   onAction: (action: OrbRowAction) => void;
   /** The owner's reviewed deletion state, scoped to one Orb. */
   deleteOrb?: DeleteOrbState;
+  stoppedActions?: StoppedOrbActionsConfig;
 };
 
 function hasRowActions(page: ListOrbsOutput, project: string, rowActions?: RowActions) {
   const review = rowActions?.deleteOrb;
   return page.items.some(orb => rowActions?.allowedByOrb[orb.id]?.length
+    || (orb.state === "stopped" && rowActions?.stoppedActions?.allowedByOrb[orb.id]?.length)
     || (review?.projectId === project && review.orb.id === orb.id));
 }
 
@@ -90,11 +93,14 @@ function OrbRowActions({ orb, project, rowActions }: {
   rowActions: RowActions;
 }) {
   const deleteSelected = useRef(false);
-  const allowed = rowActions.allowedByOrb[orb.id];
-  if (!allowed?.length) return null;
+  const stopped = orb.state === "stopped" ? rowActions.stoppedActions : undefined;
+  const stoppedAllowed = stopped?.allowedByOrb[orb.id];
+  const allowed = rowActions.allowedByOrb[orb.id] ?? [];
+  if (!allowed.length && !stoppedAllowed?.length) return null;
 
   const power = powerActions.filter(({ operation }) => allowed.includes(operation));
   const menu = menuActions.filter(({ operation }) => allowed.includes(operation));
+  if (stoppedAllowed && !stoppedAllowed.length && !allowed.includes("startOrb")) return null;
   const choose = (operation: OrbRowAction["operation"]) => rowActions.onAction({ operation, project, orb: orb.id });
   const menuLabel = `Actions for ${orb.name}`;
 
@@ -104,6 +110,8 @@ function OrbRowActions({ orb, project, rowActions }: {
         aria-label={`${label} ${orb.name}`} data-hint={label} onClick={() => choose(operation)}>
         <Icon size={16} aria-hidden="true" />
       </Button>)}
+    {stopped && stoppedAllowed ? <StoppedOrbActions orb={orb} project={project} config={stopped}
+      allowedActions={stoppedAllowed} onStart={allowed.includes("startOrb") ? () => choose("startOrb") : undefined} /> : (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button className="orbs-row-menu-trigger" data-narrow-only={!menu.length || undefined}
@@ -132,6 +140,7 @@ function OrbRowActions({ orb, project, rowActions }: {
           </DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
+    )}
   </div>;
 }
 
