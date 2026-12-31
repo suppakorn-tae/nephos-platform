@@ -1,0 +1,58 @@
+/* Composes a test-only Orb Details backdrop beneath C26. */
+.c26-fixture { padding: .625rem var(--gutter) var(--gutter); }
+.app-shell-project .dashboard-button { background: var(--header-control); }
+.c26-fixture > nav { color: var(--text-secondary); }
+.c26-fixture > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.c26-fixture h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin: .25rem 0 0;
+  font-size: var(--type-page-title);
+  line-height: var(--leading-page-title);
+}
+.c26-fixture h1 .status-badge { text-transform: capitalize; }
+.c26-fixture-tabs {
+  display: flex;
+  gap: .5rem;
+  margin: .75rem 0 1rem;
+  overflow: auto;
+  border-block-end: 1px solid var(--line);
+}
+.c26-fixture-tabs span { padding: .75rem; white-space: nowrap; }
+.c26-fixture-tabs [aria-current] { border-block-end: 2px solid var(--accent); color: var(--accent-text); }
+.c26-fixture-panels {
+  display: grid;
+  grid-template-columns: 4fr 3fr;
+  gap: var(--panel-gap);
+  align-items: start;
+}
+.c26-fixture-panels > section {
+  min-inline-size: 0;
+  padding: var(--panel-padding);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  overflow-wrap: anywhere;
+}
+.c26-fixture h2 { margin: 0; font-size: var(--type-panel-title); }
+.c26-fixture dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.c26-fixture dt { color: var(--text-secondary); }
+.c26-fixture dd { margin: .125rem 0 0; }
+.c26-fixture code {
+  display: block;
+  margin-block-start: .75rem;
+  padding: .625rem .875rem;
+  background: var(--header);
+  color: var(--header-text);
+  border-radius: var(--control-radius);
+}
+@media (width < 48rem) {
+  .c26-fixture-panels { grid-template-columns: 1fr; }
+  .c26-fixture dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
