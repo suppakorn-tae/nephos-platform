@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/r
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { DnsRecordRow, DnsRecordsQuery } from "../dns/dns-records-view";
+import { OrbEditSecurityGroups, type EditSecurityGroupsState, type InterfaceScope } from "./orb-edit-security-groups";
 import "./orb-networking.css";
 
 type Resource = { id: string; name: string };
@@ -27,7 +28,6 @@ type ReadState<T> =
   | { kind: "error"; instruction: string; requestId?: string; onRetry: () => void };
 
 type VpcScope = Pick<DnsRecordsQuery, "projectId" | "vpcId">;
-type InterfaceScope = { projectId: string; orbId: string; interfaceId: string };
 
 export type OrbNetworkingProps = {
   projectId: string;
@@ -38,6 +38,7 @@ export type OrbNetworkingProps = {
   dnsRecords: ReadState<Pick<DnsRecordRow, "id" | "name" | "type" | "value" | "source">>;
   /** When authorized, opens C36. The editor owner handles updateOrbInterface and If-Match. */
   onEditSecurityGroups?: (scope: InterfaceScope) => void;
+  editSecurityGroups?: EditSecurityGroupsState;
   /** When authorized, opens N12. The editor owner handles createDnsRecord and idempotency. */
   onAddRecord?: (scope: VpcScope) => void;
   onOpenSubnet?: (scope: VpcScope & { subnetId: string }) => void;
@@ -46,7 +47,7 @@ export type OrbNetworkingProps = {
 
 export function OrbNetworking({
   projectId, orb, networkInterface, securityGroups, dnsRecords,
-  onEditSecurityGroups, onAddRecord, onOpenSubnet, onOpenSecurityGroups,
+  onEditSecurityGroups, editSecurityGroups, onAddRecord, onOpenSubnet, onOpenSecurityGroups,
 }: OrbNetworkingProps) {
   const titleId = useId();
   const nic = networkInterface;
@@ -61,7 +62,7 @@ export function OrbNetworking({
     { label: "VPC", name: nic.vpc.name },
   ];
 
-  return <section className="orb-networking" aria-label="Networking">
+  const networking = <section className="orb-networking" aria-label="Networking">
     <section className="orb-network-panel" aria-labelledby={`${titleId}-interface`}>
       <header>
         <div>
@@ -144,4 +145,12 @@ export function OrbNetworking({
         A connection here does not guarantee that traffic is allowed.</p>
     </section>}
   </section>;
+
+  return <>
+    {networking}
+    {nic && editSecurityGroups && <OrbEditSecurityGroups key={JSON.stringify([projectId, orb.id, nic.id])}
+      target={{ projectId, orbId: orb.id, interfaceId: nic.id }} nic={nic}
+      availableGroups={securityGroups.kind === "ready" ? securityGroups.rows : undefined}
+      edit={editSecurityGroups} />}
+  </>;
 }

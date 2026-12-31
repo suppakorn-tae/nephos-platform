@@ -206,3 +206,168 @@ for (const [width, height, scheme, filename] of [
     }
   });
 }
+
+const groupsDrawer = page => page.getByRole("dialog", { name: "Edit security groups" });
+const groupPicker = page => groupsDrawer(page).getByRole("button", { name: "Security groups" });
+const saveGroups = page => groupsDrawer(page).getByRole("button", { name: "Save groups" });
+
+for (const [width, scheme, filename] of [
+  [1440, "light", "C36-light.png"],
+  [1440, "dark", "C36-dark.png"],
+  [320, "light", "C36-320px.png"],
+]) {
+  test(`C36 opens from Networking and fits ${width}px in ${scheme}`, async ({ page }) => {
+    const events = [];
+    const requests = [];
+    await page.exposeFunction("observeNetworking", event => events.push(event));
+    page.on("request", request => {
+      if (request.method() !== "GET" || new URL(request.url()).pathname.startsWith("/api/")) requests.push(request.url());
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await open(page, "?c36");
+    await expect(groupsDrawer(page)).toHaveCount(0);
+    await edit(page).press("Enter");
+
+    const drawer = groupsDrawer(page);
+    const picker = groupPicker(page);
+    const cancel = drawer.getByRole("button", { name: "Cancel" });
+    const close = drawer.getByRole("button", { name: "Close" });
+    await expect(picker).toBeFocused();
+    await expect(picker).toHaveCSS("outline-style", "solid");
+    await expect(picker).toContainText("default, ssh, web");
+    await expect(drawer.getByText("eth0 · 10.0.1.21")).toBeVisible();
+    await expect(drawer.getByText("default / default-a")).toBeVisible();
+    await expect(drawer.getByText(/Check that the selected groups/)).toBeVisible();
+    await expect(saveGroups(page)).toBeEnabled();
+    await expect(drawer).toHaveCSS("background-color", scheme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
+    expect(await drawer.boundingBox()).toEqual({ x: Math.max(0, width - 520), y: 48, width: Math.min(520, width), height: 852 });
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+
+    const pickerBox = await picker.boundingBox();
+    const saveBox = await saveGroups(page).boundingBox();
+    if (width === 320) {
+      for (const box of [pickerBox, saveBox]) {
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+    } else {
+      expect(pickerBox.x).toBeCloseTo(945, 0);
+      expect(Math.abs(pickerBox.y - 260)).toBeLessThanOrEqual(8);
+      expect(Math.abs(saveBox.y - 854)).toBeLessThanOrEqual(4);
+    }
+
+    await page.keyboard.press("Tab");
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(saveGroups(page)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(picker).toBeFocused();
+
+    await picker.press("Enter");
+    const option = page.getByRole("menuitemcheckbox", { name: "default" });
+    await expect(option).toBeFocused();
+    if (width === 320) {
+      const box = await option.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeFocused();
+
+    if (env.U27_C36_EVIDENCE) {
+      await mkdir(env.U27_C36_EVIDENCE, { recursive: true });
+      await page.evaluate(() => globalThis.document.fonts.ready);
+      if (scheme === "light" && width === 1440) {
+        const session = await page.context().newCDPSession(page);
+        await session.send("DOM.enable");
+        await session.send("CSS.enable");
+        const { root } = await session.send("DOM.getDocument");
+        for (const [selector, family] of [[".orb-groups-header h2", "Inter"], [".orb-groups-fields code", "IBM Plex Mono"]]) {
+          const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+          const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
+          expect(fonts.some(font => font.familyName.startsWith(family) && font.isCustomFont)).toBe(true);
+        }
+        await session.detach();
+      }
+      await page.screenshot({ path: join(env.U27_C36_EVIDENCE, filename) });
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(edit(page)).toBeFocused();
+    await edit(page).click();
+    await cancel.click();
+    await expect(edit(page)).toBeFocused();
+    await edit(page).click();
+    await expect(drawer).toBeVisible();
+    await page.reload();
+    await expect(edit(page)).toBeVisible();
+    await expect(drawer).toHaveCount(0);
+    expect(events.map(event => event.action)).toEqual([
+      "edit-security-groups", "cancel-security-groups", "edit-security-groups",
+      "cancel-security-groups", "edit-security-groups",
+    ]);
+    expect(requests).toEqual([]);
+  });
+}
+
+test("C36 delegates changed group IDs with If-Match and preserves a failed draft", async ({ page }) => {
+  const events = [];
+  await page.exposeFunction("observeNetworking", event => events.push(event));
+  await open(page, "?c36&alternate&stale");
+  await edit(page).click();
+  const drawer = groupsDrawer(page);
+  const picker = groupPicker(page);
+  await expect(drawer.getByText("ens18 · 192.0.2.40")).toBeVisible();
+  await expect(drawer.getByText("edge-net / edge-ingress")).toBeVisible();
+  await expect(picker).toContainText("proxy-ingress");
+  await expect(saveGroups(page)).toBeDisabled();
+
+  await picker.press("Enter");
+  const attached = page.getByRole("menuitemcheckbox", { name: "proxy-ingress" });
+  const metrics = page.getByRole("menuitemcheckbox", { name: "metrics-only" });
+  await expect(attached).toBeFocused();
+  await expect(attached).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(metrics).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(metrics).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeFocused();
+  await expect(picker).toContainText("proxy-ingress, metrics-only");
+  await saveGroups(page).click();
+  await expect(drawer.getByRole("alert")).toContainText("The interface changed.");
+  await expect(picker).toContainText("proxy-ingress, metrics-only");
+  await expect(saveGroups(page)).toBeDisabled();
+  await expect.poll(() => events).toEqual([
+    { action: "edit-security-groups", target: { projectId: "project-edge", orbId: "orb-proxy", interfaceId: "nic-proxy" } },
+    { action: "updateOrbInterface", intent: {
+      target: { projectId: "project-edge", orbId: "orb-proxy", interfaceId: "nic-proxy" },
+      ifMatch: '"nic-edge-2"', body: { security_group_ids: ["group-edge", "group-metrics"] },
+    } },
+  ]);
+});
+
+test("C36 follows current entry and save permissions", async ({ page }) => {
+  const events = [];
+  await page.exposeFunction("observeNetworking", event => events.push(event));
+  await open(page, "?c36&alternate&read-only");
+  await edit(page).click();
+  const drawer = groupsDrawer(page);
+  const close = drawer.getByRole("button", { name: "Close" });
+  await expect(close).toBeFocused();
+  await expect(groupPicker(page)).toBeDisabled();
+  await expect(saveGroups(page)).toBeDisabled();
+  await saveGroups(page).press("Enter");
+  await close.click();
+  await expect(edit(page)).toBeFocused();
+
+  await page.goto(fixturePath + "?c36&alternate&viewer#networking");
+  await expect(panel(page).getByText("proxy-ingress", { exact: true })).toBeVisible();
+  await expect(edit(page)).toHaveCount(0);
+  await expect(drawer).toHaveCount(0);
+  expect(events.map(event => event.action)).toEqual(["edit-security-groups", "cancel-security-groups"]);
+});

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ChevronDown, CircleHelp, Layers, LayoutGrid, Menu, RotateCw, Server, Square } from "lucide-react";
+import type { UpdateOrbInterfaceIntent } from "../../app/project/orbs/orb-edit-security-groups";
 import { OrbNetworking, type OrbNetworkingProps } from "../../app/project/orbs/orb-networking";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
@@ -44,7 +45,7 @@ const alternate: Data = {
 type Target = Parameters<NonNullable<OrbNetworkingProps["onEditSecurityGroups" | "onAddRecord" | "onOpenSubnet"]>>[0];
 declare global {
   interface Window {
-    observeNetworking?: (event: { action: string; target?: Target }) => void;
+    observeNetworking?: (event: { action: string; target?: Target; intent?: UpdateOrbInterfaceIntent }) => void;
   }
 }
 
@@ -54,13 +55,19 @@ function Fixture() {
   const [networking, setNetworking] = useState(location.hash === "#networking");
   const [failed, setFailed] = useState(params.has("failure"));
   const [action, setAction] = useState("");
+  const [draft, setDraft] = useState<string[]>();
+  const [saveFailure, setSaveFailure] = useState<string>();
   const compact = matchMedia("(width < 48rem)").matches;
   const viewer = params.has("viewer");
+  const c36 = params.has("c36");
+  const extraGroup = data === reference ? { id: "group-web", name: "web" } : { id: "group-metrics", name: "metrics-only" };
+  const groups = data.securityGroups;
 
   function select(open: boolean) {
     history.replaceState(null, "", open ? "#networking" : "#details");
     setNetworking(open);
     setAction("");
+    setDraft(undefined);
   }
 
   function delegate(action: string, target: Target) {
@@ -99,7 +106,32 @@ function Fixture() {
           kind: "error", instruction: "Retry the current Orb’s DNS lookup.", requestId: "c22-read-test",
           onRetry: () => { window.observeNetworking?.({ action: "retry" }); setFailed(false); },
         } : data.dnsRecords}
-        onEditSecurityGroups={viewer || data === alternate ? undefined : target => delegate("edit-security-groups", target)}
+        securityGroups={c36 && groups.kind === "ready" ? { kind: "ready", rows: [...groups.rows, extraGroup] } : groups}
+        onEditSecurityGroups={viewer || (!c36 && data === alternate) ? undefined : target => {
+          if (c36) {
+            window.observeNetworking?.({ action: "edit-security-groups", target });
+            const attached = data.networkInterface?.security_groups?.map(group => group.id) ?? [];
+            setDraft(data === reference ? [...attached, extraGroup.id] : attached);
+            setSaveFailure(undefined);
+          } else {
+            delegate("edit-security-groups", target);
+          }
+        }}
+        editSecurityGroups={draft && {
+          ifMatch: saveFailure ? "" : data === reference ? '"nic-dev-1"' : '"nic-edge-2"',
+          selectedGroupIds: draft,
+          failure: saveFailure,
+          onSelectionChange: setDraft,
+          onSave: viewer || params.has("read-only") ? undefined : intent => {
+            window.observeNetworking?.({ action: "updateOrbInterface", intent });
+            if (params.has("stale")) setSaveFailure("The interface changed. Reload it before saving again.");
+            else setDraft(undefined);
+          },
+          onCancel: target => {
+            window.observeNetworking?.({ action: "cancel-security-groups", target });
+            setDraft(undefined);
+          },
+        }}
         onAddRecord={viewer ? undefined : target => delegate("add-record", target)}
         onOpenSubnet={target => delegate("open-subnet", target)}
         onOpenSecurityGroups={target => delegate("open-security-groups", target)}
