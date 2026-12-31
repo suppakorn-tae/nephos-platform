@@ -42,8 +42,10 @@ export function AddNode({ state, denied, onGenerate, onCopy, onBack, onClose }: 
   const [clearedName, setClearedName] = useState<readonly string[]>();
   const [clearedDisks, setClearedDisks] = useState<readonly string[]>();
   const [automation, setAutomation] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const editing = state.kind === "edit";
   const diskSelection = editing ? state.diskSelection : undefined;
+  const choosingDevices = pickerOpen && diskSelection?.inventory && diskSelection.picker?.onToggleDevice;
   const pending = editing && (state.pending || diskSelection?.importPending);
   const validation = editing && !diskSelection ? state.validation : undefined;
   const serverNameMessages = validation?.name;
@@ -103,7 +105,8 @@ export function AddNode({ state, denied, onGenerate, onCopy, onBack, onClose }: 
       <div>
         <h2 id="add-node-title" tabIndex={-1} ref={heading}>{editing ? "Add node"
           : state.kind === "ready" ? "Join command ready" : "Join token expired"}</h2>
-        {diskSelection && <p id="add-node-intro">Generate a one-time command to run on the new compute node.</p>}
+        {diskSelection && <p id="add-node-intro">{choosingDevices ? "Optional storage selection for unattended joins."
+          : "Generate a one-time command to run on the new compute node."}</p>}
         {state.kind === "ready" && <p id="add-node-destination">
           Run on {state.target.host} to join {state.token.cluster_name} ({state.token.vip_address}).
         </p>}
@@ -112,7 +115,8 @@ export function AddNode({ state, denied, onGenerate, onCopy, onBack, onClose }: 
       <Button disabled={pending} aria-label="Close" onClick={dismiss}><span aria-hidden="true">×</span></Button>
     </header>
     {editing ? diskSelection ? <SelectNodeDisks selection={diskSelection} state={state} denied={denied} nameInput={nameInput}
-      onGenerate={onGenerate} onClose={dismiss} /> : <form className="edit-user-form" onSubmit={submit} noValidate>
+      pickerOpen={pickerOpen} onPickerOpenChange={setPickerOpen} onGenerate={onGenerate} onClose={dismiss} />
+      : <form className="edit-user-form" onSubmit={submit} noValidate>
       <div className="edit-user-body add-node-body">
         {state.error && <Alert tone="error">{state.error}{state.requestId && ` Request ID ${state.requestId}.`}</Alert>}
         <FormField id="add-node-host" label="Name" messages={nameMessages}>
