@@ -1,0 +1,27 @@
+/* Test-only stand-ins for ancillary banner slots. */
+.t5-fixture-project, .t5-fixture-search {
+  display: block;
+  color: var(--header-text);
+  background: var(--header-control);
+  border: 0;
+  border-radius: var(--control-radius);
+  padding: .375rem .5rem;
+}
+.t5-fixture-search {
+  inline-size: min(30rem, 100%);
+}
+.t5-fixture-search::placeholder { color: var(--header-text); }
+.t5-fixture-account {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  background: var(--accent);
+  color: var(--surface);
+}
+@media (width < 48rem) {
+  .app-shell-bar:has(.t5-fixture-project) :is([data-slot="project"], [data-slot="cluster"], [data-slot="notifications"], [data-slot="help"]) {
+    display: none;
+  }
+}
