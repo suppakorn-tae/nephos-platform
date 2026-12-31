@@ -1,11 +1,11 @@
 // Renders the selected node and its scoped metrics. The owner reads and navigates.
-import { CalendarDays, Maximize2, RefreshCw, Trash2 } from "lucide-react";
+import { CalendarDays, Maximize2, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import { Switch } from "../../../components/ui/switch";
-import type { GetNodeOutput } from "../../../data/contract";
+import type { ClusterStatus, GetNodeOutput } from "../../../data/contract";
 import "./node-overview.css";
 
 const ranges = ["1 hour", "6 hours", "12 hours", "1 day", "2 days", "7 days", "14 days", "30 days", "Custom"] as const;
@@ -28,7 +28,15 @@ export type NodeMetricResult = {
 
 export type NodeOverviewInput = {
   metrics: { kind: "ready"; values: Partial<Record<Metric, NodeMetricResult>> }
+    | { kind: "deferred"; values?: Partial<Record<Metric, NodeMetricResult>> }
     | { kind: "loading" } | { kind: "error" };
+  outage?: {
+    observedAt?: string;
+    quorum?: Pick<ClusterStatus, "quorum" | "voters_up" | "voters">;
+    // null records that the owner confirmed there is no eligible candidate.
+    standIn?: { name: string } | null;
+    poolName?: string;
+  };
   window: { range: Range; start: string; end: string; timeZone: string };
   refreshSeconds: number;
   autoRefresh: boolean;
@@ -127,7 +135,12 @@ function MetricChart({ title, hint, traces, start, end, time, unit = "", minimum
 
 export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; overview: NodeOverviewInput; onBack: () => void }) {
   const { id, name, allocated } = node;
-  const { metrics, window, refreshSeconds } = overview;
+  const { metrics, window, refreshSeconds, outage } = overview;
+  const down = node.health === "unreachable";
+  const downSince = Date.parse(node.down_since ?? "");
+  const standInAt = Date.parse(node.stand_in_at ?? "");
+  const downMinutes = Math.floor((Date.parse(outage?.observedAt ?? "") - downSince) / 60000);
+  const status = down && downMinutes > 0 ? `Down for ${number.format(downMinutes)} min` : health[node.health].label;
   const start = Date.parse(window.start);
   const end = Date.parse(window.end);
   const time = new Intl.DateTimeFormat("en-GB", { timeZone: window.timeZone, hour: "2-digit", minute: "2-digit",
@@ -136,12 +149,13 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
     year: "numeric", hour: "2-digit", minute: "2-digit" } as const;
   const date = new Intl.DateTimeFormat("en-GB", dateFields);
   const dateWithZone = new Intl.DateTimeFormat("en-GB", { ...dateFields, timeZoneName: "short" });
-  const trace = (name: string, metric: Metric) => readTrace(name, metrics.kind === "ready" ? metrics.values[metric] : undefined, start, end);
+  const history = metrics.kind === "ready" || metrics.kind === "deferred" ? metrics.values : undefined;
+  const trace = (name: string, metric: Metric) => readTrace(name, history?.[metric], start, end);
   const memory = trace(name, "memory");
   const load = [trace("1 min", "load_1m"), trace("5 min", "load_5m"), trace("15 min", "load_15m")];
   const latest = (line: Trace) => {
     const sample = line.points.at(-1);
-    return node.health === "ready" && sample && end - sample[0] <= line.interval ? sample[1] : undefined;
+    return node.health === "ready" && metrics.kind === "ready" && sample && end - sample[0] <= line.interval ? sample[1] : undefined;
   };
   const loadValues = load.map(latest);
   const memoryUsed = latest(memory);
@@ -153,12 +167,17 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
   const charts = [
     { hint: `Mean · ${threads}`, traces: [trace(name, "cpu")], unit: "%", minimum: 100 },
     { hint: `Share of ${ram}`, traces: [memory], unit: "%", minimum: 100 },
-    { hint: `Tasks · line at ${threads}`, traces: load, unit: "tasks", threads: node.cpu_threads },
+    { hint: down ? "Tasks · historical samples" : `Tasks · line at ${threads}`, traces: load, unit: "tasks", threads: down ? undefined : node.cpu_threads },
     { hint: "MiB/s · node total", traces: [trace("Read", "disk_read_bytes"), trace("Write", "disk_write_bytes")], unit: "MiB/s" },
     { hint: "Operations/s · node total", traces: [trace("Read", "disk_read_ops"), trace("Write", "disk_write_ops")], unit: "ops/s" },
     { hint: "Mbit/s · node total", traces: [trace("Received", "net_rx_bytes"), trace("Sent", "net_tx_bytes")], unit: "Mbit/s" },
   ];
-  return <section className="node-overview" aria-label="Node overview">
+  const alertTime = new Intl.DateTimeFormat("en-GB", { timeZone: window.timeZone, hour: "2-digit", minute: "2-digit" });
+  const quorum = outage?.quorum;
+  const memoryHint = down && allocated?.ram_mib !== undefined ? "Allocation retained" :
+    memoryUsed === undefined || memoryUsed > 100 ? "Live memory unavailable" : `${value(node.ram_mib / 1024 * (1 - memoryUsed / 100), " GiB")} free`;
+  const loadReading = loadValues.every(reading => reading === undefined) ? "Unavailable" : loadValues.map(reading => value(reading)).join(" / ");
+  return <section className="node-overview" data-down={down || undefined} aria-label="Node overview">
     <nav className="node-overview-breadcrumb" aria-label="Breadcrumb">
       <a href="/admin/overview/">Cluster</a><span aria-hidden="true">›</span>
       <Button onClick={onBack}>Nodes</Button><span aria-hidden="true">›</span><span aria-current="page">{name}</span>
@@ -166,7 +185,7 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
     <header className="node-overview-header">
       <div className="node-overview-identity">
         <h1 tabIndex={-1} ref={focusHeading}>{name}</h1>
-        <StatusBadge variant={health[node.health].variant}>{health[node.health].label}</StatusBadge>
+        <StatusBadge variant={health[node.health].variant}>{status}</StatusBadge>
       </div>
       <div className="node-overview-actions">
         <Button className="node-overview-icon" aria-label="Refresh node" onClick={() => overview.onRefresh(id, "node")}>
@@ -182,6 +201,17 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
       <span aria-current="page">Overview</span>
       {tabs.map(tab => <Button key={tab} onClick={() => overview.onTab(id, tab)}>{tab}</Button>)}
     </nav>
+    {down && <Alert className="feedback-alert node-overview-outage" tone="error">
+      <TriangleAlert size={16} aria-hidden="true" />
+      <p>
+        <strong>{name} stopped answering{node.down_since && Number.isFinite(downSince) && <> at <time dateTime={node.down_since}>{alertTime.format(downSince)}</time></>}.</strong>{" "}
+        {quorum ? `Quorum ${quorum.quorum === "holds" ? "holds" : "is lost"} with ${number.format(quorum.voters_up)} of ${number.format(quorum.voters)} control nodes.` : "Quorum status unavailable."}{" "}
+        {outage?.standIn && node.stand_in_at && Number.isFinite(standInAt) && <>
+          If {name} is still down at <time dateTime={node.stand_in_at}>{alertTime.format(standInAt)}</time>, Strata makes {outage.standIn.name} a stand-in.
+        </>}
+        {outage?.standIn === null && "No eligible stand-in. The voter set stays unchanged with reduced redundancy."}
+      </p>
+    </Alert>}
     <div className="node-overview-tools">
       <div className="node-overview-ranges" role="group" aria-label="Metric time range">
         {ranges.map(range => <Button key={range} aria-pressed={window.range === range}
@@ -201,15 +231,17 @@ export function NodeOverview({ node, overview, onBack }: { node: GetNodeOutput; 
     </div>
     {metrics.kind === "loading" && <p role="status">Loading node metrics…</p>}
     {metrics.kind === "error" && <Alert tone="error">Could not load node metrics. Use Refresh metrics to try again.</Alert>}
+    {metrics.kind === "deferred" && !history && <p role="status">Node metric history unavailable.</p>}
     <dl className="node-overview-stats" aria-label="Node capacity and load">
       <Stat label="vCPU allocated" reading={allocation(allocated?.millivcpu, allocated?.millivcpu_limit, 1000)}
         hint={node.effective_cpu_overcommit === undefined ? threads :
           `${threads} · ${value(node.effective_cpu_overcommit, "×")}${node.cpu_overcommit === null ? " cluster default" : ""}`} />
       <Stat label="RAM allocated" reading={allocation(allocated?.ram_mib, allocated?.ram_limit_mib ?? node.ram_mib, 1024, " GiB")}
-        hint={memoryUsed === undefined || memoryUsed > 100 ? "Live memory unavailable" : `${value(node.ram_mib / 1024 * (1 - memoryUsed / 100), " GiB")} free`} />
-      <Stat label="Storage pool" reading="Unavailable" />
-      <Stat label="Load average" reading={loadValues.every(reading => reading === undefined) ? "Unavailable" : loadValues.map(reading => value(reading)).join(" / ")}
-        hint={`1 / 5 / 15 minutes · ${threads}`} />
+        hint={memoryHint} />
+      <Stat label={down ? outage?.poolName ?? "Storage pool" : "Storage pool"} reading={down ? "—" : "Unavailable"}
+        hint={down ? "Usage unavailable" : undefined} />
+      <Stat label="Load average" reading={down ? "—" : loadReading}
+        hint={down ? "Live readings unavailable" : `1 / 5 / 15 minutes · ${threads}`} />
     </dl>
     <div className="node-overview-charts">
       {chartTitles.map((title, index) => <MetricChart key={title} title={title} {...charts[index]} start={start} end={end} time={time}

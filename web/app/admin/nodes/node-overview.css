@@ -50,6 +50,15 @@ main.nodes-main--overview { max-width: none; padding-block: .5rem 1rem; }
   color: var(--accent-text);
   font-weight: var(--weight-semibold);
 }
+.node-overview .node-overview-outage {
+  border: 1px solid var(--danger-text);
+  padding-block: .625rem;
+  color: var(--text);
+}
+.node-overview-outage > [role="alert"] { display: flex; align-items: baseline; gap: .5rem; }
+.node-overview-outage svg { flex: none; align-self: start; color: var(--danger-text); }
+.node-overview[data-down] .status-badge { text-transform: none; }
+.node-overview[data-down] :is(h1, [aria-current="page"], dt) { overflow-wrap: anywhere; }
 .node-overview-ranges { display: flex; flex-wrap: wrap; }
 .node-overview-ranges .dashboard-button { font-size: var(--type-helper); font-weight: normal; padding-inline: .5rem; }
 .node-overview-ranges .dashboard-button[aria-pressed="true"] {
@@ -116,6 +125,7 @@ main.nodes-main--overview { max-width: none; padding-block: .5rem 1rem; }
 .node-overview .node-overview-reading { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; }
 .node-overview .node-overview-no-samples { min-block-size: 8.5rem; display: grid; place-items: center; }
 @media (min-width: 64rem) and (pointer: fine) {
+  .node-overview[data-down] .node-overview-plot { grid-template-rows: 6.25rem auto; }
   .node-overview .dashboard-button { min-block-size: var(--control-height); min-inline-size: var(--control-height); padding-block: .25rem; }
   .node-overview .node-overview-breadcrumb { margin-block-end: -.75rem; }
   .node-overview .node-overview-breadcrumb .dashboard-button { min-block-size: 1.5rem; }
