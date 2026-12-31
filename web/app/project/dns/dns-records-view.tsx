@@ -1,11 +1,12 @@
-// Renders N11 and its N33 editor from the owner's scoped state.
+// Renders N11 and its N33 and N34 overlays from the owner's scoped state.
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, Copy, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, Copy, Pencil, Plus, Search, Trash2, TriangleAlert, X } from "lucide-react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { FormField } from "../../../components/forms/form-field";
 import { RouteShell } from "../../../components/route-shell";
+import * as AlertDialog from "../../../components/ui/alert-dialog";
 import { Button } from "../../../components/ui/button";
 import { ModalDialog } from "../../../components/ui/dialog";
 import {
@@ -68,6 +69,9 @@ export type DnsRecordAction = Scope & ({ kind: "add" } | RowAction);
 
 export type EditDnsRecordDraft = { value: string; ttl: string };
 
+type RecordWriteFailure = { instruction: string; requestId?: string } &
+  ({ kind: "rejected" } | { kind: "stale"; onRefresh: () => void });
+
 // The dashboard binding does not yet include updateDnsRecord. This intent
 // carries its OpenAPI path parameters, If-Match header and merge patch.
 export type UpdateDnsRecordRequest = Scope & {
@@ -82,10 +86,23 @@ export type DnsRecordEditor = Scope & {
   canUpdate: boolean;
   draft: EditDnsRecordDraft;
   pending?: boolean;
-  failure?: { instruction: string; requestId?: string } &
-    ({ kind: "rejected" } | { kind: "stale"; onRefresh: () => void });
+  failure?: RecordWriteFailure;
   onDraftChange: (draft: EditDnsRecordDraft) => void;
   onSave: (request: UpdateDnsRecordRequest) => void;
+  onCancel: () => void;
+};
+
+// deleteDnsRecord takes the scoped path parameters and the reviewed If-Match header.
+export type DeleteDnsRecordRequest = Scope & { recordId: string; ifMatch: string };
+
+export type DnsRecordDeletion = Scope & {
+  record: Pick<DnsRecordRow, "id" | "name" | "type" | "source">;
+  automaticRecordWorkloadName?: string;
+  ifMatch: string;
+  canDelete: boolean;
+  pending?: boolean;
+  failure?: RecordWriteFailure;
+  onDelete: (request: DeleteDnsRecordRequest) => void;
   onCancel: () => void;
 };
 
@@ -101,6 +118,7 @@ type Props = {
   headingRef?: Ref<HTMLHeadingElement>;
   showRecordActionHints?: boolean;
   editor?: DnsRecordEditor;
+  deletion?: DnsRecordDeletion;
 };
 
 function EditRecordHint() {
@@ -186,7 +204,7 @@ function RecordsTable({ rows, visible, sort, onSort, onAction, showRecordActionH
 }
 
 export function DnsRecordsView({ projectName, vpcs, query, state, pageSizes, canAdd, onList, onAction, headingRef,
-  showRecordActionHints, editor }: Props) {
+  showRecordActionHints, editor, deletion }: Props) {
   const headingId = useId();
   const sizeId = useId();
   const [visible, setVisible] = useState<readonly Column[]>(columnKeys);
@@ -277,7 +295,68 @@ export function DnsRecordsView({ projectName, vpcs, query, state, pageSizes, can
     </section>
     {editor?.projectId === scope.projectId && editor.vpcId === scope.vpcId &&
       <EditDnsRecord key={editor.record.id} editor={editor} vpcName={vpcs.find(vpc => vpc.id === scope.vpcId)?.name} />}
+    {deletion?.projectId === scope.projectId && deletion.vpcId === scope.vpcId &&
+      <DeleteDnsRecord key={deletion.record.id} deletion={deletion} />}
   </RouteShell>;
+}
+
+function DeleteDnsRecord({ deletion }: { deletion: DnsRecordDeletion }) {
+  const { record, automaticRecordWorkloadName, failure, pending = false, onCancel, onDelete } = deletion;
+  const returnFocus = useRef<{ trigger: HTMLElement; heading: HTMLElement | null }>(null);
+  const allowed = deletion.canDelete && record.source === "user";
+  const canConfirm = allowed && Boolean(deletion.ifMatch) && failure?.kind !== "stale";
+
+  return <AlertDialog.Root open onOpenChange={open => { if (!open && !pending) onCancel(); }}>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay className="confirm-overlay" />
+      <AlertDialog.Content className="confirm-dialog dns-delete-dialog"
+        onOpenAutoFocus={() => {
+          const trigger = document.activeElement;
+          if (trigger instanceof HTMLElement) {
+            returnFocus.current = { trigger, heading: trigger.closest("main")?.querySelector("h1") ?? null };
+          }
+        }}
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          const target = returnFocus.current;
+          if (target?.trigger.isConnected) target.trigger.focus();
+          else target?.heading?.focus();
+        }}
+        onEscapeKeyDown={event => { if (pending) event.preventDefault(); }}>
+        <header className="dns-delete-header">
+          <TriangleAlert size={16} aria-hidden="true" />
+          <AlertDialog.Title className="confirm-dialog-title">Delete {record.name}?</AlertDialog.Title>
+          <Button className="dns-delete-close" aria-label="Close" aria-disabled={pending} onClick={onCancel}>
+            <X size={14} aria-hidden="true" />
+          </Button>
+        </header>
+        <div className="dns-delete-body">
+          <AlertDialog.Description className="confirm-dialog-description">
+            {record.source === "user"
+              ? `This removes the manual ${record.type}. ${automaticRecordWorkloadName
+                ? `The A and PTR records created for ${automaticRecordWorkloadName} stay in place.`
+                : "Automatic A and PTR records stay in place."}`
+              : "Automatic records stay in place."}
+          </AlertDialog.Description>
+          {!allowed && <p role="status">{record.source === "automatic"
+            ? "This record is managed automatically."
+            : "You don’t have permission to delete this DNS record."}</p>}
+          {failure && <ErrorState title="Couldn’t delete DNS record" instruction={failure.instruction}
+            requestId={failure.requestId} action={failure.kind === "stale" && allowed &&
+              <Button aria-disabled={pending} onClick={failure.onRefresh}>Refresh record</Button>} />}
+        </div>
+        <footer className="confirm-dialog-actions dns-delete-footer">
+          <AlertDialog.Cancel asChild><Button aria-disabled={pending}>Cancel</Button></AlertDialog.Cancel>
+          <Button variant="destructive" aria-disabled={!canConfirm} pending={pending} pendingLabel="Deleting…"
+            onClick={() => {
+              if (canConfirm) onDelete({
+                projectId: deletion.projectId, vpcId: deletion.vpcId, recordId: record.id, ifMatch: deletion.ifMatch,
+              });
+            }}>Delete record</Button>
+        </footer>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>;
 }
 
 function EditDnsRecord({ editor, vpcName }: { editor: DnsRecordEditor; vpcName?: string }) {

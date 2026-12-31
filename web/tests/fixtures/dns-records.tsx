@@ -1,9 +1,10 @@
-// Mounts the DNS collection and simulates owner reads and N33 editor state.
+// Mounts the DNS collection and simulates owner reads and N33 and N34 state.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Globe, LayoutGrid } from "lucide-react";
 import {
-  DnsRecordsView, type DnsRecordAction, type DnsRecordEditor, type DnsRecordRow, type DnsRecordsQuery,
+  DnsRecordsView, type DeleteDnsRecordRequest, type DnsRecordAction, type DnsRecordDeletion,
+  type DnsRecordEditor, type DnsRecordRow, type DnsRecordsQuery,
   type UpdateDnsRecordRequest,
 } from "../../app/project/dns/dns-records-view";
 import { AppShell } from "../../components/app-shell";
@@ -43,6 +44,7 @@ declare global {
     observeDnsAction?: (action: DnsRecordAction) => void;
     observeDnsList?: (query: DnsRecordsQuery) => void;
     observeDnsUpdate?: (request: UpdateDnsRecordRequest) => void;
+    observeDnsDelete?: (request: DeleteDnsRecordRequest) => void;
   }
 }
 
@@ -56,7 +58,10 @@ function Fixture() {
   const [failed, setFailed] = useState(params.has("failure"));
   const [nextAction, setNextAction] = useState(false);
   const [editor, setEditor] = useState<DnsRecordEditor>();
+  const [deletion, setDeletion] = useState<DnsRecordDeletion>();
+  const [removedRecordId, setRemovedRecordId] = useState<string>();
   const rows = (query.vpcId === data.query.vpcId ? data.rows : []).filter(row =>
+    row.id !== removedRecordId &&
     (!query.type || query.type === row.type) && (!query.source || query.source === row.source) &&
     [row.name, row.value].some(value => value.toLowerCase().includes(query.q.toLowerCase())));
   if (query.orderBy) {
@@ -103,9 +108,35 @@ function Fixture() {
       pageSizes={[1, 25, 50]} canAdd={!viewer} onList={list}
       showRecordActionHints={params.has("actions")}
       editor={editor}
+      deletion={deletion}
       onAction={action => {
         window.observeDnsAction?.(action);
         if (action.kind === "add") setNextAction(true);
+        if (action.kind === "delete" && params.has("deletion")) {
+          const record = rows.find(row => row.id === action.recordId);
+          if (!record?.canDelete || viewer) return;
+          setDeletion({
+            projectId: action.projectId, vpcId: action.vpcId, ifMatch: '"dns-delete-current"',
+            record, automaticRecordWorkloadName: record.id === "manual-cname" ? "lb-1" : undefined,
+            canDelete: !params.has("revoked"),
+            onDelete: request => {
+              window.observeDnsDelete?.(request);
+              if (params.has("stale") && request.ifMatch === '"dns-delete-current"') {
+                setDeletion(current => current && { ...current, failure: {
+                  kind: "stale", instruction: "Refresh the record and review it before deleting again.",
+                  requestId: "dns-delete-test",
+                  onRefresh: () => setDeletion(current => current && {
+                    ...current, failure: undefined, ifMatch: '"dns-delete-fresh"',
+                  }),
+                } });
+              } else {
+                setRemovedRecordId(request.recordId);
+                setDeletion(undefined);
+              }
+            },
+            onCancel: () => setDeletion(undefined),
+          });
+        }
         if (action.kind === "edit" && params.has("editor")) {
           const record = rows.find(row => row.id === action.recordId);
           const vpc = data.vpcs.find(vpc => vpc.id === action.vpcId);
