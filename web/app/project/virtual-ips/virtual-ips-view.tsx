@@ -1,4 +1,4 @@
-// Renders the N10 VPC tab and its create and N30 allowed-Orbs drawers.
+// Renders the N10 VPC tab and its create, edit and delete states.
 "use client";
 
 import { ChevronDown, X } from "lucide-react";
@@ -14,6 +14,7 @@ import { FormField } from "../../../components/forms/form-field";
 import { ValidationMessage } from "../../../components/forms/validation-message";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
+import { DeleteVirtualIp, type VirtualIpDeleteConfirmation } from "./delete-virtual-ip";
 import "../../admin/users/_edit-user/edit-user.css";
 import "./virtual-ips.css";
 
@@ -68,6 +69,7 @@ export type VirtualIpsViewProps = {
   canCreate: boolean;
   editor: CreateEditor | null;
   allowedOrbsEditor?: AllowedOrbsEditor | null;
+  deleteConfirmation?: VirtualIpDeleteConfirmation | null;
   onOpenCreate: () => void;
   onSubnetChange: (subnetId: string) => void;
   onDraftChange: (draft: VirtualIpDraft) => void;
@@ -81,11 +83,12 @@ export type VirtualIpsViewProps = {
 const addressOrder = new Intl.Collator("en", { numeric: true });
 
 export function VirtualIpsView(props: VirtualIpsViewProps) {
-  const { virtualIps, canCreate, editor, allowedOrbsEditor, onOpenCreate, onUpdate, onDelete } = props;
+  const { virtualIps, canCreate, editor, allowedOrbsEditor, deleteConfirmation, onOpenCreate, onUpdate, onDelete } = props;
   const titleId = useId();
   const createButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const selectedIp = virtualIps.find(row => row.id === allowedOrbsEditor?.vipId);
+  const deleteTarget = virtualIps.find(row => row.id === deleteConfirmation?.vipId);
   const hasActions = virtualIps.some(row => row.canUpdate || row.canDelete);
   const rows = virtualIps.toSorted((left, right) => addressOrder.compare(right.address, left.address));
 
@@ -127,6 +130,8 @@ export function VirtualIpsView(props: VirtualIpsViewProps) {
       onDraftChange={props.onDraftChange} onCreate={props.onCreate} onCancel={props.onCancel} />}
     {allowedOrbsEditor && selectedIp && <AllowedOrbs key={selectedIp.id} editor={allowedOrbsEditor}
       row={selectedIp} opener={editButton} onCancel={props.onCancel} />}
+    {deleteConfirmation && deleteTarget && <DeleteVirtualIp key={deleteTarget.id}
+      confirmation={deleteConfirmation} row={deleteTarget} onCancel={props.onCancel} />}
   </section>;
 }
 
