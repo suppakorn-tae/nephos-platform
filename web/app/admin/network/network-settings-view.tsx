@@ -4,7 +4,7 @@ import { Skeleton } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { ipv4CidrsOverlap } from "../../../lib/ipv4-cidr";
-import { AddIpPool } from "./add-ip-pool";
+import { AddIpPool, type ServingInterfaceEditor } from "./add-ip-pool";
 import { AddReservedRange } from "./add-reserved-range";
 import { IpPoolActions } from "./ip-pool-actions";
 import { NetworkEditor, type NetworkEditorState } from "./network-editor";
@@ -13,7 +13,10 @@ import { RemoveReservation } from "./remove-reservation";
 import { writeBlock, type Target, type useNetworkSettings } from "./use-network-settings";
 import "./network-settings.css";
 
-type Props = Omit<ReturnType<typeof useNetworkSettings>, "editor"> & { editor: NetworkEditorState | undefined };
+type Props = Omit<ReturnType<typeof useNetworkSettings>, "editor"> & {
+  editor: NetworkEditorState | undefined;
+  servingInterface?: ServingInterfaceEditor;
+};
 
 // Maps the owner's review-range editor onto the A65 drawer states. The owner
 // keeps API calls, access checks and focus return outside this component.
@@ -28,7 +31,7 @@ function conflictState(editor: NonNullable<Props["editor"]>, lists: Props["lists
 const poolHeaders = ["Name", "Subnet", "Range", "Nodes that can serve it", "In use", "Default", "Actions"];
 
 export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeDraft, setRangeDraft, poolDraft, setPoolDraft,
-  open, submit, close, refresh, retryDetail }: Props) {
+  open, submit, close, refresh, retryDetail, servingInterface }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
   const ranges = useRef<HTMLHeadingElement>(null);
   const pools = useRef<HTMLHeadingElement>(null);
@@ -153,6 +156,7 @@ export function NetworkSettingsView({ lists, editor, busy, error, notice, rangeD
       ready={editor.detail?.kind === "add-range"} busy={busy} problem={editor.problem}
       onChange={setRangeDraft} onSubmit={submit} onClose={close} onRetry={retryDetail} />}
     {editor?.target.kind === "add-pool" && <AddIpPool draft={poolDraft}
+      servingInterface={servingInterface}
       nodes={editor.detail?.kind === "add-pool" ? editor.detail.nodes : undefined}
       busy={busy} problem={editor.problem} onChange={setPoolDraft} onSubmit={submit} onClose={close} onRefresh={retryDetail} />}
     {editor?.target.kind === "review-range" &&
