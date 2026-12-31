@@ -2,9 +2,16 @@
 import type { ReactNode } from "react";
 import { Alert } from "./alert.tsx";
 
-export function Skeleton({ label }: { label: string }) {
+type SkeletonProps =
+  | { layout?: "block" | "status"; label: string }
+  | { layout: "shape"; className: string };
+
+export function Skeleton(props: SkeletonProps) {
+  if (props.layout === "shape") return <span className={props.className} aria-hidden="true" />;
+  if (props.layout === "status") return <p role="status">{props.label}</p>;
+
   return <div className="read-skeleton">
-    <p role="status">{label}</p>
+    <p role="status">{props.label}</p>
     <div aria-hidden="true"><span /><span /><span /></div>
   </div>;
 }
