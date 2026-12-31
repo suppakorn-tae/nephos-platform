@@ -1,4 +1,4 @@
-// Exercises the N11 collection through the project DNS entry.
+// Exercises the DNS collection, row actions and editor through the project DNS entry.
 import { chooseOption } from "../choose-option.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -56,6 +56,7 @@ const filter = page => page.getByRole("searchbox", { name: "Filter records" });
 const vpc = page => page.getByRole("combobox", { name: "VPC", exact: true });
 const add = page => page.getByRole("button", { name: "Add record", exact: true });
 const records = page => page.getByRole("table", { name: "DNS records" });
+const editor = page => page.getByRole("dialog", { name: "Edit DNS record" });
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -313,6 +314,119 @@ for (const [width, height, scheme] of [[1440, 900, "light"], [1440, 900, "dark"]
       await page.screenshot({
         path: join(env.U23_N32_SCREENSHOTS, `U23-N32-${width}-${scheme}.png`), fullPage: width === 320,
       });
+    }
+  });
+}
+
+test("N33 delegates only explicit saves and keeps the draft through a stale response and refresh", async ({ page }) => {
+  const updates = [];
+  const requests = [];
+  await page.exposeFunction("observeDnsUpdate", request => updates.push(request));
+  page.on("request", request => {
+    if (request.method() !== "GET" || new URL(request.url()).pathname.startsWith("/api/")) requests.push(request.url());
+  });
+  await mount(page, "?actions&editor&stale");
+  const edit = await focusRecordEdit(page);
+  await edit.press("Enter");
+  const drawer = editor(page);
+  const value = drawer.getByLabel("Value");
+  const ttl = drawer.getByLabel("TTL in seconds");
+  const save = drawer.getByRole("button", { name: "Save record" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByLabel("Name")).toHaveValue("api");
+  await expect(drawer.getByLabel("Name")).toHaveAttribute("readonly", "");
+  await expect(drawer).toContainText("CNAME");
+  await expect(value).toHaveValue("lb-1.train-net");
+  await expect(value).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(ttl).toBeFocused();
+  await ttl.fill("86401");
+  await expect(ttl).toHaveAttribute("aria-invalid", "true");
+  await expect(save).toBeDisabled();
+  await ttl.fill("720");
+  await value.fill("lb-2.train-net");
+  await value.press("Enter");
+  const intent = { projectId: "project-ml", vpcId: "vpc-train", recordId: "manual-cname",
+    ifMatch: '"dns-current"', body: { value: "lb-2.train-net", ttl: 720 } };
+  await expect.poll(() => updates).toEqual([intent]);
+  await expect(drawer.getByRole("alert")).toContainText("dns-edit-test");
+  await expect(save).toBeDisabled();
+  await value.press("Enter");
+  expect(updates).toHaveLength(1);
+  await drawer.getByRole("button", { name: "Refresh record" }).press("Enter");
+  await expect(value).toHaveValue("lb-2.train-net");
+  await expect(ttl).toHaveValue("720");
+  await save.press("Enter");
+  await expect.poll(() => updates).toEqual([intent, { ...intent, ifMatch: '"dns-fresh"' }]);
+  await expect(drawer).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  await expect(records(page)).toContainText("lb-1.train-net");
+
+  await edit.press("Enter");
+  await value.fill("unsaved.train-net");
+  await page.reload();
+  await enter(page);
+  await expect(drawer).toHaveCount(0);
+  await edit.press("Enter");
+  await expect(value).toHaveValue("lb-1.train-net");
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  expect(updates).toHaveLength(2);
+  expect(requests).toEqual([]);
+});
+
+test("N33 follows alternate record data and a revoked edit permission", async ({ page }) => {
+  const updates = [];
+  await page.exposeFunction("observeDnsUpdate", request => updates.push(request));
+  await mount(page, "?alternate&editor&revoked");
+  await page.getByRole("button", { name: "Next page" }).click();
+  const edit = page.getByRole("button", { name: "Edit owner.edge-net" });
+  await edit.press("Enter");
+  const drawer = editor(page);
+  const close = drawer.getByRole("button", { name: "Close edit DNS record" });
+  await expect(close).toBeFocused();
+  await expect(drawer).toContainText("edge-net");
+  await expect(drawer).toContainText("TXT");
+  await expect(drawer.getByLabel("Name")).toHaveValue("owner");
+  await expect(drawer.getByLabel("Value")).toHaveValue("edge team");
+  await expect(drawer.getByLabel("Value")).toHaveAttribute("readonly", "");
+  await expect(drawer.getByLabel("TTL in seconds")).toHaveValue("120");
+  await expect(drawer.getByRole("status")).toContainText("You don’t have permission");
+  await expect(drawer.getByRole("button", { name: "Save record" })).toBeDisabled();
+  await drawer.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(drawer).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  expect(updates).toEqual([]);
+});
+
+for (const [width, height, scheme] of [[1440, 900, "light"], [1440, 900, "dark"], [320, 640, "light"]]) {
+  test(`N33 fits the reference drawer at ${width}px in ${scheme} mode`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await mount(page, "?editor");
+    await page.getByRole("button", { name: "Edit api.train-net" }).press("Enter");
+    const drawer = editor(page);
+    const save = drawer.getByRole("button", { name: "Save record" });
+    const value = drawer.getByLabel("Value");
+    await expect(value).toBeFocused();
+    await value.fill("lb-2.train-net");
+    await expect(drawer.getByLabel("TTL in seconds")).toHaveValue("300");
+    await expect(drawer.getByText(/Clients may continue using the old value/)).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport();
+    const box = await drawer.boundingBox();
+    expect(box).toEqual({ x: Math.max(0, width - 520), y: 48, width: Math.min(width, 520), height: height - 48 });
+    expect(await drawer.evaluate(element => element.scrollWidth === element.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+    expect(await drawer.evaluate(element => {
+      const channels = globalThis.getComputedStyle(element).backgroundColor.match(/\d+/g)?.slice(0, 3).map(Number);
+      return channels?.every(channel => channel < 128);
+    })).toBe(scheme === "dark");
+    if (env.U23_N33_SCREENSHOTS) {
+      await mkdir(env.U23_N33_SCREENSHOTS, { recursive: true });
+      await page.evaluate(() => globalThis.document.fonts.ready);
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: join(env.U23_N33_SCREENSHOTS, `U23-N33-${width}-${scheme}.png`) });
     }
   });
 }

@@ -126,3 +126,23 @@
   .dns-panel td.dns-cell-ttl { text-align: start; padding-inline-end: var(--panel-padding); }
   .dns-row-actions { justify-content: start; }
 }
+/* N33 uses the shared drawer grid over the records collection. */
+.dns-record-editor.edit-user-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+  max-height: calc(100dvh - var(--top-bar-height));
+}
+.dns-record-editor .edit-user-footer { padding-block: .8125rem; }
+.dns-record-editor .dns-record-editor-body { padding-block-start: 1.625rem; }
+.dns-record-editor-body dl {
+  display: grid;
+  grid-template-columns: minmax(0, 28%) minmax(0, 1fr);
+  gap: 1rem;
+  margin: 0;
+}
+.dns-record-editor-body dt { color: var(--muted); }
+.dns-record-editor-body dd { margin: 0; }
+.dns-record-editor-body > .form-field { gap: .25rem; }
+.dns-record-editor .dns-record-editor-body > .form-field input { inline-size: 100%; }
+.dns-record-editor-body > .form-field + * { margin-block-start: 2rem; }
+.dns-record-editor .form-field-hint { margin-block-start: .5rem; }
