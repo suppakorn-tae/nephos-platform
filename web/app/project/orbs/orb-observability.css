@@ -1,0 +1,286 @@
+/* C15 controls and chart grid use the dashboard surface, control and series tokens. */
+.orb-observability,
+.orb-observability-grid {
+  display: grid;
+  min-width: 0;
+  gap: var(--panel-gap);
+}
+
+.orb-observability-toolbar,
+.orb-observability-ranges,
+.orb-observability-window,
+.orb-observability-refresh,
+.orb-observability-refresh label,
+.orb-observability-select,
+.orb-observability-filter .button-label {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.orb-observability-toolbar,
+.orb-observability-ranges {
+  flex-wrap: wrap;
+}
+
+.orb-observability-toolbar {
+  row-gap: .375rem;
+  font-size: var(--type-helper);
+}
+
+.orb-observability-refresh,
+.orb-observability-explore {
+  margin-inline-start: auto;
+}
+
+.orb-observability-window,
+.orb-observability-refresh label {
+  color: var(--text-secondary);
+}
+
+.orb-observability-window svg { flex: none; }
+
+.orb-observability-ranges {
+  gap: 0;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+
+.orb-observability .dashboard-button {
+  min-height: var(--control-height);
+  padding: .25rem .625rem;
+}
+
+.orb-observability-ranges .dashboard-button {
+  border-color: transparent;
+  background: transparent;
+  font-weight: 400;
+}
+
+.orb-observability-ranges .dashboard-button + .dashboard-button:not([aria-pressed="true"]) {
+  box-shadow: -1px 0 0 -0.1px var(--line);
+}
+
+.orb-observability-ranges .dashboard-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+.orb-observability-filters { margin-block-start: -.5rem; }
+.orb-observability-select {
+  gap: 0;
+  padding-inline-start: .625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+
+.orb-observability-select > span,
+.orb-observability-filter .button-label > span {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.orb-observability-filters [data-slot="select-trigger"] {
+  width: auto;
+  min-width: 5rem;
+  border: 0;
+  background: transparent;
+  padding-inline: .375rem .625rem;
+}
+
+.orb-observability-filter svg { margin-inline-start: .75rem; }
+
+.orb-observability .orb-observability-explore {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-text);
+}
+
+.orb-observability-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.orb-observability-card,
+.orb-observability-expanded {
+  min-width: 0;
+  padding: .75rem var(--panel-padding) .375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.orb-observability-card > header,
+.orb-observability-expanded > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .5rem;
+  margin-block-end: .75rem;
+}
+
+.orb-observability-card h2,
+.orb-observability-expanded h2 { margin: 0; font-size: var(--type-panel-title); }
+
+.orb-observability-card p,
+.orb-observability-expanded p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--type-helper);
+}
+
+.orb-observability-card-actions {
+  display: flex;
+  flex: none;
+}
+
+.orb-observability .orb-observability-icon,
+.orb-observability-expanded .orb-observability-icon {
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.orb-observability-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: .375rem;
+  row-gap: .375rem;
+  font-size: var(--type-helper);
+  color: var(--text-secondary);
+}
+
+.orb-observability-y-axis {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: end;
+  inset-block-start: -.5em;
+  height: calc(100% + 1em);
+}
+
+.orb-observability-graph {
+  position: relative;
+  height: 11.75rem;
+  min-width: 0;
+  border-block-end: 1px solid var(--line);
+  user-select: none;
+}
+
+.orb-observability-graph svg { width: 100%; height: 100%; overflow: visible; }
+.orb-observability-gridline { stroke: var(--line); stroke-dasharray: 3 3; }
+.orb-observability-threshold { stroke: var(--danger-text); stroke-dasharray: 6 4; }
+.orb-observability-trace { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.orb-observability-graph :is(line, path) { vector-effect: non-scaling-stroke; }
+.orb-observability-fill { fill: currentColor; opacity: .1; }
+.orb-observability-cursor { stroke: var(--control-border); }
+
+.orb-observability-threshold-label,
+.orb-observability-dot,
+.orb-observability-tooltip {
+  position: absolute;
+  pointer-events: none;
+}
+
+.orb-observability-threshold-label {
+  inset-inline-start: .25rem;
+  translate: 0 -100%;
+  color: var(--danger-text);
+}
+
+.orb-observability-dot {
+  width: .4375rem;
+  height: .4375rem;
+  border: 1px solid var(--surface);
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+
+.orb-observability-tooltip {
+  top: 30%;
+  z-index: 1;
+  min-width: min(12rem, 50%);
+  max-width: 55%;
+  padding: .375rem .625rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.orb-observability-tooltip > div {
+  display: flex;
+  align-items: baseline;
+  gap: .375rem;
+}
+
+.orb-observability-tooltip b { margin-inline-start: auto; }
+
+.orb-observability-x-axis {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  gap: .25rem;
+}
+
+.orb-observability-card .orb-observability-legend,
+.orb-observability-expanded .orb-observability-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem clamp(1rem, 6vw, 6rem);
+  margin: .5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-helper);
+  color: var(--text-secondary);
+}
+
+.orb-observability-legend i,
+.orb-observability-tooltip i {
+  display: inline-block;
+  flex: none;
+  width: .75rem;
+  height: .1875rem;
+  margin-inline-end: .375rem;
+  vertical-align: middle;
+}
+
+.orb-observability-tooltip i { margin-inline-end: 0; }
+
+.orb-observability-overlay { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / .45); }
+.orb-observability-expanded {
+  box-sizing: border-box;
+  position: fixed;
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  z-index: 51;
+  width: min(60rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  translate: -50% -50%;
+}
+
+.orb-observability-expanded > p { margin-block-end: .75rem; }
+.orb-observability-expanded .orb-observability-graph { height: min(50dvh, 25rem); }
+
+@media (pointer: coarse), (width < 48rem) {
+  .orb-observability :is(.dashboard-button, [data-slot="select-trigger"]),
+  .orb-observability-expanded .orb-observability-icon { min-height: var(--target-size); }
+  .orb-observability .orb-observability-icon { min-width: var(--target-size); }
+}
+
+@media (width < 48rem) {
+  .orb-observability-grid { grid-template-columns: minmax(0, 1fr); }
+  .orb-observability-refresh,
+  .orb-observability-explore { margin-inline-start: 0; }
+  .orb-observability-x-axis span:nth-child(even) { display: none; }
+}
