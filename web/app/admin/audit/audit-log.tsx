@@ -59,6 +59,26 @@ const actions = {
   delete: { label: "Removed", tone: "error" },
 } as const;
 
+// The calendar day a timestamp falls on in the given timeZone, keyed "YYYY-MM-DD".
+function dayInZone(date: Date, timeZone: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}
+
+// Mirrors the design copy: "Today, 14:13", "Yesterday, 22:10", "16 Dec, 11:30". The
+// same-day and previous-day comparison follows A11's lastSignInLabel — the same
+// calendar day, then the day before — evaluated in the timeZone this column displays,
+// because cluster audit timestamps belong to the owner's clock, not the browser's.
+function whenLabel(at: string, now: Date, timeZone: string, absolute: Intl.DateTimeFormat) {
+  const date = new Date(at);
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false });
+  const today = dayInZone(now, timeZone);
+  if (dayInZone(date, timeZone) === today) return "Today, " + clock.format(date);
+  const [year, month, day] = today.split("-").map(Number);
+  const yesterday = new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
+  if (dayInZone(date, timeZone) === yesterday) return "Yesterday, " + clock.format(date);
+  return absolute.format(date);
+}
+
 export function AuditLog({
   read, filters, actors, projects, timeZone, order, pagination, selectedId, hiddenColumns,
   onFiltersChange, onPageSizeChange, onPageChange, onSelect, onColumnsChange, onRetry, onExport,
@@ -71,6 +91,7 @@ export function AuditLog({
   const page = read.kind === "ready" ? read.page : undefined;
   const filtered = !!(filters.q || filters.actor || filters.project || filters.range);
   const filterEnabled = !!onFiltersChange && read.kind !== "denied";
+  const now = new Date();
   const time = new Intl.DateTimeFormat("en-GB", {
     timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
   });
@@ -174,7 +195,7 @@ export function AuditLog({
             const resource = `${type.charAt(0).toUpperCase()}${type.slice(1)} ${event.resource_name || event.resource_id}`;
             const values: Record<typeof columns[number], ReactNode> = {
               when: Number.isFinite(stamp) ? <time dateTime={event.at}>
-                {time.format(stamp)}
+                {whenLabel(event.at, now, timeZone, time)}
               </time> : "Unavailable",
               who: event.actor.name,
               action: <StatusBadge variant={action.tone}>{action.label}</StatusBadge>,

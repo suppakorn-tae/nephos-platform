@@ -11,23 +11,26 @@ import { RouteShell } from "../../components/route-shell";
 import type { ClusterStatus } from "../../data/contract";
 
 type ReadyPage = Extract<AuditLogProps["read"], { kind: "ready" }>["page"];
+// The spec freezes the browser clock at 2026-12-26T12:00:00Z, so the rows sit on the
+// +07:00 timeZone's today (26 Dec), yesterday (25 Dec) and an older day (16 Dec), which
+// render the design copy's "Today, 14:13", "Yesterday, 22:10" and "16 Dec, 11:30".
 const rows: ReadyPage["items"] = [
-  { id: 7, at: "2026-12-22T07:13:00Z", actor: { kind: "strata", name: "Strata" },
+  { id: 7, at: "2026-12-26T07:13:00Z", actor: { kind: "strata", name: "Strata" },
     action: "update", resource_type: "node", resource_id: "node-atlas", resource_name: "atlas",
     summary: "Promoted to stand-in control node" },
-  { id: 6, at: "2026-12-22T07:08:00Z", actor: { kind: "strata", name: "Strata" },
+  { id: 6, at: "2026-12-26T07:08:00Z", actor: { kind: "strata", name: "Strata" },
     action: "update", resource_type: "node", resource_id: "node-forge-2", resource_name: "forge-2",
     summary: "Stopped answering, marked Down" },
-  { id: 5, at: "2026-12-22T04:02:00Z", actor: { kind: "account", id: "account-ren", name: "Ren" },
+  { id: 5, at: "2026-12-26T04:02:00Z", actor: { kind: "account", id: "account-ren", name: "Ren" },
     action: "update", resource_type: "orb", resource_id: "orb-train-3", resource_name: "train-3",
     project_id: "project-ml", projectName: "ml", summary: "Resized to n1.large, live" },
-  { id: 4, at: "2026-12-22T02:01:00Z", actor: { kind: "account", id: "account-ren", name: "Ren" },
+  { id: 4, at: "2026-12-26T02:01:00Z", actor: { kind: "account", id: "account-ren", name: "Ren" },
     action: "update", resource_type: "pool", resource_id: "pool-hdd", resource_name: "hdd-thin",
     summary: "Warn 80% → 70%, block 90% → 85%" },
-  { id: 3, at: "2026-12-21T15:10:00Z", actor: { kind: "account", id: "account-sol", name: "Sol" },
+  { id: 3, at: "2026-12-25T15:10:00Z", actor: { kind: "account", id: "account-sol", name: "Sol" },
     action: "create", resource_type: "orb", resource_id: "orb-ci-2", resource_name: "ci-2",
     project_id: "project-courses", projectName: "course-sen201", summary: "n1.medium on forge-2" },
-  { id: 2, at: "2026-12-21T11:02:00Z", actor: { kind: "account", id: "account-ren", name: "Ren" },
+  { id: 2, at: "2026-12-25T11:02:00Z", actor: { kind: "account", id: "account-ren", name: "Ren" },
     action: "update", resource_type: "sign-in", resource_id: "cluster",
     summary: "SSO client secret replaced", detail: { private: "this-value-must-never-render" } },
   { id: 1, at: "2026-12-16T04:30:00Z", actor: { kind: "account", id: "account-ren", name: "Ren" },
@@ -43,7 +46,7 @@ const alternateRows: ReadyPage["items"] = [{
 
 const status: ClusterStatus = {
   status: "degraded", quorum: "holds", voters_up: 3, voters: 3, nodes_up: 3, nodes: 4,
-  down: [{ node: { id: "node-forge-2", name: "forge-2" }, since: "2026-12-22T07:08:00Z" }],
+  down: [{ node: { id: "node-forge-2", name: "forge-2" }, since: "2026-12-26T07:08:00Z" }],
 };
 
 declare global {

@@ -4,6 +4,11 @@ import { build } from "esbuild";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 
+// Freeze the browser clock so relative "Today/Yesterday" labels do not depend on when CI runs.
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-26T12:00:00Z") });
+});
+
 const overview = "/admin/overview/";
 const audit = "/admin/audit/";
 let fixture;
@@ -81,6 +86,10 @@ for (const [label, theme, width] of [["light", "light", 1440], ["dark", "dark", 
     await expect(control(page, "Next page")).toBeDisabled();
     await expect(page.getByRole("columnheader", { name: "When (UTC+7)" })).toHaveAttribute("aria-sort", "descending");
     await expect(page.getByRole("row")).toHaveCount(8);
+    // The When column renders relative day labels in the cluster timeZone (A22 design copy).
+    await expect(events(page).getByText("Today, 14:13")).toBeVisible();
+    await expect(events(page).getByText("Yesterday, 22:10")).toBeVisible();
+    await expect(events(page).getByText("16 Dec, 11:30")).toBeVisible();
     await expect(page.getByRole("cell", { name: "Strata", exact: true }).first())
       .toHaveCSS("display", label === "narrow" ? "grid" : "table-cell");
     await expect(events(page).getByText("1–7 of 7")).toBeVisible();

@@ -32,15 +32,18 @@ const { outputFiles } = await build({
 const { render } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 const ready = (items, fields = {}) => ({ kind: "ready", page: { items, total_size: items.length, ...fields } });
+// The When column labels days relative to the render clock in the row's timeZone, so the
+// fixture anchors to the current instant instead of a fixed date (the ssh-keys.test.mjs
+// pattern: "now" keeps the same-day label at any wall-clock time).
 const nodeEvent = {
-  id: 41, at: "2026-12-21T08:14:00Z", actor: { kind: "strata", name: "Strata" },
+  id: 41, at: new Date().toISOString(), actor: { kind: "strata", name: "Strata" },
   action: "update", resource_type: "node", resource_id: "node-id", resource_name: "avocet",
   summary: "Rejoined as a voter", detail: { private: "must-not-render" },
 };
 
 test("A22 renders authorized rows, filters, selected ID and cursor metadata from props", () => {
   const reference = render(ready([nodeEvent]));
-  assert.match(reference, /When \(UTC\+7\).*21 Dec, 15:14.*Strata.*Changed.*Node avocet.*Rejoined as a voter/);
+  assert.match(reference, /When \(UTC\+7\).*Today, \d{2}:\d{2}.*Strata.*Changed.*Node avocet.*Rejoined as a voter/);
   assert.match(reference, /aria-current="true".*Node avocet/);
   assert.match(reference, /Remove time filter: Last 7 days/);
   assert.match(reference, /1–1 of 1/);
@@ -54,6 +57,23 @@ test("A22 renders authorized rows, filters, selected ID and cursor metadata from
   assert.match(alternate, /aria-sort="ascending">When \(UTC\).*Sam.*Removed.*Orb saturn.*6–6 of 7/);
   assert.match(alternate, /<button (?:(?!disabled)[^>])*aria-label="Next page"(?:(?!disabled)[^>])*>/);
   assert.doesNotMatch(alternate, /Last 7 days|Strata|Research|data-selected=|aria-current="true"/);
+});
+
+test("A22 labels same-day and previous-day rows against the render clock", () => {
+  // One hour before the +07:00 zone's current day starts always falls on the previous
+  // calendar day there, at any wall-clock time (dashboard.test.mjs anchors local
+  // midnight the same way). 23:00 the day before keeps the rendered time deterministic.
+  const [year, month, day] = new Intl.DateTimeFormat("en-CA",
+    { timeZone: "+07:00", year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(new Date()).split("-").map(Number);
+  const yesterday = new Date(Date.UTC(year, month - 1, day, -8)).toISOString();
+  const markup = render(ready([nodeEvent, {
+    ...nodeEvent, id: 43, at: yesterday, actor: { kind: "account", name: "Mai" },
+    action: "create", resource_type: "orb", resource_id: "orb-ci-2", resource_name: "ci-2",
+    summary: "n1.medium on forge-2",
+  }]));
+  assert.match(markup, /Today, \d{2}:\d{2}.*Strata.*Changed.*Node avocet/);
+  assert.match(markup, /Yesterday, 23:00.*Mai.*Created.*Orb ci-2/);
 });
 
 test("A22 reports pending, empty, retryable failure and access denial", () => {
