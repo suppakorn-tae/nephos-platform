@@ -13,6 +13,7 @@ import { OrbDisks, type OrbDisksProps } from "./orb-disks";
 import { OrbEditLabels } from "./orb-edit-labels";
 import { OrbMoreMenu, type OrbMoreAction } from "./orb-more-menu";
 import { OrbMove, type OrbMoveProps } from "./orb-move";
+import { OrbObservability, type OrbObservabilityProps } from "./orb-observability";
 import { OrbSnapshots, type OrbSnapshotsProps } from "./orb-snapshots";
 import { OrbUnknownActions, OrbUnknownOverview, type OrbUnknownBackupPolicy, type OrbUnknownRead } from "./orb-unknown";
 import "./orb-details.css";
@@ -119,6 +120,8 @@ export type OrbDetailsProps = {
   disks?: OrbDisksProps;
   /** The owner supplies this scoped state while the Snapshots view is active. */
   snapshots?: Omit<OrbSnapshotsProps, "orb"> & { onBackToDetails: (target: OrbScope) => void };
+  /** The owner supplies scoped metric reads while Observability is active. */
+  observability?: OrbObservabilityProps;
   onBackToOrbs: (target: Pick<OrbScope, "project">) => void;
 };
 
@@ -262,7 +265,7 @@ function SshConnectionDrawer({ drawer, projectName, orbName, opener }: {
   </>;
 }
 
-export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, notice, move, sshConnection, disks, snapshots, onBackToOrbs }: OrbDetailsProps) {
+export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, notice, move, sshConnection, disks, snapshots, observability, onBackToOrbs }: OrbDetailsProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const sshEntry = useRef<HTMLButtonElement>(null);
@@ -274,8 +277,10 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
   const actions = unknownRead && allowed ? { ...allowed, tabs: { ...allowed.tabs, Console: undefined } } : allowed;
   const activeDisks = disks?.target.project === target.project && disks.target.orb === target.orb ? disks : undefined;
   const activeSnapshots = !activeDisks && snapshots?.target.project === target.project && snapshots.target.orb === target.orb ? snapshots : undefined;
-  const activeTab = activeDisks ? "Disks" : activeSnapshots ? "Snapshots" : undefined;
-  const activeView = activeDisks ?? activeSnapshots;
+  const activeObservability = !activeDisks && !activeSnapshots &&
+    observability?.target.project === target.project && observability.target.orb === target.orb ? observability : undefined;
+  const activeTab = activeDisks ? "Disks" : activeSnapshots ? "Snapshots" : activeObservability ? "Observability" : undefined;
+  const activeView = activeDisks ?? activeSnapshots ?? activeObservability;
   const problem = "problem" in state ? state.problem : undefined;
   const network = orb?.interface;
   const command = orb?.connect?.ssh_command;
@@ -320,7 +325,7 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
         ? <OrbUnknownActions orb={orb} onCopyId={moreActions?.includes("copy-id")
           ? () => actions?.more?.onAction("copy-id", target) : undefined} />
         : <div className="orb-details-actions">
-        {!activeSnapshots && <Button disabled={!updateActions?.name} onClick={() => update("name")}>Rename</Button>}
+        {!activeSnapshots && !activeObservability && <Button disabled={!updateActions?.name} onClick={() => update("name")}>Rename</Button>}
         <OrbConnectMenu scope={target} {...actions?.connect}
           ssh={command ? {
             command, addressKind: network?.public_ip && command.endsWith(`@${network.public_ip.address}`) ? "pseudo-public" : "private",
@@ -349,7 +354,9 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
       </nav>
       {notice}
       {activeDisks ? <OrbDisks {...activeDisks} orb={orb.name} node={orb.home_node} />
-        : activeSnapshots ? <OrbSnapshots {...activeSnapshots} orb={orb} /> : <>
+        : activeSnapshots ? <OrbSnapshots {...activeSnapshots} orb={orb} />
+        : activeObservability ? <OrbObservability key={`${target.project}/${target.orb}`} {...activeObservability}
+          orb={{ name: orb.name, cpu: cpu!, ram: ram! }} /> : <>
       {updateFailure && <Alert tone="error">
         <strong>{stale ? "Orb details changed. Refresh before trying again." : updateFailure.title}</strong>
         {stale && actions?.refresh && <p><Button onClick={() => actions.refresh?.(target)}>Refresh details</Button></p>}
