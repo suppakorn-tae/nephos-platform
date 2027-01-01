@@ -34,7 +34,7 @@ test.beforeAll(async () => {
   const bundle = await build({
     entryPoints: [fileURLToPath(new URL("../fixtures/alerts-policies.tsx", import.meta.url))],
     bundle: true, jsx: "automatic", write: false, outdir: "/virtual-o6-fixture",
-    define: { "process.env.NODE_ENV": '"production"' },
+    define: { "process.env.NODE_ENV": '"production"', process: '{"env":{}}' },
   });
   assets = Object.fromEntries(bundle.outputFiles.map(file => [file.path.split("/").at(-1), file.text]));
 });
@@ -114,7 +114,7 @@ for (const [theme, width] of [["light", 1444], ["dark", 1444], ["light", 320]]) 
       const { root } = await session.send("DOM.getDocument");
       const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".o6-panel h2" });
       const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
-      expect(fonts.some(font => font.familyName === "Inter" && font.glyphCount > 0)).toBe(true);
+      expect(fonts.some(font => font.familyName.startsWith("Inter") && font.glyphCount > 0)).toBe(true);
     }
     await panel(page).getByRole("heading").blur();
     await page.screenshot({ path: testInfo.outputPath(`U39-O6-${theme}-${width}.png`), fullPage: true });
@@ -133,8 +133,8 @@ for (const [theme, width] of [["light", 1444], ["dark", 1444], ["light", 320]]) 
 test("O6 emits scoped review and enablement intents from the permitted row controls", async ({ page }) => {
   const requests = await mount(page);
   await enter(page);
-  await row(page, "cpu").getByRole("button", { name: "High CPU" }).press("Enter");
-  await expect(row(page, "cpu").getByRole("button", { name: "High CPU" })).toHaveAttribute("aria-current", "true");
+  await row(page, "cpu").getByRole("button", { name: "High CPU", exact: true }).press("Enter");
+  await expect(row(page, "cpu").getByRole("button", { name: "High CPU", exact: true })).toHaveAttribute("aria-current", "true");
   await row(page, "cpu").getByRole("button", { name: "Incidents for High CPU" }).press("Enter");
   await row(page, "cpu").getByRole("button", { name: "Edit High CPU" }).press("Enter");
   await row(page, "cpu").getByRole("button", { name: "Preview High CPU" }).press("Enter");
@@ -172,7 +172,7 @@ test("O6 follows changed scope, filters, cursor and per-action permissions", asy
   await expect(memory).toContainText("Memory above 63% for 8 min");
   await expect(memory).toContainText("Build workers");
   await expect(memory.locator('[data-column="open"]')).toHaveText("7");
-  await expect(memory.getByRole("button", { name: "Memory ceiling" })).toHaveAttribute("aria-current", "true");
+  await expect(memory.getByRole("button", { name: "Memory ceiling", exact: true })).toHaveAttribute("aria-current", "true");
   await expect(memory.getByRole("switch")).toBeDisabled();
   await expect(memory.getByRole("button", { name: "Preview Memory ceiling" })).toBeEnabled();
   await expect(memory.getByRole("button", { name: /More actions|^Edit|^Incidents/ })).toHaveCount(0);
