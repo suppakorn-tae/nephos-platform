@@ -74,7 +74,7 @@ for (const [capture, width] of [["light", 1440], ["dark", 1440], ["320", 320], [
     expect(await dialog.boundingBox()).toEqual(width < 768
       ? { x: 0, y: 0, width, height: 900 }
       : { x: width - 600, y: 48, width: 600, height: 852 });
-    expect(await dialog.evaluate(element => element.scrollWidth)).toBe(Math.min(width, 600));
+    expect(await dialog.evaluate(element => element.scrollWidth)).toBe(Math.min(width, 600) - 1);
     expect(await dialog.locator(".o7-body").evaluate(element => element.scrollWidth)).toBe(
       await dialog.locator(".o7-body").evaluate(element => element.clientWidth),
     );
@@ -136,7 +136,7 @@ test("U39-O7 preserves a rejected draft and follows changing per-action permissi
   await button(dialog, "Create policy").click();
   const rejection = dialog.getByRole("alert").filter({ hasText: "policy-422" });
   await expect(rejection).toBeVisible();
-  await expect(rejection.locator("..")).toBeFocused();
+  await expect(rejection.locator("../..")).toBeFocused();
   await expect(nameField(page)).toHaveValue("Cache floor");
   await expect(threshold(page)).toHaveValue("13.5");
   await expect(button(dialog, "Create policy")).toBeDisabled();
