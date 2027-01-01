@@ -1,4 +1,4 @@
-// Verifies U41-A22 through the cluster audit entry using compiled dashboard styles.
+// Verifies U41-A22 and U41-A72 through their audit entries using compiled dashboard styles.
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { readFile } from "node:fs/promises";
@@ -176,5 +176,88 @@ test("A22 renders changed scoped rows and hides revoked access, with retry for r
   await expect(search(page)).toHaveCount(0);
   await expect(control(page, "Retry")).toHaveCount(0);
   await expect(control(page, "Export audit events")).toBeDisabled();
+  expect(requests).toEqual([]);
+});
+
+const auditEvent = page => page.getByRole("dialog", { name: "Cluster audit event" });
+
+for (const [label, theme, width] of [["light", "light", 1440], ["dark", "dark", 1440], ["narrow", "light", 320]]) {
+  test(`A72 opens the selected cluster audit event in ${label}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    const { intents, requests } = await mount(page);
+    await page.goto(audit + "?viewEvent");
+    const entry = control(page, "Pool hdd-thin");
+    const drawer = auditEvent(page);
+    await entry.press("Enter");
+
+    await expect(drawer.getByRole("heading", { name: "Cluster audit event" })).toBeFocused();
+    await expect(drawer.getByText("Storage settings")).toBeVisible();
+    await expect(drawer.getByRole("definition")).toHaveText(["Updated storage thresholds", "hdd-thin · hestia", "Ren", "70%", "85%"]);
+    await expect(drawer).not.toContainText("raw-storage-detail");
+    await expect(drawer.getByRole("heading", { name: "Next step" })).toBeVisible();
+    await expect(drawer.getByText("Compare the new thresholds with the current pool use in Storage pools.")).toBeVisible();
+    await expect(control(page, "Close cluster audit event")).toBeVisible();
+    await expect(control(page, "Close")).toBeVisible();
+    await expect(drawer).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
+    expect(await drawer.boundingBox()).toEqual(width === 320
+      ? { x: 0, y: 0, width: 320, height: 900 }
+      : { x: 920, y: 48, width: 520, height: 852 });
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(async () => {
+      await globalThis.document.fonts.ready;
+      return [...globalThis.document.fonts].some(font => font.family === "Inter" && font.status === "loaded");
+    })).toBe(true);
+    await drawer.getByRole("heading", { name: "Cluster audit event" }).blur();
+    await page.screenshot({ path: info.outputPath(`U41-A72-${label}.png`) });
+
+    await drawer.getByRole("heading", { name: "Cluster audit event" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(control(page, "Close cluster audit event")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(drawer.getByRole("region", { name: "Audit event details" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(control(page, "Close")).toBeFocused();
+    await page.keyboard.press(label === "dark" ? "Escape" : "Enter");
+    await expect(drawer).toHaveCount(0);
+    await expect(entry).toBeFocused();
+    await expect(search(page)).toBeVisible();
+    await expect.poll(() => intents).toEqual([{ type: "select", value: 4 }, { type: "close", value: 4 }]);
+
+    await entry.press("Enter");
+    await expect(drawer).toBeVisible();
+    await expect.poll(() => intents.at(-1)).toEqual({ type: "select", value: 4 });
+    await page.reload();
+    await expect(title(page)).toBeFocused();
+    await expect(drawer).toHaveCount(0);
+    expect(intents).toHaveLength(3);
+    expect(requests).toEqual([]);
+  });
+}
+
+test("A72 renders a different selected event and clears details when access is revoked", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  const { requests } = await mount(page);
+  const drawer = auditEvent(page);
+  const entry = control(page, /Volume laboratory-backup/);
+
+  await page.goto(audit + "?viewEvent&alternate");
+  await entry.press("Enter");
+  await expect(drawer.getByRole("definition")).toHaveText([
+    "Added a volume in the research project", "laboratory-backup-with-a-long-hyphenated-name", "Casey",
+  ]);
+  await expect(drawer.getByRole("heading", { name: "Next step" })).toHaveCount(0);
+  await control(page, "Close cluster audit event").press("Enter");
+  await expect(entry).toBeFocused();
+
+  await page.goto(audit + "?viewEvent&alternate&revoked");
+  await entry.press("Enter");
+  await expect(drawer.getByRole("alert")).toContainText("You need cluster administrator access");
+  await expect(drawer.getByRole("alert")).toContainText("audit-request-fixture");
+  await expect(page.getByText("Casey", { exact: true })).toHaveCount(0);
+  await expect(drawer.getByRole("definition")).toHaveCount(0);
+  await control(page, "Close").press("Enter");
+  await expect(title(page)).toBeFocused();
+  await expect(entry).toHaveCount(0);
   expect(requests).toEqual([]);
 });

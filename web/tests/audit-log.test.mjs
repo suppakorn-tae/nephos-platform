@@ -1,4 +1,4 @@
-// Checks U41-A22's read states and owner projections without a browser or API.
+// Checks U41-A22 and U41-A72 read states and owner projections without a browser or API.
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { test } from "node:test";
@@ -12,7 +12,11 @@ const { outputFiles } = await build({
     contents: `
       import { renderToStaticMarkup } from "react-dom/server.edge";
       import { AuditLog } from "./app/admin/audit/audit-log";
-      const unexpected = () => { throw new Error("A22 emitted a callback during render"); };
+      import { ClusterAuditEvent } from "./app/admin/audit/cluster-audit-event";
+      const unexpected = () => { throw new Error("Audit view emitted a callback during render"); };
+      export function renderEvent(read) {
+        return renderToStaticMarkup(<ClusterAuditEvent read={read} onClose={unexpected} />);
+      }
       export function render(read, alternate = false) {
         return renderToStaticMarkup(<AuditLog read={read}
           filters={alternate ? { q: "changed", actor: "", project: "" } : {
@@ -29,7 +33,7 @@ const { outputFiles } = await build({
   },
   bundle: true, jsx: "automatic", format: "esm", write: false, loader: { ".css": "empty" },
 });
-const { render } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
+const { render, renderEvent } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 const ready = (items, fields = {}) => ({ kind: "ready", page: { items, total_size: items.length, ...fields } });
 // The When column labels days relative to the render clock in the row's timeZone, so the
@@ -84,4 +88,33 @@ test("A22 reports pending, empty, retryable failure and access denial", () => {
   const denied = render({ kind: "denied", requestId: "request-denied" });
   assert.match(denied, /role="alert".*administrator access.*request-denied/);
   assert.doesNotMatch(denied, /Retry|Filter by resource or detail|<table/);
+});
+
+test("A72 renders the selected event and approved details", () => {
+  const markup = renderEvent({
+    kind: "ready", event: nodeEvent, category: "Node settings",
+    fields: [{ label: "Membership", value: "Voter" }],
+    nextStep: "Check quorum on the cluster overview.",
+  });
+  assert.match(markup, /<dialog .*Cluster audit event.*Node settings/);
+  assert.match(markup, /<dt>Action<\/dt>.*Rejoined as a voter.*<dt>Resource<\/dt><dd>avocet<\/dd>.*<dt>Actor<\/dt><dd>Strata<\/dd>/);
+  assert.match(markup, /<dt>Membership<\/dt><dd>Voter<\/dd>.*Next step.*Check quorum on the cluster overview/);
+  assert.match(markup, /aria-label="Close cluster audit event"/);
+  assert.doesNotMatch(markup, /must-not-render/);
+
+  const alternate = renderEvent({
+    kind: "ready", event: { ...nodeEvent, actor: { name: "Sam" }, resource_name: null, resource_id: "other-node" },
+    actionLabel: "Removed voter",
+  });
+  assert.match(alternate, /Removed voter.*other-node.*Sam/);
+  assert.doesNotMatch(alternate, /Strata|Next step|Membership/);
+});
+
+test("A72 keeps the exit available when the event read fails or access is denied", () => {
+  const failed = renderEvent({ kind: "error", requestId: "event-read-failed" });
+  assert.match(failed, /role="alert".*Could not load audit event.*event-read-failed/);
+  assert.match(failed, />Close<\/span>/);
+  const denied = renderEvent({ kind: "denied" });
+  assert.match(denied, /role="alert".*You need cluster administrator access to view this event/);
+  assert.doesNotMatch(denied, /<dl|Next step/);
 });

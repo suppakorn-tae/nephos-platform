@@ -1,0 +1,23 @@
+/* Aligns A72 with the cluster header and the operations drawer grid. */
+.operations-drawer.cluster-audit-event {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.cluster-audit-event::backdrop {
+  --audit-scrim: light-dark(color-mix(in srgb, var(--header) 45%, transparent), var(--overlay));
+  background: linear-gradient(transparent var(--top-bar-height), var(--audit-scrim) var(--top-bar-height));
+}
+.cluster-audit-event .operations-header { padding-block: 1rem .75rem; }
+.cluster-audit-event .operations-body { padding-block-start: var(--gutter); gap: var(--gutter); }
+.cluster-audit-event .operations-close { flex-shrink: 0; }
+
+@media (pointer: fine) {
+  .cluster-audit-event .dashboard-button { min-height: var(--control-height); }
+  .cluster-audit-event .operations-close { min-width: var(--control-height); margin-inline-end: -.5rem; }
+}
+@media (width < 48rem) {
+  .operations-drawer.cluster-audit-event { inset-block-start: 0; height: 100dvh; }
+  .cluster-audit-event::backdrop { background: var(--audit-scrim); }
+  .cluster-audit-event .operation-refusal-metadata > div { grid-template-columns: minmax(4rem, 30%) minmax(0, 1fr); }
+}
