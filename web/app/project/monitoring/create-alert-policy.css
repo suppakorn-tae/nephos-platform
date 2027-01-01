@@ -1,0 +1,114 @@
+/* O7 uses the existing modal drawer and a compact metrics explorer plot. */
+.edit-user-drawer.o7-drawer {
+  width: min(37.5rem, 100%);
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.o7-drawer::backdrop {
+  background: linear-gradient(transparent var(--top-bar-height), var(--overlay) var(--top-bar-height));
+}
+
+.o7-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--gutter);
+}
+
+.o7-body > * { flex: none; }
+.o7-body .form-field { gap: .375rem; }
+
+.o7-body .form-field-label,
+.o7-body legend {
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+  font-weight: var(--weight-semibold);
+}
+
+.o7-body .form-field,
+.o7-body fieldset,
+.o7-body .form-field-control { min-inline-size: 0; }
+.o7-body fieldset { margin: 0; padding: 0; border: 0; }
+.o7-body legend { margin-block-end: .375rem; }
+
+.o7-body .form-field-control {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: .3125rem .5625rem;
+}
+
+.o7-scope,
+.o7-condition-controls {
+  display: grid;
+  align-items: start;
+  gap: .5rem;
+}
+
+.o7-scope { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.o7-condition-controls {
+  grid-template-columns: minmax(6rem, 7.5rem) minmax(8rem, 9.5rem) auto minmax(7rem, 8.75rem);
+}
+.o7-condition-controls > span { align-self: center; margin-inline: .375rem; color: var(--muted); }
+.o7-condition-controls .form-field { display: block; }
+.o7-condition-controls .form-field-label { position: absolute; clip-path: inset(50%); }
+
+.o7-body .metrics-explorer-threshold-field { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+.o7-body .metrics-explorer-threshold-field input {
+  flex: 1;
+  inline-size: 0;
+  appearance: textfield;
+}
+.o7-body .metrics-explorer-threshold-field > span { align-self: center; padding-inline: .375rem; }
+.o7-body .metrics-explorer-threshold-field input::-webkit-inner-spin-button { appearance: none; }
+.o7-body .metrics-explorer-threshold-field .dashboard-button { padding: 0 .4375rem; min-block-size: var(--control-height); }
+.o7-body .metrics-explorer-threshold-field :is(input, .dashboard-button):focus-visible { z-index: 1; }
+
+.o7-preview {
+  padding: .75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+.o7-preview h3 { margin: 0; font-size: var(--type-body); }
+.o7-preview p { color: var(--muted); }
+.o7-preview > .dashboard-button { margin-block-start: .5rem; }
+.o7-preview .metrics-explorer-plot { height: 6.25rem; }
+.o7-preview .metrics-explorer-chart { margin-block-start: .625rem; }
+
+.o7-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  margin: .375rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-helper);
+}
+.o7-legend li,
+.o7-notify label { display: flex; align-items: center; gap: .5rem; }
+.o7-legend li span { inline-size: .75rem; block-size: .1875rem; }
+.o7-notify label + label { margin-block-start: .5rem; }
+.o7-notify label span:not([data-slot]) { color: var(--muted); }
+
+.o7-drawer .edit-user-footer { padding-block: .8125rem; }
+.o7-drawer .dashboard-button { min-block-size: var(--control-height); }
+
+@media (width < 48rem) {
+  .edit-user-drawer.o7-drawer { inset-block-start: 0; height: 100dvh; }
+  .o7-drawer::backdrop { background: var(--overlay); }
+  .o7-scope, .o7-condition-controls { grid-template-columns: minmax(0, 1fr); }
+  .o7-condition-controls > span { display: none; }
+  .o7-condition-controls .form-field { display: flex; }
+  .o7-condition-controls .form-field-label { position: static; clip-path: none; }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .o7-body .form-field-control, .o7-drawer .dashboard-button,
+  .o7-body .metrics-explorer-threshold-field .dashboard-button { min-block-size: var(--target-size); }
+  .o7-drawer .edit-user-header .dashboard-button,
+  .o7-body .metrics-explorer-threshold-field .dashboard-button { min-inline-size: var(--target-size); }
+}
