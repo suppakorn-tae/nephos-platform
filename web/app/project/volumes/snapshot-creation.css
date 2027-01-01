@@ -1,0 +1,29 @@
+/* Fits the S27 status and footer controls to the operation summary. */
+.snapshot-creation .operation-summary .status-badge {
+  justify-content: center;
+  min-inline-size: 5.125rem;
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+  border-radius: var(--panel-radius);
+}
+
+.snapshot-creation .operation-summary .status-badge > span { display: none; }
+
+.snapshot-creation .operation-summary .status-badge[data-variant="info"] {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+
+.snapshot-creation .operations-footer [data-variant="default"] { color: var(--accent-text); }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .snapshot-creation .operations-close {
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+  }
+
+  .snapshot-creation .operations-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+}
