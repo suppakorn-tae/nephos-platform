@@ -109,6 +109,8 @@ export type OrbDetailsProps = {
   metrics?: Partial<Record<Metric, MetricRead>>;
   /** Supply only actions authorized for the current scope and lifecycle. */
   actions?: Actions;
+  /** Persistent feedback for the selected Orb, displayed below the tabs. */
+  notice?: ReactNode;
   /** Supply while the owner is reviewing the Move to node action. */
   move?: Omit<OrbMoveProps, "target" | "orb">;
   sshConnection?: SshConnection;
@@ -257,7 +259,7 @@ function SshConnectionDrawer({ drawer, projectName, orbName, opener }: {
   </>;
 }
 
-export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, move, sshConnection, disks, onBackToOrbs }: OrbDetailsProps) {
+export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, notice, move, sshConnection, disks, onBackToOrbs }: OrbDetailsProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const sshEntry = useRef<HTMLButtonElement>(null);
@@ -339,6 +341,7 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
           disabled={!(tab === "Disks" && activeDisks) && !actions?.tabs?.[tab]}
           onClick={() => openTab(tab)}>{tab}</Button>)}
       </nav>
+      {notice}
       {activeDisks ? <OrbDisks {...activeDisks} orb={orb.name} node={orb.home_node} /> : <>
       {updateFailure && <Alert tone="error">
         <strong>{stale ? "Orb details changed. Refresh before trying again." : updateFailure.title}</strong>
