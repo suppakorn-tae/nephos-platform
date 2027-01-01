@@ -4,8 +4,10 @@ import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { AddDestination, type DestinationDraft, type DestinationProbe } from "../../app/admin/backups/add-destination";
 import { BackupFolderFull } from "../../app/admin/backups/backup-folder-full";
-import { BackupsView, type BackupAction, type BackupDestination, type DestinationInput } from "../../app/admin/backups/backups-view";
+import { BackupsView, type BackupAction, type BackupDestination, type DestinationInput,
+  type SystemBackupPolicy } from "../../app/admin/backups/backups-view";
 import { DatabaseCopy, type DatabaseCopyOperation } from "../../app/admin/backups/database-copy";
+import { EditSchedule, draftForPolicy, type ScheduleDraft, type ScheduleFailure } from "../../app/admin/backups/edit-schedule";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
 import { Button } from "../../components/ui/button";
@@ -20,6 +22,8 @@ declare global {
   var a70ViewedOperations: string[];
   var a71ManagedDestinations: number;
   var a78Actions: { operation: "testBackupDestination" | "createBackupDestination"; candidate: DestinationInput }[];
+  var a79Actions: ({ operation: "setSystemBackupPolicy"; policy: SystemBackupPolicy; ifMatch?: string }
+    | { operation: "getSystemBackupPolicy" })[];
 }
 
 const runningCopy: DatabaseCopyOperation = {
@@ -107,10 +111,10 @@ const changedRun = { ...ready.runs[0], what: "ci-worker", destination_id: vault.
 const changedHistory: Data = { ...ready, destinations: [vault, usb], runs: [changedRun, ...ready.runs.slice(1)] };
 
 const previews: Partial<Record<BackupAction["kind"], string>> = {
-  editSchedule: "Edit backup schedule",
   removeDestination: "Review destination removal",
   viewRun: "Backup run details",
 };
+const customScheduleCron = "0 6,18 * * 1-5";
 
 function Fixture() {
   const path = "/admin/backups/";
@@ -133,6 +137,13 @@ function Fixture() {
   const [draft, setDraft] = useState(emptyDraft);
   const [probe, setProbe] = useState<DestinationProbe>();
   const [saveError, setSaveError] = useState<string>();
+  const scheduleState = query.get("edit-schedule");
+  const scheduleConflict = query.get("schedule-conflict") === "1";
+  const scheduleSaveError = query.get("schedule-save-error") === "1";
+  const [showSchedule, setShowSchedule] = useState(false);
+  const [schedulePolicy, setSchedulePolicy] = useState<SystemBackupPolicy>();
+  const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraft>();
+  const [scheduleFailure, setScheduleFailure] = useState<ScheduleFailure>();
   const copy = copyState === "failed" ? failedCopy : copyState === "pending" ? null : runningCopy;
   const [preview, setPreview] = useState("");
   const opener = useRef<HTMLElement>(null);
@@ -152,6 +163,15 @@ function Fixture() {
       setProbe(destinationState === "connected" ? connectedProbe : undefined);
       setSaveError(undefined);
       setShowDestination(true);
+      return;
+    }
+    if (action.kind === "editSchedule" && action.body) {
+      const cron = scheduleState === "off" ? null
+        : scheduleState === "custom" ? customScheduleCron : action.body.cron_expr;
+      setSchedulePolicy({ ...action.body, cron_expr: cron });
+      setScheduleDraft(draftForPolicy({ ...action.body, cron_expr: cron }));
+      setScheduleFailure(undefined);
+      setShowSchedule(true);
       return;
     }
     if (folderState && allowed && action.kind === "viewRun" && action.runId === data.runs[0]?.id) {
@@ -201,6 +221,30 @@ function Fixture() {
         setSaveError("The mount identity changed. Test the connection again.");
         setProbe(undefined);
       }} />}
+    {showSchedule && schedulePolicy && scheduleDraft && <EditSchedule policy={schedulePolicy}
+      ifMatch='"policy-1"' destinationName="Recovery drive" draft={scheduleDraft} failure={scheduleFailure}
+      onClose={() => setShowSchedule(false)}
+      onDraftChange={next => {
+        setScheduleDraft(next);
+        setScheduleFailure(undefined);
+      }}
+      onSaveSchedule={(policy, ifMatch) => {
+        globalThis.a79Actions.push({ operation: "setSystemBackupPolicy", policy, ifMatch });
+        if (scheduleSaveError) {
+          setScheduleFailure({ message: "The destination changed. Review the schedule and save again.",
+            conflict: false });
+        } else if (scheduleConflict) {
+          setScheduleFailure({ message: "The policy changed since this drawer opened. Reload and review the "
+            + "current schedule before saving again.", conflict: true });
+        } else {
+          setShowSchedule(false);
+        }
+      }}
+      onReloadPolicy={() => {
+        globalThis.a79Actions.push({ operation: "getSystemBackupPolicy" });
+        setScheduleFailure(undefined);
+        if (schedulePolicy) setScheduleDraft(draftForPolicy(schedulePolicy));
+      }} />}
     {showFolderFull && <BackupFolderFull {...folderFailure} onClose={() => setShowFolderFull(false)}
       onManageDestinations={() => {
         globalThis.a71ManagedDestinations++;
@@ -234,4 +278,5 @@ globalThis.a21Actions = [];
 globalThis.a70ViewedOperations = [];
 globalThis.a71ManagedDestinations = 0;
 globalThis.a78Actions = [];
+globalThis.a79Actions = [];
 createRoot(document.getElementById("fixture")!).render(<Fixture />);

@@ -105,12 +105,12 @@ test("opens from the admin rail and hands off scoped actions without issuing req
   await expect(page).toHaveURL(/\/admin\/backups\/$/);
   await expect(page.getByRole("heading", { name: "Backups", exact: true })).toBeFocused();
 
-  for (const [label, title] of [["Add destination", "Add destination"], ["Edit schedule", "Edit backup schedule"],
+  for (const [label, title] of [["Add destination", "Add destination"], ["Edit schedule", "Edit schedule"],
     ["Remove Home NAS", "Review destination removal"], ["web-1", "Backup run details"]]) {
     const trigger = button(page, label);
     await trigger.press("Enter");
     const dialog = page.getByRole("dialog", { name: title });
-    if (label === "Add destination") {
+    if (label === "Add destination" || label === "Edit schedule") {
       await expect(dialog.getByRole("heading", { name: title })).toBeFocused();
     } else {
       await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
