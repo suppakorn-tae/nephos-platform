@@ -11,7 +11,16 @@ import { Input } from "../../components/ui/input";
 type View = ComponentProps<typeof VolumesView>;
 type Ready = Extract<View["state"], { kind: "ready" }>;
 type Mode = "ready" | "error" | "denied";
-type Data = { projectId: string; projectName: string; rows: VolumeListRow[]; canWrite: boolean; pageSize: number; orderBy: Ready["query"]["order_by"]; mode: Mode };
+type Data = {
+  projectId: string;
+  projectName: string;
+  rows: VolumeListRow[];
+  canWrite: boolean;
+  allowedByVolume?: Partial<Record<string, ReturnType<Ready["allowedActions"]>>>;
+  pageSize: number;
+  orderBy: Ready["query"]["order_by"];
+  mode: Mode;
+};
 
 declare global {
   var s1Fixture: Data;
@@ -56,8 +65,10 @@ function Fixture() {
 
   const rows = data.rows.filter(row =>
     (!query.attachment || row.attachment === query.attachment) && (!query.node || row.node.id === query.node) &&
-    [row.name, row.attached_to?.name].some(name => name?.toLowerCase().includes(query.q.toLowerCase())))
-    .sort((a, b) => query.order_by === "name" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name));
+    [row.name, row.attached_to?.name].some(name => name?.toLowerCase().includes(query.q.toLowerCase())));
+  if (query.order_by !== data.orderBy) {
+    rows.sort((a, b) => query.order_by === "name" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name));
+  }
   const end = offset + query.page_size;
   const nodes = [...new Map(data.rows.map(row => [row.node.id, row.node])).values()];
   const ready: Ready = {
@@ -66,7 +77,7 @@ function Fixture() {
     query, nodes, offset, pageNumber: offset / query.page_size + 1,
     previousPageToken: offset > 0 ? String(offset - query.page_size) : undefined,
     selectedIds: selected, hiddenColumns: hidden, canCreate: data.canWrite,
-    allowedActions: () => data.canWrite ? ["edit", "grow", "attach", "deleteVolume"] : [],
+    allowedActions: row => data.allowedByVolume?.[row.id] ?? (data.canWrite ? ["edit", "grow", "attach", "deleteVolume"] : []),
     onQueryChange: next => { globalThis.s1Events.push(next); setQuery(next); setOffset(0); },
     onPage: token => { globalThis.s1Events.push({ kind: "page", token }); setOffset(Number(token)); },
     onSelectionChange: setSelected,
