@@ -32,7 +32,7 @@ const stepLabels: Record<OperationStep["state"], string> = {
 };
 
 type ProgressCopy = {
-  action: "Start" | "Restart";
+  action: "Start" | "Restart" | "Retry";
   notice: string;
   recovery: string;
 };

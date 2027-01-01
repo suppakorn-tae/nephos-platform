@@ -66,3 +66,45 @@
 @media (width < 48rem), (pointer: coarse) {
   .orb-operation-progress .dashboard-button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
 }
+
+/* Matches the C46 and C48 lifecycle drawer references. */
+:is(.restart-progress, .retry-progress)::backdrop {
+  background: light-dark(rgb(15 22 35 / 45%), var(--overlay));
+}
+
+:is(.restart-progress, .retry-progress) .operations-footer { padding-block: .8125rem; }
+:is(.restart-progress, .retry-progress) .operations-footer [data-variant="default"] { color: var(--accent-text); }
+
+:is(.restart-progress, .retry-progress) .operation-summary .status-badge {
+  min-inline-size: 5.125rem;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: var(--panel-radius);
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+
+:is(.restart-progress, .retry-progress) .operation-summary .status-badge > span { display: none; }
+:is(.restart-progress, .retry-progress) .operation-summary .status-badge[data-variant="info"] {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+
+@media (width >= 48rem) {
+  :is(.restart-progress, .retry-progress)::backdrop { inset-block-start: var(--top-bar-height); }
+  :is(.restart-progress, .retry-progress) .orb-operation-progress-step { margin-inline-end: -.375rem; }
+}
+
+@media (width >= 48rem) and (pointer: fine) {
+  :is(.restart-progress, .retry-progress) .operations-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: .25rem;
+  }
+
+  :is(.restart-progress, .retry-progress) .operations-close {
+    min-block-size: var(--control-height);
+    min-inline-size: var(--control-height);
+    margin-block-start: -.125rem;
+    margin-inline-end: -.5rem;
+  }
+}

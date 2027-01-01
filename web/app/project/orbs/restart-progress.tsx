@@ -2,7 +2,6 @@
 "use client";
 
 import { OrbOperationProgress, type OrbOperationProgressProps, type OrbOperationProgressState } from "./orb-operation-progress";
-import "./restart-progress.css";
 
 export type RestartProgressState = OrbOperationProgressState;
 
