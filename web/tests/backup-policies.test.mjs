@@ -1,4 +1,4 @@
-// U34-S8 render coverage without a browser or API server.
+// S8 and S37 render coverage without a browser or API server.
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
@@ -50,7 +50,6 @@ test("S8 uses the owner’s schedule, ordering, selection, pagination and action
   assert.match(member, /Tomorrow, 02:30/);
   assert.match(member, /6 runs/);
   assert.match(member, /1–1 of 11/);
-  assert.match(member, /Actions for batch-2/);
   assert.match(member, /Edit schedule/);
   assert.doesNotMatch(member, /Back up now/);
 
@@ -63,6 +62,16 @@ test("S8 uses the owner’s schedule, ordering, selection, pagination and action
   assert.match(viewer, /Off/);
   assert.match(viewer, /Restore points/);
   assert.doesNotMatch(viewer, /batch-2|Edit schedule|Turn on backups|Actions for|Size on NAS|undefined GiB/);
+});
+
+test("U35-S37 renders a closed actions trigger only for a permitted enabled policy", () => {
+  const member = render({ ...ready, allowedActions: () => ["reviewDisable"] });
+  assert.match(member, /aria-label="Actions for batch-2"[^>]*aria-haspopup="menu"[^>]*aria-expanded="false"/);
+  assert.doesNotMatch(member, /Turn off backups/);
+
+  const viewer = render({ ...ready, allowedActions: () => ["restorePoints"] });
+  assert.match(viewer, /Restore points/);
+  assert.doesNotMatch(viewer, /Actions for batch-2/);
 });
 
 test("S8 explains read failure and offers retry", () => {

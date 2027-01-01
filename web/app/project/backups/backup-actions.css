@@ -1,0 +1,25 @@
+/* S37 anchors the policy command below the S8 row's overflow button. */
+[data-slot="dropdown-menu-content"].s37-menu {
+  inline-size: min(13.75rem, calc(100vw - 1rem));
+  padding: .375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--dialog-radius);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.s37-menu [data-slot="dropdown-menu-item"] {
+  min-block-size: 2.375rem;
+  padding-inline: .625rem;
+  font: inherit;
+  color: var(--danger-text);
+}
+
+.s37-menu [data-slot="dropdown-menu-item"]:focus {
+  background: var(--danger-tint);
+  color: var(--danger-text);
+}
+
+@media (max-width: 47.999rem), (pointer: coarse) {
+  .s37-menu [data-slot="dropdown-menu-item"] { min-block-size: var(--target-size); }
+}
