@@ -1,0 +1,21 @@
+/* Composes the C40 interrupted-move summary on the shared cold-move drawer. */
+
+/* Keeps the shared error tint; the design alert text stays dark, as C39's notice does. */
+.move-interrupted .move-interrupted-next { color: var(--text); }
+.move-interrupted-next strong { display: inline-flex; align-items: center; gap: .5rem; }
+.move-interrupted-next svg { color: var(--danger-text); }
+
+/* The Request ID row mirrors the summary rows beneath the failure notice. */
+.move-interrupted-request {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  color: var(--text-secondary);
+}
+.move-interrupted-request > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 30%) minmax(0, 1fr);
+  gap: .5rem;
+  align-items: baseline;
+}
+.move-interrupted-request dd { margin: 0; }
