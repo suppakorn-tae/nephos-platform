@@ -1,0 +1,54 @@
+/* Centers the O19 confirmation over the Metrics explorer and keeps its impact text legible. */
+.confirm-dialog.delete-dashboard-dialog {
+  margin: 0;
+  padding: 0;
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.delete-dashboard-dialog:not([open]) { display: none; }
+.delete-dashboard-dialog::backdrop { background: var(--overlay); }
+
+.delete-dashboard-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.delete-dashboard-header > svg { margin-block-start: .3125rem; color: var(--danger-text); }
+.delete-dashboard-header .dashboard-button {
+  margin-block-start: -.25rem;
+  margin-inline-end: -.5rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+
+.delete-dashboard-body { display: grid; gap: .5rem; padding: 1rem var(--gutter) 1.75rem; }
+.delete-dashboard-body > * { margin: 0; }
+.delete-dashboard-body .confirm-dialog-description { color: var(--text-secondary); }
+
+.delete-dashboard-dialog .confirm-dialog-actions {
+  border-block-start: 1px solid var(--line);
+  padding: .8125rem var(--gutter);
+}
+
+.delete-dashboard-dialog [data-variant="destructive"] { min-inline-size: min(100%, 7.75rem); }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .delete-dashboard-dialog .dashboard-button {
+    min-block-size: var(--control-height);
+    min-inline-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+  .delete-dashboard-dialog [data-variant="destructive"] { min-inline-size: 7.75rem; }
+}
+
+@media (width < 48rem) {
+  .delete-dashboard-body { padding-block-end: var(--gutter); }
+}
