@@ -335,7 +335,7 @@ export function TurnOnBackups({
           </Label>
           <p className="s9-turn-on-hint s9-turn-on-indent">Queue a backup now and keep the recurring schedule above.</p>
         </div>
-        <Alert tone="info" className="s9-turn-on-estimate">
+        <Alert tone="info" className="feedback-alert s9-turn-on-estimate">
           <p><Info size={15} aria-hidden="true" /><strong>Estimated backup size for the disks above: {estimated_bytes == null ? "unknown" : gib(estimated_bytes)}.</strong></p>
           <p>One compressed file per disk. {orb.name} keeps running.</p>
         </Alert>

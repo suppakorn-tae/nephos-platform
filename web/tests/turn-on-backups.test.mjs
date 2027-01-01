@@ -72,6 +72,8 @@ test("S9 renders the owner's draft, disks and the enablement preview", () => {
   assert.match(markup, /data-state="unchecked"/);
   assert.match(markup, /Queue a backup now and keep the recurring schedule above\./);
   assert.match(markup, /Estimated backup size for the disks above: 395 GiB\./);
+  // The estimate callout keeps the shared feedback-alert info-box styling.
+  assert.match(markup, /feedback-alert[^"]*s9-turn-on-estimate/);
   assert.match(markup, /One compressed file per disk\. train-3 keeps running\./);
   assert.match(markup, />Cancel</);
   assert.match(markup, />Turn on</);
