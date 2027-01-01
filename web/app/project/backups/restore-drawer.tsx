@@ -40,6 +40,8 @@ type Props = {
   pending?: boolean;
   failure?: string;
   returnFocus: React.RefObject<HTMLElement | null>;
+  /** Restore focus to the Replace choice when the owner returns from S21. */
+  focusReplaceOnOpen?: boolean;
   onDraftChange: (draft: RestoreDraft) => void;
   onRestore: (request: RestoreRequestProjection) => void;
   /** Selecting Replace hands the choice to S21; S10 never submits a replacement. */
@@ -50,10 +52,11 @@ type Props = {
 const namePattern = /^[a-z][a-z0-9-]{0,62}$/;
 
 export function RestoreDrawer({ backup, orb, sourceState, downNode, nodes, now, draft,
-  canRestore, pending, failure, returnFocus, onDraftChange, onRestore, onReviewReplace, onCancel }: Props) {
+  canRestore, pending, failure, returnFocus, focusReplaceOnOpen, onDraftChange, onRestore, onReviewReplace, onCancel }: Props) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
+  const replace = useRef<HTMLButtonElement>(null);
   const isPending = pending ?? false;
   const editable = canRestore && !isPending;
   const taken = restoreTakenLabel(backup.finished_at ?? backup.started_at, now);
@@ -65,12 +68,12 @@ export function RestoreDrawer({ backup, orb, sourceState, downNode, nodes, now, 
     const element = dialog.current;
     // The native dialog keeps the Select portal inside the top layer.
     element?.showModal();
-    close.current?.focus();
+    (focusReplaceOnOpen && !replace.current?.disabled ? replace.current : close.current)?.focus();
     return () => {
       if (element?.open) element.close();
       if (returnFocus.current?.isConnected) returnFocus.current.focus();
     };
-  }, [returnFocus]);
+  }, [returnFocus, focusReplaceOnOpen]);
 
   function dismiss() {
     if (!isPending) onCancel();
@@ -107,7 +110,7 @@ export function RestoreDrawer({ backup, orb, sourceState, downNode, nodes, now, 
               <span className="s10-restore-hint">Safe: {orb.name} keeps running untouched.</span>
             </Label>
             <Label className="s10-restore-choice">
-              <RadioGroupItem value="replace" id={`${id}-replace`} disabled={!editable}
+              <RadioGroupItem ref={replace} value="replace" id={`${id}-replace`} disabled={!editable}
                 aria-label={`Replace ${orb.name}’s disks. ${orb.name} stops; its current disks are lost.`} />
               <span className="s10-restore-choice-title"><strong>Replace {orb.name}’s disks</strong></span>
               <span className="s10-restore-hint">{orb.name} stops; its current disks are lost.</span>

@@ -1,9 +1,10 @@
-// Exercises S10 and S20 with a test owner for restore-point reads and action intents.
+// Exercises S10, S20 and S21 with a test owner for restore-point reads and action intents.
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { Archive, Camera, LayoutGrid } from "lucide-react";
 import { ServicesMenu, serviceCatalogue } from "../../app/account/services-menu";
 import { DeleteRestorePoint } from "../../app/project/backups/delete-restore-point";
+import { ReplaceDisks, type ReplacementOrb, type RestoreDiskMapping } from "../../app/project/backups/replace-disks";
 import { RestorePointsView, type RestoreNode, type RestorePoint } from "../../app/project/backups/restore-points-view";
 import { RestoreDrawer, type RestoreDraft } from "../../app/project/backups/restore-drawer";
 import { AppShell } from "../../components/app-shell";
@@ -20,6 +21,7 @@ type Data = {
   orbStates: Record<string, "running" | "stopped" | "unknown">;
   downNode?: string;
   rows: readonly RestorePoint[];
+  replacement?: { orb: ReplacementOrb; mappings: readonly RestoreDiskMapping[]; eligible: boolean };
 };
 
 declare global {
@@ -35,6 +37,7 @@ function Fixture() {
   const [query, setQuery] = useState<Ready["query"]>({ q: "", orb: "", since: "30d", order_by: data.orderBy, page_size: data.pageSize });
   const [offset, setOffset] = useState(0);
   const [target, setTarget] = useState<string | undefined>();
+  const [replacementStep, setReplacementStep] = useState<"review" | "returned">();
   const [deleteTarget, setDeleteTarget] = useState<string | undefined>();
   const [draft, setDraft] = useState<RestoreDraft>({ new_orb_name: "", node_id: "" });
   const heading = useRef<HTMLHeadingElement>(null);
@@ -67,6 +70,7 @@ function Fixture() {
       setDeleteTarget(undefined);
     }
     if (action.kind === "restore") {
+      setReplacementStep(undefined);
       opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const backup = data.rows.find(row => row.id === action.backupId);
       setDraft({ new_orb_name: `${backup?.workload?.name ?? "orb"}-restore`, node_id: data.nodes[0]?.id ?? "" });
@@ -135,14 +139,28 @@ function Fixture() {
           globalThis.s10Events.push({ kind: "deleteBackup", ...intent });
           setDeleteTarget(undefined);
         }} />}
-      {backup && <RestoreDrawer backup={backup} orb={backup.workload!}
+      {backup && replacementStep !== "review" && <RestoreDrawer backup={backup} orb={backup.workload!}
         sourceState={data.orbStates[backup.workload?.id ?? ""] ?? "running"} downNode={data.downNode}
         nodes={data.nodes} now={data.now} draft={draft}
         canRestore={data.canWrite && backup.state === "succeeded" && backup.manifest_verified}
         returnFocus={opener} onDraftChange={setDraft}
+        focusReplaceOnOpen={replacementStep === "returned"}
         onRestore={request => globalThis.s10Events.push({ kind: "restoreBackup", projectId, backupId: backup.id, ...request })}
-        onReviewReplace={() => globalThis.s10Events.push({ kind: "reviewReplace", projectId, backupId: backup.id })}
+        onReviewReplace={() => {
+          globalThis.s10Events.push({ kind: "reviewReplace", projectId, backupId: backup.id });
+          if (data.replacement) setReplacementStep("review");
+        }}
         onCancel={() => setTarget(undefined)} />}
+      {backup && replacementStep === "review" && data.replacement &&
+        <ReplaceDisks projectId={projectId} backup={backup} now={data.now}
+          orb={data.replacement.orb} mappings={data.replacement.mappings}
+          canReplace={data.canWrite && data.replacement.eligible} returnFocus={opener}
+          onCancel={() => setReplacementStep("returned")}
+          onReplace={intent => {
+            globalThis.s10Events.push({ kind: "restoreBackup", ...intent });
+            setTarget(undefined);
+            setReplacementStep(undefined);
+          }} />}
     </> : <main className="route-shell"><h1>Project overview</h1></main>}
   </AppShell>;
 }
