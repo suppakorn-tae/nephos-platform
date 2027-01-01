@@ -1,0 +1,49 @@
+/* A71 uses the operations drawer grid and keeps destination usage beside free space. */
+.operations-drawer.backup-folder-full {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.backup-folder-full::backdrop {
+  --a71-scrim: light-dark(color-mix(in srgb, var(--header) 45%, transparent), var(--overlay));
+  background: linear-gradient(transparent var(--top-bar-height), var(--a71-scrim) var(--top-bar-height));
+}
+.backup-folder-full .operations-header { padding-block: 1rem .75rem; }
+.backup-folder-full .operations-close svg { display: block; width: .875rem; height: .875rem; }
+.backup-folder-full .operations-body { padding-block-start: 1.5rem; gap: 1.25rem; }
+.backup-folder-full .operation-refusal-metadata { gap: 1.375rem; }
+.backup-folder-capacity {
+  width: 100%;
+  padding: .875rem var(--panel-padding) 1.5rem;
+  border-radius: var(--control-radius);
+  background: color-mix(in srgb, var(--surface-hover), var(--surface-muted));
+}
+.backup-folder-capacity > h3 { font-size: inherit; }
+.backup-folder-space {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  margin-block-start: .25rem;
+  color: var(--text-secondary);
+}
+.backup-folder-track {
+  height: .625rem;
+  margin-block-start: .5rem;
+  border-radius: var(--control-radius);
+  background: var(--line);
+  overflow: hidden;
+}
+.backup-folder-track > span { display: block; height: 100%; background: var(--danger-text); }
+.backup-folder-retry p { margin: .625rem 0 0; color: var(--text-secondary); }
+.backup-folder-full .operations-footer { flex-wrap: wrap; }
+.backup-folder-full .operations-footer [data-variant="primary"] { min-inline-size: 10.5rem; }
+
+@media (pointer: fine) {
+  .backup-folder-full .dashboard-button { min-height: var(--control-height); padding-block: .3125rem; }
+  .backup-folder-full .operations-close { min-width: var(--control-height); margin-inline-end: -.5rem; }
+}
+@media (width < 48rem) {
+  .operations-drawer.backup-folder-full { inset-block-start: 0; height: 100dvh; }
+  .backup-folder-full::backdrop { background: var(--a71-scrim); }
+  .backup-folder-full .operation-refusal-metadata > div { grid-template-columns: minmax(4rem, 30%) minmax(0, 1fr); }
+}
