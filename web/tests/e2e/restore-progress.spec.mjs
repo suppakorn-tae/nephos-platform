@@ -302,3 +302,178 @@ test("S33 withholds View operation when the owner has no read access", async ({ 
   await expect(panel).toHaveCount(0);
   expect(observations).toEqual({ requests: [], errors: [] });
 });
+
+// S34 continues the reviewed replace example from the S34 design PNG: the stop step fails,
+// the overwrite and restart steps are skipped, and the request ID stays available.
+const replaceFailed = {
+  id: "0193e0a4-0b1d-72ec-8765-849f40d709a5", kind: "backup.restore", state: "failed",
+  target: { type: "orb", id: "orb-web-1", name: "web-1" },
+  steps: [
+    { seq: 1, name: "Verify backup and target", state: "done" },
+    { seq: 2, name: "Stop web-1", state: "failed", error: "The node stopped answering." },
+    { seq: 3, name: "Overwrite web-1-root", state: "skipped" },
+    { seq: 4, name: "Start web-1", state: "skipped" },
+  ],
+  error: {
+    type: "about:blank", status: 503, title: "Node unreachable", code: "NODE_UNAVAILABLE",
+    detail: "Node unreachable. Check web-1's state before retrying.", request_id: "req-87b430bec3a39066",
+  },
+};
+const failedReplaceData = {
+  ...base, progress: { operation: replaceRunning, canView: true, showFailureDrawer: true, orbName: "web-1" },
+};
+const failedDrawer = page => page.getByRole("dialog", { name: "Restore failed" });
+
+for (const [name, colorScheme, width] of [["light", "light", 1440], ["dark", "dark", 1440], ["320", "light", 320]]) {
+  test(`S34 shows the failed replace restore in the ${name} layout`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const observations = await mount(page, failedReplaceData);
+    const opener = await startReplace(page);
+    const progress = page.getByRole("dialog", { name: "Restore progress" });
+    await expect(progress.getByRole("heading", { name: "Restore progress" })).toBeFocused();
+    await page.evaluate(operation => globalThis.s33UpdateOperation(operation), replaceFailed);
+    await expect(progress).toHaveCount(0);
+
+    const panel = failedDrawer(page);
+    await expect(panel.getByRole("heading", { name: "Restore failed" })).toBeFocused();
+    await expect(panel.getByText("Operation summary")).toBeVisible();
+    await expect(panel.getByText("Replace disks on web-1")).toBeVisible();
+    await expect(panel.locator(".operation-summary dd").nth(1)).toContainText("Failed");
+    await expect(panel.getByText("1 of 4")).toBeVisible();
+    await expect(panel.getByText(replaceFailed.id)).toBeVisible();
+    await expect(panel.getByRole("listitem")).toHaveText([
+      "1Verify backup and targetDone", "2Stop web-1Failed",
+      "3Overwrite web-1-rootSkipped", "4Start web-1Skipped",
+    ]);
+    const failedStep = panel.getByRole("listitem").nth(1);
+    await expect(failedStep).toHaveAttribute("data-state", "failed");
+    await expect(failedStep).toHaveAttribute("aria-current", "step");
+    const alert = panel.getByRole("alert");
+    await expect(alert.getByText("What to do next")).toBeVisible();
+    await expect(alert.getByText("Node unreachable. Check web-1's state before retrying.")).toBeVisible();
+    await expect(panel.getByText("Request ID", { exact: true })).toBeVisible();
+    await expect(panel.locator("code", { hasText: "req-87b430bec3a39066" })).toBeVisible();
+    await expect(alert.getByText("req-87b430bec3a39066")).toHaveCount(0);
+    await expect(panel).toHaveCSS("background-color", colorScheme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
+    expect(await panel.boundingBox()).toEqual({
+      x: Math.max(0, width - 520), y: 48, width: Math.min(width, 520), height: 852,
+    });
+    const body = panel.getByRole("region", { name: "Restore operation failure" });
+    expect(await body.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    const view = panel.getByRole("button", { name: "View operation" });
+    const close = panel.getByRole("button", { name: "Close", exact: true });
+    if (width === 320) {
+      expect((await view.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      expect((await close.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    if (name === "light") {
+      const session = await page.context().newCDPSession(page);
+      await session.send("DOM.enable");
+      await session.send("CSS.enable");
+      const { root } = await session.send("DOM.getDocument");
+      for (const [selector, family] of [["h2", "Inter Variable"], ["code", "IBM Plex Mono"]]) {
+        const { nodeId } = await session.send("DOM.querySelector", {
+          nodeId: root.nodeId, selector: `.backup-failed ${selector}`,
+        });
+        const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
+        expect(fonts.map(font => font.familyName)).toContain(family);
+      }
+      await session.detach();
+    }
+    const screenshot = await page.screenshot();
+    await testInfo.attach(`S34-${name}`, { body: screenshot, contentType: "image/png" });
+    if (env.U35_S34_EVIDENCE_DIR) {
+      await mkdir(env.U35_S34_EVIDENCE_DIR, { recursive: true });
+      await writeFile(join(env.U35_S34_EVIDENCE_DIR, `S34-${name}.png`), screenshot);
+    }
+
+    await page.keyboard.press("Tab");
+    await expect(panel.getByRole("button", { name: "Close restore failed" })).toBeFocused();
+    await view.press("Enter");
+    await expect.poll(() => events(page)).toContainEqual({ kind: "viewOperation", operationId: replaceFailed.id });
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    expect(await events(page)).toContainEqual(expect.objectContaining({
+      kind: "restoreBackup", backupId: "bk-web1-1",
+      request: expect.objectContaining({ mode: "replace", target_orb_id: "orb-web-1" }),
+    }));
+
+    // Reload never redispatches: the owner-driven drawer stays closed and no write is replayed.
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Restore points", exact: true })).toBeFocused();
+    await expect(failedDrawer(page)).toHaveCount(0);
+    expect(await events(page)).toEqual([]);
+    expect(observations).toEqual({ requests: [], errors: [] });
+  });
+}
+
+test("S34 withholds View operation when the owner has no read access", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  const observations = await mount(page, {
+    ...base, progress: { operation: replaceRunning, canView: false, showFailureDrawer: true, orbName: "web-1" },
+  });
+  const opener = await startReplace(page);
+  await expect(page.getByRole("dialog", { name: "Restore progress" })).toBeVisible();
+  await page.evaluate(operation => globalThis.s33UpdateOperation(operation), replaceFailed);
+  const panel = failedDrawer(page);
+  const view = panel.getByRole("button", { name: "View operation" });
+  await expect(view).toHaveAttribute("aria-disabled", "true");
+  await view.press("Enter");
+  expect(await events(page)).not.toContainEqual(expect.objectContaining({ kind: "viewOperation" }));
+  await button(panel, "Close").press("Enter");
+  await expect(panel).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  expect(observations).toEqual({ requests: [], errors: [] });
+});
+
+test("S34 follows a different operation and omits the missing request ID", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  const failedNewOrb = {
+    ...newOrbFailed,
+    id: "0193e0a4-0b1d-72ec-8749-849f40d709a6",
+    target: { type: "orb", id: "orb-web-2-restore", name: "web-2-restore" },
+    error: { ...newOrbFailed.error, request_id: undefined },
+  };
+  const observations = await mount(page, {
+    ...base,
+    progress: {
+      operation: newOrbRunning, canView: false, showFailureDrawer: true,
+      newOrbName: "web-2-restore", sourceOrbName: "db-1",
+    },
+  });
+  const opener = await startNewOrb(page);
+  await expect(page.getByRole("dialog", { name: "Restore progress" })).toBeVisible();
+  await page.evaluate(operation => globalThis.s33UpdateOperation(operation), failedNewOrb);
+  const panel = failedDrawer(page);
+  await expect(panel.getByText("Restore to web-2-restore")).toBeVisible();
+  await expect(panel.getByText(failedNewOrb.id)).toBeVisible();
+  await expect(panel.getByText("1 of 4")).toBeVisible();
+  await expect(panel.getByRole("listitem")).toHaveText([
+    "1Verify backup and targetDone", "2Allocate the new volumesFailed",
+    "3Copy the manifest filesSkipped", "4Start the new OrbSkipped",
+  ]);
+  await expect(panel.getByRole("alert")).toContainText("The pool could not allocate space.");
+  await expect(panel.getByText("Request ID", { exact: true })).toHaveCount(0);
+  const view = panel.getByRole("button", { name: "View operation" });
+  await expect(view).toHaveAttribute("aria-disabled", "true");
+
+  await page.evaluate(operation => globalThis.s33UpdateOperation(operation), { ...failedNewOrb, steps: [], error: null });
+  await expect(panel.getByText("Unknown", { exact: true })).toBeVisible();
+  await expect(panel.getByText("No steps recorded for this operation.")).toBeVisible();
+  await expect(panel.getByRole("alert")).toContainText("No failure details were recorded for this restore.");
+  await button(panel, "Close").press("Enter");
+  await expect(panel).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  expect(await events(page)).not.toContainEqual(expect.objectContaining({ kind: "viewOperation" }));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Restore points", exact: true })).toBeFocused();
+  await expect(failedDrawer(page)).toHaveCount(0);
+  expect(await events(page)).toEqual([]);
+  expect(observations).toEqual({ requests: [], errors: [] });
+});
