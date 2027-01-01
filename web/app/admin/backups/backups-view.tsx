@@ -9,8 +9,8 @@ import type { Settings, UpdateSettingsInput } from "../../../data/contract";
 import { backupCapacity, bytesLabel } from "./backup-capacity";
 import "./backups.css";
 
-// Local projections for the backup operations absent from the generated binding.
-type DestinationInput = {
+// Replace these projections when bindings include createBackupDestination and listBackupDestinations.
+export type DestinationInput = {
   name: string;
   kind: "nfs4" | "smb3" | "usb" | "path";
   source: string;
@@ -75,7 +75,7 @@ type Props = {
   onAction: (action: BackupAction) => void;
 };
 
-const kinds = { nfs4: "NFSv4", smb3: "SMB3", usb: "USB", path: "Path" };
+export const destinationKinds = { nfs4: "NFSv4", smb3: "SMB3", usb: "USB", path: "Path" };
 const number = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const utc = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short",
   year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -135,7 +135,7 @@ function Destinations({ destinations, canManage, onAction }: Pick<Props, "destin
         <th role="rowheader" scope="row"><span className="a21-icon-label">
           {row.kind === "usb" ? <HardDrive aria-hidden="true" /> : <Server aria-hidden="true" />}{row.name}
         </span></th>
-        <td role="cell" data-label="Type">{kinds[row.kind]}</td>
+        <td role="cell" data-label="Type">{destinationKinds[row.kind]}</td>
         <td role="cell" data-label="Source"><code>{row.sourceLabel ?? row.source}</code></td>
         <td role="cell" data-label="Space used"><DestinationUsage row={row} /></td>
         <td role="cell" data-label="Status">
