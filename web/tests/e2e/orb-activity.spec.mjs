@@ -125,11 +125,11 @@ for (const [theme, width] of [["light", 1440], ["dark", 1440], ["light", 320], [
       expect(fonts.map(font => font.familyName)).toEqual(expect.arrayContaining([expect.stringMatching(/Inter/)]));
       await cdp.detach();
       // Plain percent widths resolve per column under table-layout: fixed; the C24 PNG splits
-      // the table When 15% / Who 8% / Action 10% / Details 67%. Cells are content-box, so compare
-      // each resolved column width against the sum of column widths (dead min()/calc() percents
-      // collapsed every column to an equal share and would fail these shares).
+      // the table When 15% / Who 8% / Action 10% / Details 67%. All columns share equal padding and
+      // the percents sum to 100%, so compare each resolved column width against the sum of widths (dead
+      // min()/calc() percents collapsed every column to an equal share and would fail these shares).
       const shares = await panel(page).getByRole("columnheader").evaluateAll(cells => {
-        const widths = cells.map(cell => parseFloat(getComputedStyle(cell).width));
+        const widths = cells.map(cell => parseFloat(globalThis.getComputedStyle(cell).width));
         const total = widths.reduce((sum, width) => sum + width, 0);
         return widths.map(width => width / total);
       });
