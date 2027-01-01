@@ -1,0 +1,84 @@
+/* Aligns C38 with the dashboard drawer grid and keeps the footer reachable. */
+.retry-placement-overlay {
+  position: fixed;
+  inset: var(--top-bar-height) 0 0;
+  z-index: 20;
+  background: var(--overlay);
+}
+
+.retry-placement-drawer {
+  position: fixed;
+  inset-block: var(--top-bar-height) 0;
+  inset-inline-end: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(32.5rem, 100%);
+  box-sizing: border-box;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--shadow);
+}
+
+.retry-placement-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: var(--panel-padding) var(--gutter);
+  border-block-end: 1px solid var(--line);
+}
+
+.retry-placement-header h2 {
+  margin: 0 0 .125rem;
+  font-size: var(--type-dialog-title);
+  line-height: var(--leading-dialog-title);
+  font-weight: var(--weight-semibold);
+}
+
+.retry-placement-header p { margin: 0; color: var(--muted); }
+.retry-placement-header div { overflow-wrap: anywhere; }
+
+.retry-placement-close.dashboard-button {
+  flex: none;
+  inline-size: var(--target-size);
+  min-block-size: var(--target-size);
+  margin: -.5rem -.75rem 0 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.retry-placement-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.retry-placement-fields {
+  display: grid;
+  align-content: start;
+  flex: 1;
+  overflow: auto;
+  gap: var(--panel-gap);
+  padding: var(--panel-padding) var(--gutter);
+}
+
+.retry-placement-fields .feedback-alert { padding: .75rem .875rem; overflow-wrap: anywhere; }
+.retry-placement-note { margin: 0; color: var(--muted); }
+
+.retry-placement-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+  padding: .75rem var(--gutter);
+  border-block-start: 1px solid var(--line);
+}
+
+@media (width >= 48rem) and (pointer: fine) {
+  .retry-placement-footer .dashboard-button { min-block-size: var(--control-height); padding-block: .3125rem; }
+}
