@@ -411,3 +411,161 @@
   .orb-observability-explore { margin-inline-start: 0; }
   .orb-observability-x-axis span:nth-child(even) { display: none; }
 }
+
+
+/* C17 custom range editor: a popover on the Custom trigger, laid out per the hi-fi board. */
+.orb-custom-range {
+  box-sizing: border-box;
+  inset: calc(var(--top-bar-height) + .5rem) auto auto var(--gutter);
+  inline-size: min(34rem, calc(100vw - 2 * var(--gutter)));
+  max-block-size: min(calc(100dvh - var(--top-bar-height) - 1rem), var(--radix-popover-content-available-height, 100dvh));
+  overflow-y: auto;
+  margin: .1875rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 5px var(--shadow);
+  font-size: var(--type-body);
+}
+/* Like .orb-metric-picker, the grid layout applies only while open; a closed
+   panel keeps the UA hidden state and never intercepts the toolbar. */
+.orb-custom-range:popover-open {
+  display: grid;
+  gap: .625rem;
+  padding: .75rem;
+}
+/* Same anchor declaration as .orb-metric-picker: the shipped Chromium aligns the
+   panel under its trigger only through span-inline-end; span-inline-start leaves
+   the panel at the viewport edge. */
+@supports (position-area: block-end span-inline-end) {
+  .orb-custom-range {
+    inset: auto;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block;
+    align-self: start;
+    justify-self: start;
+  }
+}
+
+.orb-custom-range-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem .75rem;
+}
+.orb-custom-range-field { position: relative; }
+.orb-custom-range-field svg {
+  position: absolute;
+  inset-inline-start: .625rem;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+.orb-custom-range-field input {
+  inline-size: 100%;
+  min-height: var(--control-height, 2.25rem);
+  padding-inline-start: 1.9375rem;
+}
+
+.orb-custom-range-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .75rem 1.25rem;
+}
+.orb-custom-range-calendar { display: grid; gap: .25rem; align-content: start; }
+.orb-custom-range-calendar header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-block-end: .25rem;
+}
+.orb-custom-range-calendar header span { display: flex; gap: .25rem; }
+.orb-custom-range-icon {
+  min-height: 1.75rem;
+  min-width: 1.75rem;
+  padding: .25rem;
+  border-color: transparent;
+  background: transparent;
+}
+.orb-custom-range-icon:hover { background: var(--surface-hover); }
+.orb-custom-range-week,
+.orb-custom-range-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .125rem;
+}
+.orb-custom-range-week span {
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: 1.5rem;
+}
+.orb-custom-range-days button {
+  min-height: 2rem;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--type-body);
+  font-weight: 400;
+}
+.orb-custom-range-days button[data-between="true"] { background: var(--accent-tint); }
+.orb-custom-range-days button[aria-current="date"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: var(--weight-semibold);
+}
+.orb-custom-range-days button[aria-current="date"]:hover,
+.orb-custom-range-days button[aria-current="date"]:enabled:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.orb-custom-range-quick { display: grid; align-content: start; gap: .125rem; }
+.orb-custom-range-quick strong { margin-block-end: .25rem; font-weight: var(--weight-semibold); }
+.orb-custom-range-link {
+  justify-content: start;
+  min-height: 1.75rem;
+  padding: .125rem .375rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 400;
+}
+.orb-custom-range-link:hover { background: var(--surface-hover); }
+
+.orb-custom-range footer {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: .625rem;
+}
+.orb-custom-range-zone {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-inline-end: auto;
+}
+.orb-custom-range-zone > span { color: var(--text-secondary); }
+.orb-custom-range-zone [data-slot="select-trigger"] { min-inline-size: 9.5rem; }
+
+@media (width < 30rem) {
+  .orb-custom-range-fields,
+  .orb-custom-range-body { grid-template-columns: minmax(0, 1fr); }
+  .orb-custom-range footer { flex-wrap: wrap; }
+}
+@media (pointer: coarse), (width < 48rem) {
+  .orb-custom-range :is(.orb-custom-range-days button, .orb-custom-range-link, input, [data-slot="select-trigger"]) {
+    min-height: var(--target-size);
+  }
+  .orb-custom-range-icon { min-width: var(--target-size); }
+}
+

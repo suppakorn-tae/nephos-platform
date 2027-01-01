@@ -128,6 +128,10 @@ test("C15 changes the scoped window and chart controls and hands off chart actio
   await expect(panel.getByRole("button", { name: "6 hours", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(panel).toContainText("18 Dec 2026, 12:51 – 18 Dec 2026, 18:51");
   await panel.getByRole("button", { name: "Custom", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Custom range", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Start", exact: true })).toHaveValue("18 Dec 2026 12:51");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Custom range", exact: true })).toHaveCount(0);
   await expect.poll(() => intents.at(-1)).toEqual(["custom", { target: scope, window: {
     start: "2026-12-18T05:51:00.000Z", end: "2026-12-18T11:51:00Z",
   } }]);
