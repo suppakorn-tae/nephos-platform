@@ -51,3 +51,105 @@
   .volume-snapshot-drawer .dashboard-button { min-block-size: var(--target-size); }
   .volume-snapshot-drawer .edit-user-header .dashboard-button { min-inline-size: var(--target-size); }
 }
+
+/* S15 delete review: warning header, lost-versus-retained comparison and destructive footer. */
+.confirm-dialog.volume-snapshot-delete-dialog {
+  width: min(32rem, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.volume-snapshot-delete-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.volume-snapshot-delete-header > svg { margin-block-start: .3125rem; color: var(--danger-text); }
+
+.volume-snapshot-delete-header .volume-snapshot-delete-close {
+  margin-block: calc((var(--leading-dialog-title) - var(--target-size)) / 2);
+  margin-inline-end: -.5rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.volume-snapshot-delete-body {
+  display: grid;
+  gap: .75rem;
+  padding: 1.25rem var(--gutter);
+}
+
+.volume-snapshot-delete-body > p { margin: 0; }
+.volume-snapshot-delete-body .confirm-dialog-description { line-height: var(--leading-helper); }
+.volume-snapshot-delete-request { color: var(--muted); }
+
+/* Distinguish the lost snapshot from the retained disk. */
+.volume-snapshot-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: .625rem;
+}
+
+.volume-snapshot-side {
+  display: grid;
+  align-content: center;
+  gap: .125rem;
+  padding: .625rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface-muted);
+}
+
+.volume-snapshot-side > span {
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+
+.volume-snapshot-side strong {
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+.volume-snapshot-lost {
+  border-color: color-mix(in srgb, var(--danger-text) 40%, transparent);
+  background: var(--danger-tint);
+}
+
+.volume-snapshot-lost strong { color: var(--danger-text); }
+
+.volume-snapshot-compare-dot {
+  align-self: center;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.volume-snapshot-delete-footer {
+  border-block-start: 1px solid var(--line);
+  padding: .75rem var(--gutter);
+}
+.volume-snapshot-delete-footer [aria-disabled="true"]:not([aria-busy="true"])[data-variant="destructive"] {
+  border-color: transparent;
+  background: var(--surface-hover);
+}
+
+@media (max-width: 35.99rem) {
+  /* Stack the comparison in reading order; the dot keeps separating the two sides. */
+  .volume-snapshot-compare { grid-template-columns: minmax(0, 1fr); }
+  .volume-snapshot-compare-dot { justify-self: center; }
+  .volume-snapshot-delete-header .volume-snapshot-delete-close {
+    min-inline-size: var(--target-size);
+    min-block-size: var(--target-size);
+  }
+  .volume-snapshot-delete-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .volume-snapshot-delete-footer .dashboard-button { min-block-size: var(--target-size); }
+}
