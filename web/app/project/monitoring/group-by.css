@@ -84,6 +84,7 @@
   border-color: transparent;
   background: transparent;
   text-align: start;
+  place-items: center start;
 }
 
 .group-by-options .dashboard-button:hover {
