@@ -1,0 +1,21 @@
+/* Aligns the synthetic S8 backdrop to the reference without adding a production list. */
+.s19-fixture .s19-table { overflow-x: auto; }
+.s19-fixture th svg { display: inline; vertical-align: middle; }
+.s19-fixture .s19-table :is(th, td) { padding-inline: var(--panel-padding); white-space: nowrap; }
+.s19-fixture tbody tr { height: 3rem; }
+.s19-fixture thead tr { height: 2.25rem; }
+.s19-fixture td small { display: block; color: var(--text-secondary); font-size: var(--type-helper); }
+.s19-fixture .s19-orb-name { color: var(--accent-text); }
+.s19-fixture .status-badge { padding: .125rem .375rem; font-size: var(--type-badge); }
+.s19-fixture .status-badge[data-variant="info"] { background: var(--accent-tint); }
+.s19-fixture .status-badge[data-variant="neutral"] { background: var(--surface-muted); }
+.s19-fixture .s10-page-size { font-size: var(--type-helper); }
+.s19-fixture .s10-page-size [data-slot="select-trigger"] { min-inline-size: 4rem; }
+
+@media (width >= 64rem) {
+  .s19-fixture table { table-layout: fixed; min-inline-size: 68rem; }
+  .s19-fixture th:nth-child(1) { width: 8.75rem; }
+  .s19-fixture th:nth-child(2) { width: 10rem; }
+  .s19-fixture th:nth-child(3) { width: 12.5rem; }
+  .s19-fixture th:nth-child(4), .s19-fixture th:nth-child(5) { width: 9.5rem; }
+}
