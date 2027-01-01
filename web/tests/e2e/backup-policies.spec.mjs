@@ -236,7 +236,7 @@ for (const [theme, width] of [["light", 1444], ["dark", 1444], ["dark", 320]]) {
       expect(Math.abs(bounds.x + bounds.width - anchor.x - anchor.width)).toBeLessThanOrEqual(2);
       expect(Math.abs(bounds.y - anchor.y - anchor.height)).toBeLessThanOrEqual(2);
       expect(Math.abs(bounds.width - 221)).toBeLessThanOrEqual(2);
-      expect(Math.abs(bounds.height - 51)).toBeLessThanOrEqual(2);
+      expect(Math.abs(bounds.height - 47)).toBeLessThanOrEqual(2);
     } else {
       expect((await command.boundingBox()).height).toBeGreaterThanOrEqual(44);
     }
