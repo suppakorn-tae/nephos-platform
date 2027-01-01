@@ -1,3 +1,4 @@
+/* Layout and panel states for the Metrics explorer. */
 .metrics-explorer {
   min-width: 0;
   padding: 0 var(--gutter) var(--gutter);
@@ -252,6 +253,40 @@
 .metrics-explorer-panel-heading h2 {
   font-size: var(--type-panel-title);
   line-height: var(--leading-panel-title);
+}
+
+.metrics-explorer-empty {
+  display: grid;
+  place-items: center;
+  min-height: clamp(14rem, 38vh, 21.25rem);
+  margin-block: 1.75rem .5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  overflow-wrap: anywhere;
+}
+
+.metrics-explorer-empty .services-menu-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.metrics-explorer-empty .read-state-title {
+  margin-block-end: .375rem;
+  font-size: var(--type-dialog-title);
+}
+
+.metrics-explorer-empty [role="status"] {
+  color: var(--text-secondary);
+}
+
+.metrics-explorer-empty .dashboard-button {
+  margin-block-start: 1.25rem;
+}
+
+@media (width >= 64rem) {
+  .metrics-explorer-layout[data-empty] .metrics-explorer-controls {
+    min-height: min(42rem, 75vh);
+  }
 }
 
 .metrics-explorer-chart {

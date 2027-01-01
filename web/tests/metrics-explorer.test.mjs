@@ -1,4 +1,4 @@
-// U37-O1 and U37-O3 render supplied query and panel states without emitting an action.
+// The Metrics explorer renders supplied query and panel states without emitting an action.
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
@@ -75,4 +75,30 @@ test("U37-O3 displays the owner's grouping and permission with the picker closed
   });
   assert.match(markup, /<button(?=[^>]*aria-label="Group by")(?=[^>]*aria-expanded="false")(?=[^>]*aria-disabled="true")/);
   assert.match(markup, /class="group-by-selection">Storage host</);
+});
+
+test("U37-O4 displays the applied filter even when its series carries no samples", () => {
+  const emptyFilter = { id: "node-jade", label: "node = Jade" };
+  const empty = { ...data, emptyFilter, series: [{ ...data.series[0], points: [] }] };
+  const markup = render({ filters: [emptyFilter], chart: { kind: "ready", data: empty }, series: { kind: "ready", data: empty } });
+  assert.match(markup, /No data for this filter/);
+  assert.match(markup, /No samples in Quartz matched node = Jade/);
+  assert.match(markup, /Clear filter/);
+  assert.doesNotMatch(markup, /Metric plot|Series \(1\)/);
+});
+
+test("U37-O4 blocks recovery for a changed draft and preserves a panel failure", () => {
+  const empty = { ...data, emptyFilter: { id: "node", label: "node = Jade" }, series: [] };
+  const markup = render({
+    filters: [{ id: "node", label: "node = Garnet" }],
+    chart: { kind: "ready", data: empty },
+    series: { kind: "error", instruction: "Retry the series.", requestId: "series-pool" },
+  });
+  assert.match(markup, /<button[^>]*aria-disabled="true"[^>]*><span class="button-label">Clear filter/);
+  assert.match(markup, /Retry the series/);
+  assert.match(markup, /series-pool/);
+
+  const failedChart = render({ chart: { kind: "error", instruction: "Retry the chart.", data: empty } });
+  assert.match(failedChart, /Retry the chart/);
+  assert.doesNotMatch(failedChart, /No data for this filter/);
 });

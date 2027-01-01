@@ -1,4 +1,4 @@
-// Mount O1 and its O3 picker from Monitoring with a deterministic view owner.
+// Mount the Metrics explorer and supply deterministic query outcomes from its owner.
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Activity, Bell } from "lucide-react";
@@ -16,10 +16,12 @@ declare global {
 
 const params = new URLSearchParams(location.search);
 const alternate = params.has("viewer") || params.has("no-query");
+const emptyScenario = params.has("empty");
 const scope = { kind: "project", id: alternate ? "project-orion" : "project-ml", label: alternate ? "Orion" : "ml" } as const;
-const primaryMetric = alternate ? "volume.disk.ops" : "orb.cpu.utilization";
+const primaryMetric = alternate ? "volume.disk.ops" : emptyScenario ? "orb.disk.iops" : "orb.cpu.utilization";
+const primaryLabel = alternate ? "Volume · Disk operations" : emptyScenario ? "Orb · Disk IOPS" : "Orb · CPU utilization";
 const metrics = [
-  { value: primaryMetric, label: alternate ? "Volume · Disk operations" : "Orb · CPU utilization" },
+  { value: primaryMetric, label: primaryLabel },
   { value: "orb.memory.used", label: "Orb · Memory used" },
 ];
 const unit = alternate ? "ops/s" : "%";
@@ -33,7 +35,9 @@ const groups: MetricsExplorerProps["groups"] = alternate
     { value: "interface", label: "Interface" },
   ];
 const initial: Query = {
-  metric: primaryMetric, start, end, aggregation: "mean", group_by: [alternate ? "device" : "resource"],
+  metric: primaryMetric, start, end, aggregation: "mean",
+  group_by: emptyScenario ? undefined : [alternate ? "device" : "resource"],
+  filter: emptyScenario ? { node_ids: [alternate ? "node-north-2" : "node-atlas"] } : undefined,
   alignment_period_s: 300, aligner: "mean",
 };
 const patterns = [
@@ -79,12 +83,18 @@ function Fixture() {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<"series" | "chart">();
   const [stale, setStale] = useState(false);
+  const [observedEmpty, setObservedEmpty] = useState(false);
   const serialized = JSON.stringify(query, null, 2);
   const validDraft = metrics.some(option => {
     try { return JSON.parse(draft).metric === option.value; }
     catch { return false; }
   });
-  const data = read(query);
+  const filters = query.filter?.node_ids?.length || (alternate && !emptyScenario)
+    ? [{ id: alternate ? "node-north-2" : "node-atlas", label: alternate ? "node = north-2" : "node = atlas" }]
+    : [];
+  const data = observedEmpty
+    ? { ...read(query), series: [], emptyFilter: filters[0] }
+    : read(query);
 
   useEffect(() => {
     if (visited && !open) entry.current?.focus();
@@ -93,7 +103,14 @@ function Fixture() {
   function action(intent: Action) {
     void globalThis.observeExplorer(intent);
     if (intent.type === "monitoring") setOpen(false);
-    if (intent.type === "refresh") { setStale(true); setError("series"); }
+    if (intent.type === "refresh") {
+      if (emptyScenario) setObservedEmpty(true);
+      else { setStale(true); setError("series"); }
+    }
+    if (intent.type === "clear-filter" && filters[0]?.id === intent.id) {
+      setQuery({ ...query, filter: undefined });
+      setObservedEmpty(false);
+    }
     if (intent.type === "retry") { setError(undefined); setStale(false); }
     if (intent.type === "run" && validDraft) {
       setQuery({ ...query, metric: JSON.parse(intent.draft).metric });
@@ -113,14 +130,17 @@ function Fixture() {
       scope={scope} timeZone={alternate ? "UTC" : "Asia/Bangkok"}
       retention={alternate ? undefined : { fullDetail: "7 days", hourlyAverages: "1 year" }}
       query={query} range={range} chartType={chartType} threshold={threshold} autoRefresh={autoRefresh}
-      refreshLabel={alternate ? "2 min" : "1 min"} filters={alternate ? [{ id: "node", label: "node = north-2" }] : []}
+      refreshLabel={alternate ? "2 min" : "1 min"} filters={filters}
       metrics={metrics} groups={groups}
       alignments={[{ value: 300, label: "5 minutes · mean" }, { value: 3600, label: "1 hour · mean" }]}
       hiddenSeries={hiddenSeries} chart={stale ? { kind: "stale", data } : { kind: "ready", data }}
       series={error ? { kind: "error", instruction: "The series request timed out.", requestId: "metrics-42" } : { kind: "ready", data }}
       view={view} queryEditor={{ draft, dirty: view === "query" && draft !== serialized, canRun: validDraft,
         messages: validDraft ? undefined : ["Enter a query with a supported metric."] }}
-      permissions={{ queryMetrics: !params.has("no-query"), saveDashboard: !alternate, createAlert: !alternate }}
+      permissions={{
+        queryMetrics: !params.has("no-query") || (emptyScenario && !observedEmpty),
+        saveDashboard: !alternate, createAlert: !alternate,
+      }}
       onAction={action} onViewChange={next => { setDraft(serialized); setView(next); }}
       onDraftChange={setDraft} onQueryChange={next => {
         void globalThis.observeExplorer({ type: "query-change", query: next });

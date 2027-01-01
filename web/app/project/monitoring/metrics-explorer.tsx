@@ -1,7 +1,7 @@
 // O1 is the controlled Monitoring view. Its owner resolves scope, data, and action access.
 "use client";
 
-import { Activity, Bell, CalendarDays, Download, EllipsisVertical, Maximize2, Minus, Pin, Plus, RefreshCw, X } from "lucide-react";
+import { Bell, CalendarDays, Download, EllipsisVertical, Maximize2, Minus, Pin, Plus, RefreshCw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { UnsavedChanges } from "../../../components/feedback/unsaved-changes";
@@ -17,6 +17,7 @@ import { Textarea } from "../../../components/ui/textarea";
 import { GroupBy, type GroupByOption } from "./group-by";
 import { MetricsExplorerChart, metricValue, seriesColor, type ExplorerChartType, type ExplorerSeries } from "./metrics-explorer-chart";
 import type { MetricQueryProjection } from "./save-to-dashboard";
+import "../../account/services-menu.css";
 import "./metrics-explorer.css";
 
 const ranges = {
@@ -32,6 +33,7 @@ type View = "builder" | "query";
 type Panel = "chart" | "series";
 type Option<T = string> = { value: T; label: string };
 type Query = MetricQueryProjection;
+type ExplorerFilter = { id: string; label: string };
 type ExplorerScope = { kind: "project"; id: string; label: string } | { kind: "cluster"; label: string };
 type ReadState<T> =
   | { kind: "loading" }
@@ -46,6 +48,8 @@ type ExplorerData = {
   alignmentSeconds: number;
   series: readonly ExplorerSeries[];
   truncated?: boolean;
+  /** The recoverable filter on the applied query, supplied with an empty result. */
+  emptyFilter?: ExplorerFilter;
 };
 
 type ExplorerAction =
@@ -65,7 +69,7 @@ export type MetricsExplorerProps = {
   threshold: string;
   autoRefresh: boolean;
   refreshLabel: string;
-  filters: readonly { id: string; label: string }[];
+  filters: readonly ExplorerFilter[];
   metrics: readonly Option[];
   groups: readonly GroupByOption[];
   alignments: readonly Option<number>[];
@@ -167,6 +171,7 @@ export function MetricsExplorer(props: MetricsExplorerProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const builderTab = useRef<HTMLButtonElement>(null);
   const queryTab = useRef<HTMLButtonElement>(null);
+  const addFilter = useRef<HTMLButtonElement>(null);
   const previousView = useRef(view);
   useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => {
@@ -177,6 +182,13 @@ export function MetricsExplorer(props: MetricsExplorerProps) {
 
   const chartData = chart.kind === "loading" ? undefined : chart.data;
   const seriesData = series.kind === "loading" ? undefined : series.data;
+  const chartHasPoints = chartData?.series.some(item => item.points.length > 0);
+  const emptyChart = chart.kind === "ready" && !chartHasPoints;
+  const emptyFilter = emptyChart ? chartData?.emptyFilter : undefined;
+  const canClearEmptyFilter = emptyFilter && permissions.queryMetrics && filters.some(
+    filter => filter.id === emptyFilter.id && filter.label === emptyFilter.label,
+  );
+  const showSeries = !(emptyChart && series.kind === "ready" && series.data.series.every(item => item.points.length === 0));
   const metric = metrics.find(option => option.value === query.metric);
   const clock = new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short",
     year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -216,7 +228,9 @@ export function MetricsExplorer(props: MetricsExplorerProps) {
       <span aria-hidden="true">›</span><span aria-current="page">Metrics explorer</span>
     </nav>
     <header className="metrics-explorer-heading">
-      <h1 id={`${id}-heading`} ref={heading} tabIndex={-1}><Activity size={20} aria-hidden="true" />Metrics explorer</h1>
+      <h1 id={`${id}-heading`} ref={heading} tabIndex={-1}>
+        <span className="services-menu-icon" data-service="monitoring" aria-hidden="true" />Metrics explorer
+      </h1>
       <div className="metrics-explorer-actions">
         <Button aria-disabled={!permissions.saveDashboard || !chartQuery}
           title={!permissions.saveDashboard ? "You need permission to save dashboards." : undefined} onClick={() => {
@@ -245,7 +259,7 @@ export function MetricsExplorer(props: MetricsExplorerProps) {
       </div>
     </div>
 
-    <div className="metrics-explorer-layout">
+    <div className="metrics-explorer-layout" data-empty={emptyChart || undefined}>
       <section className="metrics-explorer-card metrics-explorer-controls" aria-label="Query controls">
         <div className="metrics-explorer-tabs" role="tablist" aria-label="Query mode" onKeyDown={tabKey}>
           {view === "query" && queryEditor.dirty
@@ -265,8 +279,9 @@ export function MetricsExplorer(props: MetricsExplorerProps) {
             <div className="metrics-explorer-filters" role="group" aria-labelledby={`${id}-filters`}>
               <span>{scope.kind === "project" ? "project" : "scope"} = {scope.label}</span>
               {filters.map(filter => <Button key={filter.id} aria-label={`Remove filter ${filter.label}`}
+                aria-disabled={!permissions.queryMetrics}
                 onClick={() => onAction({ type: "clear-filter", id: filter.id })}>{filter.label}<X size={12} /></Button>)}
-              <Button onClick={() => onAction({ type: "add-filter" })}>+ Add filter</Button>
+              <Button ref={addFilter} onClick={() => onAction({ type: "add-filter" })}>+ Add filter</Button>
             </div>
           </div>
           <div className="metrics-explorer-aggregation">
@@ -320,9 +335,9 @@ export function MetricsExplorer(props: MetricsExplorerProps) {
           <header className="metrics-explorer-panel-heading">
             <div>
               <h2 id={`${id}-chart-heading`}>{chartData?.title ?? metric?.label ?? "Metric chart"}</h2>
-              {chartData?.description && <p>{chartData.description}</p>}
+              {!emptyChart && chartData?.description && <p>{chartData.description}</p>}
             </div>
-            {chartQuery && <div className="metrics-explorer-actions">
+            {chartQuery && chartHasPoints && <div className="metrics-explorer-actions">
               <Button aria-label="Expand chart" onClick={() => onAction({ type: "expand", query: chartQuery })}>
                 <Maximize2 size={14} />
               </Button>
@@ -337,15 +352,26 @@ export function MetricsExplorer(props: MetricsExplorerProps) {
             </div>}
           </header>
           <PanelStatus state={chart} onRetry={() => onAction({ type: "retry", panel: "chart" })} />
-          {chartData && (chartData.series.length === 0
-            ? <EmptyState title="No data for this range" message="Choose another metric or widen the time range." />
-            : Date.parse(chartData.query.end) > Date.parse(chartData.query.start) && <MetricsExplorerChart
+          {emptyChart ? <div className="metrics-explorer-empty">
+            <EmptyState
+              icon={<span className="services-menu-icon" data-service="monitoring" />}
+              title={emptyFilter ? "No data for this filter" : "No data for this range"}
+              message={emptyFilter
+                ? `No samples in ${scope.label} matched ${emptyFilter.label} in the queried time range.`
+                : "Choose another metric or widen the time range."}
+              action={emptyFilter && <Button aria-disabled={!canClearEmptyFilter} onClick={() => {
+                onAction({ type: "clear-filter", id: emptyFilter.id });
+                (view === "builder" ? addFilter : queryTab).current?.focus();
+              }}>Clear filter</Button>}
+            />
+          </div> : chartData && chartHasPoints
+            && Date.parse(chartData.query.end) > Date.parse(chartData.query.start) && <MetricsExplorerChart
               query={chartData.query} unit={chartData.unit} timeZone={timeZone} interval={chartData.alignmentSeconds}
               chartType={chartType} threshold={Number.isFinite(thresholdValue) ? thresholdValue : undefined}
-              series={chartData.series.flatMap((item, index) => hiddenSeries.includes(item.id) ? [] : [{ ...item, colorIndex: index }])} />)}
+              series={chartData.series.flatMap((item, index) => hiddenSeries.includes(item.id) ? [] : [{ ...item, colorIndex: index }])} />}
           {chartData?.truncated && <p className="metrics-explorer-stale" role="status">Only part of the result is shown. Narrow the query to see all matching series.</p>}
         </section>
-        <section className="metrics-explorer-card metrics-explorer-series" aria-labelledby={`${id}-series-heading`}>
+        {showSeries && <section className="metrics-explorer-card metrics-explorer-series" aria-labelledby={`${id}-series-heading`}>
           <header className="metrics-explorer-panel-heading">
             <h2 id={`${id}-series-heading`}>Series {seriesData && <span>({seriesData.series.length})</span>}</h2>
             {seriesData && seriesData.series.length > 0 && <Button aria-label="Export series"
@@ -355,7 +381,7 @@ export function MetricsExplorer(props: MetricsExplorerProps) {
           {seriesData && (seriesData.series.length
             ? <SeriesTable data={seriesData} hiddenSeries={hiddenSeries} onVisibility={onSeriesVisibilityChange} />
             : <EmptyState message="No matching series." />)}
-        </section>
+        </section>}
       </div>
     </div>
   </main>;
