@@ -1,0 +1,15 @@
+/* Provides the O6 policy-list context behind the O22 browser fixture. */
+.o22-fixture { padding-block-start: .75rem; }
+.o22-fixture h1 { margin: .5rem 0; }
+.o22-fixture p { margin-block: 0 .75rem; color: var(--muted); }
+.o22-fixture .o22-fixture-tabs { padding: .75rem; border-block-end: 1px solid var(--line); }
+.o22-fixture strong, .o22-fixture tbody th { color: var(--accent); }
+.o22-fixture section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--panel-radius); }
+.o22-fixture section header { padding: 1rem; }
+.o22-fixture section h2 { margin: 0 0 1rem; font-size: 1rem; }
+.o22-fixture section input { inline-size: min(100%, 26rem); }
+.o22-fixture-table { overflow: auto; }
+.o22-fixture table { inline-size: 100%; border-collapse: collapse; }
+.o22-fixture th, .o22-fixture td { text-align: start; padding: .625rem 1rem; border-block-start: 1px solid var(--line); }
+.o22-fixture th:nth-child(1) { min-inline-size: 13rem; }
+.o22-fixture th:nth-child(2) { min-inline-size: 25rem; }
