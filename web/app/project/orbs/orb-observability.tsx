@@ -1,4 +1,4 @@
-// Renders C15 and C16 inside Orb Details from metric reads supplied by their owner.
+// Renders C15, C16 and C17 inside Orb Details from metric reads supplied by their owner.
 "use client";
 
 import { CalendarDays, ChevronDown, EllipsisVertical, Maximize2, RefreshCw, X } from "lucide-react";
@@ -13,6 +13,7 @@ import { Label } from "../../../components/ui/label";
 import { Select, SelectItem } from "../../../components/ui/select";
 import { Switch } from "../../../components/ui/switch";
 import type { Problem, Ref } from "../../../data/contract";
+import { OrbCustomRange, type OrbRangeZone } from "./orb-custom-range";
 import { OrbMetricPlot, readTraces } from "./orb-metric-plot";
 import { OrbMetricPicker, type OrbMetricCatalog } from "./orb-metric-picker";
 import "./orb-observability.css";
@@ -87,6 +88,8 @@ export type OrbObservabilityProps = {
   timeZone: string;
   reads: Partial<Record<OrbMetric, MetricRead>>;
   metricCatalog?: OrbMetricCatalog;
+  /** Zone choices for the C17 editor; the account zone is the default choice. */
+  rangeZones?: readonly OrbRangeZone[];
   cpuAlertPercent?: number;
   onBackToDetails: (target: OrbScope) => void;
   onChange?: (target: OrbScope, change: Change) => void;
@@ -187,7 +190,7 @@ function ChartCard({ metric, orb, target, settings, timeZone, reads, metricCatal
 
 export function OrbObservability(props: OrbObservabilityProps & { orb: OrbIdentity }) {
   const refreshId = useId();
-  const { target, settings, timeZone, metricCatalog, onChange, onCustomRange, onRefresh, onExplore } = props;
+  const { target, settings, timeZone, metricCatalog, rangeZones, onChange, onCustomRange, onRefresh, onExplore } = props;
   const { window, preset, metrics, autoRefresh, aggregation, alignment, chart } = settings;
   const date = new Intl.DateTimeFormat("en-GB", { timeZone, dateStyle: "medium", timeStyle: "short" });
   const zone = new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: "shortOffset" })
@@ -207,10 +210,14 @@ export function OrbObservability(props: OrbObservabilityProps & { orb: OrbIdenti
     <div className="orb-observability-toolbar">
       <div className="orb-observability-ranges" role="group" aria-label="Time range">
         {Object.entries(ranges).map(([id, label]) =>
-          <Button key={id} aria-pressed={preset === id} disabled={id === "custom" ? !onCustomRange : !onChange}
-            onClick={() => id === "custom" ? onCustomRange?.(target, window) : onChange?.(target, { preset: id as Preset })}>
-            {label}
-          </Button>)}
+          id === "custom"
+            ? <OrbCustomRange key={id} window={window} timeZone={timeZone} zones={rangeZones}
+                trigger={<Button aria-pressed={preset === "custom"} disabled={!onCustomRange}>{label}</Button>}
+                onApply={next => onCustomRange?.(target, next)} />
+            : <Button key={id} aria-pressed={preset === id} disabled={!onChange}
+                onClick={() => onChange?.(target, { preset: id as Preset })}>
+                {label}
+              </Button>)}
       </div>
       <div className="orb-observability-window"><CalendarDays size={14} aria-hidden="true" />
         <span><time dateTime={window.start}>{date.format(Date.parse(window.start))}</time>{" – "}

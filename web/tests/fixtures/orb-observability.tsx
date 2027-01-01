@@ -1,4 +1,4 @@
-// Mounts C15 and C16 through C12 with synthetic metric reads and records owner intents.
+// Mounts C15, C16 and C17 through C12 with synthetic metric reads and records owner intents.
 import { Bell, CircleHelp, Database, Layers, LayoutGrid, Server } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -120,6 +120,9 @@ function Fixture() {
       diskIops: { ...catalog.diskIops, title: "Storage operations per second" },
       uptime: { name: "node.uptime", title: "Node uptime", resource_type: "node" },
     } : catalog : undefined,
+    rangeZones: query.has("c17z") && !alternate ? [
+      { id: "Asia/Bangkok", label: "UTC+7 · Bangkok" }, { id: "UTC", label: "UTC" },
+    ] : undefined,
     reads: {
       cpu: unstable ? { ...ready("cpu"), kind: "stale" } : ready("cpu"),
       memory: unstable ? { kind: "loading" } : ready("memory"),
@@ -144,7 +147,10 @@ function Fixture() {
           return { ...current, ...change };
         });
       },
-      onCustomRange: (scope, window) => record("custom", { target: scope, window }),
+      onCustomRange: (scope, window) => {
+        record("custom", { target: scope, window });
+        setSettings(current => ({ ...current, preset: "custom", window }));
+      },
       onRefresh: (scope, metric) => {
         record("refresh", { target: scope, metric });
         if (metric === "disk") setRetryDisk(true);
