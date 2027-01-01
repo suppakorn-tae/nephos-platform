@@ -56,7 +56,7 @@ Reference | Case | Flow | OpenAPI operations | API checks | Text cues by rule | 
 [C17 observability custom range](../screens/compute/C17-observability-custom-range.png) | Navigate | 9 | queryMetrics | — | 3 5 8 15 | —
 [C18 observability chart menu](../screens/compute/C18-observability-chart-menu.png) | Navigate | 9 | queryMetrics, createAlertPolicy | — | 3 5 8 15 | —
 [C19 console](../screens/compute/C19-console.png) | Detail | 4, 5 | openOrbConsole | — | 5 8 15 | —
-[C20 console ssh keys only](../screens/compute/C20-console-ssh-keys-only.png) | Recover | 5 | openOrbConsole | — | 2 5 8 15 | —
+[C20 console custom image](../screens/compute/C20-console-ssh-keys-only.png) | Recover | 5 | openOrbConsole | — | 2 5 8 15 | —
 [C21 disks](../screens/compute/C21-disks.png) | Collection | [C12 Orb details](../flows/../screens/compute/README.md#c12) | listVolumes, createVolume, updateVolume, attachVolume, growVolume | 202, 412 | 3 5 8 15 | —
 [C22 networking](../screens/compute/C22-networking.png) | Collection | [C12 Orb details](../flows/../screens/compute/README.md#c12) | updateOrbInterface, listSecurityGroups, listDnsRecords, createDnsRecord | 412 | 5 8 9 15 | —
 [C23 snapshots take snapshot](../screens/compute/C23-snapshots-take-snapshot.png) | Edit | 5 | takeOrbSnapshot, listSnapshots | 202 | 5 8 10 15 17 | —

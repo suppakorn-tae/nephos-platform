@@ -88,7 +88,7 @@ guidance = {
           'Follow docs/design/flows/transitions.md#orb-bulk-actions. Review C29 per deletion. Report partial results. No batch endpoint.',
     'C5': 'Keep one OrbCreate draft through C5–C9. Omit an untouched or cleared name. '
           'A validation result is not acceptance. Only a 202 starts tracking.',
-    'C6': 'Bind network selections to the current VPC and subnet IDs. Keep SSH choices in the C5 draft.',
+    'C6': 'Bind network selections to the current VPC and subnet IDs. Require saved, generated or pasted SSH keys, an SSH password, or both. Keep passwords out of persisted drafts. Keys enable passwordless sudo for the entire account.',
     'C7': 'Keep advanced fields in the C5 draft and recheck placement after edits.',
     'C8': 'Keep the selected device ID in the C5 draft. Recheck availability before submission.',
     'C9': 'Use Problem.violations from the refused request and the C5 draft. No job exists yet.',
@@ -107,7 +107,7 @@ guidance = {
     'S33': 'Track the operation returned to S10 or S21. Keep RestoreRequest.mode. Only new_orb leaves the source untouched. For replace, name the overwritten disks. Refresh the Orb and disks on success. Failure opens S34.',
     'S34': 'Retain the restore point and mode. Reconcile the failed job and target before returning to review for a deliberate retry.',
     'C19': 'Pass the C12 Orb ID only after the user opens Console.',
-    'C20': 'Use the current Orb.has_console_password and connection state. Offer SSH without retrying automatically.',
+    'C20': 'Use Orb.console_autologin. Managed images sign in automatically. Custom images control login. Offer SSH without retrying automatically.',
     'A9': 'Read vip_address and nephos_vip from getClusterConfig. Never include them in a patch.',
     'A6': 'Use getNode and queryClusterMetrics on the existing Overview. Keep workload rows in Workloads.',
     'A4': 'Read JoinToken.command, cluster_name, vip_address, ca_sha256 and expires_at from the initial response. Clear on exit or expiry.',

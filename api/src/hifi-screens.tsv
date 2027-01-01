@@ -35,7 +35,7 @@ C16	Observability · pick metrics	4 · Compute	1
 C17	Observability · custom range	4 · Compute	1
 C18	Observability · chart menu	4 · Compute	1
 C19	Console	4 · Compute	1
-C20	Console · SSH keys only	4 · Compute	1
+C20	Console · Custom image	4 · Compute	1
 C21	Disks	4 · Compute	1
 C22	Networking	4 · Compute	1
 C23	Snapshots · take snapshot	4 · Compute	1
