@@ -13,7 +13,7 @@ class DependencyTest(unittest.TestCase):
         native, via = d.projection()
         self.assertEqual(len(via), 769)
         self.assertEqual(set(via.values()), set(gates.GATES))
-        self.assertEqual(sum(map(len, native.values())), 5323)
+        self.assertEqual(sum(map(len, native.values())), 5350)
         self.assertEqual(max(Counter(dep for row in native.values() for dep in row).values()), 94)
         for key in d.order:
             expanded = {source for dep in native[key] for source in gates.GATES.get(dep, (dep,))}
@@ -47,7 +47,7 @@ class DependencyTest(unittest.TestCase):
                     if counts[ids[dep]] < 100:
                         live[endpoint].add(ids[dep])
                         counts[ids[dep]] += 1
-        self.assertEqual(sum(counts.values()), 4934)
+        self.assertEqual(sum(counts.values()), 4961)
         self.assertTrue(all(counts[ids[k]] == 100 for k in gates.SOURCES))
 
         def api(*args):

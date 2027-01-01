@@ -1,0 +1,91 @@
+{
+  "B25-orbAccess-contract": {
+    "title": "Update Orb SSH and console API contracts and fixtures",
+    "scope": "api-25",
+    "kind": "test",
+    "area": "Orb access schemas, client types and contract fixtures",
+    "deps": [
+      "B25-createOrb-contract",
+      "B25-getOrb-contract",
+      "B25-listOrbs-contract",
+      "B28-openOrbConsole-contract"
+    ],
+    "blocks": [],
+    "work": "## Scope\n#786 and #796 are closed. The merged create fixture in #1750 still accepts image and size alone. #1767 tests the console transport. The OpenAPI generator still declares console_password and has_console_password.\n\n## Acceptance\n- Update api/src/gen_openapi.py, regenerate the YAML and affected client types. OrbCreate.ssh must accept nonempty accessible key_ids, generate=true or valid pasted_keys, an optional write-only password (minimum eight characters), or both. Reject neither, empty lists alone, false alone, blank keys and short or blank passwords. Retire console_password on new requests.\n- Return only SSH password presence and the trusted console_autologin policy on Orb reads. Cover #787 and #788, including legacy guests. Never expose a secret or hash. Keep the existing read_only WebSocket semantics and verify access is independent of SSH methods.\n- Update contract_create_orb.rs, contract_open_orb_console.rs and get/list fixtures with positive and negative examples. Run schema and fixture checks. Coordinate with #826, #829, #831 and #860.\n\nDesign references include #1918 and suppakorn-tae/strata#175.",
+    "check": "Creation accepts each valid selection and rejects missing credentials. Reads expose policy and presence only."
+  },
+  "U25-C6-access": {
+    "title": "Support SSH keys, password or both in C6",
+    "scope": "web-25",
+    "kind": "feat",
+    "area": "C6 controls, validation and fixtures",
+    "deps": [
+      "U25-C6",
+      "B25-orbAccess-contract"
+    ],
+    "blocks": [
+      "I08-C6"
+    ],
+    "work": "Follow up on #884 and merged #1863. web/app/project/orbs/create-orb-network-access.tsx still collects consolePassword and sends console_password.\n\n- Use the request defined in #1922. Start with no method selected. Let users select or clear Key and Password independently. Under Key offer Saved keys, Generate a key and Paste a key. Allow password-only with no keys in the project.\n- Require a valid method. Reject incomplete enabled methods inline. Omit disabled values. Mask SSH passwords, clear discarded secrets and keep them out of storage, telemetry and summaries.\n- Explain passwordless sudo applies to the account, including password sessions when a key is set. Password-only users enter their password for sudo. Never collect a console password.\n- Update the existing C6 fixtures and browser tests for each method, both together, neither, key removal, switching, keyboard navigation, narrow widths and both themes. Coordinate with #885 and #891.\n\nDesign references include #1918 and suppakorn-tae/strata#175.",
+    "check": "Each key source and password alone or together work. An empty selection is blocked with an inline explanation.",
+    "screen": "C6"
+  },
+  "U25-access-summary": {
+    "title": "Update Orb access summaries across C5 through C10",
+    "scope": "web-25",
+    "kind": "feat",
+    "area": "Shared creation summary and browser tests",
+    "deps": [
+      "U25-C6-access",
+      "U25-C5",
+      "U25-C7",
+      "U25-C8",
+      "U25-C9",
+      "U25-C10"
+    ],
+    "blocks": [
+      "I08-C5",
+      "I08-C7",
+      "I08-C8",
+      "I08-C9",
+      "I08-C10"
+    ],
+    "work": "Follow up on #882, #886, #888, #890 and #870. The C5–C10 screens share create-orb-layout.tsx. This covers #1854, #1873, #1881, #1895 and the C10 background from #1785.\n\n- Replace consolePassword in the shared summary, create-orb.tsx, create-orb-advanced.tsx and fixtures with SSH password presence. Use Set or Not set. Show no keys for password-only creation. Never pass the password itself to summary props.\n- Preserve the selected methods across steps and validation errors without persisting secrets. C10 appears only for newly generated keys, once. Keep the existing one-time key behavior.\n- Update assertions for C5 through C10 and dark D8. Check both themes, narrow layouts, back navigation, failed submission and replay. Coordinate with #1922 and #1923.\n\nDesign references include #1918 and suppakorn-tae/strata#175.",
+    "check": "All steps show only SSH password presence. C10 appears once for a newly generated key.",
+    "screen": "C5"
+  },
+  "U28-console-access": {
+    "title": "Show managed sign-in and custom prompts in C19 and C20",
+    "scope": "web-28",
+    "kind": "feat",
+    "area": "Console images, guest output and fixtures",
+    "deps": [
+      "U28-C19",
+      "U28-C20",
+      "B25-orbAccess-contract"
+    ],
+    "blocks": [
+      "I09-C19",
+      "I09-C20"
+    ],
+    "work": "Follow up on #924 and #926, merged in #1789 and #1795. orb-console.tsx still infers login from SSH keys and recommends sudo passwd. Its fixture shows a password challenge on managed images.\n\n- Drive C19 and C20 from the trusted image policy in #1922. Remove sshKeysOnly, the password setup command and the obsolete warning. Managed images show guest-provided automatic login output. Custom images show their own prompt and boot messages. Never synthesize login keystrokes or inject credentials.\n- Preserve read-only controls for viewers and creating guests, writer lease handling and disconnect on lost access. Missing legacy policy must not promise automatic login.\n- Update fixtures and browser tests for key-only, password-only and combined SSH access on both image types. Verify both themes, keyboard behavior and narrow layouts. Coordinate with #925 and #927.\n\nDesign references include #1918 and suppakorn-tae/strata#175.",
+    "check": "The managed and custom console states follow image policy independently of SSH methods.",
+    "screen": "C19"
+  },
+  "B25-orbAccess-store": {
+    "title": "Store SSH password presence and console policy separately",
+    "scope": "api-25",
+    "kind": "feat",
+    "area": "Orb access metadata and migration tests",
+    "deps": [
+      "B25-orbAccess-contract"
+    ],
+    "blocks": [
+      "B25-createOrb-handler",
+      "B25-getOrb-handler",
+      "B25-listOrbs-handler"
+    ],
+    "work": "The existing database/schema.sql at version 7 only records workload.has_console_password. It cannot distinguish the new network and serial access states required by #1922.\n\n- Add a versioned migration and fresh-schema equivalent for non-secret SSH password presence and effective managed console policy. Preserve existing rows. Never convert the old console flag into SSH access or automatic login.\n- Do not persist plaintext or password hashes in the Nephos workload store, logs or job payloads. Document legacy reads and migration behavior.\n- Test fresh and populated upgrades, all three valid SSH selections, legacy guests with both old flag values, foreign keys and restore. Coordinate with #826, #829 and #831.\n\nDesign references include #1918 and suppakorn-tae/strata#175.",
+    "check": "Fresh and upgraded stores preserve legacy behavior without retaining credentials."
+  }
+}

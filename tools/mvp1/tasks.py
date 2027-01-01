@@ -3,6 +3,7 @@ from collections import defaultdict
 from graphlib import TopologicalSorter
 from ui_handoff import handoff
 import re
+import json
 from catalog import HERE, cards as groups, releases, ops, screens, spec, quality, order as parents
 
 cards = {}
@@ -218,6 +219,28 @@ for k in order:
         previous=set().union(*(ancestors[d] for d in deps if cards[d]['group'] not in quality))
         indirect=previous|{d for d in indirect if cards[d]['group'] in quality}
     cards[k]['deps']=sorted(deps-indirect)
+# Follow-ups reuse existing packages without duplicating screen or operation ownership.
+followups = json.loads((HERE / 'source/followups.json').read_text())
+for key, task in followups.items():
+    group, suffix = key.split('-', 1)
+    g = groups[group]
+    work = task['work']
+    if group.startswith('U'):
+        screen = task['screen']
+        assert screen in g['details']
+        work += '\n\n' + cards[f'{group}-{screen}']['work']
+    emit(suffix, task['title'], task['scope'], task['kind'], task['area'],
+         work, task['check'], deps=task['deps'], lock=group)
+    for target in task['blocks']:
+        cards[target]['deps'].append(key)
+
+# Retain previously published direct blockers when new work also depends on them.
+ancestors = {}
+for k in TopologicalSorter({k: c['deps'] for k, c in cards.items()}).static_order():
+    deps = set(cards[k]['deps'])
+    assert all(cards[d]['m'] <= cards[k]['m'] for d in deps)
+    cards[k]['deps'] = sorted(deps)
+    ancestors[k] = deps.union(*(ancestors[d] for d in deps))
 assert ancestors['R8-ship']==set(cards)-{'R8-ship'}
 
 def priority(k):

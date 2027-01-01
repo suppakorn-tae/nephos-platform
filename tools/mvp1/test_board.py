@@ -44,7 +44,7 @@ class BoardTest(unittest.TestCase):
 
     def test_graph(self):
         self.assertEqual(len(groups),163)
-        self.assertEqual(len(b.cards),1451)
+        self.assertEqual(len(b.cards),1456)
         self.assertEqual(list(picker.tasks),b.order)
         self.assertEqual(len(ancestors['R8-ship']),len(b.cards)-1)
         for k,c in b.cards.items():
@@ -54,6 +54,16 @@ class BoardTest(unittest.TestCase):
             self.assertEqual(c['deps'],picker.tasks[k]['deps'])
             if c['repo']==picker.repo:
                 self.assertIn('## '+k+'\n',(picker.BRIEFS/picker.tasks[k]['file']).read_text())
+
+    def test_orb_access_followups(self):
+        for task in ['I08-C5', 'I08-C6', 'I08-C7', 'I08-C8', 'I08-C9', 'I08-C10',
+                     'I09-C19', 'I09-C20', 'B25-createOrb-handler', 'B25-getOrb-handler',
+                     'B25-listOrbs-handler']:
+            self.assertIn('B25-orbAccess-contract', ancestors[task], task)
+        self.assertIn('U25-C6-access', ancestors['I08-C6'])
+        self.assertIn('U25-access-summary', ancestors['I08-C10'])
+        self.assertIn('U28-console-access', ancestors['I09-C20'])
+        self.assertIn('B25-orbAccess-store', ancestors['B25-createOrb-handler'])
 
     def test_coverage(self):
         self.assertEqual(len(ops),205)

@@ -3,7 +3,7 @@ from collections import defaultdict
 from pathlib import Path
 import unittest
 
-from tasks import ancestors, api_owner, body, cards, groups, ops, releases, screens, spec
+from tasks import followups, ancestors, api_owner, body, cards, groups, ops, releases, screens, spec
 from ui_handoff import contexts, guidance, parent_sources
 
 
@@ -18,7 +18,8 @@ class DashboardHandoff(unittest.TestCase):
             if not card["group"].startswith("U"):
                 continue
             with self.subTest(task=key):
-                seen.append(key.split("-", 1)[1])
+                if key not in followups:
+                    seen.append(key.split("-", 1)[1])
                 brief = body(key).strip()
                 self.assertIn("docs/design/ux/README.md", brief)
                 self.assertIn(brief, pages[card["group"]], "Run python3 tools/mvp1/render.py")
@@ -53,7 +54,7 @@ class DashboardHandoff(unittest.TestCase):
         for key, card in cards.items():
             if not key.startswith('U'):
                 continue
-            code = key.split('-')[1]
+            code = followups.get(key, {}).get('screen', key.split('-')[1])
             work = card['work']
             with self.subTest(task=key):
                 self.assertIn('**Inputs**', work)

@@ -6,7 +6,7 @@ Create through the exported dashboard. Boot on KVM, test watcher and writer perm
 
 Area | Package | Tasks
 ---|---|---:
-API | [B25 · Orb creation and listing](B25.md) | 13
+API | [B25 · Orb creation and listing](B25.md) | 15
 API | [B26 · Power and retry](B26.md) | 16
 API | [B27 · Orb edits and device detach](B27.md) | 6
 API | [B28 · Console and SSH](B28.md) | 6
@@ -14,11 +14,11 @@ API | [B29 · Resize and cold move](B29.md) | 8
 API | [B30 · Orb deletion](B30.md) | 4
 API | [B31 · Volume lifecycle](B31.md) | 21
 API | [B32 · Disk attachments](B32.md) | 8
-UI | [U25 · Orb creation and listing](U25.md) | 12
+UI | [U25 · Orb creation and listing](U25.md) | 14
 QA | [I08 · Orb lifecycle integration](I08.md) | 30
 UI | [U26 · Power and retry](U26.md) | 11
 UI | [U27 · Orb edits and device detach](U27.md) | 4
-UI | [U28 · Console and SSH](U28.md) | 4
+UI | [U28 · Console and SSH](U28.md) | 5
 QA | [I09 · Console and relocation integration](I09.md) | 13
 UI | [U29 · Resize and cold move](U29.md) | 8
 UI | [U30 · Orb deletion](U30.md) | 2
