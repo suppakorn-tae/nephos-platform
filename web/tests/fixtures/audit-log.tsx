@@ -1,9 +1,10 @@
-// Supplies synthetic cluster audit data and an owner for the A22 browser test.
+// Supplies synthetic cluster audit data and an owner for the A22 and A72 browser tests.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Archive, Database, History, LayoutGrid, Network, Server, Settings, Users } from "lucide-react";
 import { ServicesMenu, serviceCatalogue } from "../../app/account/services-menu";
 import { AuditLog, type AuditLogProps } from "../../app/admin/audit/audit-log";
+import { ClusterAuditEvent } from "../../app/admin/audit/cluster-audit-event";
 import { ClusterMenu } from "../../app/admin/cluster-menu";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
@@ -26,7 +27,7 @@ const rows: ReadyPage["items"] = [
     project_id: "project-ml", projectName: "ml", summary: "Resized to n1.large, live" },
   { id: 4, at: "2026-12-26T02:01:00Z", actor: { kind: "account", id: "account-ren", name: "Ren" },
     action: "update", resource_type: "pool", resource_id: "pool-hdd", resource_name: "hdd-thin",
-    summary: "Warn 80% → 70%, block 90% → 85%" },
+    summary: "Warn 80% → 70%, block 90% → 85%", detail: { private: "raw-storage-detail" } },
   { id: 3, at: "2026-12-25T15:10:00Z", actor: { kind: "account", id: "account-sol", name: "Sol" },
     action: "create", resource_type: "orb", resource_id: "orb-ci-2", resource_name: "ci-2",
     project_id: "project-courses", projectName: "course-sen201", summary: "n1.medium on forge-2" },
@@ -57,6 +58,7 @@ function Fixture() {
   const viewingAudit = location.pathname === "/admin/audit/";
   const params = new URLSearchParams(location.search);
   const alternate = params.has("alternate");
+  const viewEvent = params.has("viewEvent");
   const [readKind, setReadKind] = useState(params.has("denied") ? "denied" : params.has("error") ? "error" : "ready");
   const [filters, setFilters] = useState<AuditLogProps["filters"]>({
     q: "", actor: "", project: "",
@@ -77,6 +79,7 @@ function Fixture() {
       items: scopedRows.slice(offset, offset + pageSize), total_size: scopedRows.length,
       next_page_token: offset + pageSize < scopedRows.length ? "next-cursor" : undefined,
     } };
+  const selectedEvent = read.kind === "ready" ? read.page.items.find(event => event.id === selectedId) : undefined;
   const overviewHref = "/admin/overview/";
   const items = [
     ["Overview", overviewHref, LayoutGrid], ["Nodes", "/admin/nodes/", Server], ["Storage pools", "/admin/pools/", Database],
@@ -93,7 +96,7 @@ function Fixture() {
     project={<span>Administration</span>}
     cluster={<ClusterMenu status={{ kind: "ready", value: status }} overview={{ kind: "loading" }}
       retryStatus={() => {}} retryOverview={() => {}} />}>
-    {viewingAudit ? <AuditLog read={read} filters={filters}
+    {viewingAudit ? <><AuditLog read={read} filters={filters}
       actors={alternate ? [{ id: "account-casey", name: "Casey" }]
         : [{ id: "account-ren", name: "Ren" }, { id: "account-sol", name: "Sol" }]}
       projects={alternate ? [{ id: "project-research", name: "Research" }]
@@ -104,10 +107,33 @@ function Fixture() {
       onFiltersChange={value => { setFilters(value); setCursor(undefined); observe("filters", value); }}
       onPageSizeChange={size => { setPageSize(size); setCursor(undefined); observe("pageSize", size); }}
       onPageChange={token => { setCursor(token); observe("page", token); }}
-      onSelect={alternate ? undefined : id => { setSelectedId(id); observe("select", id); }}
+      onSelect={alternate && !viewEvent ? undefined : id => {
+        setSelectedId(id);
+        if (viewEvent && params.has("revoked")) setReadKind("denied");
+        observe("select", id);
+      }}
       onColumnsChange={setHiddenColumns}
       onExport={alternate ? undefined : () => observe("export")}
-      onRetry={() => { observe("retry"); setReadKind("ready"); }} /> : <RouteShell scope="public" title="Cluster overview" />}
+      onRetry={() => { observe("retry"); setReadKind("ready"); }} />
+      {viewEvent && selectedId !== undefined && <ClusterAuditEvent
+        read={read.kind === "denied" ? { kind: "denied", requestId: read.requestId }
+          : selectedEvent ? {
+            kind: "ready",
+            event: selectedEvent,
+            ...(selectedEvent.id === 4 ? {
+              category: "Storage settings",
+              actionLabel: "Updated storage thresholds",
+              resourceLabel: `${selectedEvent.resource_name} · hestia`,
+              fields: [{ label: "Warning", value: "70%" }, { label: "Block", value: "85%" }],
+              nextStep: "Compare the new thresholds with the current pool use in Storage pools.",
+            } : {}),
+          } : { kind: "error" }}
+        onClose={() => {
+          setSelectedId(undefined);
+          if (read.kind === "denied") document.querySelector("h1")?.focus();
+          observe("close", selectedId);
+        }} />}
+    </> : <RouteShell scope="public" title="Cluster overview" />}
   </AppShell>;
 }
 
