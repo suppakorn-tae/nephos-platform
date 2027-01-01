@@ -1,4 +1,4 @@
-// Renders S30 from the backup owner's pending or observed operation.
+// Renders S30 and S32 from the backup owner's pending or observed operation.
 "use client";
 
 import { Info, X } from "lucide-react";
@@ -10,8 +10,8 @@ import { StatusBadge } from "../../../components/ui/status-badge";
 import "../operations/operations.css";
 import "./backup-progress.css";
 
-// Replace these local projections when generated bindings cover backup runs.
-// runBackupNow (202) and getOperation (200) share the Operation schema.
+// Replace these local projections when generated bindings cover backup operations.
+// runBackupNow and deleteBackup (202) share the Operation schema with getOperation (200).
 type BackupStep = {
   seq: number;
   name: string;
@@ -19,20 +19,19 @@ type BackupStep = {
   error?: string | null;
 };
 
-export type BackupProgressOperation = {
+export type BackupDeletionOperation = {
   id: string;
-  target: { id: string; name?: string };
   state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
   steps: readonly BackupStep[];
   error?: { title: string; detail?: string; request_id?: string } | null;
 };
 
+export type BackupProgressOperation = BackupDeletionOperation & { target: { id: string; name?: string } };
+
 type Props = {
-  orbName: string;
-  operation: BackupProgressOperation | null;
   returnFocus: RefObject<HTMLElement | null>;
   onClose: () => void;
-  onViewOperation?: (operationId: BackupProgressOperation["id"]) => void;
+  onViewOperation?: (operationId: BackupDeletionOperation["id"]) => void;
 };
 
 const statuses = {
@@ -48,7 +47,38 @@ const stepLabels: Record<BackupStep["state"], string> = {
   pending: "Waiting", running: "Running", done: "Done", failed: "Failed", skipped: "Skipped",
 };
 
-export function BackupProgress({ orbName, operation, returnFocus, onClose, onViewOperation }: Props) {
+export function BackupProgress({ orbName, operation, ...props }: Props & {
+  orbName: string;
+  operation: BackupProgressOperation | null;
+}) {
+  return <BackupOperationDrawer {...props} operation={operation}
+    title="Backup progress" target={`Back up ${operation?.target.name || orbName}`}
+    regionLabel="Backup operation progress"
+    pendingNotice="The Orb keeps running during the copy."
+    failureNotice="View the operation for details about this failed backup." />;
+}
+
+export function BackupDeletion({ backup, operation, ...props }: Props & {
+  backup: { workload?: { name: string } | null };
+  operation: BackupDeletionOperation | null;
+}) {
+  const target = backup.workload ? `Delete backup of ${backup.workload.name}` : "Delete restore point";
+  return <BackupOperationDrawer {...props} operation={operation}
+    title="Backup deletion" target={target} regionLabel="Backup deletion progress"
+    pendingNotice="Other backup runs remain available."
+    failureNotice="View the operation for details about this failed deletion." />;
+}
+
+function BackupOperationDrawer({
+  title, target, regionLabel, pendingNotice, failureNotice, operation, returnFocus, onClose, onViewOperation,
+}: Props & {
+  title: string;
+  target: string;
+  regionLabel: string;
+  pendingNotice: string;
+  failureNotice: string;
+  operation: BackupDeletionOperation | null;
+}) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -76,16 +106,16 @@ export function BackupProgress({ orbName, operation, returnFocus, onClose, onVie
     <div className="operations-layout">
       <header className="operations-header">
         <div>
-          <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>Backup progress</h2>
+          <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>{title}</h2>
           <p id={`${id}-subtitle`}>Operation summary</p>
         </div>
-        <Button className="operations-close" aria-label="Close backup progress" onClick={onClose}>
+        <Button className="operations-close" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>
           <X size={14} aria-hidden="true" />
         </Button>
       </header>
-      <div className="operations-body" role="region" aria-label="Backup operation progress" tabIndex={0}>
+      <div className="operations-body" role="region" aria-label={regionLabel} tabIndex={0}>
         <dl className="operation-summary" aria-live="polite">
-          <div><dt>Target</dt><dd><strong>Back up {operation?.target.name || orbName}</strong></dd></div>
+          <div><dt>Target</dt><dd><strong>{target}</strong></dd></div>
           <div><dt>Status</dt><dd><StatusBadge variant={status.variant}>{status.label}</StatusBadge></dd></div>
           <div><dt>Steps completed</dt><dd>{steps.length ? `${completed} of ${steps.length}` : "Unknown"}</dd></div>
           <div><dt>Operation ID</dt><dd>{operation ? <code>{operation.id}</code> : "Pending"}</dd></div>
@@ -104,13 +134,13 @@ export function BackupProgress({ orbName, operation, returnFocus, onClose, onVie
         </section>
         {state === "failed" && <Alert tone="error" className="feedback-alert backup-progress-notice">
           <strong>What to do next</strong>
-          <p>{reason || "View the operation for details about this failed backup."}</p>
+          <p>{reason || failureNotice}</p>
           {error?.request_id && <p>Request ID <code>{error.request_id}</code></p>}
         </Alert>}
         {(state === "pending" || state === "queued" || state === "running") &&
           <Alert className="feedback-alert backup-progress-notice">
             <strong><Info aria-hidden="true" />You can close this panel</strong>
-            <p>The Orb keeps running during the copy.</p>
+            <p>{pendingNotice}</p>
           </Alert>}
       </div>
       <footer className="operations-footer">
