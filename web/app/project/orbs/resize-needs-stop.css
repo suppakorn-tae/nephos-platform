@@ -1,0 +1,27 @@
+/* Positions the C42 refusal beneath the desktop shell header. */
+.operations-drawer.resize-needs-stop {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.resize-needs-stop .operations-header { padding-block: 1rem .875rem; }
+.resize-needs-stop .operations-body { padding-block-start: calc(var(--gutter) + .125rem); gap: var(--gutter); }
+.resize-needs-stop .operation-refusal-metadata { gap: 1.375rem; }
+.resize-needs-stop .operations-footer { flex-wrap: wrap; }
+.resize-needs-stop .operations-footer [data-variant="primary"] { min-inline-size: 9rem; }
+.resize-stop-notice { box-sizing: border-box; padding-block: .625rem .5rem; }
+.resize-stop-notice strong { display: flex; align-items: center; gap: .5rem; font-size: var(--type-helper); }
+.resize-stop-notice svg { flex: none; color: var(--danger-text); }
+.resize-stop-notice p { color: var(--text-secondary); line-height: var(--leading-helper); }
+
+@media (width < 48rem) {
+  .operations-drawer.resize-needs-stop { inset-block-start: 0; height: 100dvh; }
+  .resize-needs-stop .operation-refusal-metadata > div { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+@media (width >= 48rem) and (pointer: fine) {
+  .resize-needs-stop .dashboard-button { min-block-size: var(--control-height); }
+  .resize-needs-stop .operations-close { min-inline-size: var(--control-height); }
+}
+@media (width < 48rem), (pointer: coarse) {
+  .resize-needs-stop .dashboard-button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}
