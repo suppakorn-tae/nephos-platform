@@ -212,6 +212,11 @@ type C1Props = Pick<Props, "request" | "projectName" | "headingRef" | "onBackToP
       onOpenActions: (target: { project: string; orbIds: readonly string[] }) => void;
     };
     c3?: OrbBulkActionsState;
+    statusFilter?: {
+      control: ReactNode;
+      clear: ReactNode;
+      empty: ReactNode;
+    };
   };
 };
 
@@ -341,7 +346,7 @@ function OrbsListReadState({
   </main>;
 }
 
-const statuses = {
+export const orbStatuses = {
   pending: ["Pending", "info"],
   creating: ["Creating", "info"],
   running: ["Running", "success"],
@@ -421,26 +426,27 @@ function PopulatedOrbsList({
             className="form-field-control" maxLength={128} value={request.q ?? ""}
             onChange={event => filter({ q: event.target.value || undefined })} />
         </div>
-        <DropdownMenu>
+        {c1.statusFilter?.control ?? <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button aria-label="Filter by status">
               {state.length ? `Status (${state.length})` : "Status"} <ChevronDown size={14} aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            {(Object.keys(statuses) as WorkloadState[]).map(value =>
+            {(Object.keys(orbStatuses) as WorkloadState[]).map(value =>
               <DropdownMenuCheckboxItem key={value} checked={state.includes(value)}
                 onCheckedChange={checked => {
                   const next = checked ? [...state, value] : state.filter(item => item !== value);
                   filter({ state: next.length ? next : undefined });
-                }}>{statuses[value][0]}</DropdownMenuCheckboxItem>)}
+                }}>{orbStatuses[value][0]}</DropdownMenuCheckboxItem>)}
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu>}
         <Select aria-label="Filter by node" value={node} onValueChange={value => filter({ node: value || undefined })}>
           <SelectItem value="">Node</SelectItem>
           {node && !c1.nodes.some(item => item.id === node) && <SelectItem value={node}>Unavailable node</SelectItem>}
           {c1.nodes.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
         </Select>
+        {c1.statusFilter?.clear}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button className="orbs-icon-button orbs-columns" aria-label="Columns" title="Columns">
@@ -477,7 +483,7 @@ function PopulatedOrbsList({
             {showRowActions && <th className="orbs-column-actions" role="columnheader" scope="col" aria-label="Actions" />}
           </tr></thead>
           <tbody role="rowgroup">{page.items.map(orb => {
-            const [status, variant] = statuses[orb.state];
+            const [status, variant] = orbStatuses[orb.state];
             const target = { project, orbId: orb.id };
             const cells: Record<Column, ReactNode> = {
               name: <Button className="orbs-text-button orbs-name" onClick={() => c1.onOpenOrb(target)}>{orb.name}</Button>,
@@ -503,6 +509,7 @@ function PopulatedOrbsList({
           })}</tbody>
         </table>
       </div>
+      {c1.statusFilter?.empty}
       <footer className="orbs-populated-footer">
         <div>
           <span>Rows per page</span>
