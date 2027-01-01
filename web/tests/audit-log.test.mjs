@@ -1,4 +1,4 @@
-// Checks U41-A22 and U41-A72 read states and owner projections without a browser or API.
+// Checks U41-A22, U41-A72 and U41-O9 read states and owner projections without an API.
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { test } from "node:test";
@@ -13,9 +13,19 @@ const { outputFiles } = await build({
       import { renderToStaticMarkup } from "react-dom/server.edge";
       import { AuditLog } from "./app/admin/audit/audit-log";
       import { ClusterAuditEvent } from "./app/admin/audit/cluster-audit-event";
+      import { ProjectActivity } from "./app/admin/audit/project-activity";
       const unexpected = () => { throw new Error("Audit view emitted a callback during render"); };
       export function renderEvent(read) {
         return renderToStaticMarkup(<ClusterAuditEvent read={read} onClose={unexpected} />);
+      }
+      export function renderActivity(read, alternate = false) {
+        return renderToStaticMarkup(<ProjectActivity project={{ name: alternate ? "Research" : "ml", href: "/ml/" }}
+          auditHref="/ml/audit/" read={read} filters={{ q: "", actor: "", action: "",
+            range: alternate ? { preset: "custom", label: "Deployment window" } : { preset: "7d" }
+          }} actors={[]} timeZone="UTC" order="descending"
+          pagination={{ number: 1, offset: 0, pageSize: 25, pageSizes: [25] }} selectedId={41}
+          onSelect={alternate ? undefined : unexpected} onRetry={unexpected}
+          onPresetChange={alternate ? undefined : unexpected} />);
       }
       export function render(read, alternate = false) {
         return renderToStaticMarkup(<AuditLog read={read}
@@ -33,7 +43,7 @@ const { outputFiles } = await build({
   },
   bundle: true, jsx: "automatic", format: "esm", write: false, loader: { ".css": "empty" },
 });
-const { render, renderEvent } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
+const { render, renderEvent, renderActivity } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 const ready = (items, fields = {}) => ({ kind: "ready", page: { items, total_size: items.length, ...fields } });
 // The When column labels days relative to the render clock in the row's timeZone, so the
@@ -117,4 +127,26 @@ test("A72 keeps the exit available when the event read fails or access is denied
   const denied = renderEvent({ kind: "denied" });
   assert.match(denied, /role="alert".*You need cluster administrator access to view this event/);
   assert.doesNotMatch(denied, /<dl|Next step/);
+});
+
+test("U41-O9 uses the owner's range, row selection and permissions", () => {
+  const markup = renderActivity(ready([nodeEvent]));
+  assert.match(markup, /Event history.*what in ml.*Activity.*\(1\)/);
+  assert.match(markup, /aria-label="Time range: Last 7 days"/);
+  assert.match(markup, /aria-current="true".*Node avocet/);
+  assert.doesNotMatch(markup, />Project<|must-not-render/);
+
+  const alternate = renderActivity(ready([{
+    ...nodeEvent, id: 42, action: "delete", label: "Archived Orb",
+  }]), true);
+  assert.match(alternate, /what in Research.*Time range: Deployment window.*Deleted.*Archived Orb/);
+  assert.doesNotMatch(alternate, /data-selected=|Last 7 days|Node avocet/);
+});
+
+test("U41-O9 renders retryable failure and withholds rows and controls when denied", () => {
+  const failure = renderActivity({ kind: "error", requestId: "activity-failed" });
+  assert.match(failure, /role="alert".*activity-failed.*Retry/);
+  const denied = renderActivity({ kind: "denied", requestId: "activity-denied" });
+  assert.match(denied, /role="alert".*view audit events in this project.*activity-denied/);
+  assert.doesNotMatch(denied, /Retry|Time range|<table/);
 });
