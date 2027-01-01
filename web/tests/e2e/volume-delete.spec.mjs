@@ -75,6 +75,7 @@ const deleteItem = page => page.getByRole("menuitem", { name: "Delete volume" })
 
 async function openReview(page, name) {
   await more(page, name).press("Enter");
+  await page.keyboard.press("End");
   await expect(deleteItem(page).first()).toBeFocused();
   await deleteItem(page).first().press("Enter");
 }

@@ -135,6 +135,7 @@ for (const [capture, theme, width] of [["light", "light", 1440], ["dark", "dark"
     await expect(more(page, "train-data")).toBeFocused();
 
     await more(page, "scratch-old").press("Enter");
+    await page.keyboard.press("End");
     await expect(deleteItem(page)).toBeFocused();
     await deleteItem(page).press("Enter");
     await expect(more(page, "scratch-old")).toBeFocused();

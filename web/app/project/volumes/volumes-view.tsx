@@ -5,7 +5,7 @@ import "./volumes.css";
 import { useId, useRef, type Ref as ReactRef } from "react";
 import {
   ArrowDown, ArrowUp, Camera, ChevronLeft, ChevronRight, Columns3, Eye, Link2, Maximize2, MoreVertical,
-  Pencil, Plus, RefreshCw, Search,
+  Pencil, Plus, RefreshCw, Search, Trash2,
 } from "lucide-react";
 import { RouteShell } from "../../../components/route-shell";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
@@ -41,14 +41,13 @@ export type VolumeListRow = {
 type VolumeList = Page & { items: readonly VolumeListRow[] };
 type Scope = { projectId: string };
 type RowAction = "details" | "edit" | "grow" | "attach";
-// These intents open the createSnapshot draft or detachVolume review. The owner
-// supplies permissions and reads the current Volume before either write flow.
-type AttachedVolumeAction = "takeSnapshot" | "reviewDetach";
-type AllowedAction = Exclude<RowAction, "details"> | "deleteVolume" | AttachedVolumeAction;
+// The owner checks access and the current Volume before opening the write flows.
+type VolumeMenuAction = "grow" | "takeSnapshot" | "reviewDetach" | "reviewDelete";
+type AllowedAction = Exclude<RowAction, "details"> | "deleteVolume" | "takeSnapshot" | "reviewDetach";
 type VolumeAction = Scope & (
   | { kind: "create" | "exit" | "refresh" }
   | { kind: RowAction; volumeId: string }
-  | { kind: AttachedVolumeAction; volumeId: string }
+  | { kind: "takeSnapshot" | "reviewDetach"; volumeId: string }
   | { kind: "openOrb"; orbId: string }
   | { kind: "reviewDelete"; volumeId: string; ifMatch: string }
 );
@@ -117,10 +116,14 @@ function VolumeRowMenu({ row, projectId, allowed, onAction }: {
   row: VolumeListRow; projectId: string; allowed: readonly AllowedAction[]; onAction: Props["onAction"];
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const selected = useRef<AttachedVolumeAction | "reviewDelete" | null>(null);
+  const selected = useRef<VolumeMenuAction | null>(null);
   const attachedData = row.kind === "data" && row.attachment === "in_use";
-  const ifMatch = row.attachment === "detached" && row.state === "ready" && allowed.includes("deleteVolume")
-    ? row.etag : undefined;
+  const detached = row.attachment === "detached";
+  const detachedReady = detached && row.state === "ready";
+  const canGrow = detachedReady && allowed.includes("grow");
+  const canSnapshot = (detachedReady || attachedData) && allowed.includes("takeSnapshot");
+  const canDetach = attachedData && allowed.includes("reviewDetach");
+  const ifMatch = detachedReady && allowed.includes("deleteVolume") ? row.etag : undefined;
   const scope = { projectId, volumeId: row.id };
   const label = `More actions for ${row.name}`;
 
@@ -131,7 +134,7 @@ function VolumeRowMenu({ row, projectId, allowed, onAction }: {
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" aria-label={label}
-      className={attachedData ? "s36-volume-menu" : undefined} collisionPadding={8}
+      className={detached ? "s35-volume-menu" : attachedData ? "s36-volume-menu" : undefined} collisionPadding={8}
       onCloseAutoFocus={event => {
         const kind = selected.current;
         selected.current = null;
@@ -141,21 +144,27 @@ function VolumeRowMenu({ row, projectId, allowed, onAction }: {
         event.preventDefault();
         opener.focus();
         if (kind === "reviewDelete" && ifMatch) onAction({ kind, ...scope, ifMatch });
-        if ((kind === "takeSnapshot" || kind === "reviewDetach") && attachedData && allowed.includes(kind)) {
+        if ((kind === "grow" && canGrow) || (kind === "takeSnapshot" && canSnapshot) ||
+            (kind === "reviewDetach" && canDetach)) {
           onAction({ kind, ...scope });
         }
       }}>
-      {attachedData ? <>
-        <DropdownMenuItem disabled={!allowed.includes("takeSnapshot")}
-          onSelect={() => { selected.current = "takeSnapshot"; }}>
-          <Camera size={14} aria-hidden="true" /> Take snapshot
-        </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" disabled={!allowed.includes("reviewDetach")}
+      {detached && <DropdownMenuItem disabled={!canGrow} onSelect={() => { selected.current = "grow"; }}>
+        <Maximize2 size={14} aria-hidden="true" /> Grow
+      </DropdownMenuItem>}
+      {(detached || attachedData) && <DropdownMenuItem disabled={!canSnapshot}
+        onSelect={() => { selected.current = "takeSnapshot"; }}>
+        <Camera size={14} aria-hidden="true" /> Take snapshot
+      </DropdownMenuItem>}
+      {attachedData
+        ? <DropdownMenuItem variant="destructive" disabled={!canDetach}
           onSelect={() => { selected.current = "reviewDetach"; }}>
           <Link2 size={14} aria-hidden="true" /> Detach
         </DropdownMenuItem>
-      </> : <DropdownMenuItem disabled={!ifMatch}
-        onSelect={() => { selected.current = "reviewDelete"; }}>Delete volume</DropdownMenuItem>}
+        : <DropdownMenuItem variant={detached ? "destructive" : "default"} disabled={!ifMatch}
+          onSelect={() => { selected.current = "reviewDelete"; }}>
+          {detached && <Trash2 size={14} aria-hidden="true" />} Delete volume
+        </DropdownMenuItem>}
     </DropdownMenuContent>
   </DropdownMenu>;
 }
