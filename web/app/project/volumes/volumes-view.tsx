@@ -4,7 +4,7 @@
 import "./volumes.css";
 import { useId, useRef, type Ref as ReactRef } from "react";
 import {
-  ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Columns3, Eye, Link2, Maximize2, MoreVertical,
+  ArrowDown, ArrowUp, Camera, ChevronLeft, ChevronRight, Columns3, Eye, Link2, Maximize2, MoreVertical,
   Pencil, Plus, RefreshCw, Search,
 } from "lucide-react";
 import { RouteShell } from "../../../components/route-shell";
@@ -21,12 +21,14 @@ import { Select, SelectItem } from "../../../components/ui/select";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Page, Ref } from "../../../data/contract";
 
-// The generated bindings do not yet include Volume or VolumeList.
+// Replace this local projection shared by getVolume and listVolumes when the web bindings include Volume.
 export type VolumeListRow = {
   id: string;
   name: string;
-  state: "creating" | "ready" | "lost" | "deleting" | "unknown";
+  /** Older list inputs can omit kind. Use the supplied Volume kind for S36 eligibility. */
+  kind?: "root" | "data";
   attachment: "in_use" | "detached";
+  state: "creating" | "ready" | "lost" | "deleting" | "unknown";
   size_gib: number;
   used_bytes?: number | null;
   attached_to?: Ref | null;
@@ -39,9 +41,14 @@ export type VolumeListRow = {
 type VolumeList = Page & { items: readonly VolumeListRow[] };
 type Scope = { projectId: string };
 type RowAction = "details" | "edit" | "grow" | "attach";
+// These intents open the createSnapshot draft or detachVolume review. The owner
+// supplies permissions and reads the current Volume before either write flow.
+type AttachedVolumeAction = "takeSnapshot" | "reviewDetach";
+type AllowedAction = Exclude<RowAction, "details"> | "deleteVolume" | AttachedVolumeAction;
 type VolumeAction = Scope & (
   | { kind: "create" | "exit" | "refresh" }
   | { kind: RowAction; volumeId: string }
+  | { kind: AttachedVolumeAction; volumeId: string }
   | { kind: "openOrb"; orbId: string }
   | { kind: "reviewDelete"; volumeId: string; ifMatch: string }
 );
@@ -63,7 +70,7 @@ type Ready = {
   selectedIds: readonly string[];
   hiddenColumns: readonly Column[];
   canCreate: boolean;
-  allowedActions: (row: VolumeListRow) => readonly (Exclude<RowAction, "details"> | "deleteVolume")[];
+  allowedActions: (row: VolumeListRow) => readonly AllowedAction[];
   onQueryChange: (query: Query) => void;
   onPage: (token: string) => void;
   onSelectionChange: (ids: string[]) => void;
@@ -106,6 +113,53 @@ function VolumeUsage({ row }: { row: VolumeListRow }) {
   </span>;
 }
 
+function VolumeRowMenu({ row, projectId, allowed, onAction }: {
+  row: VolumeListRow; projectId: string; allowed: readonly AllowedAction[]; onAction: Props["onAction"];
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const selected = useRef<AttachedVolumeAction | "reviewDelete" | null>(null);
+  const attachedData = row.kind === "data" && row.attachment === "in_use";
+  const ifMatch = row.attachment === "detached" && row.state === "ready" && allowed.includes("deleteVolume")
+    ? row.etag : undefined;
+  const scope = { projectId, volumeId: row.id };
+  const label = `More actions for ${row.name}`;
+
+  return <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button ref={trigger} className="s1-plain s1-icon" aria-label={label}>
+        <MoreVertical size={15} aria-hidden="true" />
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" aria-label={label}
+      className={attachedData ? "s36-volume-menu" : undefined} collisionPadding={8}
+      onCloseAutoFocus={event => {
+        const kind = selected.current;
+        selected.current = null;
+        const opener = trigger.current;
+        if (!kind || !opener?.isConnected) return;
+        // Restore focus before the owner opens a draft or confirmation.
+        event.preventDefault();
+        opener.focus();
+        if (kind === "reviewDelete" && ifMatch) onAction({ kind, ...scope, ifMatch });
+        if ((kind === "takeSnapshot" || kind === "reviewDetach") && attachedData && allowed.includes(kind)) {
+          onAction({ kind, ...scope });
+        }
+      }}>
+      {attachedData ? <>
+        <DropdownMenuItem disabled={!allowed.includes("takeSnapshot")}
+          onSelect={() => { selected.current = "takeSnapshot"; }}>
+          <Camera size={14} aria-hidden="true" /> Take snapshot
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" disabled={!allowed.includes("reviewDetach")}
+          onSelect={() => { selected.current = "reviewDetach"; }}>
+          <Link2 size={14} aria-hidden="true" /> Detach
+        </DropdownMenuItem>
+      </> : <DropdownMenuItem disabled={!ifMatch}
+        onSelect={() => { selected.current = "reviewDelete"; }}>Delete volume</DropdownMenuItem>}
+    </DropdownMenuContent>
+  </DropdownMenu>;
+}
+
 function VolumeTable({ state, visible, headingId, projectId, onAction }: {
   state: Ready; visible: readonly Column[]; headingId: string; projectId: string; onAction: Props["onAction"];
 }) {
@@ -114,9 +168,6 @@ function VolumeTable({ state, visible, headingId, projectId, onAction }: {
   const selectedOnPage = pageIds.filter(id => selectedIds.includes(id));
   const allSelected = selectedOnPage.length === pageIds.length;
   const ascending = query.order_by === "name";
-  // S12 opens from the row menu below; defer its action until the menu restored
-  // focus, the same way the orb row menu hands off to the C29 delete dialog.
-  const reviewDeleteSelected = useRef(false);
 
   return <table role="table" aria-labelledby={headingId}>
     <thead role="rowgroup"><tr role="row">
@@ -138,7 +189,6 @@ function VolumeTable({ state, visible, headingId, projectId, onAction }: {
       const invoke = (kind: RowAction) => onAction({ kind, projectId, volumeId: row.id });
       const allowed = state.allowedActions(row);
       const attach = row.attachment === "detached";
-      const ifMatch = attach && row.state === "ready" && allowed.includes("deleteVolume") ? row.etag : undefined;
       const orb = row.attached_to;
       const cells = {
         status: <VolumeStatus row={row} />,
@@ -174,21 +224,7 @@ function VolumeTable({ state, visible, headingId, projectId, onAction }: {
             {attach ? <Link2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
             {attach ? "Attach" : "Grow"}
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button className="s1-plain s1-icon" aria-label={`More actions for ${row.name}`}><MoreVertical size={15} aria-hidden="true" /></Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" onCloseAutoFocus={() => {
-              if (!reviewDeleteSelected.current) return;
-              reviewDeleteSelected.current = false;
-              if (ifMatch) onAction({ kind: "reviewDelete", projectId, volumeId: row.id, ifMatch });
-            }}>
-              <DropdownMenuItem disabled={!ifMatch} onSelect={() => {
-                // Let the menu restore focus before the confirmation dialog captures its opener.
-                if (ifMatch) reviewDeleteSelected.current = true;
-              }}>Delete volume</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <VolumeRowMenu key={projectId} row={row} projectId={projectId} allowed={allowed} onAction={onAction} />
         </div></td>
       </tr>;
     })}</tbody>
