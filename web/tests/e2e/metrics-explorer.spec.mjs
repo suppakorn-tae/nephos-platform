@@ -1,4 +1,4 @@
-// U37-O1 renders the same controlled screen through the shared dashboard shell.
+// Exercise Metrics explorer states through the shared dashboard shell.
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -263,5 +263,94 @@ test("O1 follows a different scope, range, metric and permissions and preserves 
   await expect(builder).toBeFocused();
   await expect(page.getByRole("combobox", { name: "Metric", exact: true })).toHaveText("Orb · Memory used");
   await expect.poll(() => actions.map(action => action.type)).toEqual(["run"]);
+  expect(requests).toEqual([]);
+});
+
+for (const [theme, width] of [["light", 1440], ["dark", 1440], ["light", 320], ["dark", 390], ["light", 768], ["light", 1024]]) {
+  test(`U37-O4 ${theme} ${width} recovers from the observed empty result`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    const { actions, requests } = await mount(page, "?empty");
+    await entry(page).press("Enter");
+    await expect(heading(page)).toBeFocused();
+    const result = page.getByRole("region", { name: "Orb · Disk IOPS" });
+    const clear = button(result, "Clear filter");
+    await expect(clear).toHaveCount(0);
+    await button(page, "Refresh metrics").press("Enter");
+    await expect(result.getByText("No data for this filter")).toBeVisible();
+    await expect(result.getByRole("status")).toHaveText("No samples in ml matched node = atlas in the queried time range.");
+    await expect(page.getByRole("group", { name: /^Metric plot/ })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /^Series/ })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "Metric", exact: true })).toHaveText("Orb · Disk IOPS");
+    await expect(button(page, "Remove filter node = atlas")).toBeVisible();
+    await expect(button(page, "7 days")).toHaveAttribute("aria-pressed", "true");
+    await expect(button(page, "Save to dashboard")).toBeEnabled();
+    await expect(button(page, "Create alert")).toBeEnabled();
+    await expect(result).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
+    const builder = await controls(page).boundingBox();
+    const panel = await result.boundingBox();
+    if (width >= 1024) {
+      expect(panel.x).toBeGreaterThan(builder.x + builder.width);
+      expect(panel.y).toBe(builder.y);
+    } else {
+      expect(panel.x).toBe(builder.x);
+      expect(panel.y).toBeGreaterThan(builder.y + builder.height);
+    }
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+
+    await page.evaluate(() => globalThis.document.fonts.ready.then(() => undefined));
+    if (width === 1440) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("DOM.enable");
+      await cdp.send("CSS.enable");
+      const { root } = await cdp.send("DOM.getDocument");
+      const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".metrics-explorer-empty .read-state-title" });
+      const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+      expect(fonts.some(font => font.isCustomFont && font.familyName.includes("Inter"))).toBe(true);
+      await cdp.detach();
+    }
+    await page.screenshot({ fullPage: true, path: testInfo.outputPath(`U37-O4-${theme}-${width}.png`) });
+
+    await page.getByRole("spinbutton", { name: "Threshold line optional" }).press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(clear).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(clear).toHaveCount(0);
+    await expect(button(page, "+ Add filter")).toBeFocused();
+    await expect(page.getByRole("group", { name: /^Metric plot/ })).toBeVisible();
+    await button(page.getByRole("navigation", { name: "Breadcrumb" }), "Monitoring").press("Enter");
+    await expect(entry(page)).toBeFocused();
+    const expected = [{ type: "refresh" }, { type: "clear-filter", id: "node-atlas" }, { type: "monitoring" }];
+    await expect.poll(() => actions).toEqual(expected);
+    await page.reload();
+    await expect(entry(page)).toBeVisible();
+    expect(actions).toEqual(expected);
+    expect(requests).toEqual([]);
+  });
+}
+
+test("U37-O4 uses the second scope and filter and blocks actions when access changes", async ({ page }) => {
+  const { actions, requests } = await mount(page, "?empty&viewer");
+  await entry(page).press("Enter");
+  await button(page, "Refresh metrics").press("Enter");
+  const result = page.getByRole("region", { name: "Volume · Disk operations" });
+  await expect(result.getByRole("status")).toHaveText("No samples in Orion matched node = north-2 in the queried time range.");
+  await expect(button(page, "6 hours")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "Save to dashboard")).toBeDisabled();
+  await expect(button(page, "Create alert")).toBeDisabled();
+  await expect(button(result, "Clear filter")).toBeEnabled();
+  await page.reload();
+  await expect(entry(page)).toBeVisible();
+  await expect.poll(() => actions).toEqual([{ type: "refresh" }]);
+  await page.goto(path + "?empty&no-query");
+  await entry(page).press("Enter");
+  await button(page, "Refresh metrics").press("Enter");
+  const clear = button(result, "Clear filter");
+  await expect(clear).toBeDisabled();
+  await clear.press("Enter");
+  await button(page, "Remove filter node = north-2").press("Enter");
+  await expect(result.getByText("No data for this filter")).toBeVisible();
+  expect(actions).toEqual([{ type: "refresh" }, { type: "refresh" }]);
   expect(requests).toEqual([]);
 });
