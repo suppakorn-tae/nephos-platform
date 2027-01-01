@@ -1,0 +1,123 @@
+// Renders S30 from the backup owner's pending or observed operation.
+"use client";
+
+import { Info, X } from "lucide-react";
+import { useId, useLayoutEffect, useRef, type RefObject } from "react";
+import { Alert } from "../../../components/feedback/alert";
+import { Button } from "../../../components/ui/button";
+import { ModalDialog } from "../../../components/ui/dialog";
+import { StatusBadge } from "../../../components/ui/status-badge";
+import "../operations/operations.css";
+import "./backup-progress.css";
+
+// Replace these local projections when generated bindings cover backup runs.
+// runBackupNow (202) and getOperation (200) share the Operation schema.
+type BackupStep = {
+  seq: number;
+  name: string;
+  state: "pending" | "running" | "done" | "failed" | "skipped";
+  error?: string | null;
+};
+
+export type BackupProgressOperation = {
+  id: string;
+  target: { id: string; name?: string };
+  state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  steps: readonly BackupStep[];
+  error?: { title: string; detail?: string; request_id?: string } | null;
+};
+
+type Props = {
+  orbName: string;
+  operation: BackupProgressOperation | null;
+  returnFocus: RefObject<HTMLElement | null>;
+  onClose: () => void;
+  onViewOperation?: (operationId: BackupProgressOperation["id"]) => void;
+};
+
+const statuses = {
+  pending: { label: "Pending", variant: "neutral" },
+  queued: { label: "Queued", variant: "neutral" },
+  running: { label: "Running", variant: "info" },
+  succeeded: { label: "Succeeded", variant: "success" },
+  failed: { label: "Failed", variant: "error" },
+  cancelled: { label: "Cancelled", variant: "neutral" },
+} as const;
+
+const stepLabels: Record<BackupStep["state"], string> = {
+  pending: "Waiting", running: "Running", done: "Done", failed: "Failed", skipped: "Skipped",
+};
+
+export function BackupProgress({ orbName, operation, returnFocus, onClose, onViewOperation }: Props) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const steps = operation ? [...operation.steps].sort((a, b) => a.seq - b.seq) : [];
+  const completed = steps.filter(step => step.state === "done").length;
+  const state = operation?.state ?? "pending";
+  const status = statuses[state];
+  const error = operation?.error;
+  const reason = error?.detail || steps.find(step => step.state === "failed")?.error || error?.title;
+
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    const opener = returnFocus.current;
+    element.showModal();
+    heading.current?.focus();
+    return () => {
+      element.close();
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [returnFocus]);
+
+  return <ModalDialog ref={dialog} className="operations-drawer backup-progress"
+    aria-labelledby={`${id}-title`} aria-describedby={`${id}-subtitle`}
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <div className="operations-layout">
+      <header className="operations-header">
+        <div>
+          <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>Backup progress</h2>
+          <p id={`${id}-subtitle`}>Operation summary</p>
+        </div>
+        <Button className="operations-close" aria-label="Close backup progress" onClick={onClose}>
+          <X size={14} aria-hidden="true" />
+        </Button>
+      </header>
+      <div className="operations-body" role="region" aria-label="Backup operation progress" tabIndex={0}>
+        <dl className="operation-summary" aria-live="polite">
+          <div><dt>Target</dt><dd><strong>Back up {operation?.target.name || orbName}</strong></dd></div>
+          <div><dt>Status</dt><dd><StatusBadge variant={status.variant}>{status.label}</StatusBadge></dd></div>
+          <div><dt>Steps completed</dt><dd>{steps.length ? `${completed} of ${steps.length}` : "Unknown"}</dd></div>
+          <div><dt>Operation ID</dt><dd>{operation ? <code>{operation.id}</code> : "Pending"}</dd></div>
+        </dl>
+        <section className="backup-progress-steps" aria-labelledby={`${id}-steps`}>
+          <h3 id={`${id}-steps`}>Operation steps</h3>
+          {steps.length ? <ol className="operation-steps operation-timeline" role="list">
+            {steps.map(step => <li key={step.seq} data-state={step.state}
+              aria-current={step.state === "running" ? "step" : undefined}>
+              <span className="operation-step-number" aria-hidden="true">{step.seq}</span>
+              <span className="backup-progress-step">
+                <span>{step.name}</span><span className="operation-step-state">{stepLabels[step.state]}</span>
+              </span>
+            </li>)}
+          </ol> : <p>{operation ? "No steps recorded for this operation." : "Waiting for operation progress…"}</p>}
+        </section>
+        {state === "failed" && <Alert tone="error" className="feedback-alert backup-progress-notice">
+          <strong>What to do next</strong>
+          <p>{reason || "View the operation for details about this failed backup."}</p>
+          {error?.request_id && <p>Request ID <code>{error.request_id}</code></p>}
+        </Alert>}
+        {(state === "pending" || state === "queued" || state === "running") &&
+          <Alert className="feedback-alert backup-progress-notice">
+            <strong><Info aria-hidden="true" />You can close this panel</strong>
+            <p>The Orb keeps running during the copy.</p>
+          </Alert>}
+      </div>
+      <footer className="operations-footer">
+        <Button onClick={onClose}>Close</Button>
+        <Button variant="primary" aria-disabled={!operation || !onViewOperation}
+          onClick={() => { if (operation) onViewOperation?.(operation.id); }}>View operation</Button>
+      </footer>
+    </div>
+  </ModalDialog>;
+}

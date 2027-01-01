@@ -1,0 +1,83 @@
+/* Places the S30 operation drawer below the app bar and aligns its summary and steps. */
+.operations-drawer.backup-progress {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.backup-progress::backdrop {
+  background: linear-gradient(transparent var(--top-bar-height), var(--overlay) var(--top-bar-height));
+}
+.backup-progress .operations-header { padding-block: 1rem .75rem; }
+.backup-progress .operations-header h2:focus { outline: none; }
+.backup-progress .operations-body { padding-block-start: 1.125rem; gap: .75rem; }
+.backup-progress .operation-summary { gap: 0; padding-block-end: .25rem; }
+.backup-progress .operation-summary > div { min-height: 2.0625rem; align-items: center; }
+.backup-progress .status-badge {
+  padding: .125rem .875rem;
+  border-radius: var(--panel-radius);
+  font-size: var(--type-body);
+}
+.backup-progress .status-badge > span { display: none; }
+.backup-progress .status-badge[data-variant="info"] {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+.backup-progress-steps, .backup-progress-notice { width: 100%; }
+.backup-progress-steps h3 { margin-block-end: .6875rem; }
+.backup-progress-steps > p { margin: .5rem 0 0; color: var(--text-secondary); }
+.backup-progress .operation-timeline > li {
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 3.125rem;
+  align-items: center;
+  gap: .375rem;
+  padding-block: .4375rem;
+}
+.backup-progress .operation-timeline > li:not(:last-child)::before { inset-block: 50% -50%; }
+.backup-progress .operation-step-number { background: var(--surface); }
+.backup-progress [data-state="pending"] .operation-step-number,
+.backup-progress [data-state="skipped"] .operation-step-number {
+  outline: 1px solid var(--control-border);
+  outline-offset: -1px;
+}
+.backup-progress-step {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-inline-end: -.375rem;
+  padding: .5rem .375rem;
+  border-radius: var(--panel-radius);
+}
+.backup-progress .operation-step-state { color: var(--text-secondary); white-space: nowrap; }
+.backup-progress [data-state="done"] .operation-step-state { color: var(--success-text); }
+.backup-progress [data-state="running"] .backup-progress-step {
+  background: var(--accent-tint);
+  font-weight: var(--weight-semibold);
+}
+.backup-progress [data-state="running"] .operation-step-number { background: var(--accent); color: var(--surface); }
+.backup-progress [data-state="running"] .operation-step-state { color: var(--accent-text); }
+.backup-progress [data-state="failed"] .backup-progress-step { background: var(--danger-tint); }
+.backup-progress [data-state="failed"] .operation-step-number { background: var(--danger-text); color: var(--surface); }
+.backup-progress [data-state="failed"] .operation-step-state { color: var(--danger-text); }
+.backup-progress .backup-progress-notice {
+  box-sizing: border-box;
+  border-inline-start: 3px solid var(--info-text);
+  border-radius: 0;
+  padding: .625rem .8125rem 1.25rem;
+  color: var(--text);
+}
+.backup-progress .backup-progress-notice[data-tone="error"] { border-color: var(--danger-text); }
+.backup-progress-notice strong { display: flex; align-items: center; gap: .5rem; }
+.backup-progress-notice svg { width: .875rem; height: .875rem; flex: none; color: var(--info-text); }
+.backup-progress-notice p { margin: .375rem 0 0; color: var(--text-secondary); }
+.backup-progress .operations-footer { flex-wrap: wrap; }
+.backup-progress .operations-footer [data-variant="default"] { color: var(--accent-text); }
+.backup-progress .operations-footer [data-variant="primary"] { min-inline-size: 9rem; }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .backup-progress { --target-size: var(--control-height); }
+  .backup-progress .operations-footer .dashboard-button { padding-block: .3125rem; }
+}
+
+@media (width < 48rem) {
+  .backup-progress .operation-summary > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}

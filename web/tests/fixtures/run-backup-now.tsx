@@ -1,7 +1,8 @@
-// Mounts S19 from an S8-style list and records intents in a synthetic Backups owner.
+// Mounts S19 and S30 from an S8-style list with a synthetic Backups owner.
 import { Archive, ArrowDown, Bell, ChevronRight, CircleHelp, LayoutGrid, RotateCw, Search } from "lucide-react";
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { BackupProgress, type BackupProgressOperation } from "../../app/project/backups/backup-progress";
 import { RunBackupNow, type RunBackupNowIntent } from "../../app/project/backups/run-backup-now";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
@@ -21,7 +22,12 @@ type Row = {
   schedule?: { label: string; last: string; outcome: string; next: string; kept: string; size: string };
   canRun: boolean;
 };
-type FixtureData = { project: string; projectName: string; rows: Row[] };
+type FixtureData = {
+  project: string;
+  projectName: string;
+  rows: Row[];
+  progress?: { operation: BackupProgressOperation | null; canView: boolean };
+};
 type Failure = { message: string; requestId?: string };
 
 declare global {
@@ -29,15 +35,19 @@ declare global {
   var s19Runs: RunBackupNowIntent[];
   var s19Reject: (failure: Failure) => void;
   var s19SetPermission: (allowed: boolean) => void;
+  var s30UpdateOperation: (operation: BackupProgressOperation) => void;
+  var s30Views: string[];
 }
 
-function Fixture({ project, projectName, rows }: FixtureData) {
+function Fixture({ project, projectName, rows, progress }: FixtureData) {
   const [selected, setSelected] = useState<Row | null>(null);
   const [filter, setFilter] = useState("");
   const [policy, setPolicy] = useState("all");
   const [canRun, setCanRun] = useState(true);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure>();
+  const [tracking, setTracking] = useState(false);
+  const [operation, setOperation] = useState(progress?.operation ?? null);
   const opener = useRef<HTMLButtonElement>(null);
   const visible = rows.filter(row => row.orb.name.includes(filter) &&
     (policy === "all" || !!row.schedule === (policy === "on")));
@@ -45,11 +55,17 @@ function Fixture({ project, projectName, rows }: FixtureData) {
 
   globalThis.s19SetPermission = setCanRun;
   globalThis.s19Reject = error => { setPending(false); setFailure(error); };
+  globalThis.s30UpdateOperation = setOperation;
 
   function run(intent: RunBackupNowIntent) {
     globalThis.s19Runs.push(intent);
     setFailure(undefined);
-    setPending(true);
+    if (progress) {
+      setOperation(progress.operation);
+      setTracking(true);
+    } else {
+      setPending(true);
+    }
   }
 
   return <AppShell menuPlacement="rail" menu={!compact && <NavRail label="Backup" items={[
@@ -109,7 +125,10 @@ function Fixture({ project, projectName, rows }: FixtureData) {
           <Select aria-label="Rows per page" value="25" onValueChange={() => {}}><SelectItem value="25">25</SelectItem></Select>
         </span></footer>
       </section>
-      {selected && <RunBackupNow project={project} orb={selected.orb} destination={selected.destination}
+      {selected && tracking && <BackupProgress orbName={selected.orb.name} operation={operation}
+        returnFocus={opener} onClose={() => { setTracking(false); setSelected(null); }}
+        onViewOperation={progress?.canView ? id => { globalThis.s30Views.push(id); } : undefined} />}
+      {selected && !tracking && <RunBackupNow project={project} orb={selected.orb} destination={selected.destination}
         disks={selected.disks} returnFocus={opener} onRun={canRun ? run : undefined}
         pending={pending} failure={failure} onCancel={() => setSelected(null)} />}
     </main>
@@ -117,4 +136,5 @@ function Fixture({ project, projectName, rows }: FixtureData) {
 }
 
 globalThis.s19Runs = [];
+globalThis.s30Views = [];
 createRoot(document.getElementById("fixture")!).render(<Fixture {...globalThis.s19Data} />);
