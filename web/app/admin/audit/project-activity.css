@@ -1,0 +1,55 @@
+/* Composes the project audit controls and anchors the O9 time menu. */
+.project-activity { overflow-wrap: anywhere; }
+.project-activity-range {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.project-activity-range .button-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+}
+.project-activity-range[data-applied="true"] {
+  border-radius: 1rem;
+  background: var(--accent-tint);
+}
+.project-activity-range[data-applied="true"] .dashboard-button {
+  border-color: transparent;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--accent-text);
+  padding: .125rem .5rem;
+  white-space: normal;
+}
+.project-activity-range[data-applied="true"] .dashboard-button + .dashboard-button {
+  padding-inline: .375rem;
+}
+.project-activity-range svg { flex: none; }
+.project-activity-time-menu {
+  width: min(15rem, calc(100vw - 1rem));
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--line);
+}
+.project-activity-time-menu [data-slot="dropdown-menu-label"] {
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  font-size: var(--type-helper);
+}
+.project-activity-time-menu [data-slot="dropdown-menu-item"]:focus {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.project-activity-time-menu .project-activity-check {
+  position: absolute;
+  inset-inline-start: .5rem;
+  color: var(--accent-text);
+}
+@media (min-width: 768px) and (pointer: fine) {
+  .project-activity-range .dashboard-button { min-height: var(--control-height); }
+  .project-activity-range[data-applied="true"] .dashboard-button {
+    min-height: 1.5rem;
+    min-width: 1.5rem;
+  }
+}

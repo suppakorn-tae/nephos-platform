@@ -1,4 +1,4 @@
-// Verifies U41-O26 audit event details through the project activity entry using compiled dashboard styles.
+// Verifies U41-O9 and U41-O26 from the project activity entry using compiled dashboard styles.
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { readFile } from "node:fs/promises";
@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-26T12:00:00Z") });
 });
 
+const audit = "/ml/audit/";
 const history = "/ml/event-history/";
 let fixture;
 
@@ -39,7 +40,7 @@ async function mount(page) {
   for (const [extension, contentType] of [["js", "text/javascript"], ["css", "text/css"]]) {
     await page.route(`**/o26-fixture.${extension}`, route => route.fulfill({ contentType, body: fixture[extension] }));
   }
-  await page.route(url => url.pathname === history, route => route.fulfill({
+  await page.route(url => url.pathname === history || url.pathname === audit, route => route.fulfill({
     contentType: "text/html",
     body: `<!doctype html><html lang="en"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -136,9 +137,131 @@ test("O26 renders changed project values and follows permission changes and read
   await expect(page.getByRole("heading", { name: "Event history" })).toBeFocused();
 
   await page.goto(history + "?error");
-  await control(page, "Orb web-0").press("Enter");
+  await control(page, "Orb train-3").press("Enter");
   await expect(dialog.getByRole("alert")).toContainText("audit-event-details-fixture");
   await control(page, "Close audit event details").press("Enter");
   await expect(dialog).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
+
+const timeMenu = page => page.getByRole("menu", { name: "Time range" });
+
+for (const [label, theme, width] of [["light", "light", 1440], ["dark", "dark", 1440], ["narrow", "light", 320]]) {
+  test(`U41-O9 opens the time filter from Event history in ${label}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    const { intents, requests } = await mount(page);
+    await page.goto(audit);
+    await page.getByRole("link", { name: "Event history", exact: true }).press("Enter");
+    await expect(page).toHaveURL(new RegExp(`${history}$`));
+
+    await expect(page.getByRole("heading", { name: "Event history" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Activity (7)" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Filter by resource or detail" })).toBeVisible();
+    for (const name of ["Who", "Action", "Rows per page"]) {
+      await expect(page.getByRole("combobox", { name })).toBeVisible();
+    }
+    for (const name of ["Clear filters", "Choose columns", "Export audit events", "Remove time filter: Last 7 days"]) {
+      await expect(control(page, name)).toBeVisible();
+    }
+    await expect(page.getByRole("columnheader", { name: "When (UTC+7)" })).toHaveAttribute("aria-sort", "descending");
+    await expect(page.getByRole("cell", { name: "Orb web-0" })).toBeVisible();
+    await expect(control(page, "Orb web-0")).toHaveCount(0);
+    await expect(page.getByText("1–7 of 7")).toBeVisible();
+    await expect(control(page, "Next page")).toBeDisabled();
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+
+    const trigger = control(page, "Time range: Last 7 days");
+    await trigger.press("Enter");
+    const menu = timeMenu(page);
+    await expect(menu.getByRole("menuitemradio")).toHaveText([
+      "Last 1 hour", "Last 1 day", "Last 7 days", "Last 30 days", "Last 1 year",
+    ]);
+    await expect(menu.getByRole("menuitemradio", { name: "Last 7 days" })).toBeChecked();
+    await expect(menu.getByRole("menuitem", { name: "Custom range…" })).toBeVisible();
+    await expect(menu.getByRole("menuitemradio", { name: "Last 1 hour" })).toBeFocused();
+    await expect(menu).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
+    const [triggerBox, menuBox] = await Promise.all([trigger.boundingBox(), menu.boundingBox()]);
+    expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+    expect(menuBox.x).toBeGreaterThanOrEqual(0);
+    expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(async () => {
+      await globalThis.document.fonts.ready;
+      return [...globalThis.document.fonts].some(font => font.family.startsWith("Inter") && font.status === "loaded");
+    })).toBe(true);
+    await page.screenshot({ path: info.outputPath(`U41-O9-${label}.png`) });
+
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    expect(intents).toEqual([]);
+
+    await trigger.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitemradio", { name: "Last 1 day" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    const updated = control(page, "Time range: Last 1 day");
+    await expect(updated).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Activity (2)" })).toBeVisible();
+    await updated.press("Enter");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(updated).toBeFocused();
+    await expect.poll(() => intents).toEqual([{ type: "preset", value: "1d" }, { type: "custom-range" }]);
+
+    await page.reload();
+    await expect(trigger).toBeVisible();
+    await expect(menu).toHaveCount(0);
+    expect(intents).toHaveLength(2);
+    expect(requests).toEqual([]);
+  });
+}
+
+test("U41-O9 reflects a different owner page, cursor, access and read failure", async ({ page }) => {
+  const { intents, requests } = await mount(page);
+  await page.goto(history + "?alternate&listError");
+  await expect(page.getByRole("alert")).toContainText("audit-activity-fixture");
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await control(page, "Retry").press("Enter");
+  await expect(page.getByRole("heading", { name: "Event history" })).toBeFocused();
+  await expect(page.getByText(/what in Research/)).toBeVisible();
+  await expect(page.getByRole("table")).toContainText("Casey");
+  await expect(page.getByRole("table")).not.toContainText("train-3");
+  await expect(page.getByRole("columnheader", { name: "When (UTC)" })).toHaveAttribute("aria-sort", "ascending");
+  await expect(page.getByText("11–11 of 12")).toBeVisible();
+  await expect(control(page, "Time range: Last 30 days")).toBeVisible();
+  await control(page, "Next page").press("Enter");
+  await expect.poll(() => intents).toEqual([{ type: "retry" }, { type: "page", value: "opaque-next" }]);
+
+  await control(page, "Remove time filter: Last 30 days").press("Enter");
+  await expect(control(page, "Time range")).toBeFocused();
+  await expect(control(page, "Clear filters")).toHaveCount(0);
+
+  const who = page.getByRole("combobox", { name: "Who" });
+  await who.press("Enter");
+  await page.getByRole("option", { name: "Casey" }).click();
+  const action = page.getByRole("combobox", { name: "Action" });
+  await action.press("Enter");
+  await page.getByRole("option", { name: "Deleted" }).click();
+  const search = page.getByRole("textbox", { name: "Filter by resource or detail" });
+  await search.fill("web-0");
+  await expect.poll(() => intents.at(-1)).toEqual({
+    type: "filters", value: { q: "web-0", actor: "account-casey", action: "delete" },
+  });
+  await control(page, "Clear filters").press("Enter");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("");
+
+  await page.goto(history + "?alternate&restricted");
+  await expect(page.getByRole("table")).toContainText("Casey");
+  for (const name of ["Time range: Last 30 days", "Next page", "Export audit events", "Choose columns"]) {
+    await expect(control(page, name)).toBeDisabled();
+  }
+  await expect(control(page, "Orb web-0")).toHaveCount(0);
+
+  await page.goto(history + "?alternate&denied");
+  await expect(page.getByRole("alert")).toContainText("You don’t have permission to view audit events in this project.");
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(control(page, "Time range: Last 30 days")).toHaveCount(0);
   expect(requests).toEqual([]);
 });
