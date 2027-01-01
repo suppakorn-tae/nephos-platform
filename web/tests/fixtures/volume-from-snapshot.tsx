@@ -26,6 +26,8 @@ function Fixture() {
   const isAlternate = params.has("alternate");
   const data = isAlternate ? alternate : reference;
   const [target, setTarget] = useState<SnapshotRow>();
+  // Local row selection keeps the S16 consumer spec's checkboxes usable and checked.
+  const [selected, setSelected] = useState(new Set<string>());
   const [name, setName] = useState(data.name);
   const [failure, setFailure] = useState<CreateVolumeFailure>();
   const [pending, setPending] = useState(false);
@@ -51,7 +53,12 @@ function Fixture() {
     }
   }
 
-  return <SnapshotListFixture useAlternate={isAlternate} projectName={data.projectName} actions={{
+  return <SnapshotListFixture useAlternate={isAlternate} projectName={data.projectName}
+    selection={{ ids: selected, onChange: (ids, isSelected) => setSelected(previous => {
+      const next = new Set(previous);
+      for (const id of ids) if (isSelected) next.add(id); else next.delete(id);
+      return next;
+    }) }} actions={{
     "create-volume": (row, button) => {
       opener.current = button;
       setTarget(row);

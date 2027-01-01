@@ -55,13 +55,15 @@ const alternate: readonly SnapshotRow[] = [
 ];
 
 export function SnapshotListFixture({ useAlternate, projectName = "ml", actions, children, enterFromRail = false,
-  viewProps }: {
+  viewProps, selection }: {
   useAlternate: boolean;
   projectName?: string;
   actions: SnapshotActions | SnapshotsViewProps["actionsForRow"];
   children?: ReactNode;
   enterFromRail?: boolean;
   viewProps?: Partial<Pick<SnapshotsViewProps, "query" | "sort" | "onRefresh" | "error">>;
+  /** Owner-supplied row selection; without it the list renders its checkboxes disabled. */
+  selection?: SnapshotsViewProps["selection"];
 }) {
   const [entered, setEntered] = useState(!enterFromRail);
   const source = useAlternate ? alternate : reference;
@@ -103,7 +105,7 @@ export function SnapshotListFixture({ useAlternate, projectName = "ml", actions,
       {entered && <SnapshotsView projectName={projectName} page={{ items: rows, total_size: rows.length }}
         pagination={{ size: 25, number: 1, offset: 0 }}
         actionsForRow={typeof actions === "function" ? actions : () => actions}
-        {...viewProps} />}
+        {...viewProps} selection={selection} />}
       {children}
     </main>
   </AppShell>;
