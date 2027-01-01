@@ -1,9 +1,9 @@
 // S8 renders the project owner's scoped backup policy list and emits navigation intents.
 "use client";
 
-import { useId, useRef, type Ref } from "react";
+import { useId, type Ref } from "react";
 import {
-  ArchiveRestore, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Columns3, MoreVertical,
+  ArchiveRestore, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Columns3,
   Pencil, Play, Power, RefreshCw, Search,
 } from "lucide-react";
 import { ErrorState, EmptyState, Skeleton } from "../../../components/feedback/read-state";
@@ -11,7 +11,7 @@ import { NoPermission } from "../../../components/feedback/no-permission";
 import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
@@ -19,6 +19,7 @@ import { Select, SelectItem } from "../../../components/ui/select";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Page } from "../../../data/contract";
 import type { BackupPolicyEnabled, BackupPolicyState, BackupSchedule } from "../orbs/turn-off-backups";
+import { BackupActions } from "./backup-actions";
 import "./backup-policies.css";
 
 // The list API returns enabled policies. The owner can also supply off rows from
@@ -113,32 +114,6 @@ function LastBackup({ row, now, open }: { row: BackupPolicyRow; now: string; ope
   </div>;
 }
 
-function DisableMenu({ name, onReview }: { name: string; onReview: () => void }) {
-  const opener = useRef<HTMLButtonElement>(null);
-  const review = useRef(false);
-  const label = `Actions for ${name}`;
-  return <DropdownMenu>
-    <DropdownMenuTrigger asChild>
-      <Button ref={opener} className="s8-plain s8-icon" aria-label={label}>
-        <MoreVertical size={15} aria-hidden="true" />
-      </Button>
-    </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" aria-label={label} collisionPadding={8}
-      onCloseAutoFocus={event => {
-        if (!review.current) return;
-        review.current = false;
-        event.preventDefault();
-        opener.current?.focus();
-        // The owner reviews a fresh getBackupPolicy ETag in S18 before issuing disableBackups.
-        onReview();
-      }}>
-      <DropdownMenuItem variant="destructive" onSelect={() => { review.current = true; }}>
-        Turn off backups
-      </DropdownMenuItem>
-    </DropdownMenuContent>
-  </DropdownMenu>;
-}
-
 function PolicyRow({ row, state, projectId, onAction }: {
   row: BackupPolicyRow; state: Ready; projectId: string; onAction: BackupPoliciesViewProps["onAction"];
 }) {
@@ -183,8 +158,8 @@ function PolicyRow({ row, state, projectId, onAction }: {
       {allowed.includes("restorePoints") && <Button className="s8-plain" onClick={() => onAction({ kind: "restorePoints", ...scope })}>
         <ArchiveRestore size={14} aria-hidden="true" /> Restore points
       </Button>}
-      {row.enabled && allowed.includes("reviewDisable") && <DisableMenu name={orb.name}
-        onReview={() => onAction({ kind: "reviewDisable", ...scope })} />}
+      {row.enabled && allowed.includes("reviewDisable") && <BackupActions orbName={orb.name}
+        onReviewDisable={() => onAction({ kind: "reviewDisable", ...scope })} />}
     </div></td>
   </tr>;
 }

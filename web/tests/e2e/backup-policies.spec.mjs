@@ -1,3 +1,4 @@
+// Exercises the S8 policy list, the S37 overflow menu and its S18 handoff.
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { env } from "node:process";
@@ -205,6 +206,79 @@ test("S8 opens S18 with a scoped policy read and leaves a stale write in review"
   expect((await events(page)).at(-1)).toEqual({
     kind: "disableBackups", project: "project-ml", orb: "orb-db-1", ifMatch: '"policy-2"',
   });
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+for (const [theme, width] of [["light", 1444], ["dark", 1444], ["dark", 320]]) {
+  test(`U35-S37 opens the ${theme} actions menu at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 904 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    const { requests, errors } = await mount(page, reference);
+    const trigger = page.getByRole("button", { name: "Actions for db-1", includeHidden: true });
+    await expect(page.getByRole("button", { name: "Actions for train-3" })).toHaveCount(0);
+    await trigger.press("Enter");
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const menu = page.getByRole("menu", { name: "Actions for db-1" });
+    const command = menu.getByRole("menuitem", { name: "Turn off backups" });
+    await expect(command).toBeFocused();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await expect(menu.getByRole("menuitem")).toHaveCount(1);
+    await expect(menu).toHaveCSS("background-color",
+      theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
+
+    const bounds = await menu.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(8);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 8);
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+    if (width === 1444) {
+      const anchor = await trigger.boundingBox();
+      expect(Math.abs(bounds.x + bounds.width - anchor.x - anchor.width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(bounds.y - anchor.y - anchor.height)).toBeLessThanOrEqual(2);
+      expect(Math.abs(bounds.width - 221)).toBeLessThanOrEqual(2);
+      expect(Math.abs(bounds.height - 47)).toBeLessThanOrEqual(2);
+    } else {
+      expect((await command.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    const evidence = env.S37_EVIDENCE_DIR ?? testInfo.outputDir;
+    await mkdir(evidence, { recursive: true });
+    const name = `S37-${theme}-${width}`;
+    const screenshot = await page.screenshot({ path: join(evidence, `${name}.png`), animations: "disabled" });
+    await testInfo.attach(name, { body: screenshot, contentType: "image/png" });
+
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    expect(await events(page)).toEqual([]);
+    await trigger.press("Enter");
+    await expect(command).toBeFocused();
+    await page.reload();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(menu).toHaveCount(0);
+    expect(await events(page)).toEqual([]);
+    expect(requests).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("U35-S37 follows a different policy row and its permitted commands", async ({ page }) => {
+  const alternate = { ...viewer, failRead: false, canWrite: true };
+  const { requests, errors } = await mount(page, alternate);
+  const trigger = page.getByRole("button", { name: "Actions for archive-9" });
+  await trigger.press("ArrowDown");
+  const command = page.getByRole("menuitem", { name: "Turn off backups" });
+  await expect(command).toBeFocused();
+  await command.press("Enter");
+  const review = page.getByRole("alertdialog", { name: "Turn off backups for archive-9?" });
+  await expect(review.getByRole("button", { name: "Cancel" })).toBeFocused();
+  expect(await events(page)).toEqual([
+    { kind: "reviewDisable", projectId: "project-recovery", orbId: "orb-archive-9" },
+    { kind: "getBackupPolicy", projectId: "project-recovery", orbId: "orb-archive-9" },
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });
