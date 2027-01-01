@@ -1,0 +1,69 @@
+/* Keeps the O20 row cluster and its portaled overflow menu on console tokens. */
+.custom-alert-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .25rem;
+}
+
+.custom-alert-actions .dashboard-button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.custom-alert-actions .button-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+}
+
+.custom-alert-actions .custom-alert-more {
+  min-inline-size: var(--control-height);
+  padding-inline: .375rem;
+}
+
+.custom-alert-menu {
+  --destructive: var(--danger-text);
+  box-sizing: border-box;
+  inline-size: min(13.75rem, var(--radix-dropdown-menu-content-available-width));
+  min-inline-size: 0;
+  padding: .25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 5px var(--shadow);
+}
+
+.custom-alert-menu [data-slot="dropdown-menu-item"] {
+  min-block-size: var(--control-height);
+  box-sizing: border-box;
+  gap: .5rem;
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+
+.custom-alert-menu [data-slot="dropdown-menu-item"]:focus {
+  background: var(--accent-tint);
+  color: var(--text);
+}
+
+.custom-alert-menu [data-variant="destructive"],
+.custom-alert-menu [data-variant="destructive"]:focus {
+  color: var(--danger-text);
+}
+
+.custom-alert-menu [data-variant="destructive"]:focus { background: var(--danger-tint); }
+
+.custom-alert-menu [data-slot="dropdown-menu-item"] svg {
+  inline-size: .875rem;
+  block-size: .875rem;
+  color: currentColor;
+}
+
+@media (width < 48rem) {
+  .custom-alert-actions .dashboard-button { min-block-size: var(--target-size); }
+  .custom-alert-menu [data-slot="dropdown-menu-item"] { min-block-size: var(--target-size); }
+}
