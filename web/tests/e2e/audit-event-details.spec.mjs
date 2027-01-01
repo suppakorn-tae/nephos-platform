@@ -172,6 +172,7 @@ for (const [label, theme, width] of [["light", "light", 1440], ["dark", "dark", 
     expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
 
     const trigger = control(page, "Time range: Last 7 days");
+    const triggerBox = await trigger.boundingBox();
     await trigger.press("Enter");
     const menu = timeMenu(page);
     await expect(menu.getByRole("menuitemradio")).toHaveText([
@@ -181,7 +182,7 @@ for (const [label, theme, width] of [["light", "light", 1440], ["dark", "dark", 
     await expect(menu.getByRole("menuitem", { name: "Custom range…" })).toBeVisible();
     await expect(menu.getByRole("menuitemradio", { name: "Last 1 hour" })).toBeFocused();
     await expect(menu).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
-    const [triggerBox, menuBox] = await Promise.all([trigger.boundingBox(), menu.boundingBox()]);
+    const menuBox = await menu.boundingBox();
     expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
     expect(menuBox.x).toBeGreaterThanOrEqual(0);
     expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(width);
