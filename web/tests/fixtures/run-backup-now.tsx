@@ -1,8 +1,8 @@
-// Mounts S19 and S30 from an S8-style list with a synthetic Backups owner.
+// Mounts S19, S30 and S31 from an S8-style list with a synthetic Backups owner.
 import { Archive, ArrowDown, Bell, ChevronRight, CircleHelp, LayoutGrid, RotateCw, Search } from "lucide-react";
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BackupProgress, type BackupProgressOperation } from "../../app/project/backups/backup-progress";
+import { BackupFailed, BackupProgress, type BackupProgressOperation } from "../../app/project/backups/backup-progress";
 import { RunBackupNow, type RunBackupNowIntent } from "../../app/project/backups/run-backup-now";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
@@ -26,7 +26,7 @@ type FixtureData = {
   project: string;
   projectName: string;
   rows: Row[];
-  progress?: { operation: BackupProgressOperation | null; canView: boolean };
+  progress?: { operation: BackupProgressOperation | null; canView: boolean; showFailureDrawer?: boolean };
 };
 type Failure = { message: string; requestId?: string };
 
@@ -52,6 +52,7 @@ function Fixture({ project, projectName, rows, progress }: FixtureData) {
   const visible = rows.filter(row => row.orb.name.includes(filter) &&
     (policy === "all" || !!row.schedule === (policy === "on")));
   const compact = matchMedia("(width < 48rem)").matches;
+  const onViewOperation = progress?.canView ? (id: string) => { globalThis.s30Views.push(id); } : undefined;
 
   globalThis.s19SetPermission = setCanRun;
   globalThis.s19Reject = error => { setPending(false); setFailure(error); };
@@ -66,6 +67,11 @@ function Fixture({ project, projectName, rows, progress }: FixtureData) {
     } else {
       setPending(true);
     }
+  }
+
+  function closeTracking() {
+    setTracking(false);
+    setSelected(null);
   }
 
   return <AppShell menuPlacement="rail" menu={!compact && <NavRail label="Backup" items={[
@@ -125,9 +131,11 @@ function Fixture({ project, projectName, rows, progress }: FixtureData) {
           <Select aria-label="Rows per page" value="25" onValueChange={() => {}}><SelectItem value="25">25</SelectItem></Select>
         </span></footer>
       </section>
-      {selected && tracking && <BackupProgress orbName={selected.orb.name} operation={operation}
-        returnFocus={opener} onClose={() => { setTracking(false); setSelected(null); }}
-        onViewOperation={progress?.canView ? id => { globalThis.s30Views.push(id); } : undefined} />}
+      {selected && tracking && (progress?.showFailureDrawer && operation?.state === "failed"
+        ? <BackupFailed orbName={selected.orb.name} operation={{ ...operation, state: operation.state }}
+          returnFocus={opener} onClose={closeTracking} onViewOperation={onViewOperation} />
+        : <BackupProgress orbName={selected.orb.name} operation={operation}
+          returnFocus={opener} onClose={closeTracking} onViewOperation={onViewOperation} />)}
       {selected && !tracking && <RunBackupNow project={project} orb={selected.orb} destination={selected.destination}
         disks={selected.disks} returnFocus={opener} onRun={canRun ? run : undefined}
         pending={pending} failure={failure} onCancel={() => setSelected(null)} />}

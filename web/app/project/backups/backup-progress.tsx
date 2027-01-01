@@ -1,7 +1,7 @@
-// Renders S30 and S32 from the backup owner's pending or observed operation.
+// Renders S30, S31 and S32 from the backup owner's pending or observed operation.
 "use client";
 
-import { Info, X } from "lucide-react";
+import { Info, TriangleAlert, X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, type RefObject } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
@@ -33,6 +33,8 @@ type Props = {
   onClose: () => void;
   onViewOperation?: (operationId: BackupDeletionOperation["id"]) => void;
 };
+
+export type BackupFailedOperation = BackupProgressOperation & { state: "failed" };
 
 const statuses = {
   pending: { label: "Pending", variant: "neutral" },
@@ -69,8 +71,22 @@ export function BackupDeletion({ backup, operation, ...props }: Props & {
     failureNotice="View the operation for details about this failed deletion." />;
 }
 
+export function BackupFailed({ orbName, operation, ...props }: Props & {
+  orbName: string;
+  operation: BackupFailedOperation;
+}) {
+  return <BackupOperationDrawer {...props} operation={operation}
+    title="Backup failed" target={`Back up ${operation?.target.name || orbName}`}
+    regionLabel="Backup operation failure"
+    pendingNotice="The Orb keeps running during the copy."
+    failureNotice={props.onViewOperation
+      ? "View the operation for details about this failed backup."
+      : "No failure details were recorded for this backup."}
+    failureSummary />;
+}
+
 function BackupOperationDrawer({
-  title, target, regionLabel, pendingNotice, failureNotice, operation, returnFocus, onClose, onViewOperation,
+  title, target, regionLabel, pendingNotice, failureNotice, operation, returnFocus, onClose, onViewOperation, failureSummary = false,
 }: Props & {
   title: string;
   target: string;
@@ -78,6 +94,7 @@ function BackupOperationDrawer({
   pendingNotice: string;
   failureNotice: string;
   operation: BackupDeletionOperation | null;
+  failureSummary?: boolean;
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -100,7 +117,7 @@ function BackupOperationDrawer({
     };
   }, [returnFocus]);
 
-  return <ModalDialog ref={dialog} className="operations-drawer backup-progress"
+  return <ModalDialog ref={dialog} className={`operations-drawer backup-progress${failureSummary ? " backup-failed" : ""}`}
     aria-labelledby={`${id}-title`} aria-describedby={`${id}-subtitle`}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className="operations-layout">
@@ -124,7 +141,7 @@ function BackupOperationDrawer({
           <h3 id={`${id}-steps`}>Operation steps</h3>
           {steps.length ? <ol className="operation-steps operation-timeline" role="list">
             {steps.map(step => <li key={step.seq} data-state={step.state}
-              aria-current={step.state === "running" ? "step" : undefined}>
+              aria-current={step.state === "running" || (failureSummary && step.state === "failed") ? "step" : undefined}>
               <span className="operation-step-number" aria-hidden="true">{step.seq}</span>
               <span className="backup-progress-step">
                 <span>{step.name}</span><span className="operation-step-state">{stepLabels[step.state]}</span>
@@ -133,10 +150,13 @@ function BackupOperationDrawer({
           </ol> : <p>{operation ? "No steps recorded for this operation." : "Waiting for operation progress…"}</p>}
         </section>
         {state === "failed" && <Alert tone="error" className="feedback-alert backup-progress-notice">
-          <strong>What to do next</strong>
+          <strong>{failureSummary && <TriangleAlert aria-hidden="true" />}What to do next</strong>
           <p>{reason || failureNotice}</p>
-          {error?.request_id && <p>Request ID <code>{error.request_id}</code></p>}
+          {!failureSummary && error?.request_id && <p>Request ID <code>{error.request_id}</code></p>}
         </Alert>}
+        {failureSummary && error?.request_id && <dl className="operation-summary backup-failed-request">
+          <div><dt>Request ID</dt><dd><code>{error.request_id}</code></dd></div>
+        </dl>}
         {(state === "pending" || state === "queued" || state === "running") &&
           <Alert className="feedback-alert backup-progress-notice">
             <strong><Info aria-hidden="true" />You can close this panel</strong>
