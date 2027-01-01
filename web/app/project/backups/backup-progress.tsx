@@ -1,4 +1,5 @@
 // Renders S30, S31 and S32 from the backup owner's pending or observed operation.
+// BackupOperationDrawer is the shared summary drawer also reused by S33 and S34.
 "use client";
 
 import { Info, TriangleAlert, X } from "lucide-react";
@@ -85,7 +86,7 @@ export function BackupFailed({ orbName, operation, ...props }: Props & {
     failureSummary />;
 }
 
-function BackupOperationDrawer({
+export function BackupOperationDrawer({
   title, target, regionLabel, pendingNotice, failureNotice, operation, returnFocus, onClose, onViewOperation, failureSummary = false,
 }: Props & {
   title: string;
