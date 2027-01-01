@@ -1,0 +1,19 @@
+.failed-orb-actions .dashboard-button[data-operation="deleteOrb"] {
+  color: var(--danger-text);
+}
+
+.orbs-row-actions.failed-orb-actions .dashboard-button[data-hint]:is(:hover, :focus-visible)::after {
+  inset-block: auto calc(100% + .375rem);
+  padding: .3125rem .5rem;
+  white-space: nowrap;
+}
+
+@media (width >= 64rem) and (pointer: fine) {
+  .failed-orb-actions [data-hint] { grid-row: 1; }
+  .failed-orb-actions [data-operation="getOrb"] { grid-column: 1; }
+  .failed-orb-actions [data-operation="retryOrb"] { grid-column: 2; }
+  .failed-orb-actions [data-operation="deleteOrb"] { grid-column: 3; }
+  .orbs-row-actions.failed-orb-actions .dashboard-button[data-operation="getOrb"]:is(:hover, :focus-visible)::after {
+    inset-inline: 0 auto;
+  }
+}
