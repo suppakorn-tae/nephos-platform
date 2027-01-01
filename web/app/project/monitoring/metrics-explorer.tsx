@@ -14,6 +14,7 @@ import { Label } from "../../../components/ui/label";
 import { Select, SelectItem } from "../../../components/ui/select";
 import { Switch } from "../../../components/ui/switch";
 import { Textarea } from "../../../components/ui/textarea";
+import { GroupBy, type GroupByOption } from "./group-by";
 import { MetricsExplorerChart, metricValue, seriesColor, type ExplorerChartType, type ExplorerSeries } from "./metrics-explorer-chart";
 import type { MetricQueryProjection } from "./save-to-dashboard";
 import "./metrics-explorer.css";
@@ -66,14 +67,14 @@ export type MetricsExplorerProps = {
   refreshLabel: string;
   filters: readonly { id: string; label: string }[];
   metrics: readonly Option[];
-  groups: readonly Option[];
+  groups: readonly GroupByOption[];
   alignments: readonly Option<number>[];
   hiddenSeries: readonly string[];
   chart: ReadState<ExplorerData>;
   series: ReadState<ExplorerData>;
   view: View;
   queryEditor: { draft: string; dirty: boolean; canRun: boolean; messages?: readonly string[] };
-  permissions: { saveDashboard: boolean; createAlert: boolean };
+  permissions: { queryMetrics: boolean; saveDashboard: boolean; createAlert: boolean };
   onAction: (action: ExplorerAction) => void;
   onViewChange: (view: View) => void;
   onDraftChange: (draft: string) => void;
@@ -273,9 +274,8 @@ export function MetricsExplorer(props: MetricsExplorerProps) {
               options={[{ value: "", label: "None" }, ...Object.entries(aggregations).map(([value, label]) => ({ value, label }))]}
               onChange={value => onQueryChange({ ...query, aggregation: (value || undefined) as Query["aggregation"] })} />
             <span aria-hidden="true">by</span>
-            <PanelSelect id={`${id}-group`} label={<span className="sr-only">Group by</span>}
-              value={query.group_by?.join(",") ?? ""} options={[{ value: "", label: "None" }, ...groups]}
-              onChange={value => onQueryChange({ ...query, group_by: value ? value.split(",") : undefined })} />
+            <GroupBy options={groups} selected={query.group_by} permitted={permissions.queryMetrics}
+              onChange={group => onQueryChange({ ...query, group_by: group ? [group] : undefined })} />
           </div>
           <PanelSelect id={`${id}-alignment`} label="Alignment period" value={query.alignment_period_s ?? 60}
             options={alignments} onChange={value => onQueryChange({ ...query, alignment_period_s: value })} />

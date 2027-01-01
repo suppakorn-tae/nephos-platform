@@ -1,0 +1,111 @@
+/* Positions the O3 picker beside the current grouping in the Builder. */
+.group-by-trigger {
+  min-width: 0;
+}
+
+.group-by-trigger .button-label {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.group-by-selection {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--badge-radius);
+  background: var(--surface-muted);
+  padding-inline: .375rem;
+}
+
+.group-by-panel {
+  box-sizing: border-box;
+  inset: 0;
+  margin: auto;
+  inline-size: min(13.25rem, calc(100vw - 2 * var(--gutter)));
+  max-block-size: min(18rem, calc(100dvh - 2 * var(--gutter)));
+  padding: .4375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 5px var(--shadow);
+}
+
+.group-by-panel:popover-open {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+@supports (position-area: block-end span-inline-end) {
+  .group-by-panel {
+    inset: auto;
+    margin: .1875rem 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+    align-self: start;
+    justify-self: start;
+  }
+}
+
+.group-by-search {
+  position: relative;
+}
+
+.group-by-search svg {
+  position: absolute;
+  inset-inline-start: .5625rem;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.group-by-search .form-field-control {
+  width: 100%;
+  padding-inline-start: 1.9375rem;
+}
+
+.group-by-panel h2 {
+  margin: .625rem .25rem .375rem;
+  color: var(--muted);
+  font-size: var(--type-badge);
+  line-height: var(--leading-badge);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+}
+
+.group-by-options {
+  overflow: auto;
+}
+
+.group-by-options .dashboard-button {
+  width: 100%;
+  padding-inline: .25rem;
+  border-color: transparent;
+  background: transparent;
+  text-align: start;
+  place-items: center start;
+}
+
+.group-by-options .dashboard-button:hover {
+  background: var(--surface-hover);
+}
+
+.group-by-options .dashboard-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.group-by-options svg {
+  flex: none;
+  color: var(--accent-text);
+  visibility: hidden;
+}
+
+.group-by-options [aria-pressed="true"] svg {
+  visibility: visible;
+}
+
+.group-by-options p {
+  margin: .375rem .25rem;
+  color: var(--muted);
+}
