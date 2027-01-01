@@ -1,4 +1,4 @@
-// Renders C7, the advanced step of the Create Orb flow, from the owner's draft; the createOrb
+// Renders C7 and C8, the advanced step of the Create Orb flow, from the owner's draft; the createOrb
 // body leaves only through onCreate. C5 owns the name, image, size and root disk size; C6 owns
 // network and access. This screen adds placement, clone mode, data volumes, device and recipes.
 "use client";
@@ -24,7 +24,7 @@ export type OrbPlacement = "automatic" | "node";
 export type OrbDataVolume = { id: string; name: string; sizeGiB: string };
 
 /** One catalog recipe and the version the draft would install, if ticked. */
-export type OrbRecipePick = { recipeId: string; version: string; enabled: boolean };
+export type OrbRecipePick = { recipeId: string; version: string; enabled: boolean; autoEnabled?: boolean };
 
 export type OrbAdvancedDraft = {
   placement: OrbPlacement;
@@ -39,7 +39,8 @@ export type OrbAdvancedDraft = {
 // (checkPlacement). Only nodes with room for the size are listed, so fits is kept for filtering.
 export type OrbNodeCandidate = { node: Ref; up: boolean; fits: boolean; reason?: string | null };
 
-// C7 additions to OrbCreate; createOrb merges these over the C5/C6 body.
+// Local projection of OrbCreate's advanced fields. Replace with the generated createOrb
+// body when the dashboard generator includes them, including device_id.
 export type CreateOrbAdvancedBody = CreateOrbRequest["body"] & {
   full_clone: boolean;
   node_id?: string;
@@ -98,6 +99,10 @@ const cloneModes = {
   full: ["Full clone", "Slower. A separate copy."],
 } as const;
 
+function deviceAvailable(device: Device) {
+  return device.node_up !== false && device.state !== "attached" && !device.attached_to;
+}
+
 function volumeIssue(name: string, size: string) {
   if (!NAME_PATTERN.test(name)) return "Use lowercase letters, digits and hyphens (63 characters max).";
   if (!/^[0-9]+$/.test(size) || Number(size) < 1) return "Enter at least 1 whole GiB.";
@@ -119,11 +124,13 @@ export function CreateOrbAdvanced({
   // The Name column sorts ascending by default, the ↓ state of the design; names run top to bottom.
   const [sortDescending, setSortDescending] = useState(false);
 
-  const fitting = candidates.filter(candidate => candidate.fits);
-  const node = fitting.find(candidate => candidate.node.id === draft.nodeId);
   const device = devices.find(entry => entry.id === draft.deviceId);
+  const gpu = device?.class === "GPU" ? device : undefined;
+  const fitting = candidates.filter(candidate => candidate.fits && (!device || candidate.node.id === device.node.id));
+  const node = draft.placement === "node" ? fitting.find(candidate => candidate.node.id === draft.nodeId) : undefined;
   const recipesById = new Map(recipes.map(recipe => [recipe.id, recipe]));
   const picks = draft.recipes.filter(pick => pick.enabled && recipesById.has(pick.recipeId));
+  const cudaAuto = picks.some(pick => pick.autoEnabled && recipesById.get(pick.recipeId)?.name === "cuda");
   const volumes = [...draft.volumes].sort((first, second) => sortDescending
     ? second.name.localeCompare(first.name) : first.name.localeCompare(second.name));
   const nodeText = node ? node.node.name : "same as Orb";
@@ -146,16 +153,26 @@ export function CreateOrbAdvanced({
     });
   };
 
-  // D-110: picking a device from a recipe's PCI vendor ticks that recipe for the user.
+  // D-110: a matching device suggests a recipe. Explicit recipe picks belong to the user.
   const changeDevice = (deviceId: string) => {
     const next = devices.find(entry => entry.id === deviceId);
+    if (next && !deviceAvailable(next)) return;
+    const updatedRecipes = new Map(draft.recipes.map(pick => [pick.recipeId, pick]));
+    for (const recipe of recipes) {
+      const pick = updatedRecipes.get(recipe.id);
+      const suggested = recipe.suggest_pci_vendor && recipe.suggest_pci_vendor === next?.vendor_id
+        && (recipe.name !== "cuda" || next.class === "GPU");
+      const version = offered(recipe)[0];
+      if (suggested && version && !pick?.enabled) {
+        updatedRecipes.set(recipe.id, { recipeId: recipe.id, version: pick?.version ?? version, enabled: true, autoEnabled: true });
+      } else if (!suggested && pick?.autoEnabled) {
+        updatedRecipes.set(recipe.id, { ...pick, enabled: false, autoEnabled: false });
+      }
+    }
     patch({
       deviceId,
-      recipes: next ? draft.recipes.map(pick => {
-        const recipe = recipesById.get(pick.recipeId);
-        return recipe?.suggest_pci_vendor && recipe.suggest_pci_vendor === next.vendor_id
-          ? { ...pick, enabled: true } : pick;
-      }) : draft.recipes,
+      ...(next && next.node.id !== draft.nodeId ? { placement: "automatic", nodeId: "" } : {}),
+      recipes: [...updatedRecipes.values()],
     });
   };
 
@@ -186,9 +203,9 @@ export function CreateOrbAdvanced({
   };
 
   const blockReason = !canCreate ? "Requires a project member or owner."
+    : draft.deviceId && (!device || !deviceAvailable(device)) ? "Review the unavailable device."
     : draft.placement === "node" && !fitting.length ? "No nodes have room for this size."
     : draft.placement === "node" && !node ? "Choose a node with room for this size first."
-    : draft.deviceId && !device ? "Review the unavailable device."
     : undefined;
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -227,7 +244,9 @@ export function CreateOrbAdvanced({
               value={draft.placement} disabled={pending}
               onValueChange={next => patch({ placement: next as OrbPlacement })}>
               {(Object.keys(placements) as OrbPlacement[]).map(mode => {
-                const [label, hint] = placements[mode];
+                const [label, defaultHint] = placements[mode];
+                const hint = mode === "automatic" && device
+                  ? `Pinned to ${device.node.name}, where the ${gpu ? "GPU" : "device"} is.` : defaultHint;
                 return <Label key={mode} className="orb-adv-radio">
                   <RadioGroupItem value={mode} aria-label={label} aria-describedby={`${id}-${mode}-hint`} />
                   <span className="orb-adv-radio-name">{label}</span>
@@ -269,7 +288,7 @@ export function CreateOrbAdvanced({
             <span id={`${id}-volumes`} className="create-orb-field-label">
               Data volumes <span className="create-orb-optional">optional</span>
             </span>
-            <div className="orb-adv-volumes">
+            <div className="orb-adv-volumes" role="region" aria-labelledby={`${id}-volumes`} tabIndex={0}>
               <table aria-labelledby={`${id}-volumes`}>
                 <thead>
                   <tr>
@@ -362,8 +381,9 @@ export function CreateOrbAdvanced({
             hint="An Orb with a device stays on that device's node.">
             {control => <Select {...control} aria-label="Device" value={draft.deviceId} disabled={pending} onValueChange={changeDevice}>
               <SelectItem value="">None</SelectItem>
-              {devices.map(entry => <SelectItem key={entry.id} value={entry.id}>
-                {entry.description} · {entry.node.name}{entry.node_up === false ? " · down" : ""}
+              {draft.deviceId && !device && <SelectItem value={draft.deviceId} disabled>Unavailable device</SelectItem>}
+              {devices.map(entry => <SelectItem key={entry.id} value={entry.id} disabled={!deviceAvailable(entry)}>
+                {entry.description} · {entry.node.name}{entry.node_up === false ? " · down" : !deviceAvailable(entry) ? " · in use" : ""}
               </SelectItem>)}
             </Select>}
           </FormField>
@@ -374,10 +394,15 @@ export function CreateOrbAdvanced({
               {recipes.map(recipe => {
                 const pick = draft.recipes.find(entry => entry.recipeId === recipe.id);
                 const versions = offered(recipe);
+                const auto = pick?.enabled && pick.autoEnabled;
                 return <div className="orb-adv-recipe" key={recipe.id}>
                   <Checkbox id={`${id}-recipe-${recipe.id}`} checked={pick?.enabled ?? false} disabled={pending}
-                    onCheckedChange={checked => setRecipe(recipe.id, { enabled: checked === true })} />
-                  <Label htmlFor={`${id}-recipe-${recipe.id}`} className="orb-adv-recipe-name">{recipe.title}</Label>
+                    aria-describedby={auto ? `${id}-recipe-${recipe.id}-auto` : undefined}
+                    onCheckedChange={checked => setRecipe(recipe.id, { enabled: checked === true, autoEnabled: false })} />
+                  <span className="orb-adv-recipe-caption">
+                    <Label htmlFor={`${id}-recipe-${recipe.id}`} className="orb-adv-recipe-name">{recipe.title}</Label>
+                    {auto && <span id={`${id}-recipe-${recipe.id}-auto`} className="orb-adv-recipe-auto">Auto</span>}
+                  </span>
                   <Select aria-label={`${recipe.title} version`} value={pick ? pickVersion(pick) : versions[0] ?? ""}
                     disabled={pending || !versions.length}
                     onValueChange={version => setRecipe(recipe.id, { version })}>
@@ -386,7 +411,10 @@ export function CreateOrbAdvanced({
                 </div>;
               })}
             </div>
-            <p className="create-orb-hint">CUDA is ticked for you when you pick an NVIDIA GPU as the device.</p>
+            {cudaAuto
+              ? <p className="create-orb-hint">CUDA was ticked because the device is an NVIDIA GPU. You can untick it.</p>
+              : gpu?.vendor_id !== "10de" &&
+                <p className="create-orb-hint">CUDA is ticked for you when you pick an NVIDIA GPU as the device.</p>}
           </div>
         </form>
       </section>
@@ -400,7 +428,9 @@ export function CreateOrbAdvanced({
         publicIp: summary.publicIp,
         sshKeys: summary.sshKeys,
         consolePassword: summary.consolePassword,
-        node: draft.placement === "automatic" ? "Automatic" : node ? node.node.name : "Choose a node",
+        node: device ? `${device.node.name} · ${gpu?.vendor_id === "10de"
+          ? device.description.replace(/^NVIDIA\s+/i, "") : device.description}`
+          : draft.placement === "automatic" ? "Automatic" : node?.node.name ?? "Choose a node",
       }}>
         <footer className="create-orb-actions">
           <Button className="create-orb-create" type="submit" form={`${id}-form`} variant="primary"

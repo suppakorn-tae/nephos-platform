@@ -1,4 +1,4 @@
-/* Arranges the C7 advanced controls within the Create Orb frame. */
+/* Arranges the C7 and C8 advanced controls within the Create Orb frame. */
 .create-orb-advanced .create-orb-form { gap: 1.25rem; }
 .create-orb-advanced h2 .create-orb-adv-note {
   margin-inline-start: .5rem;
@@ -84,10 +84,56 @@
   .orb-adv-recipes { grid-template-columns: minmax(0, 1fr); }
   .orb-adv-volumes { overflow-x: auto; }
   .orb-adv-volumes table { min-inline-size: 26rem; }
+  .orb-adv-recipe-name { display: inline-flex; align-items: center; min-block-size: var(--target-size); }
 }
 @media (width < 48rem), (pointer: coarse) {
   .orb-adv-volumes .orb-adv-row-action.dashboard-button, .orb-adv-add.dashboard-button {
     min-inline-size: var(--target-size);
     min-block-size: var(--target-size);
   }
+}
+
+.orb-adv-recipe-caption { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .875rem; }
+.orb-adv-recipe-auto {
+  padding-inline: .375rem;
+  border-radius: var(--badge-radius);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: var(--type-badge);
+  line-height: var(--leading-badge);
+  font-weight: var(--weight-semibold);
+}
+
+@media (width >= 80rem) {
+  .create-orb-advanced .create-orb-layout {
+    grid-template-columns: 10rem minmax(0, 35rem) minmax(18rem, 1fr);
+  }
+  .create-orb-advanced .create-orb-summary {
+    justify-self: end;
+    inline-size: min(100%, 22.5rem);
+  }
+}
+
+@media (width >= 48rem) and (pointer: fine) {
+  .create-orb-advanced .create-orb-intro { margin-block-end: .6875rem; }
+  .create-orb-advanced .create-orb-steps { gap: .875rem; }
+  .create-orb-advanced .create-orb-panel h2 { margin-block-end: .75rem; font-size: var(--type-panel-title); }
+  .create-orb-advanced .create-orb-summary { gap: .875rem; }
+  .create-orb-advanced .create-orb-summary h2 { margin: 0; }
+  .create-orb-advanced .create-orb-summary-lines { gap: .5rem; }
+  .create-orb-advanced .create-orb-summary-lines > div {
+    grid-template-columns: minmax(0, .7fr) minmax(0, 1fr);
+  }
+  .create-orb-advanced .create-orb-after { padding-block-start: .5rem; }
+  .create-orb-advanced .create-orb-bar { font-size: var(--type-helper); }
+  .create-orb-advanced .create-orb-after-note { margin-block-start: -.5rem; }
+  .create-orb-advanced .create-orb-form { gap: .75rem; }
+  .create-orb-advanced .orb-adv-group { gap: .375rem; }
+  .create-orb-advanced .orb-adv-radio { padding: .125rem 0; }
+  .create-orb-advanced .orb-adv-radio > .create-orb-hint { line-height: var(--leading-helper); }
+  .create-orb-advanced .orb-adv-add.dashboard-button { padding-inline: .75rem; }
+  .create-orb-advanced .orb-adv-recipes { gap: .5rem 1rem; }
+  .create-orb-advanced .orb-adv-recipe { grid-template-columns: max-content minmax(0, 1fr) 6rem; gap: .5rem; }
+  .create-orb-advanced .orb-adv-recipe .form-field-control { min-block-size: var(--control-height); }
+  .create-orb-advanced .orb-adv-recipes + .create-orb-hint { margin-block: .5rem .25rem; }
 }

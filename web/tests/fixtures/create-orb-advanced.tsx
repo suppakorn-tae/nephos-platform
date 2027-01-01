@@ -10,7 +10,7 @@ import { NavRail } from "../../components/nav-rail";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { StatusBadge } from "../../components/ui/status-badge";
-import type { Device, QuotaLine, Recipe } from "../../data/contract";
+import type { QuotaLine } from "../../data/contract";
 import "./orbs-loading.css";
 
 type FixtureData = Omit<CreateOrbAdvancedProps,
