@@ -1,4 +1,4 @@
-// Exercises S10, S20, S21 and S32 with a test owner for restore-point reads and action intents.
+// Exercises S10, S20, S21, S32 and S33 with a test owner for restore-point reads and action intents.
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { Archive, Camera, LayoutGrid } from "lucide-react";
@@ -6,6 +6,7 @@ import { ServicesMenu, serviceCatalogue } from "../../app/account/services-menu"
 import { BackupDeletion, type BackupDeletionOperation } from "../../app/project/backups/backup-progress";
 import { DeleteRestorePoint } from "../../app/project/backups/delete-restore-point";
 import { ReplaceDisks, type ReplacementOrb, type RestoreDiskMapping } from "../../app/project/backups/replace-disks";
+import { RestoreProgress, type RestoreOperationSummary, type RestoreProgressMode } from "../../app/project/backups/restore-progress";
 import { RestorePointsView, type RestoreNode, type RestorePoint } from "../../app/project/backups/restore-points-view";
 import { RestoreDrawer, type RestoreDraft } from "../../app/project/backups/restore-drawer";
 import { AppShell } from "../../components/app-shell";
@@ -24,12 +25,21 @@ type Data = {
   rows: readonly RestorePoint[];
   deletion?: { operation: BackupDeletionOperation | null; canView: boolean };
   replacement?: { orb: ReplacementOrb; mappings: readonly RestoreDiskMapping[]; eligible: boolean };
+  /** Optional S33 owner state: the accepted operation, view permission and reviewed names. */
+  progress?: {
+    operation: RestoreOperationSummary | null;
+    canView: boolean;
+    orbName?: string;
+    newOrbName?: string;
+    sourceOrbName?: string;
+  };
 };
 
 declare global {
   var s10Fixture: Data;
   var s10Events: unknown[];
   var s32UpdateOperation: (operation: BackupDeletionOperation) => void;
+  var s33UpdateOperation: (operation: RestoreOperationSummary) => void;
 }
 
 function Fixture() {
@@ -44,6 +54,8 @@ function Fixture() {
   const [deleteTarget, setDeleteTarget] = useState<string | undefined>();
   const [trackingDeletion, setTrackingDeletion] = useState<RestorePoint>();
   const [deletionOperation, setDeletionOperation] = useState<BackupDeletionOperation | null>(null);
+  const [trackingRestore, setTrackingRestore] = useState<RestoreProgressMode>();
+  const [restoreOperation, setRestoreOperation] = useState<RestoreOperationSummary | null>(data.progress?.operation ?? null);
   const [draft, setDraft] = useState<RestoreDraft>({ new_orb_name: "", node_id: "" });
   const heading = useRef<HTMLHeadingElement>(null);
   const entry = useRef<HTMLAnchorElement>(null);
@@ -57,6 +69,7 @@ function Fixture() {
 
   useLayoutEffect(() => {
     globalThis.s32UpdateOperation = setDeletionOperation;
+    globalThis.s33UpdateOperation = setRestoreOperation;
   }, []);
 
   function read() {
@@ -163,7 +176,14 @@ function Fixture() {
         canRestore={data.canWrite && backup.state === "succeeded" && backup.manifest_verified}
         returnFocus={opener} onDraftChange={setDraft}
         focusReplaceOnOpen={replacementStep === "returned"}
-        onRestore={request => globalThis.s10Events.push({ kind: "restoreBackup", projectId, backupId: backup.id, ...request })}
+        onRestore={request => {
+          globalThis.s10Events.push({ kind: "restoreBackup", projectId, backupId: backup.id, ...request });
+          if (data.progress) {
+            setRestoreOperation(data.progress.operation);
+            setTarget(undefined);
+            setTrackingRestore(request.mode);
+          }
+        }}
         onReviewReplace={() => {
           globalThis.s10Events.push({ kind: "reviewReplace", projectId, backupId: backup.id });
           if (data.replacement) setReplacementStep("review");
@@ -178,7 +198,21 @@ function Fixture() {
             globalThis.s10Events.push({ kind: "restoreBackup", ...intent });
             setTarget(undefined);
             setReplacementStep(undefined);
+            if (data.progress) {
+              setRestoreOperation(data.progress.operation);
+              setTrackingRestore("replace");
+            }
           }} />}
+      {trackingRestore && data.progress && <RestoreProgress mode={trackingRestore}
+        state={{
+          operation: restoreOperation,
+          orbName: data.progress.orbName, newOrbName: data.progress.newOrbName,
+          sourceOrbName: data.progress.sourceOrbName,
+          onViewOperation: data.progress.canView
+            ? input => globalThis.s10Events.push({ kind: "viewOperation", operationId: input.operation })
+            : undefined,
+        }}
+        returnFocus={opener} onClose={() => setTrackingRestore(undefined)} />}
     </> : <main className="route-shell"><h1>Project overview</h1></main>}
   </AppShell>;
 }
