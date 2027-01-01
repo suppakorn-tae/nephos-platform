@@ -1,0 +1,179 @@
+// U37-O1 renders the same controlled screen through the shared dashboard shell.
+import { readFile } from "node:fs/promises";
+import { fileURLToPath, URL } from "node:url";
+import { expect, test } from "@playwright/test";
+import { build } from "esbuild";
+
+const path = "/test-o1/";
+const output = new URL("../../out/", import.meta.url);
+let assets;
+
+test.beforeAll(async () => {
+  const html = await readFile(new URL("index.html", output), "utf8");
+  const styles = html.match(/<link\b(?=[^>]*\brel="stylesheet")[^>]*>/g);
+  expect(styles).toBeTruthy();
+  const { outputFiles } = await build({
+    entryPoints: [fileURLToPath(new URL("../fixtures/metrics-explorer.tsx", import.meta.url))],
+    bundle: true, jsx: "automatic", write: false, outdir: "/virtual-o1",
+    define: { "process.env.NODE_ENV": '"production"', process: '{"env":{}}' },
+  });
+  assets = {
+    styles: styles.join(""),
+    js: outputFiles.find(file => file.path.endsWith(".js")).text,
+    css: outputFiles.find(file => file.path.endsWith(".css")).text,
+  };
+});
+
+async function mount(page, search = "") {
+  const actions = [];
+  const requests = [];
+  await page.exposeFunction("observeExplorer", action => actions.push(action));
+  page.on("request", request => {
+    if (request.method() !== "GET" || new URL(request.url()).pathname.startsWith("/api/")) requests.push(request.url());
+  });
+  await page.route("**/api/**", route => route.abort());
+  // Serve the export's exact styles and local assets through browser interception.
+  await page.route(/\/(?:_next\/static\/.*\.css|fonts\/[^/]+\.woff2|nephos\.svg)$/, route =>
+    route.fulfill({ path: fileURLToPath(new URL(`.${new URL(route.request().url()).pathname}`, output)) }));
+  await page.route(`**${path}fixture.js`, route => route.fulfill({ contentType: "text/javascript", body: assets.js }));
+  await page.route(`**${path}fixture.css`, route => route.fulfill({ contentType: "text/css", body: assets.css }));
+  await page.route(url => url.pathname === path, route => route.fulfill({
+    contentType: "text/html",
+    body: `<!doctype html><html lang="en"><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>O1 Metrics explorer</title>${assets.styles}
+      <link rel="stylesheet" href="${path}fixture.css"><script defer src="${path}fixture.js"></script>
+      </head><body><div id="fixture"></div></body></html>`,
+  }));
+  await page.goto(path + search);
+  return { actions, requests };
+}
+
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const entry = page => button(page, "Open metrics explorer");
+const heading = page => page.getByRole("heading", { name: "Metrics explorer", exact: true });
+const controls = page => page.getByRole("region", { name: "Query controls" });
+const chart = page => page.getByRole("region", { name: "Orb · CPU utilization" });
+
+for (const [theme, width] of [["light", 1440], ["dark", 1440], ["light", 320]]) {
+  test(`O1 ${theme} ${width} renders the explorer from Monitoring`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    const { actions, requests } = await mount(page);
+
+    await entry(page).press("Enter");
+    await expect(heading(page)).toBeFocused();
+    await page.reload();
+    await expect(entry(page)).toBeVisible();
+    expect(actions).toEqual([]);
+    expect(requests).toEqual([]);
+    await entry(page).press("Enter");
+    await expect(heading(page)).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Builder" })).toHaveAttribute("aria-selected", "true");
+    for (const name of ["Metric", "Aggregation", "Group by", "Alignment period"]) {
+      await expect(page.getByRole("combobox", { name, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("spinbutton", { name: "Threshold line optional" })).toHaveValue("80");
+    await expect(button(page, "7 days")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText(/18 Dec 2026, 18:51 \(GMT\+7\)/)).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Auto-refresh: 1 min" })).toBeChecked();
+    await expect(button(page, "Save to dashboard")).toBeEnabled();
+    await expect(button(page, "Create alert")).toBeEnabled();
+    await expect(page.getByRole("heading", { name: "Series (5)" })).toBeVisible();
+    await expect(page.getByRole("row", { name: /db-1/ })).toContainText("Unknown");
+    await expect(controls(page)).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
+
+    const builder = await controls(page).boundingBox();
+    const plot = await chart(page).boundingBox();
+    if (width === 1440) {
+      expect(plot.x).toBeGreaterThan(builder.x + builder.width);
+      expect(Math.abs(plot.y - builder.y)).toBeLessThan(2);
+    } else {
+      expect(plot.y).toBeGreaterThan(builder.y + builder.height);
+      expect(plot.x).toBe(builder.x);
+    }
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+    await page.evaluate(() => globalThis.document.fonts.ready.then(() => undefined));
+    if (width === 1440) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("DOM.enable");
+      await cdp.send("CSS.enable");
+      const { root } = await cdp.send("DOM.getDocument");
+      const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".metrics-explorer h1" });
+      const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+      expect(fonts.some(font => font.isCustomFont && font.familyName.includes("Inter"))).toBe(true);
+      await cdp.detach();
+    }
+    await page.screenshot({ fullPage: true, path: testInfo.outputPath(`U37-O1-${theme}-${width}.png`) });
+
+    const plotControl = page.getByRole("group", { name: /^Metric plot/ });
+    await plotControl.press("ArrowRight");
+    await expect(plotControl).toBeFocused();
+    await expect(chart(page).getByRole("status")).toContainText("train-3");
+    await page.getByRole("checkbox", { name: "Show series train-3" }).press("Space");
+    await expect(page.getByRole("checkbox", { name: "Show series train-3" })).not.toBeChecked();
+    await button(page, "Bar").press("Enter");
+    await expect(button(page, "Bar")).toHaveAttribute("aria-pressed", "true");
+    await button(page.getByRole("navigation", { name: "Breadcrumb" }), "Monitoring").press("Enter");
+    await expect(entry(page)).toBeFocused();
+    await expect.poll(() => actions.map(action => action.type)).toEqual(["monitoring"]);
+    await page.reload();
+    await expect(entry(page)).toBeVisible();
+    expect(actions.map(action => action.type)).toEqual(["monitoring"]);
+    expect(requests).toEqual([]);
+  });
+}
+
+test("O1 keeps failed panel recovery and member actions independent", async ({ page }) => {
+  const { actions, requests } = await mount(page);
+  await entry(page).press("Enter");
+  await button(page, "Refresh metrics").press("Enter");
+  await expect(chart(page).getByText("Refreshing… Showing previous results.")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("metrics-42");
+  await expect(page.getByRole("group", { name: /^Metric plot/ })).toBeVisible();
+  await button(page, "Retry").press("Enter");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await button(page, "Save to dashboard").press("Enter");
+  await expect.poll(() => actions).toMatchObject([
+    { type: "refresh" }, { type: "retry", panel: "series" },
+    { type: "save-dashboard", query: { metric: "orb.cpu.utilization", group_by: ["resource"] } },
+  ]);
+  expect(requests).toEqual([]);
+});
+
+test("O1 follows a different scope, range, metric and permissions and preserves a dirty query", async ({ page }) => {
+  const { actions, requests } = await mount(page, "?viewer");
+  await entry(page).press("Enter");
+  await expect(page.getByText("project = Orion", { exact: true })).toBeVisible();
+  await expect(button(page, "6 hours")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("combobox", { name: "Metric", exact: true })).toHaveText("Volume · Disk operations");
+  await expect(page.getByRole("row", { name: /archive-east/ })).toContainText("145 ops/s");
+  await expect(button(page, "Save to dashboard")).toBeDisabled();
+  await expect(button(page, "Create alert")).toBeDisabled();
+  await button(page, "Save to dashboard").press("Enter");
+  expect(actions).toEqual([]);
+
+  const builder = page.getByRole("tab", { name: "Builder" });
+  const query = page.getByRole("tab", { name: "Query" });
+  await builder.press("ArrowRight");
+  await expect(query).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(query).toHaveAttribute("aria-selected", "true");
+  const editor = page.getByRole("textbox", { name: "Metric query" });
+  await expect(editor).toHaveValue(/volume.disk.ops/);
+  await editor.fill("invalid");
+  await expect(button(page, "Run")).toBeDisabled();
+  await query.press("ArrowLeft");
+  await expect(builder).toBeFocused();
+  await page.keyboard.press("Enter");
+  const confirmation = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  await expect(confirmation).toBeVisible();
+  await button(confirmation, "Keep editing").press("Enter");
+  await expect(editor).toHaveValue("invalid");
+  await editor.fill('{"metric":"orb.memory.used"}');
+  await button(page, "Run").press("Enter");
+  await expect(builder).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Metric", exact: true })).toHaveText("Orb · Memory used");
+  await expect.poll(() => actions.map(action => action.type)).toEqual(["run"]);
+  expect(requests).toEqual([]);
+});

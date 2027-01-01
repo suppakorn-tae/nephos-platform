@@ -1,0 +1,130 @@
+// Mount O1 from Monitoring with a deterministic view owner.
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { Activity, Bell } from "lucide-react";
+import { ServicesMenu, serviceCatalogue } from "../../app/account/services-menu";
+import { MetricsExplorer, type MetricsExplorerProps } from "../../app/project/monitoring/metrics-explorer";
+import { AppShell } from "../../components/app-shell";
+import { NavRail } from "../../components/nav-rail";
+import { Button } from "../../components/ui/button";
+
+type Action = Parameters<MetricsExplorerProps["onAction"]>[0];
+declare global {
+  var observeExplorer: (action: Action) => Promise<void>;
+}
+
+const alternate = new URLSearchParams(location.search).has("viewer");
+const scope = { kind: "project", id: alternate ? "project-orion" : "project-ml", label: alternate ? "Orion" : "ml" } as const;
+const primaryMetric = alternate ? "volume.disk.ops" : "orb.cpu.utilization";
+const metrics = [
+  { value: primaryMetric, label: alternate ? "Volume · Disk operations" : "Orb · CPU utilization" },
+  { value: "orb.memory.used", label: "Orb · Memory used" },
+];
+const unit = alternate ? "ops/s" : "%";
+const start = alternate ? "2026-12-18T05:00:00Z" : "2026-12-11T11:51:00Z";
+const end = alternate ? "2026-12-18T11:00:00Z" : "2026-12-18T11:51:00Z";
+const initial: MetricsExplorerProps["query"] = {
+  metric: primaryMetric, start, end, aggregation: "mean", group_by: ["resource"], alignment_period_s: 300, aligner: "mean",
+};
+const patterns = [
+  { label: "train-3", node: "forge-1", base: 68, wave: 14, mean: 61, max: 97, min: 22 },
+  { label: "dev-1", node: "forge-1", base: 31, wave: 12, mean: 25, max: 58, min: 4 },
+  { label: "db-1", node: "forge-2", base: 40, wave: 9, mean: 40, max: 51, min: 29 },
+  { label: "web-1", node: "hestia", base: 6, wave: 3, mean: 6, max: 11, min: 2 },
+  { label: "scratch-2", node: "hestia", base: 2, wave: 2, mean: 2, max: 4, min: 0 },
+];
+const fixtureSeries = (alternate
+  ? [{ label: "archive-east", node: "north-2", base: 145, wave: 32, mean: 132, max: 177, min: 113 }]
+  : patterns).map(({ label, node, base, wave, mean, max, min }, index) => ({
+  id: label, label, node,
+  points: Array.from({ length: 145 }, (_, sample) => {
+    const time = Date.parse(start) + (Date.parse(end) - Date.parse(start)) * sample / 144;
+    const oscillation = Math.sin(sample / 4 + index) + Math.sin(sample * 2.4 + index) * .35
+      + Math.cos(sample * .62 + index) * .55;
+    return [time, Math.max(0, Math.round(base + wave * oscillation))] as const;
+  }),
+  stats: { last: !alternate && index === 2 ? null : base, mean, max, min },
+}));
+
+function read(query: MetricsExplorerProps["query"]) {
+  return {
+    query, title: metrics.find(option => option.value === query.metric)?.label ?? query.metric,
+    description: alternate ? "Mean by volume · 5 min · Operations per second" : "Mean by Orb · 5 min · % of each Orb’s vCPU",
+    unit, alignmentSeconds: (Date.parse(end) - Date.parse(start)) / 144_000, series: fixtureSeries,
+  };
+}
+
+function Fixture() {
+  const [open, setOpen] = useState(false);
+  const [visited, setVisited] = useState(false);
+  const entry = useRef<HTMLButtonElement>(null);
+  const [query, setQuery] = useState(initial);
+  const [range, setRange] = useState<MetricsExplorerProps["range"]>(alternate ? "6h" : "7d");
+  const [chartType, setChartType] = useState<MetricsExplorerProps["chartType"]>("line");
+  const [threshold, setThreshold] = useState(alternate ? "" : "80");
+  const [autoRefresh, setAutoRefresh] = useState(!alternate);
+  const [hiddenSeries, setHiddenSeries] = useState(alternate ? [] : ["scratch-2"]);
+  const [view, setView] = useState<MetricsExplorerProps["view"]>("builder");
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<"series" | "chart">();
+  const [stale, setStale] = useState(false);
+  const serialized = JSON.stringify(query, null, 2);
+  const validDraft = metrics.some(option => {
+    try { return JSON.parse(draft).metric === option.value; }
+    catch { return false; }
+  });
+  const data = read(query);
+
+  useEffect(() => {
+    if (visited && !open) entry.current?.focus();
+  }, [open, visited]);
+
+  function action(intent: Action) {
+    void globalThis.observeExplorer(intent);
+    if (intent.type === "monitoring") setOpen(false);
+    if (intent.type === "refresh") { setStale(true); setError("series"); }
+    if (intent.type === "retry") { setError(undefined); setStale(false); }
+    if (intent.type === "run" && validDraft) {
+      setQuery({ ...query, metric: JSON.parse(intent.draft).metric });
+      setView("builder");
+    }
+  }
+
+  return <AppShell menuPlacement="rail"
+    menu={<NavRail label="Monitoring navigation" items={[
+      { id: "monitoring", label: "Monitoring", href: "#monitoring", icon: <Activity size={16} />, current: "page", group: "Observability" },
+      { id: "alerts", label: "Alerts", href: "#alerts", icon: <Bell size={16} />, group: "Observability" },
+    ]} onActivate={(_, event) => event.preventDefault()} />}
+    services={<ServicesMenu catalogue={serviceCatalogue} recentIds={[]} favoriteIds={[]}
+      onOpen={() => {}} onActivate={() => {}} onToggleFavorite={() => {}} />}
+    project={<span>{scope.label}</span>}>
+    {open ? <MetricsExplorer
+      scope={scope} timeZone={alternate ? "UTC" : "Asia/Bangkok"}
+      retention={alternate ? undefined : { fullDetail: "7 days", hourlyAverages: "1 year" }}
+      query={query} range={range} chartType={chartType} threshold={threshold} autoRefresh={autoRefresh}
+      refreshLabel={alternate ? "2 min" : "1 min"} filters={alternate ? [{ id: "node", label: "node = north-2" }] : []}
+      metrics={metrics} groups={[{ value: "resource", label: alternate ? "Volume" : "Orb" }, { value: "node", label: "Node" }]}
+      alignments={[{ value: 300, label: "5 minutes · mean" }, { value: 3600, label: "1 hour · mean" }]}
+      hiddenSeries={hiddenSeries} chart={stale ? { kind: "stale", data } : { kind: "ready", data }}
+      series={error ? { kind: "error", instruction: "The series request timed out.", requestId: "metrics-42" } : { kind: "ready", data }}
+      view={view} queryEditor={{ draft, dirty: view === "query" && draft !== serialized, canRun: validDraft,
+        messages: validDraft ? undefined : ["Enter a query with a supported metric."] }}
+      permissions={{ saveDashboard: !alternate, createAlert: !alternate }}
+      onAction={action} onViewChange={next => { setDraft(serialized); setView(next); }}
+      onDraftChange={setDraft} onQueryChange={setQuery} onRangeChange={next => {
+        setRange(next);
+        if (next === "1h") {
+          setQuery({ ...query, start: new Date(Date.parse(end) - 3_600_000).toISOString() });
+        }
+      }}
+      onChartTypeChange={setChartType} onThresholdChange={setThreshold} onAutoRefreshChange={setAutoRefresh}
+      onSeriesVisibilityChange={(id, visible) => setHiddenSeries(previous =>
+        visible ? previous.filter(entry => entry !== id) : [...previous, id])} />
+      : <main className="route-shell">
+        <h1>Monitoring</h1>
+        <Button ref={entry} onClick={() => { setOpen(true); setVisited(true); }}>Open metrics explorer</Button>
+      </main>}
+  </AppShell>;
+}
+
+createRoot(document.getElementById("fixture")!).render(<Fixture />);
