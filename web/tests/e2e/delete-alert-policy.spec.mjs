@@ -119,11 +119,11 @@ test("O24 requires a fresh review after 412 before emitting another deletion", a
   await confirm(page).press("Enter");
   await expect(dialog(page).getByRole("alert")).toContainText("Request ID policy-412");
   await expect(confirm(page)).toBeDisabled();
+  const refresh = button(dialog(page), "Refresh and review");
+  await expect(refresh).toBeFocused();
   await confirm(page).press("Enter");
   expect(writes).toEqual([{ projectId: "project-ml", policyId: "policy-high-cpu", ifMatch: '"policy-high-cpu-1"' }]);
 
-  const refresh = button(dialog(page), "Refresh and review");
-  await expect(refresh).toBeFocused();
   await refresh.press("Enter");
   await expect(dialog(page)).toHaveAccessibleName("Delete the Training CPU policy?");
   await expect(dialog(page)).toHaveAccessibleDescription("New CPU samples from the training pool will no longer open incidents.");
