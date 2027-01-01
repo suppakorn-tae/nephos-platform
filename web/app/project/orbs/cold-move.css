@@ -1,0 +1,63 @@
+/* Composes the C39 summary and timeline beneath the desktop shell header. */
+.operations-drawer.cold-move {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.cold-move .operations-header { padding-block: 1rem .875rem; }
+.cold-move .operations-body { padding-block-start: 1.5rem; }
+.cold-move .operation-summary { gap: .625rem; }
+.cold-move .operations-footer [data-variant="primary"] { min-inline-size: 9rem; }
+
+.cold-move-steps { width: 100%; }
+.cold-move .cold-move-steps h3 { margin-block-end: .625rem; }
+.cold-move .operation-timeline > li {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .375rem;
+  padding-block: .4375rem;
+}
+
+.cold-move .operation-timeline > li:not(:last-child)::before { inset-block: 1.3125rem -1.3125rem; }
+.cold-move .operation-step-number { margin-block-start: .4375rem; }
+.cold-move-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .625rem;
+  padding: .5rem .375rem;
+  border-radius: var(--panel-radius);
+}
+
+.cold-move-step .operation-reason { grid-column: 1 / -1; }
+.cold-move .operation-step-state { color: var(--text-secondary); }
+.cold-move [data-state="running"] .cold-move-step { background: var(--accent-tint); }
+.cold-move [data-state="running"] .operation-step-state { color: var(--accent-text); }
+.cold-move [data-state="running"] .operation-step-number { background: var(--accent-text); color: var(--surface); }
+.cold-move [data-state="failed"] .cold-move-step { background: var(--danger-tint); }
+.cold-move [data-state="failed"] .operation-step-state { color: var(--danger-text); }
+.cold-move [data-state="failed"] .operation-step-number { background: var(--danger-text); color: var(--surface); }
+.cold-move :is([data-state="running"], [data-state="failed"]) .cold-move-step { font-weight: var(--weight-semibold); }
+
+.cold-move .cold-move-notice {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .625rem .75rem;
+  border-inline-start: 3px solid var(--info-text);
+  border-radius: 0;
+  color: var(--text);
+}
+
+.cold-move-notice strong { display: inline-flex; align-items: center; gap: .5rem; }
+.cold-move-notice svg { color: var(--info-text); }
+.cold-move-notice p { margin: .375rem 0 0; }
+
+@media (width < 48rem) {
+  .operations-drawer.cold-move { inset-block-start: 0; height: 100dvh; }
+  .cold-move .operation-summary > div,
+  .cold-move .operations-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .cold-move .operation-summary > div { gap: 0; }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .cold-move .dashboard-button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}
