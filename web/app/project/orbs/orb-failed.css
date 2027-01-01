@@ -1,0 +1,78 @@
+.orb-failed .orb-details-identity .status-badge {
+  padding: 0 .5rem;
+  color: var(--text);
+  background: transparent;
+  font: inherit;
+}
+.orb-failed .orb-details-identity .status-badge > span {
+  width: .5rem;
+  height: .5rem;
+  background: var(--danger-text);
+}
+.orb-failed .orb-failed-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  margin-block-end: var(--panel-gap);
+  padding: .125rem .875rem;
+  border: 1px solid color-mix(in srgb, var(--danger-text) 45%, var(--danger-tint));
+  color: var(--text);
+}
+.orb-failed-notice > :not(:first-child) { margin: 0; }
+.orb-failed-notice [role="alert"] {
+  display: flex;
+  align-items: baseline;
+  gap: .625rem;
+  padding-block: .4375rem;
+}
+.orb-failed-notice svg {
+  flex: none;
+  align-self: flex-start;
+  margin-block-start: .125rem;
+  color: var(--danger-text);
+}
+.orb-failed .orb-failed-notice .orb-details-link { font-weight: var(--weight-semibold); }
+.orb-failed .orb-failed-history { padding: 0 0 var(--panel-padding); }
+.orb-failed-history h2 { padding: .875rem var(--panel-padding); }
+.orb-failed-history .orb-details-note { padding-inline: var(--panel-padding); }
+.orb-failed-history table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.orb-failed-history :is(th, td) {
+  padding: .625rem var(--panel-padding);
+  border-top: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+.orb-failed-history th {
+  padding-block: .5rem;
+  color: var(--text-secondary);
+  background: var(--surface-muted);
+  font-size: var(--type-helper);
+}
+.orb-failed-history th svg { display: inline; vertical-align: middle; }
+.orb-failed-history th:first-child { width: 11.25rem; }
+.orb-failed-history th:nth-child(2) { width: 8.75rem; }
+.orb-failed-history td > span { display: none; }
+
+@media (width < 48rem) {
+  .orb-failed.orb-details :is(.orb-details-path, .orb-details-actions, .orb-details-tabs, .orb-failed-notice) .dashboard-button,
+  .orb-failed .orb-details-tabs [aria-current] { min-height: var(--target-size); }
+  .orb-failed-history :is(table, tbody) { display: block; }
+  .orb-failed-history thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .orb-failed-history tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem .75rem;
+    padding: .75rem var(--panel-padding);
+    border-top: 1px solid var(--line);
+  }
+  .orb-failed-history td { padding: 0; border: 0; }
+  .orb-failed-history td:last-child { grid-column: 1 / -1; }
+  .orb-failed-history td > span {
+    display: block;
+    color: var(--text-secondary);
+    font-size: var(--type-helper);
+    font-weight: var(--weight-semibold);
+  }
+}
