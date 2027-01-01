@@ -1,0 +1,60 @@
+/* Aligns O18 with the dashboard drawer grid below the desktop top bar. */
+.edit-user-drawer.edit-dashboard-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.edit-dashboard-drawer::backdrop {
+  background: linear-gradient(transparent var(--top-bar-height), var(--overlay) var(--top-bar-height));
+}
+
+.edit-dashboard-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--gutter);
+}
+
+.edit-dashboard-body > * { flex: none; }
+.edit-dashboard-body .form-field { gap: .375rem; }
+
+.edit-dashboard-body .form-field-label {
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+
+.edit-dashboard-body .form-field-control {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: .3125rem .5625rem;
+}
+
+.edit-dashboard-permission,
+.edit-dashboard-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+
+.edit-dashboard-permission { color: var(--text-secondary); }
+
+.edit-dashboard-drawer .edit-user-footer { padding-block: .8125rem; }
+.edit-dashboard-drawer .dashboard-button { min-block-size: var(--control-height); }
+.edit-dashboard-drawer .edit-user-footer .dashboard-button { padding: .3125rem .75rem; }
+
+@media (width < 48rem) {
+  .edit-user-drawer.edit-dashboard-drawer { inset-block-start: 0; height: 100dvh; }
+  .edit-dashboard-drawer::backdrop { background: var(--overlay); }
+  .edit-dashboard-drawer .edit-user-footer { flex-direction: column; }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .edit-dashboard-body .form-field-control,
+  .edit-dashboard-drawer .dashboard-button { min-block-size: var(--target-size); }
+  .edit-dashboard-drawer .edit-user-header .dashboard-button { min-inline-size: var(--target-size); }
+}
