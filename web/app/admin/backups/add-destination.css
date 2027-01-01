@@ -1,0 +1,70 @@
+/* Places the A78 form and connection check within the shared backup drawer grid. */
+.operations-drawer.add-destination {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.add-destination::backdrop {
+  --backup-scrim: light-dark(color-mix(in srgb, var(--header) 45%, transparent), var(--overlay));
+  background: linear-gradient(transparent var(--top-bar-height), var(--backup-scrim) var(--top-bar-height));
+}
+.add-destination .operations-header { padding-block: 1rem 1.375rem; }
+.add-destination .operations-close svg { display: block; width: .875rem; height: .875rem; }
+.add-destination .operations-body {
+  justify-items: stretch;
+  gap: 1.5rem;
+  padding-block: 1.5rem;
+}
+.add-destination .form-field { gap: .25rem; min-inline-size: 0; }
+.add-destination .form-field-control[data-code] {
+  font-family: var(--font-code);
+  font-size: var(--type-code);
+  line-height: var(--leading-code);
+}
+.add-destination-external {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: .5625rem;
+  row-gap: .375rem;
+  padding-block-start: .25rem;
+}
+.add-destination-external [data-slot="checkbox"] { margin-block-start: .125rem; }
+.add-destination-external .form-field-hint { grid-column: 2; color: var(--text-secondary); }
+.add-destination-connection {
+  display: grid;
+  gap: 1rem;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 1.375rem;
+}
+.add-destination-test { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.25rem; }
+.add-destination-test .dashboard-button { min-inline-size: 9rem; }
+.add-destination-test .status-badge {
+  gap: .5rem;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  line-height: var(--leading-body);
+}
+.add-destination-test .status-badge > span { width: .5rem; height: .5rem; }
+.add-destination-connection > p { margin: 0; }
+.add-destination-connection > p:not([role="alert"]) { color: var(--text-secondary); }
+.add-destination .operations-footer { padding-block: .9375rem; flex-wrap: wrap; }
+.add-destination .operations-footer .dashboard-button { min-inline-size: 5.25rem; }
+.add-destination .operations-footer [data-variant="primary"] { min-inline-size: 10.25rem; }
+
+@media (pointer: fine) {
+  .add-destination :is(.form-field-control, .dashboard-button) {
+    min-block-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+  .add-destination .form-field-control { padding-inline: .5625rem; }
+  .add-destination .operations-close { min-inline-size: var(--control-height); margin-inline-end: -.5rem; }
+}
+@media (width < 48rem) {
+  .operations-drawer.add-destination { inset-block-start: 0; height: 100dvh; }
+  .add-destination::backdrop { background: var(--backup-scrim); }
+}
+@media (pointer: coarse) {
+  .add-destination-external [data-slot="label"] { min-block-size: var(--target-size); }
+}

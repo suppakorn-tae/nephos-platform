@@ -110,7 +110,11 @@ test("opens from the admin rail and hands off scoped actions without issuing req
     const trigger = button(page, label);
     await trigger.press("Enter");
     const dialog = page.getByRole("dialog", { name: title });
-    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    if (label === "Add destination") {
+      await expect(dialog.getByRole("heading", { name: title })).toBeFocused();
+    } else {
+      await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    }
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();

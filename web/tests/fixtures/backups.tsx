@@ -2,8 +2,9 @@
 import { Archive, LayoutGrid, Server, Settings } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
+import { AddDestination, type DestinationDraft, type DestinationProbe } from "../../app/admin/backups/add-destination";
 import { BackupFolderFull } from "../../app/admin/backups/backup-folder-full";
-import { BackupsView, type BackupAction, type BackupDestination } from "../../app/admin/backups/backups-view";
+import { BackupsView, type BackupAction, type BackupDestination, type DestinationInput } from "../../app/admin/backups/backups-view";
 import { DatabaseCopy, type DatabaseCopyOperation } from "../../app/admin/backups/database-copy";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
@@ -18,6 +19,7 @@ declare global {
   var a21Actions: BackupAction[];
   var a70ViewedOperations: string[];
   var a71ManagedDestinations: number;
+  var a78Actions: { operation: "testBackupDestination" | "createBackupDestination"; candidate: DestinationInput }[];
 }
 
 const runningCopy: DatabaseCopyOperation = {
@@ -39,6 +41,17 @@ const failedCopy: DatabaseCopyOperation = {
 };
 
 const giB = 1024 ** 3;
+const emptyDraft: DestinationDraft = {
+  name: "", kind: "nfs4", external: false, server: "", exportPath: "", share: "", username: "", password: "",
+  hostId: "", filesystemUuid: "", mountPath: "", expectedIdentity: "",
+};
+const connectedDraft: DestinationDraft = {
+  ...emptyDraft, name: "Offsite NAS", server: "nas-backup.local", exportPath: "/volume1/nephos", external: true,
+};
+const connectedProbe: DestinationProbe = {
+  state: "connected", candidate: { name: "Offsite NAS", kind: "nfs4", source: "nas-backup.local:/volume1/nephos", external: true },
+  mountIdentity: "offsite-mount", verifiedNodes: 3, availableBytes: Math.round(1.8 * 1024 * giB),
+};
 const nas: BackupDestination = {
   id: "nas", revision: 3, etag: '"nas-3"', name: "Home NAS", kind: "nfs4",
   source: "nas.local:/nephos", external: true, mount_identity: "nas-mount",
@@ -94,7 +107,6 @@ const changedRun = { ...ready.runs[0], what: "ci-worker", destination_id: vault.
 const changedHistory: Data = { ...ready, destinations: [vault, usb], runs: [changedRun, ...ready.runs.slice(1)] };
 
 const previews: Partial<Record<BackupAction["kind"], string>> = {
-  addDestination: "Add destination",
   editSchedule: "Edit backup schedule",
   removeDestination: "Review destination removal",
   viewRun: "Backup run details",
@@ -116,6 +128,11 @@ function Fixture() {
   const [showFolderFull, setShowFolderFull] = useState(false);
   const copyState = query.get("database-copy");
   const [showCopy, setShowCopy] = useState(false);
+  const destinationState = query.get("add-destination");
+  const [showDestination, setShowDestination] = useState(false);
+  const [draft, setDraft] = useState(emptyDraft);
+  const [probe, setProbe] = useState<DestinationProbe>();
+  const [saveError, setSaveError] = useState<string>();
   const copy = copyState === "failed" ? failedCopy : copyState === "pending" ? null : runningCopy;
   const [preview, setPreview] = useState("");
   const opener = useRef<HTMLElement>(null);
@@ -130,6 +147,13 @@ function Fixture() {
 
   function onAction(action: BackupAction) {
     globalThis.a21Actions.push(action);
+    if (action.kind === "addDestination") {
+      setDraft(destinationState === "connected" ? connectedDraft : emptyDraft);
+      setProbe(destinationState === "connected" ? connectedProbe : undefined);
+      setSaveError(undefined);
+      setShowDestination(true);
+      return;
+    }
     if (folderState && allowed && action.kind === "viewRun" && action.runId === data.runs[0]?.id) {
       setShowFolderFull(true);
       return;
@@ -154,6 +178,29 @@ function Fixture() {
     search={<Input aria-label="Search console" className="form-field-control" placeholder="Search resources, services and docs" />}
     cluster={<StatusBadge variant="warning">1 node down</StatusBadge>}>
     {open ? <BackupsView {...data} onAction={onAction} /> : <main className="route-shell"><h1>Cluster overview</h1></main>}
+    {showDestination && <AddDestination draft={draft} probe={probe} saveError={saveError}
+      onClose={() => setShowDestination(false)}
+      onDraftChange={next => {
+        setDraft(next);
+        setProbe(undefined);
+        setSaveError(undefined);
+      }}
+      onTestConnection={candidate => {
+        globalThis.a78Actions.push({ operation: "testBackupDestination", candidate });
+        setSaveError(undefined);
+        if (destinationState === "pending") setProbe({ state: "pending", candidate });
+        else if (candidate.source.startsWith("offline.example:")) {
+          setProbe({ state: "failed", candidate, error: "The server is unreachable. Check the server and try again." });
+        } else {
+          setProbe({ state: "connected", candidate, mountIdentity: "verified-mount", verifiedNodes: 1,
+            availableBytes: 64 * giB });
+        }
+      }}
+      onCreateDestination={candidate => {
+        globalThis.a78Actions.push({ operation: "createBackupDestination", candidate });
+        setSaveError("The mount identity changed. Test the connection again.");
+        setProbe(undefined);
+      }} />}
     {showFolderFull && <BackupFolderFull {...folderFailure} onClose={() => setShowFolderFull(false)}
       onManageDestinations={() => {
         globalThis.a71ManagedDestinations++;
@@ -186,4 +233,5 @@ function Fixture() {
 globalThis.a21Actions = [];
 globalThis.a70ViewedOperations = [];
 globalThis.a71ManagedDestinations = 0;
+globalThis.a78Actions = [];
 createRoot(document.getElementById("fixture")!).render(<Fixture />);
