@@ -297,7 +297,8 @@
 }
 
 .orb-observability .orb-observability-icon,
-.orb-observability-expanded .orb-observability-icon {
+.orb-observability-expanded .orb-observability-icon,
+.o8 .orb-observability-icon {
   min-width: 1.75rem;
   min-height: 1.75rem;
   padding: 0;
@@ -435,7 +436,8 @@
   .orb-observability-expanded .orb-observability-icon,
   .orb-metric-picker :is(input, .dashboard-button),
   .orb-metric-picker .orb-metric-picker-option [data-slot="checkbox"]:not(.sr-only) { min-height: var(--target-size); }
-  .orb-observability .orb-observability-icon { min-width: var(--target-size); }
+  .orb-observability .orb-observability-icon,
+  .o8 .orb-observability-icon { min-width: var(--target-size); }
   .orb-metric-picker-option { grid-template-columns: var(--target-size) minmax(0, 1fr); }
 }
 

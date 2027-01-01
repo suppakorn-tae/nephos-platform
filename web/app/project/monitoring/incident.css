@@ -1,0 +1,85 @@
+/* Composes the O8 header, incident summary, metric plot and timeline with dashboard tokens. */
+.o8 { overflow-wrap: anywhere; }
+.o8-breadcrumb, .o8-heading, .o8-heading > div, .o8-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.o8-breadcrumb { color: var(--text-secondary); margin-block-end: .25rem; }
+.o8 .o8-link {
+  padding-inline: 0;
+  min-height: 1.5rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-text);
+  text-align: start;
+}
+.o8-link .button-label { white-space: normal; }
+
+.o8-heading {
+  justify-content: space-between;
+  margin-block-end: .75rem;
+}
+.o8-heading h1 { margin: 0; }
+
+.o8-panels {
+  display: grid;
+  grid-template-columns: minmax(13rem, 27%) minmax(0, 1fr);
+  gap: var(--panel-gap);
+  margin-block-end: var(--panel-gap);
+}
+
+.o8-panel {
+  min-width: 0;
+  padding: var(--panel-padding);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+}
+.o8-panel h2 {
+  font-size: var(--type-panel-title);
+  line-height: var(--leading-panel-title);
+  font-weight: var(--weight-semibold);
+  margin: 0;
+}
+.o8-panel dl {
+  display: grid;
+  grid-template-columns: minmax(0, 6rem) minmax(0, 1fr);
+  align-items: baseline;
+  gap: .65rem .875rem;
+  margin: 1rem 0 0;
+}
+.o8-panel dt, .o8-chart-description, .o8-timeline h2 span { color: var(--text-secondary); }
+.o8-panel dd { margin: 0; }
+.o8-chart-description { margin: 0 0 .75rem; }
+.o8-panel .orb-observability-plot { margin-block-start: .75rem; }
+.o8-panel.orb-observability-card { padding-block-end: .5rem; }
+
+.o8-timeline { padding: 0; }
+.o8-timeline h2 { padding: var(--panel-padding); }
+.o8-timeline h2 span { font-weight: 400; }
+.o8-timeline table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: start;
+}
+.o8-timeline :is(th, td) {
+  padding: .5rem var(--panel-padding);
+  border-top: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+.o8-timeline th { background: var(--surface-muted); color: var(--text-secondary); }
+.o8-timeline th:first-child { width: min(35%, 11.25rem); }
+.o8-timeline td { height: var(--row-height); }
+
+@media (width < 48rem) {
+  .o8-panels { grid-template-columns: minmax(0, 1fr); }
+  .o8-heading, .o8-actions { align-items: stretch; }
+}
+@media (width < 48rem), (pointer: coarse) {
+  .o8 .dashboard-button { min-height: var(--target-size); }
+}

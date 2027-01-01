@@ -143,7 +143,7 @@ export function OrbMetricPlot({ title, traces, window, timeZone, unit, minimum, 
           {offset !== undefined && <line className="orb-observability-cursor" x1={offset * width} x2={offset * width} y2={height} />}
         </svg>
         {threshold !== undefined && <span className="orb-observability-threshold-label"
-          style={{ top: `${y(threshold) / height * 100}%` }}>Alert: {threshold}%</span>}
+          style={{ top: `${y(threshold) / height * 100}%` }}>Alert: {display(threshold)}</span>}
         {offset !== undefined && sample && cursor !== undefined && <>
           {sample.map(({ value, color }, index) => <span key={index} className="orb-observability-dot" aria-hidden="true"
             style={{ left: `${offset * 100}%`, top: `${y(value) / height * 100}%`, background: color }} />)}
