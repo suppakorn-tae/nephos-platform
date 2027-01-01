@@ -65,6 +65,7 @@
 .s10-panel .s10-row-actions { width: 1%; padding-inline: .75rem; }
 .s10-row-actions > div { gap: .25rem .875rem; white-space: nowrap; }
 .s10-row-actions .s10-plain { color: var(--text-secondary); font-weight: 400; }
+.s10-row-actions .s10-delete { color: var(--danger-text); }
 .s10-row-actions .s10-plain:disabled { visibility: hidden; }
 .s10-panel footer { border-block-start: 1px solid var(--line); padding-block: .4375rem; font-size: var(--type-helper); }
 .s10-page-size, .s10-pages { color: var(--text-secondary); }

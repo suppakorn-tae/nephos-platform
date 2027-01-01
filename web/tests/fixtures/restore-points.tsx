@@ -1,8 +1,9 @@
-// Exercises S10 with a test owner for restore-point reads, the restore draft and action intents.
+// Exercises S10 and S20 with a test owner for restore-point reads and action intents.
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { Archive, Camera, LayoutGrid } from "lucide-react";
 import { ServicesMenu, serviceCatalogue } from "../../app/account/services-menu";
+import { DeleteRestorePoint } from "../../app/project/backups/delete-restore-point";
 import { RestorePointsView, type RestoreNode, type RestorePoint } from "../../app/project/backups/restore-points-view";
 import { RestoreDrawer, type RestoreDraft } from "../../app/project/backups/restore-drawer";
 import { AppShell } from "../../components/app-shell";
@@ -34,6 +35,7 @@ function Fixture() {
   const [query, setQuery] = useState<Ready["query"]>({ q: "", orb: "", since: "30d", order_by: data.orderBy, page_size: data.pageSize });
   const [offset, setOffset] = useState(0);
   const [target, setTarget] = useState<string | undefined>();
+  const [deleteTarget, setDeleteTarget] = useState<string | undefined>();
   const [draft, setDraft] = useState<RestoreDraft>({ new_orb_name: "", node_id: "" });
   const heading = useRef<HTMLHeadingElement>(null);
   const entry = useRef<HTMLAnchorElement>(null);
@@ -62,12 +64,17 @@ function Fixture() {
       history.replaceState(null, "", "/project/overview/");
       setMode(undefined);
       setTarget(undefined);
+      setDeleteTarget(undefined);
     }
     if (action.kind === "restore") {
       opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const backup = data.rows.find(row => row.id === action.backupId);
       setDraft({ new_orb_name: `${backup?.workload?.name ?? "orb"}-restore`, node_id: data.nodes[0]?.id ?? "" });
       setTarget(action.backupId);
+    }
+    if (action.kind === "reviewDelete") {
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDeleteTarget(action.backupId);
     }
   };
 
@@ -97,6 +104,7 @@ function Fixture() {
     : mode === "denied" ? { kind: "denied", instruction: "Ask a project owner to restore access." }
     : ready;
   const backup = data.rows.find(row => row.id === target);
+  const backupToDelete = data.rows.find(row => row.id === deleteTarget);
 
   const items: NavRailItem[] = [
     { id: "backups", label: "Backups", href: "/project/backups/restore-points/", icon: <Archive size={16} />,
@@ -120,6 +128,13 @@ function Fixture() {
   >
     {open ? <>
       <RestorePointsView projectName={projectName} projectId={projectId} state={state} onAction={onAction} headingRef={heading} />
+      {backupToDelete && <DeleteRestorePoint projectId={projectId} backup={backupToDelete} now={data.now}
+        canDelete={ready.allowedActions(backupToDelete).includes("deleteBackup")} returnFocus={opener}
+        onCancel={() => setDeleteTarget(undefined)}
+        onDelete={intent => {
+          globalThis.s10Events.push({ kind: "deleteBackup", ...intent });
+          setDeleteTarget(undefined);
+        }} />}
       {backup && <RestoreDrawer backup={backup} orb={backup.workload!}
         sourceState={data.orbStates[backup.workload?.id ?? ""] ?? "running"} downNode={data.downNode}
         nodes={data.nodes} now={data.now} draft={draft}
