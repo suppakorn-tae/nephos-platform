@@ -1,0 +1,22 @@
+.s18-backup-rows {
+  display: grid;
+  gap: .5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.s18-backup-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  min-block-size: 2.75rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+
+.s18-row-name { font-weight: var(--weight-semibold); }
+.s18-backup-rows .s18-row-menu { margin-inline-start: auto; }
