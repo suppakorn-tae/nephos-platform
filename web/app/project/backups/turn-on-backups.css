@@ -1,0 +1,124 @@
+/* S9 stacks the enablement draft on the A12 drawer grid with readable disk rows. */
+.s9-turn-on-rows { margin: 0; padding: 0; list-style: none; display: grid; }
+.s9-turn-on-rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1.5rem;
+  border-block-start: 1px solid var(--line);
+  padding: .5rem 0;
+}
+.s9-turn-on-row-name { font-weight: var(--weight-semibold); min-inline-size: 6rem; }
+.s9-turn-on-entry { color: var(--text-secondary); }
+.edit-user-drawer.s9-turn-on {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.s9-turn-on::backdrop {
+  background: linear-gradient(transparent var(--top-bar-height), var(--overlay) var(--top-bar-height));
+}
+
+.s9-turn-on-body { padding-block: var(--gutter); }
+.s9-turn-on-body > * + * { margin-block-start: 1.5rem; }
+.s9-turn-on-body .form-field + div { margin-block-start: 1.5rem; }
+.s9-turn-on .edit-user-header p,
+.s9-turn-on .form-field-label { line-height: var(--leading-helper); }
+.s9-turn-on .form-field-label { font-size: var(--type-helper); }
+.s9-turn-on-label {
+  margin: 0 0 .5rem;
+  font-size: var(--type-body);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-helper);
+}
+.s9-turn-on-note { color: var(--muted); font-size: var(--type-helper); }
+.s9-turn-on .read-state { padding-block: .75rem; }
+.s9-turn-on-modes { display: grid; gap: .125rem; }
+.s9-turn-on-choice {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  align-items: start;
+  column-gap: .625rem;
+  row-gap: .125rem;
+  min-block-size: var(--target-size);
+  padding: .375rem .5rem;
+  border-radius: var(--panel-radius);
+}
+.s9-turn-on-choice [role="radio"] { grid-area: 1 / 1; margin-block-start: .1875rem; }
+.s9-turn-on-choice-title { grid-column: 2; }
+.s9-turn-on-hint { grid-column: 2; margin: 0; color: var(--muted); font-size: var(--type-helper); }
+.s9-turn-on-choice:has([role="radio"]:enabled):hover { background: var(--surface-hover); }
+.s9-turn-on-choice:has([role="radio"]:enabled) { cursor: pointer; }
+.s9-turn-on-choice:has([role="radio"]:disabled) { opacity: .65; }
+.s9-turn-on-value { margin: 0; }
+.s9-turn-on-body .s9-turn-on-value + .s9-turn-on-hint { margin-block-start: .25rem; }
+.s9-turn-on-body > div > .s9-turn-on-hint { margin-block-start: .5rem; }
+.s9-turn-on-keep {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+}
+.s9-turn-on-keep:focus-within { border-color: var(--accent); }
+.s9-turn-on-keep-value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: .5rem;
+  min-inline-size: 0;
+  min-block-size: var(--target-size);
+  padding-inline: .75rem;
+}
+.s9-turn-on-keep-value input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+.s9-turn-on-keep-value input:focus-visible { outline: none; }
+.s9-turn-on-keep-value > span { flex: none; color: var(--muted); font-size: var(--type-helper); white-space: nowrap; }
+.s9-turn-on-keep-step {
+  min-inline-size: var(--target-size);
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.s9-turn-on-disks { margin: 0; padding: 0; list-style: none; display: grid; gap: .25rem; }
+.s9-turn-on-start {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  width: fit-content;
+  min-block-size: var(--target-size);
+  cursor: pointer;
+}
+.s9-turn-on-indent { margin-inline-start: 1.625rem; }
+.s9-turn-on-estimate { display: flex; gap: .5rem; align-items: flex-start; }
+.s9-turn-on-estimate svg { flex: none; margin-block-start: .125rem; }
+.s9-turn-on-estimate p { margin: 0; }
+.s9-turn-on-estimate p + p { margin-block-start: .25rem; }
+.s9-turn-on .edit-user-footer { padding-block: .8125rem; }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .s9-turn-on { --target-size: var(--control-height); }
+  .s9-turn-on .edit-user-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding: .3125rem .75rem;
+  }
+  .s9-turn-on .edit-user-footer [data-variant="primary"] { min-inline-size: 5.5rem; }
+}
+
+@media (width < 48rem) {
+  .edit-user-drawer.s9-turn-on { width: 100%; }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .s9-turn-on .edit-user-header .dashboard-button { min-inline-size: 2.75rem; }
+}
