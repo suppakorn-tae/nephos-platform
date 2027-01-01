@@ -1,5 +1,6 @@
 /* Aligns A72 with the cluster header and the operations drawer grid. */
 .operations-drawer.cluster-audit-event {
+  box-sizing: border-box;
   inset-block-start: var(--top-bar-height);
   height: calc(100dvh - var(--top-bar-height));
 }
