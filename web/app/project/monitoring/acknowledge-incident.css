@@ -1,0 +1,58 @@
+/* Composes the O25 warning, explanation and actions inside the shared dialog. */
+.confirm-dialog.acknowledge-incident-dialog {
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.acknowledge-incident-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.acknowledge-incident-header > svg {
+  margin-block-start: .3125rem;
+  color: var(--danger-text);
+}
+
+.acknowledge-incident-header .acknowledge-incident-close {
+  min-inline-size: var(--control-height);
+  margin-block: calc((var(--leading-dialog-title) - var(--control-height)) / 2);
+  margin-inline-end: -.5rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.acknowledge-incident-body {
+  display: grid;
+  gap: .75rem;
+  padding: 1.25rem var(--gutter) 1.5rem;
+}
+
+.acknowledge-incident-body .confirm-dialog-description { line-height: var(--leading-helper); }
+
+.acknowledge-incident-footer {
+  padding: .75rem var(--gutter);
+  border-block-start: 1px solid var(--line);
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .acknowledge-incident-header .acknowledge-incident-close {
+    min-inline-size: var(--target-size);
+    margin-block: calc((var(--leading-dialog-title) - var(--target-size)) / 2);
+  }
+}
+
+@media (width >= 48rem) and (pointer: fine) {
+  .acknowledge-incident-dialog .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: .25rem;
+  }
+}
