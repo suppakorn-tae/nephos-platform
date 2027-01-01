@@ -3,6 +3,7 @@ import { Archive, LayoutGrid, Server, Settings } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { BackupsView, type BackupAction, type BackupDestination } from "../../app/admin/backups/backups-view";
+import { DatabaseCopy, type DatabaseCopyOperation } from "../../app/admin/backups/database-copy";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
 import { Button } from "../../components/ui/button";
@@ -14,7 +15,26 @@ type Data = Omit<ComponentProps<typeof BackupsView>, "onAction">;
 
 declare global {
   var a21Actions: BackupAction[];
+  var a70ViewedOperations: string[];
 }
+
+const runningCopy: DatabaseCopyOperation = {
+  id: "0193e0a4-4fae-76ec-8b57-1e895523b0a4",
+  state: "running",
+  steps: [
+    { seq: 1, name: "Check destination", state: "done" },
+    { seq: 2, name: "Create a consistent database copy", state: "running" },
+    { seq: 3, name: "Write the backup file", state: "pending" },
+    { seq: 4, name: "Record the run", state: "pending" },
+  ],
+};
+const failedCopy: DatabaseCopyOperation = {
+  id: "0193e0a4-4fae-76ec-8b57-1e895523b0a5",
+  state: "failed",
+  error: { type: "about:blank", title: "Copy failed", status: 409, code: "FAILED_PRECONDITION",
+    request_id: "fixture-copy-request" },
+  steps: [{ seq: 1, name: "Check Recovery drive", state: "failed", error: "Recovery drive is unavailable." }],
+};
 
 const giB = 1024 ** 3;
 const nas: BackupDestination = {
@@ -71,7 +91,11 @@ const previews: Partial<Record<BackupAction["kind"], string>> = {
 function Fixture() {
   const path = "/admin/backups/";
   const open = location.pathname === path;
-  const data = new URLSearchParams(location.search).has("alternate") ? alternate : ready;
+  const query = new URLSearchParams(location.search);
+  const data = query.has("alternate") ? alternate : ready;
+  const copyState = query.get("database-copy");
+  const [showCopy, setShowCopy] = useState(false);
+  const copy = copyState === "failed" ? failedCopy : copyState === "pending" ? null : runningCopy;
   const [preview, setPreview] = useState("");
   const opener = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -85,6 +109,9 @@ function Fixture() {
 
   function onAction(action: BackupAction) {
     globalThis.a21Actions.push(action);
+    if (action.kind === "copyDatabaseNow" && copyState) {
+      setShowCopy(true);
+    }
     const title = previews[action.kind];
     if (title) {
       opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -102,6 +129,11 @@ function Fixture() {
     search={<Input aria-label="Search console" className="form-field-control" placeholder="Search resources, services and docs" />}
     cluster={<StatusBadge variant="warning">1 node down</StatusBadge>}>
     {open ? <BackupsView {...data} onAction={onAction} /> : <main className="route-shell"><h1>Cluster overview</h1></main>}
+    {showCopy && <DatabaseCopy operation={copy} onClose={() => setShowCopy(false)}
+      onViewOperation={query.has("no-operation-access") ? undefined : id => {
+        globalThis.a70ViewedOperations.push(id);
+        setShowCopy(false);
+      }} />}
     <Root open={!!preview} onOpenChange={isOpen => { if (!isOpen) setPreview(""); }}>
       <Portal>
         <Content className="a21-fixture-dialog" aria-describedby={undefined} onCloseAutoFocus={event => {
@@ -117,4 +149,5 @@ function Fixture() {
 }
 
 globalThis.a21Actions = [];
+globalThis.a70ViewedOperations = [];
 createRoot(document.getElementById("fixture")!).render(<Fixture />);
