@@ -1,0 +1,26 @@
+/* Fits the S28 status badge and footer controls to the operation summary. */
+.snapshot-deletion .operation-summary .status-badge {
+  justify-content: center;
+  min-inline-size: 5.125rem;
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+  border-radius: var(--panel-radius);
+}
+
+.snapshot-deletion .operation-summary .status-badge > span { display: none; }
+
+.snapshot-deletion .operation-summary .status-badge[data-variant="info"] {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+
+.snapshot-deletion [data-state="running"] .operation-step-number { background: var(--accent); color: light-dark(white, var(--header)); }
+
+.snapshot-deletion .operations-footer [data-variant="default"] { color: var(--accent-text); }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .snapshot-deletion .operations-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+}
