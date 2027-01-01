@@ -39,7 +39,7 @@ export const referenceProps: ComponentProps<typeof IncidentView> = {
   project: reference.project_id, projectName: "ml", incident: reference.id, tab: "incidents", timeZone: "Asia/Bangkok",
   now, onAction: () => {},
   state: {
-    kind: "ready", detail: reference, canOpenResource: true, canOpenMetrics: true, canEditPolicy: true,
+    kind: "ready", detail: reference, canOpenResource: true, canOpenMetrics: true, canOpenPolicy: true, canEditPolicy: true,
     canAcknowledge: true, peakLabel: "97% at 12:02", notificationSummary: "Bell, 4 members",
     chart: {
       title: "train-3 · CPU utilization", description: "Today · % of 4 vCPU", minimum: 100, unit: "%", fill: true,
@@ -105,7 +105,9 @@ function Fixture() {
     if (action.kind === "acknowledgeIncident") { setAcknowledged(true); setAckOpen(false); }
   }
 
-  const state: IncidentState = failed ? { kind: "error", instruction: "Retry the incident read.", requestId: "req-o8" }
+  const denied = params.has("denied");
+  const state: IncidentState = denied ? { kind: "denied", instruction: "You no longer have access to this incident.", requestId: "req-o8-denied" }
+    : failed ? { kind: "error", instruction: "Retry the incident read.", requestId: "req-o8" }
     : { ...baseState, detail: { ...row, status: acknowledged ? "acknowledged" : row.status }, canAcknowledge,
       acknowledgement: { open: ackOpen } };
 

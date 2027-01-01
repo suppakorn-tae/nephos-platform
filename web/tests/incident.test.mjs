@@ -38,6 +38,12 @@ test("O8 displays the incident, sampled metric, and newest events first", () => 
   assert.match(html, /Alert: 80%/);
   assert.match(html, /Open in Metrics explorer/);
   assert.match(html, /Edit policy/);
+  assert.equal(html.match(/data-variant="primary"/g)?.length, 1);
+  assert.match(html, /data-variant="primary"[^>]*><span class="button-label">Edit policy</);
+  assert.match(html, /class="dashboard-button o8-link"[^>]*><span class="button-label">High CPU</);
+  assert.match(html, /aria-label="Expand train-3 · CPU utilization"/);
+  assert.match(html, /aria-label="train-3 · CPU utilization options"/);
+  assert.match(html, /When \(UTC\+7\) ↓/);
   assert.match(html, /Resolved: CPU below 80% for 5 min[\s\S]*Tae acknowledged[\s\S]*Opened: CPU above 80% since 11:25/);
   assert.doesNotMatch(html, />Acknowledge</);
 });
@@ -49,10 +55,22 @@ test("O8 follows different values and permissions and omits obsolete reads", () 
   assert.match(html, /Today, 08:07/);
   assert.match(html, /93/);
   assert.match(html, /No metric samples/);
+  assert.match(html, /<dt>Policy<\/dt><dd>Disk space<\/dd>/);
+  assert.match(html, /When \(UTC\) ↓/);
   assert.doesNotMatch(html, /train-3|Edit policy|Open in Metrics explorer|>Acknowledge</);
+  assert.doesNotMatch(html, /button-label">Disk space|aria-label="Expand|data-variant="primary"/);
   const loading = render({ ...referenceProps, incident: alternateProps.incident });
   assert.match(loading, /Loading incident/);
   assert.doesNotMatch(loading, /train-3|Edit policy/);
+});
+
+test("O8 gates the policy link and labels the timeline zone with its UTC offset", () => {
+  const closed = render({ ...referenceProps, state: { ...referenceProps.state, canOpenPolicy: false } });
+  assert.match(closed, /<dt>Policy<\/dt><dd>High CPU<\/dd>/);
+  assert.doesNotMatch(closed, /button-label">High CPU/);
+  const utc = render({ ...referenceProps, timeZone: "UTC" });
+  assert.match(utc, /When \(UTC\) ↓/);
+  assert.doesNotMatch(utc, /Asia\/Bangkok/);
 });
 
 test("O8 labels numeric thresholds in the metric's unit", () => {

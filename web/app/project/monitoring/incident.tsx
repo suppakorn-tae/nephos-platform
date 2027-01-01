@@ -2,6 +2,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ComponentProps } from "react";
+import { EllipsisVertical, Maximize2 } from "lucide-react";
 import { NoPermission } from "../../../components/feedback/no-permission";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { RouteShell } from "../../../components/route-shell";
@@ -22,8 +23,8 @@ type Chart = Omit<ComponentProps<typeof OrbMetricPlot>, "timeZone" | "onZoom"> &
 type Target = { project: string; incident: string; tab: AlertsTab };
 
 export type IncidentAction = Target & (
-  | { kind: "back" | "openProject" | "openMonitoring" | "refresh" | "acknowledgeIncident" }
-  | { kind: "editPolicy"; policyId: string }
+  | { kind: "back" | "openProject" | "openMonitoring" | "refresh" | "acknowledgeIncident" | "expandChart" | "openChartMenu" }
+  | { kind: "editPolicy" | "openPolicy"; policyId: string }
   | { kind: "openMetrics" | "openResource"; resource: IncidentResource & { id: string } }
   | { kind: "setAcknowledgementOpen"; open: boolean }
 );
@@ -36,6 +37,7 @@ type Ready = {
   notificationSummary?: string;
   canOpenResource?: boolean;
   canOpenMetrics?: boolean;
+  canOpenPolicy?: boolean;
   canEditPolicy?: boolean;
   canAcknowledge?: boolean;
   acknowledgement?: { open: boolean; pending?: boolean; failure?: string };
@@ -55,6 +57,17 @@ type Props = Target & {
 const statusVariant = { open: "warning", acknowledged: "info", resolved: "success" } as const;
 const statusLabel = { open: "Open", acknowledged: "Acknowledged", resolved: "Resolved" } as const;
 
+// Pairs the zone with its UTC offset as the profile picker does, e.g. "UTC+7" for Asia/Bangkok.
+function zoneLabel(zone: string) {
+  try {
+    const offset = new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "shortOffset" })
+      .formatToParts(new Date(0)).find(part => part.type === "timeZoneName")?.value ?? "";
+    return offset.replace(/^GMT/, "UTC").replace(/^UTC([+-])0$/, "UTC") || zone;
+  } catch {
+    return zone;
+  }
+}
+
 function IncidentTime({ value, timeZone, now }: { value?: string | null; timeZone: string; now: Date }) {
   if (!value) return "—";
   const date = new Date(value);
@@ -70,6 +83,7 @@ function IncidentDetails({ state, target, onAction, timeZone, now }: {
 }) {
   const { detail, chart } = state;
   const { policy } = detail;
+  const plot = chart?.traces.some(trace => trace.segments.some(segment => segment.length > 0)) ? chart : undefined;
   const resource = detail.resource?.id ? { ...detail.resource, id: detail.resource.id } : undefined;
   const events = detail.timeline?.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const time = (value?: string | null) => <IncidentTime value={value} timeZone={timeZone} now={now} />;
@@ -79,7 +93,9 @@ function IncidentDetails({ state, target, onAction, timeZone, now }: {
       <section className="o8-panel">
         <h2>Incident</h2>
         <dl>
-          <dt>Policy</dt><dd>{policy?.name ?? "—"}</dd>
+          <dt>Policy</dt><dd>{policy?.id && state.canOpenPolicy
+            ? <Button className="o8-link" onClick={() => onAction({ ...target, kind: "openPolicy", policyId: policy.id })}>{policy.name || policy.id}</Button>
+            : policy?.name ?? "—"}</dd>
           <dt>Resource</dt><dd>{resource?.id && state.canOpenResource
             ? <Button className="o8-link" onClick={() => onAction({ ...target, kind: "openResource", resource })}>{resource.name || resource.id}</Button>
             : detail.resource?.name || detail.resource?.id || "—"}</dd>
@@ -90,17 +106,30 @@ function IncidentDetails({ state, target, onAction, timeZone, now }: {
         </dl>
       </section>
       <section className="o8-panel orb-observability-card">
-        {chart && chart.traces.some(trace => trace.segments.some(segment => segment.length > 0)) ? <>
-          <h2>{chart.title}</h2>
-          {chart.description && <p className="o8-chart-description">{chart.description}</p>}
-          <OrbMetricPlot {...chart} timeZone={timeZone} />
-        </> : <EmptyState title="No metric samples" message="Metric data is unavailable for this incident." />}
+        {chart && <header>
+          <div>
+            <h2>{chart.title}</h2>
+            {chart.description && <p className="o8-chart-description">{chart.description}</p>}
+          </div>
+          <div className="orb-observability-card-actions">
+            <Button className="orb-observability-icon" aria-label={`Expand ${chart.title}`} disabled={!plot}
+              onClick={() => onAction({ ...target, kind: "expandChart" })}>
+              <Maximize2 size={14} aria-hidden="true" />
+            </Button>
+            <Button className="orb-observability-icon" aria-label={`${chart.title} options`} disabled={!plot}
+              onClick={() => onAction({ ...target, kind: "openChartMenu" })}>
+              <EllipsisVertical size={14} aria-hidden="true" />
+            </Button>
+          </div>
+        </header>}
+        {plot ? <OrbMetricPlot {...plot} timeZone={timeZone} /> :
+          <EmptyState title="No metric samples" message="Metric data is unavailable for this incident." />}
       </section>
     </div>
     <section className="o8-panel o8-timeline">
       <h2>Timeline{events && <span> ({events.length})</span>}</h2>
       {events?.length ? <table aria-label="Incident timeline">
-        <thead><tr><th scope="col">When ({timeZone})</th><th scope="col">Event</th></tr></thead>
+        <thead><tr><th scope="col">When ({zoneLabel(timeZone)}) ↓</th><th scope="col">Event</th></tr></thead>
         <tbody>{events.map(({ at, event }, index) => <tr key={index}><td>{time(at)}</td><td>{event}</td></tr>)}</tbody>
       </table> : <EmptyState message={events ? "No timeline events" : "Timeline unavailable"} />}
     </section>
@@ -141,7 +170,7 @@ export function IncidentView({ project, incident, tab, projectName, state: read,
           Open in Metrics explorer
         </Button>}
         {policyId && state.canEditPolicy &&
-          <Button onClick={() => onAction({ ...target, kind: "editPolicy", policyId })}>Edit policy</Button>}
+          <Button variant="primary" onClick={() => onAction({ ...target, kind: "editPolicy", policyId })}>Edit policy</Button>}
         <AcknowledgeIncident project={project} incident={state.detail} canAcknowledge={Boolean(state.canAcknowledge)}
           open={state.acknowledgement?.open ?? false} pending={state.acknowledgement?.pending}
           failure={state.acknowledgement?.failure}

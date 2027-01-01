@@ -46,6 +46,7 @@ async function mount(page, search = "") {
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const intents = page => page.evaluate(() => globalThis.o8Intents);
 const message = "train-3 CPU above 80% for 15 min";
+const chartTitle = "train-3 · CPU utilization";
 const title = page => page.getByRole("heading", { level: 1, name: message });
 
 for (const [capture, width, theme] of [["light", 1440, "light"], ["dark", 1440, "dark"], ["320", 320, "light"]]) {
@@ -93,9 +94,16 @@ for (const [capture, width, theme] of [["light", 1440, "light"], ["dark", 1440, 
 
     await chart.press("ArrowRight");
     await expect(page.locator(".o8-panels .sr-only[role=status]")).toContainText(/train-3 · mean: \d+%/);
+    await expect(timeline.getByRole("columnheader").first()).toHaveText("When (UTC+7) ↓");
+    await button(page, "High CPU").press("Enter");
+    await button(page, `Expand ${chartTitle}`).press("Enter");
+    await button(page, `${chartTitle} options`).press("Enter");
     await edit.press("Enter");
     await metrics.press("Enter");
     expect(await intents(page)).toEqual([
+      { kind: "openPolicy", project: "project-ml", incident: "inc-train-3", tab: "incidents", policyId: "policy-high-cpu" },
+      { kind: "expandChart", project: "project-ml", incident: "inc-train-3", tab: "incidents" },
+      { kind: "openChartMenu", project: "project-ml", incident: "inc-train-3", tab: "incidents" },
       { kind: "editPolicy", project: "project-ml", incident: "inc-train-3", tab: "incidents", policyId: "policy-high-cpu" },
       { kind: "openMetrics", project: "project-ml", incident: "inc-train-3", tab: "incidents",
         resource: { id: "orb-train-3", name: "train-3", type: "orb" } },
@@ -122,6 +130,8 @@ test("O8 keeps the bell return tab and renders viewer data after a failed read",
   await button(page, "Retry").press("Enter");
   await expect(page.getByRole("heading", { name: /Archive volume crossed/ })).toBeVisible();
   await expect(page.getByText("archive-volume-9", { exact: true })).toBeVisible();
+  await expect(button(page, "Disk space")).toHaveCount(0);
+  await expect(page.locator(".o8-panel dd").first()).toHaveText("Disk space");
   await expect(page.getByText("No metric samples")).toBeVisible();
   for (const name of ["Edit policy", "Open in Metrics explorer", "Acknowledge"]) await expect(button(page, name)).toHaveCount(0);
   await button(page, "Alerts").press("Enter");
@@ -151,5 +161,21 @@ test("O8 emits acknowledgement only on explicit member confirmation", async ({ p
   expect((await intents(page)).at(-1)).toEqual({
     kind: "acknowledgeIncident", project: "project-archive", incident: "inc-volume-9", tab: "incidents",
   });
+  expect(requests).toEqual([]);
+});
+
+test("O8 renders the denied state and exits back to the list", async ({ page }) => {
+  const requests = await mount(page, "?role=viewer&denied");
+  await button(page, "Open incident from bell").press("Enter");
+  await expect(page.getByText("You don’t have access")).toBeVisible();
+  await expect(page.getByText("You no longer have access to this incident.")).toBeVisible();
+  await expect(page.getByText("req-o8-denied")).toBeVisible();
+  const exit = button(page, "Back to Alerts");
+  await expect(exit).toBeFocused();
+  await exit.press("Enter");
+  await expect(button(page, "Open incident from bell")).toBeVisible();
+  expect(await intents(page)).toEqual([
+    { kind: "back", project: "project-archive", incident: "inc-volume-9", tab: "incidents" },
+  ]);
   expect(requests).toEqual([]);
 });
