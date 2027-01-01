@@ -263,6 +263,7 @@
 }
 
 .orb-chart-menu {
+  box-sizing: border-box;
   inline-size: min(14rem, var(--radix-dropdown-menu-content-available-width));
   min-inline-size: 0;
   border-color: var(--line);

@@ -66,7 +66,8 @@ for (const width of [1440, 320]) {
       await expect(item(page, labels[1])).toBeFocused();
       await expect(menu(page)).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
 
-      const [button, popup] = await Promise.all([trigger(page).boundingBox(), menu(page).boundingBox()]);
+      // The Radix modal hides the app root from the a11y tree while open — query the trigger by attribute.
+      const [button, popup] = await Promise.all([page.locator('button[aria-label="CPU utilization options"]').boundingBox(), menu(page).boundingBox()]);
       expect(popup.x).toBeGreaterThanOrEqual(8);
       expect(popup.x + popup.width).toBeLessThanOrEqual(width - 8);
       expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
