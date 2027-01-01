@@ -44,7 +44,7 @@
 }
 .s13-fixture h2 { margin: 0; font-size: var(--type-panel-title); }
 .s13-fixture-panels p { margin: .25rem 0 0; color: var(--muted); font-size: var(--type-helper); }
-.s13-fixture dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.s13-fixture dl:not(.operation-summary) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .s13-fixture dt { color: var(--text-secondary); }
 .s13-fixture dd { margin: .125rem 0 0; }
 .s13-fixture-banner {
@@ -60,5 +60,5 @@
 .s13-fixture-banner svg { margin-block-start: .1875rem; flex: none; }
 @media (width < 48rem) {
   .s13-fixture-panels { grid-template-columns: 1fr; }
-  .s13-fixture dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .s13-fixture dl:not(.operation-summary) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

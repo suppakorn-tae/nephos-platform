@@ -1,4 +1,4 @@
-// Renders S24 from an accepted attach or a subsequent authorized operation read.
+// Renders S24 and shares the volume attachment operation drawer with S25.
 "use client";
 
 import { Info, X } from "lucide-react";
@@ -19,6 +19,17 @@ export type AttachProgressState = {
   onViewOperation: (input: GetOperationInput) => void;
 } | { operation?: undefined };
 
+type OperationSummary = Pick<GetOperationOutput, "id" | "state" | "target" | "steps" | "error">;
+type ProgressState = {
+  operation: OperationSummary;
+  onViewOperation: (input: GetOperationInput) => void;
+} | { operation?: undefined };
+
+type ProgressControls = {
+  returnFocus: RefObject<HTMLElement | null>;
+  onClose: () => void;
+};
+
 const statuses = {
   queued: { label: "Queued", variant: "neutral" },
   running: { label: "Running", variant: "info" },
@@ -33,8 +44,24 @@ const stepLabels: Record<OperationStep["state"], string> = {
 
 export function AttachmentProgress({ state, returnFocus, onClose }: {
   state: AttachProgressState;
-  returnFocus: RefObject<HTMLElement | null>;
-  onClose: () => void;
+} & ProgressControls) {
+  const orbName = state.operation && state.orbName;
+  return <VolumeAttachmentProgress state={state} returnFocus={returnFocus} onClose={onClose}
+    title="Attachment progress" verb="Attach" failureTitle="Attachment failed"
+    runningHint={orbName
+      ? `Mount the new device inside ${orbName} after it appears.`
+      : "Mount the new device inside the Orb after it appears."}
+    failureHint="Check that the volume and the Orb share a node before retrying." />;
+}
+
+export function VolumeAttachmentProgress({ state, returnFocus, onClose, title, verb,
+  runningHint, failureTitle, failureHint }: ProgressControls & {
+  state: ProgressState;
+  title: string;
+  verb: string;
+  runningHint: string;
+  failureTitle: string;
+  failureHint: string;
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -43,9 +70,6 @@ export function AttachmentProgress({ state, returnFocus, onClose }: {
   const steps = [...(operation?.steps ?? [])].sort((a, b) => a.seq - b.seq);
   const completed = steps.filter(step => step.state === "done").length;
   const status = operation && statuses[operation.state];
-  const mountHint = operation && (state.orbName
-    ? `Mount the new device inside ${state.orbName} after it appears.`
-    : "Mount the new device inside the Orb after it appears.");
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -68,17 +92,17 @@ export function AttachmentProgress({ state, returnFocus, onClose }: {
     <div className="operations-layout">
       <header className="operations-header">
         <div>
-          <h2 id={id} ref={heading} tabIndex={-1}>Attachment progress</h2>
+          <h2 id={id} ref={heading} tabIndex={-1}>{title}</h2>
           <p id={`${id}-summary`}>Operation summary</p>
         </div>
-        <Button className="operations-close" aria-label="Close attachment progress" title="Close" onClick={dismiss}>
+        <Button className="operations-close" aria-label={`Close ${title.toLowerCase()}`} title="Close" onClick={dismiss}>
           <X size={14} aria-hidden="true" />
         </Button>
       </header>
-      <div className="operations-body" role="region" aria-label="Attachment progress details" tabIndex={0}>
+      <div className="operations-body" role="region" aria-label={`${title} details`} tabIndex={0}>
         {operation && status ? <>
           <dl className="operation-summary" aria-live="polite">
-            <div><dt>Target</dt><dd><strong>Attach {operation.target.name || operation.target.id}</strong></dd></div>
+            <div><dt>Target</dt><dd><strong>{verb} {operation.target.name || operation.target.id}</strong></dd></div>
             <div><dt>Status</dt><dd><StatusBadge variant={status.variant}>{status.label}</StatusBadge></dd></div>
             <div><dt>Steps completed</dt><dd>{steps.length ? `${completed} of ${steps.length}` : "Unknown"}</dd></div>
             <div><dt>Operation ID</dt><dd><code>{operation.id}</code></dd></div>
@@ -100,13 +124,13 @@ export function AttachmentProgress({ state, returnFocus, onClose }: {
           {(operation.state === "running" || operation.state === "queued") &&
             <Alert className="feedback-alert attachment-progress-notice">
               <strong><Info size={14} aria-hidden="true" />You can close this panel</strong>
-              <p>{mountHint}</p>
+              <p>{runningHint}</p>
             </Alert>}
           {operation.state === "failed" && <Alert tone="error">
-            <strong>Attachment failed</strong>
+            <strong>{failureTitle}</strong>
             {(operation.error?.detail || operation.error?.title) &&
               <p>{operation.error.detail || operation.error.title}</p>}
-            <p>Check that the volume and the Orb share a node before retrying.</p>
+            <p>{failureHint}</p>
             {operation.error?.request_id && <p>Request ID <code>{operation.error.request_id}</code></p>}
           </Alert>}
         </> : <Alert tone="warning">You don’t have access to this operation.</Alert>}
