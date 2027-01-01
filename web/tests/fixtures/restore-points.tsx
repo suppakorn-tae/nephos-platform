@@ -1,8 +1,9 @@
-// Exercises S10, S20 and S21 with a test owner for restore-point reads and action intents.
+// Exercises S10, S20, S21 and S32 with a test owner for restore-point reads and action intents.
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { Archive, Camera, LayoutGrid } from "lucide-react";
 import { ServicesMenu, serviceCatalogue } from "../../app/account/services-menu";
+import { BackupDeletion, type BackupDeletionOperation } from "../../app/project/backups/backup-progress";
 import { DeleteRestorePoint } from "../../app/project/backups/delete-restore-point";
 import { ReplaceDisks, type ReplacementOrb, type RestoreDiskMapping } from "../../app/project/backups/replace-disks";
 import { RestorePointsView, type RestoreNode, type RestorePoint } from "../../app/project/backups/restore-points-view";
@@ -21,12 +22,14 @@ type Data = {
   orbStates: Record<string, "running" | "stopped" | "unknown">;
   downNode?: string;
   rows: readonly RestorePoint[];
+  deletion?: { operation: BackupDeletionOperation | null; canView: boolean };
   replacement?: { orb: ReplacementOrb; mappings: readonly RestoreDiskMapping[]; eligible: boolean };
 };
 
 declare global {
   var s10Fixture: Data;
   var s10Events: unknown[];
+  var s32UpdateOperation: (operation: BackupDeletionOperation) => void;
 }
 
 function Fixture() {
@@ -39,6 +42,8 @@ function Fixture() {
   const [target, setTarget] = useState<string | undefined>();
   const [replacementStep, setReplacementStep] = useState<"review" | "returned">();
   const [deleteTarget, setDeleteTarget] = useState<string | undefined>();
+  const [trackingDeletion, setTrackingDeletion] = useState<RestorePoint>();
+  const [deletionOperation, setDeletionOperation] = useState<BackupDeletionOperation | null>(null);
   const [draft, setDraft] = useState<RestoreDraft>({ new_orb_name: "", node_id: "" });
   const heading = useRef<HTMLHeadingElement>(null);
   const entry = useRef<HTMLAnchorElement>(null);
@@ -49,6 +54,10 @@ function Fixture() {
     if (open) heading.current?.focus();
     else entry.current?.focus();
   }, [open]);
+
+  useLayoutEffect(() => {
+    globalThis.s32UpdateOperation = setDeletionOperation;
+  }, []);
 
   function read() {
     globalThis.s10Events.push({ kind: "listBackups", projectId });
@@ -138,7 +147,16 @@ function Fixture() {
         onDelete={intent => {
           globalThis.s10Events.push({ kind: "deleteBackup", ...intent });
           setDeleteTarget(undefined);
+          if (data.deletion) {
+            setDeletionOperation(data.deletion.operation);
+            setTrackingDeletion(backupToDelete);
+          }
         }} />}
+      {trackingDeletion && <BackupDeletion backup={trackingDeletion} operation={deletionOperation}
+        returnFocus={opener} onClose={() => setTrackingDeletion(undefined)}
+        onViewOperation={data.deletion?.canView
+          ? operationId => globalThis.s10Events.push({ kind: "viewOperation", operationId })
+          : undefined} />}
       {backup && replacementStep !== "review" && <RestoreDrawer backup={backup} orb={backup.workload!}
         sourceState={data.orbStates[backup.workload?.id ?? ""] ?? "running"} downNode={data.downNode}
         nodes={data.nodes} now={data.now} draft={draft}
