@@ -1,0 +1,35 @@
+/* Aligns the S26 summary and desktop controls to the reference drawer. */
+/* Neutralise the S3 fixture's .s13-fixture dl 3-col grid leaking onto this drawer's summary (S25 shares the leak; shared-fixture fix tracked separately). */
+.growth-progress .operation-summary { grid-template-columns: none; }
+.growth-progress .operation-summary .status-badge {
+  justify-content: center;
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+  border-radius: var(--panel-radius);
+}
+
+.growth-progress .operation-summary .status-badge > span { display: none; }
+
+.growth-progress .operation-summary .status-badge[data-variant="info"] {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+
+.growth-progress .operations-footer [data-variant="default"] { color: var(--accent-text); }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .growth-progress .operation-summary .status-badge {
+    min-inline-size: 5.125rem;
+  }
+
+  .growth-progress .operations-close {
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    margin-inline-end: -.25rem;
+  }
+
+  .growth-progress .operations-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+}
