@@ -3,7 +3,7 @@
 
 import "./restore.css";
 import { useId, type Ref as ReactRef } from "react";
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, RotateCw, Search, Trash2, X } from "lucide-react";
 import { RouteShell } from "../../../components/route-shell";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { NoPermission } from "../../../components/feedback/no-permission";
@@ -34,7 +34,6 @@ export type RestorePoint = {
   files: readonly RestorePointFile[];
   manifest_verified: boolean;
   size_bytes: number;
-  etag?: string;
 };
 export type RestorePointList = Page & { items: readonly RestorePoint[] };
 export type RestoreNode = Ref & { note?: string };
@@ -45,7 +44,7 @@ type RestoreAction = Scope & (
   | { kind: "openBackups" }
   | { kind: "openOrb"; orbId: string }
   | { kind: "restore"; backupId: string }
-  | { kind: "reviewDelete"; backupId: string; ifMatch: string }
+  | { kind: "reviewDelete"; backupId: string }
 );
 type Query = {
   q: string;
@@ -223,10 +222,14 @@ function RestorePointTable({ state, projectId, onAction, headingId }: {
         <td role="cell" className="s10-row-actions"><div>
           <Button className="s10-plain" aria-label={`Restore ${row.workload?.name ?? row.id} from ${taken}`}
             disabled={!allowed.includes("restore")}
-            onClick={() => onAction({ kind: "restore", projectId, backupId: row.id })}>Restore</Button>
-          <Button className="s10-plain" aria-label={`Delete restore point ${row.id}`}
+            onClick={() => onAction({ kind: "restore", projectId, backupId: row.id })}>
+            <RotateCw size={14} aria-hidden="true" /> Restore
+          </Button>
+          <Button className="s10-plain s10-delete" aria-label={`Delete restore point ${row.id}`}
             disabled={!allowed.includes("deleteBackup")}
-            onClick={() => { if (row.etag) onAction({ kind: "reviewDelete", projectId, backupId: row.id, ifMatch: row.etag }); }}>Delete</Button>
+            onClick={() => onAction({ kind: "reviewDelete", projectId, backupId: row.id })}>
+            <Trash2 size={14} aria-hidden="true" /> Delete
+          </Button>
         </div></td>
       </tr>;
     })}</tbody>
