@@ -2,6 +2,7 @@
 import { Archive, LayoutGrid, Server, Settings } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
+import { BackupFolderFull } from "../../app/admin/backups/backup-folder-full";
 import { BackupsView, type BackupAction, type BackupDestination } from "../../app/admin/backups/backups-view";
 import { DatabaseCopy, type DatabaseCopyOperation } from "../../app/admin/backups/database-copy";
 import { AppShell } from "../../components/app-shell";
@@ -16,6 +17,7 @@ type Data = Omit<ComponentProps<typeof BackupsView>, "onAction">;
 declare global {
   var a21Actions: BackupAction[];
   var a70ViewedOperations: string[];
+  var a71ManagedDestinations: number;
 }
 
 const runningCopy: DatabaseCopyOperation = {
@@ -81,6 +83,16 @@ const alternate: Data = {
   canManage: false,
 };
 
+type FolderFull = Pick<ComponentProps<typeof BackupFolderFull>, "run" | "destination">;
+const fullRun: FolderFull = {
+  run: { ...ready.runs[0], project: { id: "project-ml", name: "ml" } },
+  destination: nas,
+};
+const vault = { ...nas, id: "vault", name: "Offsite vault", available_bytes: 128 * giB, totalBytes: 512 * giB };
+const changedRun = { ...ready.runs[0], what: "ci-worker", destination_id: vault.id,
+  started_at: "2026-12-21T09:07:00Z", project: { id: "project-course", name: "course-sen201" } };
+const changedHistory: Data = { ...ready, destinations: [vault, usb], runs: [changedRun, ...ready.runs.slice(1)] };
+
 const previews: Partial<Record<BackupAction["kind"], string>> = {
   addDestination: "Add destination",
   editSchedule: "Edit backup schedule",
@@ -92,7 +104,16 @@ function Fixture() {
   const path = "/admin/backups/";
   const open = location.pathname === path;
   const query = new URLSearchParams(location.search);
-  const data = query.has("alternate") ? alternate : ready;
+  const folderState = query.get("folder-full");
+  const changed = folderState === "changed" || folderState === "unmeasured";
+  const allowed = folderState !== "restricted";
+  const data = query.has("alternate") ? alternate : changed ? changedHistory
+    : allowed ? ready : { ...ready, canManage: false, runs: [] };
+  const folderFailure = changed ? {
+    run: changedRun,
+    destination: folderState === "unmeasured" ? { ...vault, totalBytes: undefined } : vault,
+  } : fullRun;
+  const [showFolderFull, setShowFolderFull] = useState(false);
   const copyState = query.get("database-copy");
   const [showCopy, setShowCopy] = useState(false);
   const copy = copyState === "failed" ? failedCopy : copyState === "pending" ? null : runningCopy;
@@ -109,6 +130,10 @@ function Fixture() {
 
   function onAction(action: BackupAction) {
     globalThis.a21Actions.push(action);
+    if (folderState && allowed && action.kind === "viewRun" && action.runId === data.runs[0]?.id) {
+      setShowFolderFull(true);
+      return;
+    }
     if (action.kind === "copyDatabaseNow" && copyState) {
       setShowCopy(true);
     }
@@ -129,6 +154,16 @@ function Fixture() {
     search={<Input aria-label="Search console" className="form-field-control" placeholder="Search resources, services and docs" />}
     cluster={<StatusBadge variant="warning">1 node down</StatusBadge>}>
     {open ? <BackupsView {...data} onAction={onAction} /> : <main className="route-shell"><h1>Cluster overview</h1></main>}
+    {showFolderFull && <BackupFolderFull {...folderFailure} onClose={() => setShowFolderFull(false)}
+      onManageDestinations={() => {
+        globalThis.a71ManagedDestinations++;
+        setShowFolderFull(false);
+        const heading = document.getElementById("a21-destinations");
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus();
+        }
+      }} />}
     {showCopy && <DatabaseCopy operation={copy} onClose={() => setShowCopy(false)}
       onViewOperation={query.has("no-operation-access") ? undefined : id => {
         globalThis.a70ViewedOperations.push(id);
@@ -150,4 +185,5 @@ function Fixture() {
 
 globalThis.a21Actions = [];
 globalThis.a70ViewedOperations = [];
+globalThis.a71ManagedDestinations = 0;
 createRoot(document.getElementById("fixture")!).render(<Fixture />);

@@ -6,6 +6,7 @@ import { RouteShell } from "../../../components/route-shell";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Settings, UpdateSettingsInput } from "../../../data/contract";
+import { backupCapacity, bytesLabel } from "./backup-capacity";
 import "./backups.css";
 
 // Local projections for the backup operations absent from the generated binding.
@@ -75,18 +76,9 @@ type Props = {
 };
 
 const kinds = { nfs4: "NFSv4", smb3: "SMB3", usb: "USB", path: "Path" };
-const units = ["B", "KiB", "MiB", "GiB", "TiB"];
 const number = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const utc = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short",
   year: "numeric", hour: "2-digit", minute: "2-digit" });
-
-function storageUnit(bytes: number) {
-  return units.findLastIndex((_, index) => bytes >= 1024 ** index);
-}
-
-function bytesLabel(bytes: number, unit = Math.max(0, storageUnit(bytes))) {
-  return `${number.format(bytes / 1024 ** unit)} ${units[unit]}`;
-}
 
 function bandwidthLabel(bps?: number) {
   if (bps == null) return "Unavailable";
@@ -97,15 +89,12 @@ function bandwidthLabel(bps?: number) {
 }
 
 function DestinationUsage({ row }: { row: BackupDestination }) {
-  const { totalBytes, available_bytes: available } = row;
-  if (available == null) return <>—</>;
-  if (!totalBytes || totalBytes < available) return <>{bytesLabel(available)} free</>;
-  const used = totalBytes - available;
-  const unit = Math.max(0, storageUnit(totalBytes));
+  const { usage, freeLabel } = backupCapacity(row.totalBytes, row.available_bytes);
+  if (!usage) return <>{freeLabel ? `${freeLabel} free` : "—"}</>;
   return <div className="a21-usage">
-    <span>{number.format(used / 1024 ** unit)} of {bytesLabel(totalBytes, unit)}</span>
+    <span>{usage.label}</span>
     <span className="a21-usage-track" aria-hidden="true">
-      <span style={{ width: `${100 * used / totalBytes}%` }} data-full={row.status === "full"} />
+      <span style={{ width: `${usage.percent}%` }} data-full={row.status === "full"} />
     </span>
   </div>;
 }
