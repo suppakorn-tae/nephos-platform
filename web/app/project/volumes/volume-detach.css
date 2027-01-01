@@ -1,0 +1,87 @@
+/* S13 detach confirmation: warning header, before/after comparison and destructive footer. */
+.confirm-dialog.volume-detach-dialog {
+  width: min(32rem, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.volume-detach-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.volume-detach-header > svg { margin-block-start: .3125rem; color: var(--danger-text); }
+.volume-detach-header .volume-detach-close {
+  margin-block: calc((var(--leading-dialog-title) - var(--target-size)) / 2);
+  margin-inline-end: -.5rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+
+.volume-detach-body {
+  display: grid;
+  gap: .75rem;
+  padding: .75rem var(--gutter) 1.25rem;
+}
+
+.volume-detach-body .confirm-dialog-description { line-height: var(--leading-helper); }
+
+/* The comparison names the attachment being removed and the disk left on its node. */
+.volume-detach-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: .625rem;
+}
+
+.volume-detach-side {
+  display: grid;
+  align-content: center;
+  gap: .125rem;
+  padding: .625rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface-muted);
+}
+
+.volume-detach-side > span {
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+
+.volume-detach-side strong {
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+.volume-detach-after {
+  border-color: var(--info-text);
+  background: var(--info-tint);
+}
+
+.volume-detach-after strong { color: var(--info-text); }
+.volume-detach-arrow { align-self: center; color: var(--muted); }
+
+.volume-detach-footer {
+  border-block-start: 1px solid var(--line);
+  padding: .75rem var(--gutter);
+}
+.volume-detach-footer [aria-disabled="true"]:not([aria-busy="true"])[data-variant="destructive"] {
+  border-color: transparent;
+  background: var(--surface-hover);
+}
+
+@media (max-width: 35.99rem) {
+  /* Stack the comparison in reading order and point the connector down. */
+  .volume-detach-compare { grid-template-columns: minmax(0, 1fr); }
+  .volume-detach-arrow { justify-self: center; transform: rotate(90deg); }
+}
