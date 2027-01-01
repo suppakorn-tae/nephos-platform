@@ -1,0 +1,27 @@
+.operations-drawer.volume-deletion::backdrop {
+  background: light-dark(color-mix(in srgb, var(--header) 45%, transparent), var(--overlay));
+}
+
+.volume-deletion .operations-header { padding-block-end: .6875rem; }
+.volume-deletion .operation-summary { gap: .5625rem; padding-block-end: .375rem; }
+.volume-deletion .operation-summary > div { min-block-size: 1.5rem; }
+.volume-deletion .operation-summary code { font: var(--type-code)/var(--leading-code) var(--font-code); }
+.volume-deletion .operation-summary [data-variant="info"] {
+  justify-content: center;
+  min-inline-size: 5.125rem;
+  border-radius: var(--panel-radius);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+.volume-deletion .operation-summary [data-variant="info"] > span { display: none; }
+.volume-deletion .volume-operation-notice { margin-block-start: -.375rem; }
+.volume-deletion .volume-operation-step { margin-inline-end: -.375rem; }
+.volume-deletion [data-state="running"] .operation-step-number { background: var(--accent); color: light-dark(white, var(--header)); }
+.volume-deletion .operations-footer { padding-block-end: .875rem; }
+.volume-deletion .operations-footer [data-variant="default"] { color: var(--accent-text); }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .volume-deletion .operations-header .operations-close { min-inline-size: 2rem; margin-inline-end: -.5rem; }
+}
