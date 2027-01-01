@@ -1,0 +1,76 @@
+/* Places S24 under the desktop header and highlights the observed operation step. */
+.operations-drawer.attachment-progress {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.attachment-progress .operations-header { padding-block: 1rem .875rem; }
+.attachment-progress .operations-body { padding-block-start: 1.5rem; }
+.attachment-progress .operation-summary { gap: .625rem; }
+.attachment-progress .operation-summary .status-badge {
+  justify-content: center;
+  min-inline-size: 5.125rem;
+}
+.attachment-progress .operation-summary .status-badge > span { display: none; }
+.attachment-progress .operation-summary .status-badge[data-variant="info"] {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+.attachment-progress .operations-footer [data-variant="primary"] { min-inline-size: 9rem; }
+.attachment-progress-steps { width: 100%; }
+.attachment-progress-steps h3 { margin-block-end: .625rem; }
+
+.attachment-progress .operation-timeline > li {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .375rem;
+  padding-block: .4375rem;
+}
+
+.attachment-progress .operation-timeline > li:not(:last-child)::before { inset-block: 1.5rem -1.5rem; }
+.attachment-progress .operation-step-number { margin-block-start: .4375rem; }
+.attachment-progress [data-state="pending"] .operation-step-number {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.attachment-progress-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .625rem;
+  padding: .5rem .375rem;
+  border-radius: var(--panel-radius);
+}
+
+.attachment-progress-step .operation-reason { grid-column: 1 / -1; }
+.attachment-progress .operation-timeline :is([data-state="pending"], [data-state="skipped"]) .operation-step-state { color: var(--text-secondary); }
+.attachment-progress [data-state="running"] .attachment-progress-step { background: var(--accent-tint); }
+.attachment-progress [data-state="running"] .operation-step-state { color: var(--accent-text); }
+.attachment-progress [data-state="running"] .operation-step-number { background: var(--accent-text); color: var(--surface); }
+.attachment-progress [data-state="failed"] .attachment-progress-step { background: var(--danger-tint); }
+.attachment-progress [data-state="failed"] .operation-step-state { color: var(--danger-text); }
+.attachment-progress [data-state="failed"] .operation-step-number { background: var(--danger-text); color: var(--surface); }
+.attachment-progress :is([data-state="running"], [data-state="failed"]) .attachment-progress-step { font-weight: var(--weight-semibold); }
+
+.attachment-progress .attachment-progress-notice {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .625rem .75rem 1.25rem;
+  border-inline-start: 3px solid var(--info-text);
+  border-radius: 0;
+  color: var(--text);
+}
+
+.attachment-progress-notice strong { display: inline-flex; align-items: center; gap: .5rem; }
+.attachment-progress-notice svg { color: var(--info-text); }
+.attachment-progress-notice p { margin: .375rem 0 0; }
+
+@media (width < 48rem) {
+  .operations-drawer.attachment-progress { inset-block-start: 0; height: 100dvh; }
+  .attachment-progress .operation-summary > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .attachment-progress .operations-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .attachment-progress .dashboard-button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}
