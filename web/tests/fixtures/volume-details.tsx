@@ -17,6 +17,7 @@ type Props = {
   node: Ref;
   poolName: string;
   detachAction: ReactNode;
+  growAction?: ReactNode;
   snapshotAction: ReactNode;
   throughput?: ReactNode;
   className?: string;
@@ -24,7 +25,7 @@ type Props = {
 };
 
 export function VolumeDetailsFixture({ projectName, volume, attachedTo, node, poolName,
-  detachAction, snapshotAction, throughput, className, children }: Props) {
+  detachAction, growAction = <Button>Grow</Button>, snapshotAction, throughput, className, children }: Props) {
   const details: Record<string, string> = {
     Size: "500 GiB", Used: "355 GiB (71%)", "Attached to": `${attachedTo.name} · vdb`,
     Node: node.name, Pool: poolName, Created: "28 Nov 2026 by Mai",
@@ -51,7 +52,7 @@ export function VolumeDetailsFixture({ projectName, volume, attachedTo, node, po
         <h1>{volume.name} <StatusBadge variant="success">In use</StatusBadge></h1>
         <div className="s13-fixture-actions">
           {detachAction}
-          <Button>Grow</Button>
+          {growAction}
           {snapshotAction}
           <Button aria-label="More actions">More <ChevronDown size={14} aria-hidden="true" /></Button>
         </div>

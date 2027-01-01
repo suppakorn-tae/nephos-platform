@@ -34,12 +34,14 @@ const stepLabels: Record<OperationStep["state"], string> = {
 };
 
 export function VolumeOperationDrawer({ state, returnFocus, onClose, title, action, className,
-  runningMessage, failureMessage }: VolumeOperationDrawerProps & {
+  targetSuffix, runningMessage, failureTitle = `${title} failed`, failureMessage }: VolumeOperationDrawerProps & {
   state: VolumeOperationState;
   title: string;
   action: string;
   className: string;
+  targetSuffix?: string;
   runningMessage: ReactNode;
+  failureTitle?: string;
   failureMessage: string;
 }) {
   const id = useId();
@@ -80,7 +82,7 @@ export function VolumeOperationDrawer({ state, returnFocus, onClose, title, acti
       <div className="operations-body" role="region" aria-label={`${title} details`} tabIndex={0}>
         {operation ? <>
           <dl className="operation-summary" aria-live="polite">
-            <div><dt>Target</dt><dd><strong>{action} {operation.target.name || operation.target.id}</strong></dd></div>
+            <div><dt>Target</dt><dd><strong>{action} {operation.target.name || operation.target.id}{targetSuffix}</strong></dd></div>
             <div><dt>Status</dt><dd><StatusBadge variant={statuses[operation.state].variant}>{statuses[operation.state].label}</StatusBadge></dd></div>
             <div><dt>Steps completed</dt><dd>{steps.length ? `${completed} of ${steps.length}` : "Unknown"}</dd></div>
             <div><dt>Operation ID</dt><dd><code>{operation.id}</code></dd></div>
@@ -105,7 +107,7 @@ export function VolumeOperationDrawer({ state, returnFocus, onClose, title, acti
               <p>{runningMessage}</p>
             </Alert>}
           {operation.state === "failed" && <Alert tone="error">
-            <strong>{title} failed</strong>
+            <strong>{failureTitle}</strong>
             {(operation.error?.detail || operation.error?.title) &&
               <p>{operation.error.detail || operation.error.title}</p>}
             <p>{failureMessage}</p>
