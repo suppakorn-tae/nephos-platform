@@ -1,0 +1,185 @@
+/* Aligns S10 with the dashboard list grid and sizes the restore choices for touch. */
+.route-shell.s10 { padding-block-start: .75rem; overflow-wrap: anywhere; }
+.s10 nav, .s10 h1, .s10-panel header, .s10-tools, .s10-panel footer,
+.s10-page-size, .s10-pages, .s10-row-actions > div {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.s10 nav { flex-wrap: wrap; color: var(--muted); font-size: var(--type-helper); }
+.route-shell.s10 h1 { margin-block: .125rem .375rem; gap: .75rem; }
+.s10 h1 .services-menu-icon { width: 1.625rem; height: 1.625rem; }
+.s10-intro { margin: 0 0 .75rem; color: var(--text-secondary); }
+.s10-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+}
+.s10-panel header, .s10-panel footer { justify-content: space-between; flex-wrap: wrap; }
+.s10-panel header, .s10-tools, .s10-panel footer { padding-inline: var(--panel-padding); }
+.s10-panel header { padding-block: .6875rem .75rem; }
+.s10-panel h2 { margin: 0; font-size: var(--type-panel-title); }
+.s10-panel h2 span { color: var(--muted); font-weight: 400; }
+.s10-tools { padding-block-end: .6875rem; flex-wrap: wrap; }
+.s10-search { position: relative; flex: 1 1 16rem; max-inline-size: 26.25rem; min-inline-size: 0; }
+.s10-search svg {
+  position: absolute;
+  inset-inline-start: .625rem;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+.s10-search input { inline-size: 100%; padding-inline-start: 2rem; }
+.s10-search input::placeholder { color: var(--muted); opacity: 1; }
+.s10-tools [data-slot="select-trigger"] { min-inline-size: 6rem; max-inline-size: 14rem; }
+.s10 :is(.s10-page-size, .s10-tools) .form-field-control { padding-block: .25rem; }
+.s10-chip.dashboard-button {
+  min-block-size: auto;
+  padding: .125rem .625rem;
+  border-radius: 1rem;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.s10-chip.dashboard-button svg { margin-inline-start: .125rem; }
+
+.s10-panel table { width: 100%; border-spacing: 0; }
+.s10-panel thead { background: var(--surface-muted); font-size: var(--type-helper); }
+.s10-panel :is(th, td) {
+  border-block-start: 1px solid var(--line);
+  padding: .1875rem .5rem;
+  text-align: start;
+  vertical-align: middle;
+}
+.s10-panel :is(th, td)[data-column="size"] { text-align: end; }
+.s10-panel [data-column="taken"], .s10-panel [data-column="disks"], .s10-panel [data-column="status"] { min-width: 5rem; }
+.s10-panel .status-badge { padding: 0; background: transparent; font-size: inherit; text-transform: none; }
+.s10-panel .status-badge[data-variant="success"] { color: var(--text-secondary); font-weight: 400; }
+.s10-panel .status-badge[data-variant="success"] > span { background: var(--success-text); }
+
+.s10 .s10-plain { background: transparent; border-color: transparent; padding: 0 .125rem; }
+.s10 .s10-link { color: var(--accent-text); }
+.s10 nav .s10-plain { min-block-size: 1.25rem; font-size: inherit; }
+.s10-name { font-weight: 600; text-align: start; }
+.s10 .s10-icon { min-inline-size: var(--control-height); padding-inline: .375rem; }
+.s10-panel .s10-row-actions { width: 1%; padding-inline: .75rem; }
+.s10-row-actions > div { gap: .25rem .875rem; white-space: nowrap; }
+.s10-row-actions .s10-plain { color: var(--text-secondary); font-weight: 400; }
+.s10-row-actions .s10-plain:disabled { visibility: hidden; }
+.s10-panel footer { border-block-start: 1px solid var(--line); padding-block: .4375rem; font-size: var(--type-helper); }
+.s10-page-size, .s10-pages { color: var(--text-secondary); }
+.s10-pages > span:first-child { margin-inline-end: .5rem; }
+.s10-page { padding: .25rem .625rem; border-radius: var(--control-radius); background: var(--accent-tint); color: var(--accent-text); }
+
+/* S10 places the restore drawer below the desktop top bar, like the S11 edit drawer. */
+.edit-user-drawer.s10-restore-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.s10-restore-drawer::backdrop {
+  background: linear-gradient(transparent var(--top-bar-height), var(--overlay) var(--top-bar-height));
+}
+.s10-restore-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--gutter);
+}
+.s10-restore-body > * { flex: none; }
+.s10-restore-group { margin: 0 0 .375rem; font-weight: var(--weight-semibold); }
+.s10-restore-modes { display: grid; gap: .125rem; }
+.s10-restore-choice {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  align-items: start;
+  column-gap: .625rem;
+  row-gap: .125rem;
+  min-block-size: var(--target-size);
+  padding: .375rem .5rem;
+  border-radius: var(--control-radius);
+  color: var(--text);
+}
+.s10-restore-choice [role="radio"] { grid-area: 1 / 1; margin-block-start: .1875rem; }
+.s10-restore-choice-title { grid-column: 2; }
+.s10-restore-hint { grid-column: 2; color: var(--muted); font-size: var(--type-helper); }
+.s10-restore-choice:has([role="radio"]:enabled):hover { background: var(--surface-hover); }
+.s10-restore-choice:has([role="radio"]:enabled) { cursor: pointer; }
+.s10-restore-choice:has([role="radio"]:disabled) { opacity: .65; }
+.s10-restore-warning-text { display: flex; align-items: flex-start; gap: .5rem; }
+.s10-restore-warning-text svg { flex: none; margin-block-start: .125rem; }
+.s10-restore-drawer .edit-user-footer { padding-block: .8125rem; }
+.s10-restore-drawer .edit-user-footer .dashboard-button { min-block-size: var(--control-height); padding: .3125rem .75rem; }
+
+@media (max-width: 68rem) {
+  .s10-panel table, .s10-panel tbody { display: block; }
+  .s10-panel thead { display: block; border-block-start: 1px solid var(--line); }
+  .s10-panel thead tr { display: flex; align-items: center; }
+  .s10-panel thead th { border: 0; }
+  .s10-panel thead :is([data-column], [aria-label="Actions"]) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    padding: 0;
+  }
+  .s10-panel tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: .25rem .75rem;
+    padding: .5rem var(--panel-padding);
+    border-block-start: 1px solid var(--line);
+  }
+  .s10-panel tbody :is(th, td) { border: 0; padding: 0; }
+  .s10-panel tbody th { grid-column: 1 / -1; }
+  .s10-panel tbody [data-column] { width: auto; min-width: 0; text-align: start; padding-block: .25rem; }
+  .s10-panel tbody [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: var(--type-helper);
+  }
+  .s10-panel tbody .s10-row-actions { grid-column: 1 / -1; width: auto; }
+  .s10-row-actions > div { display: flex; flex-wrap: wrap; }
+  .s10-row-actions .s10-plain:disabled { display: none; }
+}
+
+@media (max-width: 47.999rem) {
+  .s10 .dashboard-button:not(nav .s10-plain), .s10 .form-field-control { min-block-size: var(--target-size); }
+  .s10 .s10-chip.dashboard-button { min-block-size: 1.75rem; }
+  .s10 .s10-icon { min-inline-size: var(--target-size); }
+  .s10-search { flex-basis: 100%; max-inline-size: none; }
+  .s10-tools [data-slot="select-trigger"] { min-inline-size: 0; max-inline-size: 100%; padding-inline: .375rem; }
+  .s10-panel tbody tr { grid-template-columns: minmax(0, 1fr); }
+  .s10-panel tbody [data-column] { grid-column: 1 / -1; }
+  .s10-panel tbody [data-label] { display: grid; grid-template-columns: minmax(5rem, 42%) minmax(0, 1fr); align-items: center; gap: .375rem; }
+  .s10-panel tbody [data-column="status"] .s10-plain { min-block-size: var(--target-size); justify-self: start; }
+}
+
+@media (min-width: 48rem) {
+  .s10 :is(.s10-tools, .s10-page-size) .form-field-control { min-height: var(--control-height); }
+  .s10 .dashboard-button { min-width: 0; min-height: var(--control-height); }
+  .s10 .s10-icon { min-width: var(--control-height); }
+  .s10 nav .s10-plain { min-height: 1.25rem; }
+}
+.s10 :is(.s10-row-actions, thead) .button-label {
+  display: inline-flex;
+  gap: .375rem;
+  align-items: center;
+}
+
+@media (max-width: 47.999rem) {
+  .edit-user-drawer.s10-restore-drawer { inset-block-start: 0; height: 100dvh; }
+  .s10-restore-drawer::backdrop { background: var(--overlay); }
+  .s10-restore-drawer .edit-user-footer { flex-direction: column; }
+}
+
+@media (width >= 48rem) and (pointer: fine) {
+  .s10-restore-choice { min-block-size: var(--row-height); }
+  .s10-restore-drawer .form-field-control { min-block-size: var(--control-height); padding-block: .3125rem; }
+}
