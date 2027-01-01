@@ -1,0 +1,181 @@
+/* O2 Pick a metric dialog composed from shared dashboard tokens. */
+.pick-a-metric-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(45rem, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100dvh - 2 * var(--gutter));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--dialog-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 3px 6px var(--shadow);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* The reference keeps the explorer readable behind the picker. */
+.pick-a-metric-dialog::backdrop { background: transparent; }
+/* Anchor under the opening control, as the reference screen shows. */
+.pick-a-metric-dialog[data-anchored] {
+  inset: auto;
+  margin: 0;
+  inset-block-start: var(--pick-top, var(--gutter));
+  inset-inline-start: var(--pick-left, var(--gutter));
+}
+
+.pick-a-metric-search {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .75rem;
+  margin: 1rem 1rem 0;
+  padding: .25rem .75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--dialog-radius);
+  background: var(--surface);
+}
+.pick-a-metric-search:focus-within { border-color: var(--focus); }
+.pick-a-metric-search-field {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  color: var(--muted);
+}
+.pick-a-metric-search-field svg { flex: none; }
+.pick-a-metric-search-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.pick-a-metric-search-field input:focus-visible { outline: none; }
+.pick-a-metric-active {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .5rem;
+  min-height: var(--control-height);
+  color: var(--text-secondary);
+  font-size: var(--type-body);
+}
+
+.pick-a-metric-columns {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 1rem;
+}
+.pick-a-metric-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding-inline: .75rem;
+  border-inline-start: 1px solid var(--line);
+}
+.pick-a-metric-column:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.pick-a-metric-column:last-child { padding-inline-end: 0; }
+.pick-a-metric-column-heading {
+  margin: 0 0 .5rem;
+  color: var(--muted);
+  font-size: var(--type-badge);
+  line-height: var(--leading-badge);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+}
+.pick-a-metric-list {
+  display: flex;
+  flex-direction: column;
+  gap: .125rem;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pick-a-metric-dialog .pick-a-metric-option {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .5rem;
+  inline-size: 100%;
+  min-block-size: 2.25rem;
+  min-inline-size: 0;
+  padding: .375rem .5rem;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--type-body);
+  font-weight: 400;
+  text-align: start;
+}
+.pick-a-metric-dialog .pick-a-metric-option .button-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: .5rem;
+  min-inline-size: 0;
+}
+.pick-a-metric-dialog .pick-a-metric-option .button-label > svg { flex: none; }
+.pick-a-metric-dialog .pick-a-metric-metric .button-label {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .125rem;
+}
+.pick-a-metric-dialog .pick-a-metric-option:hover { background: var(--surface-hover); }
+.pick-a-metric-dialog .pick-a-metric-option[aria-pressed="true"],
+.pick-a-metric-dialog .pick-a-metric-option[aria-pressed="true"]:hover { background: var(--accent-tint); }
+.pick-a-metric-chevron { flex: none; margin-inline-start: auto; color: var(--muted); }
+.pick-a-metric-dialog .pick-a-metric-metric {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .125rem;
+}
+.pick-a-metric-metric[aria-pressed="true"] .pick-a-metric-metric-title {
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+}
+.pick-a-metric-metric-description {
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+.pick-a-metric-empty {
+  margin: 0;
+  padding: .5rem;
+  color: var(--muted);
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+.pick-a-metric-state { flex: none; padding: 1rem; }
+.pick-a-metric-footer {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: .5rem;
+  padding: .75rem 1rem 1rem;
+}
+
+@media (max-width: 44rem) {
+  .pick-a-metric-columns { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .pick-a-metric-column {
+    padding-inline: 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+    padding-block-start: .75rem;
+  }
+  .pick-a-metric-column:first-child { padding-block-start: 0; border-block-start: 0; }
+  .pick-a-metric-list { max-block-size: 9rem; }
+}
