@@ -8,6 +8,7 @@ import { Button } from "../../../components/ui/button";
 import { DrawerContent, Title } from "../../../components/ui/dialog";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Problem, Ref } from "../../../data/contract";
+import { OrbActivity, type OrbActivityProps } from "./orb-activity";
 import { OrbConnectMenu, type OrbConnectMenuProps } from "./orb-connect-menu";
 import { OrbDisks, type OrbDisksProps } from "./orb-disks";
 import { OrbEditLabels } from "./orb-edit-labels";
@@ -122,6 +123,8 @@ export type OrbDetailsProps = {
   snapshots?: Omit<OrbSnapshotsProps, "orb"> & { onBackToDetails: (target: OrbScope) => void };
   /** The owner supplies scoped metric reads while Observability is active. */
   observability?: OrbObservabilityProps;
+  /** The owner supplies this scoped read while Activity is selected. */
+  activity?: OrbActivityProps & { onBackToDetails: (target: OrbScope) => void };
   onBackToOrbs: (target: Pick<OrbScope, "project">) => void;
 };
 
@@ -265,7 +268,7 @@ function SshConnectionDrawer({ drawer, projectName, orbName, opener }: {
   </>;
 }
 
-export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, notice, move, sshConnection, disks, snapshots, observability, onBackToOrbs }: OrbDetailsProps) {
+export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, notice, move, sshConnection, disks, snapshots, observability, activity, onBackToOrbs }: OrbDetailsProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const sshEntry = useRef<HTMLButtonElement>(null);
@@ -279,8 +282,11 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
   const activeSnapshots = !activeDisks && snapshots?.target.project === target.project && snapshots.target.orb === target.orb ? snapshots : undefined;
   const activeObservability = !activeDisks && !activeSnapshots &&
     observability?.target.project === target.project && observability.target.orb === target.orb ? observability : undefined;
-  const activeTab = activeDisks ? "Disks" : activeSnapshots ? "Snapshots" : activeObservability ? "Observability" : undefined;
-  const activeView = activeDisks ?? activeSnapshots ?? activeObservability;
+  const activeActivity = !activeDisks && !activeSnapshots && !activeObservability &&
+    activity?.target.project === target.project && activity.target.orb === target.orb ? activity : undefined;
+  const activeTab = activeDisks ? "Disks" : activeSnapshots ? "Snapshots" : activeObservability ? "Observability"
+    : activeActivity ? "Activity" : undefined;
+  const activeView = activeDisks ?? activeSnapshots ?? activeObservability ?? activeActivity;
   const problem = "problem" in state ? state.problem : undefined;
   const network = orb?.interface;
   const command = orb?.connect?.ssh_command;
@@ -325,7 +331,7 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
         ? <OrbUnknownActions orb={orb} onCopyId={moreActions?.includes("copy-id")
           ? () => actions?.more?.onAction("copy-id", target) : undefined} />
         : <div className="orb-details-actions">
-        {!activeSnapshots && !activeObservability && <Button disabled={!updateActions?.name} onClick={() => update("name")}>Rename</Button>}
+        {!activeSnapshots && !activeObservability && !activeActivity && <Button disabled={!updateActions?.name} onClick={() => update("name")}>Rename</Button>}
         <OrbConnectMenu scope={target} {...actions?.connect}
           ssh={command ? {
             command, addressKind: network?.public_ip && command.endsWith(`@${network.public_ip.address}`) ? "pseudo-public" : "private",
@@ -344,7 +350,8 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
     {orb ? <>
       <nav className="orb-details-tabs" aria-label="Orb views">
         {activeView ? <Button className="orb-details-link" onClick={() => {
-          activeTabButton.current?.focus();
+          if (activeActivity && !actions?.tabs?.Activity) heading.current?.focus();
+          else activeTabButton.current?.focus();
           activeView.onBackToDetails(target);
         }}>Details</Button> : <span aria-current="page">Details</span>}
         {tabs.map(tab => <Button className="orb-details-link" key={tab}
@@ -356,7 +363,8 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
       {activeDisks ? <OrbDisks {...activeDisks} orb={orb.name} node={orb.home_node} />
         : activeSnapshots ? <OrbSnapshots {...activeSnapshots} orb={orb} />
         : activeObservability ? <OrbObservability key={`${target.project}/${target.orb}`} {...activeObservability}
-          orb={{ name: orb.name, cpu: cpu!, ram: ram! }} /> : <>
+          orb={{ name: orb.name, cpu: cpu!, ram: ram! }} />
+        : activeActivity ? <OrbActivity {...activeActivity} /> : <>
       {updateFailure && <Alert tone="error">
         <strong>{stale ? "Orb details changed. Refresh before trying again." : updateFailure.title}</strong>
         {stale && actions?.refresh && <p><Button onClick={() => actions.refresh?.(target)}>Refresh details</Button></p>}
