@@ -1,4 +1,4 @@
-// Mounts C15 through C12 with synthetic queryMetrics reads and records owner intents.
+// Mounts C15 and C16 through C12 with synthetic metric reads and records owner intents.
 import { Bell, CircleHelp, Database, Layers, LayoutGrid, Server } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -27,8 +27,21 @@ const metrics = {
   cpu: { name: "orb.cpu.utilization", unit: "%", base: 28, amplitude: 22 },
   memory: { name: "orb.memory.used", unit: "%", base: 64, amplitude: 5 },
   disk: { name: "orb.disk.throughput", unit: "MiB/s", base: 58, amplitude: 40 },
+  diskIops: { name: "orb.disk.iops", unit: "ops/s", base: 60, amplitude: 35 },
   network: { name: "orb.network.traffic", unit: "Mbit/s", base: 280, amplitude: 210 },
+  networkPackets: { name: "orb.network.packets", unit: "packets/s", base: 180, amplitude: 90 },
+  uptime: { name: "orb.uptime", unit: "s", base: 3600, amplitude: 50 },
 };
+
+const catalog = {
+  cpu: { name: metrics.cpu.name, title: "CPU utilization", resource_type: "orb" },
+  memory: { name: metrics.memory.name, title: "Memory used", resource_type: "orb" },
+  disk: { name: metrics.disk.name, title: "Disk throughput", resource_type: "orb" },
+  diskIops: { name: metrics.diskIops.name, title: "Disk IOPS", resource_type: "orb" },
+  network: { name: metrics.network.name, title: "Network traffic", resource_type: "orb" },
+  networkPackets: { name: metrics.networkPackets.name, title: "Network packets", resource_type: "orb" },
+  uptime: { name: metrics.uptime.name, title: "Uptime", resource_type: "orb" },
+} satisfies NonNullable<OrbObservabilityProps["metricCatalog"]>;
 
 function response(metric: OrbMetric, target: OrbObservabilityProps["target"], orb: GetOrbDetails,
   settings: OrbObservabilityProps["settings"], alternate: boolean, empty = false) {
@@ -102,6 +115,11 @@ function Fixture() {
 
   const observability: OrbObservabilityProps = {
     target, settings, timeZone: alternate ? "UTC" : "Asia/Bangkok", cpuAlertPercent: alternate ? 65 : 80,
+    metricCatalog: query.has("c16") ? query.has("empty-catalog") ? {} : alternate ? {
+      ...catalog,
+      diskIops: { ...catalog.diskIops, title: "Storage operations per second" },
+      uptime: { name: "node.uptime", title: "Node uptime", resource_type: "node" },
+    } : catalog : undefined,
     reads: {
       cpu: unstable ? { ...ready("cpu"), kind: "stale" } : ready("cpu"),
       memory: unstable ? { kind: "loading" } : ready("memory"),
@@ -109,6 +127,11 @@ function Fixture() {
         type: "about:blank", title: "Metrics unavailable", status: 503, code: "UNAVAILABLE", request_id: "c15-disk",
       } } : ready("disk"),
       network: ready("network", unstable),
+      ...(query.has("c16") && {
+        diskIops: ready("diskIops"),
+        networkPackets: ready("networkPackets"),
+        uptime: ready("uptime"),
+      }),
     },
     onBackToDetails: scope => { record("details", scope); navigate(false); },
     ...(!restricted && {

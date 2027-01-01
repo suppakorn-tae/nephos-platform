@@ -1,4 +1,4 @@
-// Renders C15 inside Orb Details from scoped metric reads supplied by its owner.
+// Renders C15 and C16 inside Orb Details from metric reads supplied by their owner.
 "use client";
 
 import { CalendarDays, ChevronDown, EllipsisVertical, Maximize2, RefreshCw, X } from "lucide-react";
@@ -14,15 +14,20 @@ import { Select, SelectItem } from "../../../components/ui/select";
 import { Switch } from "../../../components/ui/switch";
 import type { Problem, Ref } from "../../../data/contract";
 import { OrbMetricPlot, readTraces } from "./orb-metric-plot";
+import { OrbMetricPicker, type OrbMetricCatalog } from "./orb-metric-picker";
 import "./orb-observability.css";
 
 const panels = {
   cpu: { title: "CPU utilization", label: "CPU", minimum: 100 },
   memory: { title: "Memory used", label: "memory", minimum: 100 },
   disk: { title: "Disk throughput", label: "disk", minimum: 200 },
+  diskIops: { title: "Disk IOPS", label: "IOPS", minimum: 4 },
   network: { title: "Network traffic", label: "net", minimum: 1000 },
+  networkPackets: { title: "Network packets", label: "packets", minimum: 4 },
+  uptime: { title: "Uptime", label: "uptime", minimum: 4 },
 } as const;
 const metricKeys = Object.keys(panels) as OrbMetric[];
+const defaultMetrics = ["cpu", "memory", "disk", "network"] as const;
 const ranges = {
   "1h": "1 hour", "6h": "6 hours", "12h": "12 hours", "1d": "1 day",
   "2d": "2 days", "7d": "7 days", "14d": "14 days", "30d": "30 days", custom: "Custom",
@@ -37,7 +42,7 @@ type OrbScope = { project: string; orb: string };
 type Window = { start: string; end: string };
 type Preset = Exclude<keyof typeof ranges, "custom">;
 
-// Local projections of queryMetrics path/body and the fields used from MetricResult.
+// Local queryMetrics projections. Replace when the generated dashboard bindings include this operation.
 export type OrbMetricQuery = {
   project: string;
   body: Window & {
@@ -81,6 +86,7 @@ export type OrbObservabilityProps = {
   settings: Settings;
   timeZone: string;
   reads: Partial<Record<OrbMetric, MetricRead>>;
+  metricCatalog?: OrbMetricCatalog;
   cpuAlertPercent?: number;
   onBackToDetails: (target: OrbScope) => void;
   onChange?: (target: OrbScope, change: Change) => void;
@@ -95,8 +101,10 @@ export type OrbObservabilityProps = {
 type OrbIdentity = { name: string; cpu: string; ram: string };
 type ChartProps = OrbObservabilityProps & { metric: OrbMetric; orb: OrbIdentity };
 
-function ChartCard({ metric, orb, target, settings, timeZone, reads, cpuAlertPercent, onChange, onRefresh, panelActions }: ChartProps) {
-  const { title, minimum } = panels[metric];
+function ChartCard({ metric, orb, target, settings, timeZone, reads, metricCatalog, cpuAlertPercent, onChange, onRefresh, panelActions }: ChartProps) {
+  const { title: defaultTitle, minimum } = panels[metric];
+  const descriptor = metricCatalog?.[metric];
+  const title = descriptor?.resource_type === "orb" ? descriptor.title : defaultTitle;
   const heading = useId();
   const expand = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -179,12 +187,21 @@ function ChartCard({ metric, orb, target, settings, timeZone, reads, cpuAlertPer
 
 export function OrbObservability(props: OrbObservabilityProps & { orb: OrbIdentity }) {
   const refreshId = useId();
-  const { target, settings, timeZone, onChange, onCustomRange, onRefresh, onExplore } = props;
+  const { target, settings, timeZone, metricCatalog, onChange, onCustomRange, onRefresh, onExplore } = props;
   const { window, preset, metrics, autoRefresh, aggregation, alignment, chart } = settings;
   const date = new Intl.DateTimeFormat("en-GB", { timeZone, dateStyle: "medium", timeStyle: "short" });
   const zone = new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: "shortOffset" })
     .formatToParts(Date.parse(window.end)).find(part => part.type === "timeZoneName")?.value.replace("GMT", "UTC").replace(/^UTC([+-])0$/, "UTC");
   const selected = metricKeys.filter(metric => metrics.includes(metric));
+  const summary = selected.map(metric => panels[metric].label).join(", ") || "None";
+  const selectMetric = (metric: OrbMetric, checked: boolean) => onChange?.(target, {
+    metrics: checked ? [...metrics, metric] : metrics.filter(item => item !== metric),
+  });
+  const metricTrigger = <Button className="orb-observability-filter" aria-label={`Metrics ${summary}`} disabled={!onChange}>
+    <span>Metrics</span>
+    <span className="orb-observability-metric-summary">{summary}</span>
+    <ChevronDown size={14} aria-hidden="true" />
+  </Button>;
 
   return <section className="orb-observability" aria-label="Observability">
     <div className="orb-observability-toolbar">
@@ -209,18 +226,16 @@ export function OrbObservability(props: OrbObservabilityProps & { orb: OrbIdenti
       </div>
     </div>
     <div className="orb-observability-toolbar orb-observability-filters">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button className="orb-observability-filter" disabled={!onChange}>
-          <span>Metrics</span> {selected.map(metric => panels[metric].label).join(", ") || "None"}
-          <ChevronDown size={14} aria-hidden="true" />
-        </Button></DropdownMenuTrigger>
+      {metricCatalog ? <OrbMetricPicker trigger={metricTrigger} catalog={metricCatalog} order={metricKeys}
+        selected={metrics} onSelect={selectMetric} /> : <DropdownMenu>
+        <DropdownMenuTrigger asChild>{metricTrigger}</DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          {metricKeys.map(metric => <DropdownMenuCheckboxItem key={metric} checked={metrics.includes(metric)}
-            onSelect={event => event.preventDefault()} onCheckedChange={checked => onChange?.(target, {
-              metrics: checked ? [...metrics, metric] : metrics.filter(item => item !== metric),
-            })}>{panels[metric].title}</DropdownMenuCheckboxItem>)}
+          {defaultMetrics.map(metric => <DropdownMenuCheckboxItem key={metric} checked={metrics.includes(metric)}
+            onSelect={event => event.preventDefault()} onCheckedChange={checked => selectMetric(metric, checked)}>
+            {panels[metric].title}
+          </DropdownMenuCheckboxItem>)}
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
       <div className="orb-observability-select"><span aria-hidden="true">Aggregation</span><Select aria-label="Aggregation" value={aggregation} disabled={!onChange}
         onValueChange={value => onChange?.(target, { aggregation: value as Settings["aggregation"] })}>
         {Object.entries(aggregations).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
