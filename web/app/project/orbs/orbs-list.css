@@ -429,6 +429,11 @@
   font-size: var(--type-helper);
   pointer-events: none;
 }
+.orbs-row-actions.unknown-orb-actions [data-hint]:is(:hover, :focus-visible)::after {
+  inset-block: auto calc(100% + .375rem);
+  padding: .3125rem .5rem;
+  white-space: nowrap;
+}
 .orbs-row-menu {
   box-sizing: border-box;
   inline-size: 13.75rem;
@@ -470,6 +475,13 @@
   .orbs-row-power[data-operation="stopOrb"] { grid-column: 2; }
   .orbs-row-power[data-operation="restartOrb"] { grid-column: 3; }
   .orbs-row-menu-trigger { grid-column: 4; }
+  .unknown-orb-actions [data-hint] { grid-row: 1; }
+  .unknown-orb-actions [data-operation="getOrb"] { grid-column: 1; }
+  .unknown-orb-actions [data-operation="getNode"] { grid-column: 2; }
+  .unknown-orb-actions [data-operation="listBackups"] { grid-column: 3; }
+  .orbs-row-actions.unknown-orb-actions [data-operation="getOrb"]:is(:hover, :focus-visible)::after {
+    inset-inline: 0 auto;
+  }
   .orbs-row-actions [data-narrow-only], .orbs-row-menu [data-narrow-only] { display: none; }
   .orbs-row-menu [data-slot="dropdown-menu-item"] { min-block-size: var(--control-height); }
 }
