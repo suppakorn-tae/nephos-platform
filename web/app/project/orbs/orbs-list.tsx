@@ -20,6 +20,7 @@ import { DeleteOrb, type DeleteOrbState } from "./delete-orb";
 import { FailedOrbActions, type FailedOrbActionsConfig } from "./failed-orb-actions";
 import { OrbBulkMenu, OrbBulkToolbar, type OrbBulkActionsState } from "./orb-bulk-actions";
 import { StoppedOrbActions, type StoppedOrbActionsConfig } from "./stopped-orb-actions";
+import { UnknownOrbActions, type UnknownOrbActionsConfig } from "./unknown-orb-actions";
 import "../../account/services-menu.css";
 import "./orbs-list.css";
 
@@ -80,17 +81,28 @@ type RowActions = {
   deleteOrb?: DeleteOrbState;
   failedActions?: FailedOrbActionsConfig;
   stoppedActions?: StoppedOrbActionsConfig;
+  unknownActions?: UnknownOrbActionsConfig;
 };
 
 function failedActionsFor(orb: OrbListItem, rowActions?: RowActions) {
   return orb.state === "failed" ? rowActions?.failedActions?.allowedByOrb[orb.id] : undefined;
 }
 
+function genericActionsFor(orb: OrbListItem, rowActions?: RowActions) {
+  const allowed = rowActions?.allowedByOrb[orb.id] ?? [];
+  return orb.state === "unknown" ? allowed.filter(operation => operation === "details") : allowed;
+}
+
 function hasRowActions(page: ListOrbsOutput, project: string, rowActions?: RowActions) {
   const review = rowActions?.deleteOrb;
-  return page.items.some(orb => (failedActionsFor(orb, rowActions)?.length ?? rowActions?.allowedByOrb[orb.id]?.length)
-    || (orb.state === "stopped" && rowActions?.stoppedActions?.allowedByOrb[orb.id]?.length)
-    || (review?.projectId === project && review.orb.id === orb.id));
+  return page.items.some(orb => {
+    if (review?.projectId === project && review.orb.id === orb.id) return true;
+    if (orb.state === "unknown" && rowActions?.unknownActions) {
+      return Boolean(rowActions.unknownActions.allowedByOrb[orb.id]?.length);
+    }
+    return (failedActionsFor(orb, rowActions)?.length ?? genericActionsFor(orb, rowActions).length)
+      || (orb.state === "stopped" && rowActions?.stoppedActions?.allowedByOrb[orb.id]?.length);
+  });
 }
 
 function OrbRowActions({ orb, project, rowActions }: {
@@ -99,6 +111,11 @@ function OrbRowActions({ orb, project, rowActions }: {
   rowActions: RowActions;
 }) {
   const deleteSelected = useRef(false);
+  const unknown = rowActions.unknownActions;
+  if (orb.state === "unknown" && unknown) {
+    return <UnknownOrbActions orb={orb} project={project} allowedActions={unknown.allowedByOrb[orb.id] ?? []}
+      onAction={unknown.onAction} />;
+  }
   const failedAllowed = failedActionsFor(orb, rowActions);
   if (failedAllowed && rowActions.failedActions) {
     return <FailedOrbActions orb={orb} project={project} allowedActions={failedAllowed}
@@ -106,7 +123,7 @@ function OrbRowActions({ orb, project, rowActions }: {
   }
   const stopped = orb.state === "stopped" ? rowActions.stoppedActions : undefined;
   const stoppedAllowed = stopped?.allowedByOrb[orb.id];
-  const allowed = rowActions.allowedByOrb[orb.id] ?? [];
+  const allowed = genericActionsFor(orb, rowActions);
   if (!allowed.length && !stoppedAllowed?.length) return null;
 
   const power = powerActions.filter(({ operation }) => allowed.includes(operation));
