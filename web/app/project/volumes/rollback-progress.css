@@ -1,0 +1,26 @@
+/* Matches the S29 running badge and current step to the rollback progress reference. */
+.rollback-progress .operation-summary .status-badge[data-variant="info"] {
+  justify-content: center;
+  min-inline-size: 5.125rem;
+  border-radius: var(--panel-radius);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+
+.rollback-progress .operation-summary .status-badge[data-variant="info"] > span { display: none; }
+
+.rollback-progress [data-state="running"] .operation-step-number {
+  background: var(--accent);
+  color: light-dark(white, var(--header));
+}
+
+.rollback-progress .operations-footer [data-variant="default"] { color: var(--accent-text); }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .rollback-progress .operations-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+}
