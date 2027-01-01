@@ -80,9 +80,9 @@ Merge the coordination workflow and publish the task issues first. Stop any prev
 python3 tools/mvp1/dependencies.py --apply
 ```
 
-Omit `--apply` for a read-only audit. Rerun the same command after an interruption. Each run reads live links in batches of 50 and writes only changes. After a transient timeout or throttle, it rechecks live links before retrying the current batch. The final audit checks all 5,289 planned native links and fails on missing links, superseded direct links or stale coordination states.
+Omit `--apply` for a read-only audit. Rerun the same command after an interruption. Each run reads live links in batches of 50 and writes only changes. After a transient timeout or throttle, it rechecks live links before retrying the current batch. The final audit checks all 5,350 planned native links and fails on missing links, superseded direct links or stale coordination states.
 
-GitHub limits a prerequisite to 100 dependents. Nine automated Nephos issues distribute the 769 affected tasks across groups of at most 94. Three groups track N01-06 for API contracts, three track N02-07 for dashboard screens and three track both N07-04 and Q01-04 for integration checks. The 1,451 tasks, their briefs and the picker retain all original prerequisites.
+GitHub limits a prerequisite to 100 dependents. Nine automated Nephos issues distribute the 769 affected tasks across groups of at most 94. Three groups track N01-06 for API contracts, three track N02-07 for dashboard screens and three track both N07-04 and Q01-04 for integration checks. The 1,456 tasks, their briefs and the picker retain all original prerequisites.
 
 The first run creates the `mvp1-coordination` label and any missing coordination issues. Keep their labels and hidden markers intact. The script verifies each replacement blocker before removing a direct link. For a full prerequisite, it frees only the slots needed to connect the groups first. It then verifies the group prerequisites, removes the remaining superseded links and fills gaps across both repositories. Unrelated manual links remain in place.
 
@@ -95,6 +95,8 @@ Publication creates missing labels and adds them to existing planned issues with
 Use `blocked` for a manual hold and document the unblock condition. Dependencies and claims already determine Availability. Use milestones for target versions. Reserve Git tags for actual releases.
 
 ## Maintaining the plan
+
+Add follow-ups to existing packages in `source/followups.json`. Use `deps` for prerequisites and `blocks` for existing tasks that must wait. Keep published task IDs stable.
 
 Edit source/foundation.txt for runtime packages, source/steps.txt for their ordered tasks, source/features.txt for operation and screen ownership, and source/quality.txt for milestone documentation and cross-cutting tests. The generator reads this repository's OpenAPI and TSV. Every MVP 1 operation and screen must appear once. The shared dependency graph should end at R8-ship.
 
@@ -115,6 +117,6 @@ python3 -u tools/mvp1/dependencies.py --apply
 python3 -u tools/mvp1/activity.py sync
 ```
 
-The import reuses existing issue markers. The dependency run adds the new release blockers and verifies all 5,289 links. Use this checkout for the expanded plan so the migration recognizes both the original tasks and the additions.
+The import reuses existing issue markers. The dependency run adds the new release blockers and verifies all 5,350 links. Use this checkout for the expanded plan so the migration recognizes both the original tasks and the additions.
 
 To update published briefs after a deliberate scope change, use `python3 tools/mvp1/github_board.py --update-briefs TASK [TASK ...]`. It replaces the generated portion of each selected issue, preserves appended prerequisite links and notes, and removes `requires:live` when the updated brief uses local verification.
