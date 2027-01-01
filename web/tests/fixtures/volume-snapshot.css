@@ -1,0 +1,69 @@
+.s14-fixture > nav:first-of-type > span { color: var(--accent-text); }
+.s14-fixture h1 { margin: 0; }
+.s14-fixture-tabs { margin-block-start: 1rem; }
+.s14-fixture-tabs span { padding: .5rem .75rem; }
+.s14-fixture-tabs [aria-current] { font-weight: var(--weight-semibold); }
+@media (width >= 48rem) {
+  .s14-fixture-panels { grid-template-columns: 55fr 45fr; }
+}
+.s14-fixture-panels > section { min-block-size: 15rem; }
+.s14-fixture-panels dl { margin-block-start: .875rem; }
+.s14-fixture-panels dt { font-size: var(--type-helper); line-height: var(--leading-helper); }
+.s14-fixture-panels dd { margin-block-start: .25rem; }
+.s14-fixture-banner {
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  background: var(--accent-tint);
+}
+.s14-fixture-banner svg { color: var(--info-text); }
+
+.s14-throughput {
+  display: grid;
+  grid-template-columns: 1.875rem minmax(0, 1fr);
+  grid-template-rows: 8rem auto auto;
+  column-gap: .375rem;
+  row-gap: .4375rem;
+  margin-block-start: .875rem;
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+.s14-throughput-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: end;
+  margin-block: -.5rem;
+  color: var(--muted);
+}
+.s14-throughput-plot {
+  position: relative;
+  background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 25%);
+  border-block-end: 1px solid var(--line);
+}
+.s14-throughput-plot i { position: absolute; inset: 0; }
+.s14-throughput-plot i:first-child {
+  background: var(--series-1);
+  clip-path: polygon(0 81%, 1% 82%, 2% 87%, 4% 73%, 5% 78%, 6% 48%, 8% 68%, 11% 50%, 20% 70%, 33% 45%, 42% 74%, 55% 49%, 66% 28%, 80% 68%, 90% 53%, 100% 76%, 100% 78%, 90% 55%, 80% 70%, 66% 30%, 55% 51%, 42% 76%, 33% 47%, 20% 72%, 11% 52%, 8% 70%, 6% 50%, 5% 80%, 4% 75%, 2% 89%, 1% 84%, 0 83%);
+}
+.s14-throughput-plot i:last-child {
+  background: var(--series-2);
+  clip-path: polygon(0 90%, 2% 94%, 4% 89%, 6% 92%, 11% 88%, 20% 92%, 25% 84%, 40% 90%, 52% 80%, 68% 78%, 80% 87%, 100% 92%, 100% 94%, 80% 89%, 68% 80%, 52% 82%, 40% 92%, 25% 86%, 20% 94%, 11% 90%, 6% 94%, 4% 91%, 2% 96%, 0 92%);
+}
+.s14-throughput-time {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.s14-throughput-legend { grid-column: 1 / -1; display: flex; gap: 1rem; }
+.s14-throughput-legend span::before {
+  content: "";
+  display: inline-block;
+  inline-size: .75rem;
+  block-size: .125rem;
+  margin-inline-end: .375rem;
+  vertical-align: middle;
+  background: var(--series-1);
+}
+.s14-throughput-legend span + span::before { background: var(--series-2); }
