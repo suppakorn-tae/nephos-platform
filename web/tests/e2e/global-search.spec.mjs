@@ -9,13 +9,26 @@ const output = new URL("../../out/", import.meta.url);
 const entryLabel = "Search resources, services and docs";
 let assets;
 
+// The G10 shell reuses ProjectScope and the toast provider; the fixture stubs the router so the
+// real app-router runtime never bundles its unguarded process.env references (ReferenceError: process).
+const stubNextNavigation = {
+  name: "stub-next-navigation",
+  setup(build) {
+    build.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "next-navigation-stub", namespace: "stub" }));
+    build.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
+      loader: "js",
+      contents: "export function useSearchParams() { return new URLSearchParams(); }\nexport function usePathname() { return \"/project/overview/\"; }\nexport function useRouter() { return { push() {} }; }\n",
+    }));
+  },
+};
+
 test.beforeAll(async () => {
   const html = await readFile(new URL("project/overview/index.html", output), "utf8");
   const styles = html.match(/<link\b(?=[^>]*\brel="stylesheet")[^>]*>/g);
   expect(styles).toBeTruthy();
   const { outputFiles } = await build({
     entryPoints: [fileURLToPath(new URL("../fixtures/global-search.tsx", import.meta.url))],
-    bundle: true, jsx: "automatic", write: false, outdir: "/virtual-g10",
+    bundle: true, plugins: [stubNextNavigation], jsx: "automatic", write: false, outdir: "/virtual-g10",
     define: { "process.env.NODE_ENV": '"production"' },
   });
   assets = {
@@ -52,7 +65,7 @@ async function mount(page, query = "") {
   return { actions, requests, trigger };
 }
 
-const panel = page => page.getByRole("dialog", { name: "Search", exact: true });
+const panel = page => page.getByRole("group", { name: "Search", exact: true });
 const field = page => panel(page).getByRole("combobox", { name: entryLabel });
 const selected = page => panel(page).getByRole("option", { selected: true });
 

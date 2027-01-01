@@ -113,7 +113,7 @@ export function GlobalSearch({
 
   return <div className="global-search">
     <DashboardPopover id={`${id}-panel`} open={open} onOpenChange={setOpen}
-      className="global-search-panel" aria-label="Search" trigger={
+      className="global-search-panel" role="group" aria-label="Search" trigger={
         <Button ref={trigger} className="global-search-trigger" aria-label={searchLabel} aria-keyshortcuts="/">
           <Search size={16} aria-hidden="true" />
           <span className="global-search-trigger-label">{searchLabel}</span>

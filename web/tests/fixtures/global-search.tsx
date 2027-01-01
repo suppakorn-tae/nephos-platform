@@ -1,6 +1,7 @@
 // Mounts U41-G10 in the shared shell with a fixture owner for the search read and commands.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { ToastProvider } from "../../components/feedback/toast";
 import { Bell, CircleHelp, LayoutDashboard } from "lucide-react";
 import { GlobalSearch, type GlobalSearchProps } from "../../app/account/global-search";
 import { ServicesMenu, serviceCatalogue } from "../../app/account/services-menu";
@@ -78,4 +79,4 @@ function Fixture() {
   </AppShell>;
 }
 
-createRoot(document.getElementById("fixture")!).render(<Fixture />);
+createRoot(document.getElementById("fixture")!).render(<ToastProvider><Fixture /></ToastProvider>);
