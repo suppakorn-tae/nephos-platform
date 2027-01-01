@@ -1,0 +1,75 @@
+/* Positions the rollback impact and confirmation within the shared dialog. */
+.confirm-dialog.snapshot-rollback {
+  width: min(33.75rem, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.snapshot-rollback-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.snapshot-rollback-header > svg { margin-block-start: .1875rem; color: var(--danger-text); }
+
+.snapshot-rollback-header .snapshot-rollback-close {
+  margin-block: calc((var(--leading-dialog-title) - var(--target-size)) / 2);
+  margin-inline-end: -.5rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.snapshot-rollback-body {
+  display: grid;
+  padding: 1.25rem var(--gutter) 1.875rem;
+}
+
+.snapshot-rollback-body .confirm-dialog-description { line-height: var(--leading-helper); }
+
+.snapshot-rollback-impact {
+  display: grid;
+  grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr);
+  gap: .625rem .875rem;
+  margin: 1.5rem 0 0;
+}
+
+.snapshot-rollback-impact dt,
+.snapshot-rollback-safety > span { color: var(--muted); }
+.snapshot-rollback-impact dd { margin: 0; }
+
+.snapshot-rollback-safety {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: .5rem;
+  margin-block-start: .75rem;
+}
+
+.snapshot-rollback-safety > span {
+  grid-column: 2;
+  font-size: var(--type-helper);
+  line-height: var(--leading-helper);
+}
+
+.snapshot-rollback-body .feedback-alert { margin-block-start: .75rem; }
+
+.snapshot-rollback-footer {
+  border-block-start: 1px solid var(--line);
+  padding: .4375rem var(--gutter);
+}
+
+@media (width < 36rem) {
+  .snapshot-rollback-impact { grid-template-columns: minmax(0, 1fr); row-gap: .25rem; }
+  .snapshot-rollback-impact dd + dt { margin-block-start: .5rem; }
+  .snapshot-rollback-header .snapshot-rollback-close { min-inline-size: var(--target-size); }
+  .snapshot-rollback-safety label { display: grid; align-content: center; min-block-size: var(--target-size); }
+  .snapshot-rollback-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .snapshot-rollback-footer .dashboard-button { min-block-size: var(--target-size); }
+}
