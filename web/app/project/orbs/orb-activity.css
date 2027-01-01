@@ -46,8 +46,13 @@
 .orb-activity :is(th, td) { padding: .5rem var(--panel-padding); border-top: 1px solid var(--line); text-align: start; }
 .orb-activity th { background: var(--surface-muted); color: var(--text-secondary); font-size: var(--type-helper); }
 .orb-activity th svg { display: inline; vertical-align: text-bottom; }
-.orb-activity th[data-column="when"] { width: min(24%, 11.25rem); }
-.orb-activity th:is([data-column="who"], [data-column="action"]) { width: min(20%, 7.5rem); }
+/* Plain percents: Chromium ignores percent-containing min()/calc() under table-layout:fixed,
+   which would collapse every column to an equal share. Split mirrors the C24 PNG (audit-log
+   family convention: plain percents, no rem caps). */
+.orb-activity th[data-column="when"] { width: 15%; }
+.orb-activity th[data-column="who"] { width: 8%; }
+.orb-activity th[data-column="action"] { width: 10%; }
+.orb-activity th[data-column="details"] { width: 67%; }
 .orb-activity td { height: var(--row-height); }
 .orb-activity-cell-label { display: none; }
 

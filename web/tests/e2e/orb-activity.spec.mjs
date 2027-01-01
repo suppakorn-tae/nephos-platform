@@ -42,6 +42,13 @@ const alternate = {
   ] } },
 };
 
+// Freeze the browser clock so relative "Today/Yesterday" labels do not depend on when CI runs
+// (audit-log.spec.mjs pattern). The reference rows span 2-4 Dec 2026 at UTC+7, so 02:02Z on
+// 4 Dec makes the newest row "Today, 09:02" and the 3 Dec row "Yesterday, 18:40".
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-04T02:02:00Z") });
+});
+
 const path = "/test-orb-activity/";
 let assets;
 test.beforeAll(async () => {
@@ -98,7 +105,9 @@ for (const [theme, width] of [["light", 1440], ["dark", 1440], ["light", 320], [
     await expect(panel(page)).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
     await expect(panel(page).getByRole("table").getByRole("row")).toHaveCount(5);
     await expect(panel(page).getByRole("columnheader", { name: "When (UTC+7)" })).toHaveAttribute("aria-sort", "descending");
-    await expect(panel(page).getByText("4 Dec, 09:02", { exact: true })).toBeVisible();
+    // The When column renders relative day labels in the column timeZone (C24 design copy).
+    await expect(panel(page).getByText("Today, 09:02", { exact: true })).toBeVisible();
+    await expect(panel(page).getByText("Yesterday, 18:40", { exact: true })).toBeVisible();
     await expect(panel(page).getByRole("button", { name: "Choose columns" })).toBeEnabled();
     await expect(panel(page).getByRole("button", { name: "Clear filters" })).toBeVisible();
     await expect(panel(page).getByRole("button", { name: "Remove time filter: Last 30 days" })).toBeVisible();
@@ -115,6 +124,19 @@ for (const [theme, width] of [["light", 1440], ["dark", 1440], ["light", 320], [
       const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
       expect(fonts.map(font => font.familyName)).toEqual(expect.arrayContaining([expect.stringMatching(/Inter/)]));
       await cdp.detach();
+      // Plain percent widths resolve per column under table-layout: fixed; the C24 PNG splits
+      // the table When 15% / Who 8% / Action 10% / Details 67%. Cells are content-box, so compare
+      // each resolved column width against the sum of column widths (dead min()/calc() percents
+      // collapsed every column to an equal share and would fail these shares).
+      const shares = await panel(page).getByRole("columnheader").evaluateAll(cells => {
+        const widths = cells.map(cell => parseFloat(getComputedStyle(cell).width));
+        const total = widths.reduce((sum, width) => sum + width, 0);
+        return widths.map(width => width / total);
+      });
+      expect(shares[0]).toBeCloseTo(0.15, 2);
+      expect(shares[1]).toBeCloseTo(0.08, 2);
+      expect(shares[2]).toBeCloseTo(0.1, 2);
+      expect(shares[3]).toBeCloseTo(0.67, 2);
     }
     const screenshot = await page.screenshot({ path: testInfo.outputPath(`C24-${theme}-${width}.png`), animations: "disabled" });
     await testInfo.attach(`C24-${theme}-${width}`, { body: screenshot, contentType: "image/png" });
@@ -164,10 +186,11 @@ test("C24 uses the selected Orb, viewer controls and owner-supplied pagination",
   await page.getByRole("option", { name: "25", exact: true }).click();
   const query = { project: alternate.orb.project_id, resource_type: "orb", resource_id: alternate.orb.id,
     q: "network", page_size: 10, order_by: "at desc" };
+  // The guarded Previous click over the tokenless cursor emits nothing (O5 guard), so the
+  // same-page re-list entry is gone; Next still emits its opaque token.
   expect(await intents(page)).toEqual([
     ["listAuditEvents", { ...query, q: "maintenance" }],
     ["listAuditEvents", { ...query, q: "" }],
-    ["listAuditEvents", query],
     ["listAuditEvents", query],
     ["listAuditEvents", { ...query, page_token: "opaque-next" }],
     ["listAuditEvents", { ...query, page_size: 25 }],
