@@ -98,6 +98,7 @@ for (const [capture, theme, width] of [["light", "light", 1444], ["dark", "dark"
     const menu = menuFor(page, "scratch-old");
     const items = menu.getByRole("menuitem");
     await expect(menu).toBeHidden();
+    const anchor = await trigger.boundingBox();
     await trigger.click();
     await expect(items).toHaveText(["Grow", "Take snapshot", "Delete volume"]);
     await expect(menu).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
@@ -112,7 +113,6 @@ for (const [capture, theme, width] of [["light", "light", 1444], ["dark", "dark"
     if (width === 320) {
       for (const item of await items.all()) expect((await item.boundingBox()).height).toBeGreaterThanOrEqual(44);
     } else {
-      const anchor = await trigger.boundingBox();
       expect(box.width).toBeCloseTo(220, 0);
       expect(box.height).toBeCloseTo(118, 0);
       expect(box.x + box.width).toBeCloseTo(anchor.x + anchor.width, 0);
