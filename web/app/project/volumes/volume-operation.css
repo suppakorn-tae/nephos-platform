@@ -1,0 +1,68 @@
+/* Places volume operation drawers under the desktop header and highlights the observed operation step. */
+.operations-drawer.volume-operation {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.volume-operation .operations-header { padding-block: 1rem .875rem; }
+.volume-operation .operations-body { padding-block-start: 1.5rem; }
+.volume-operation .operation-summary { gap: .625rem; }
+.volume-operation .operations-footer [data-variant="primary"] { min-inline-size: 9rem; }
+.volume-operation-steps { width: 100%; }
+.volume-operation-steps h3 { margin-block-end: .625rem; }
+
+.volume-operation .operation-timeline > li {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .375rem;
+  padding-block: .4375rem;
+}
+
+.volume-operation .operation-timeline > li:not(:last-child)::before { inset-block: 1.5rem -1.5rem; }
+.volume-operation .operation-step-number { margin-block-start: .4375rem; }
+.volume-operation [data-state="pending"] .operation-step-number {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.volume-operation-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .625rem;
+  padding: .5rem .375rem;
+  border-radius: var(--panel-radius);
+}
+
+.volume-operation-step .operation-reason { grid-column: 1 / -1; }
+.volume-operation .operation-step-state { color: var(--text-secondary); }
+.volume-operation [data-state="done"] .operation-step-state { color: var(--success-text); }
+.volume-operation [data-state="running"] .volume-operation-step { background: var(--accent-tint); }
+.volume-operation [data-state="running"] .operation-step-state { color: var(--accent-text); }
+.volume-operation [data-state="running"] .operation-step-number { background: var(--accent-text); color: var(--surface); }
+.volume-operation [data-state="failed"] .volume-operation-step { background: var(--danger-tint); }
+.volume-operation [data-state="failed"] .operation-step-state { color: var(--danger-text); }
+.volume-operation [data-state="failed"] .operation-step-number { background: var(--danger-text); color: var(--surface); }
+.volume-operation :is([data-state="running"], [data-state="failed"]) .volume-operation-step { font-weight: var(--weight-semibold); }
+
+.volume-operation .volume-operation-notice {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .625rem .75rem 1.25rem;
+  border-inline-start: 3px solid var(--info-text);
+  border-radius: 0;
+  color: var(--text);
+}
+
+.volume-operation-notice strong { display: inline-flex; align-items: center; gap: .5rem; }
+.volume-operation-notice svg { color: var(--info-text); }
+.volume-operation-notice p { margin: .375rem 0 0; }
+
+@media (width < 48rem) {
+  .operations-drawer.volume-operation { inset-block-start: 0; height: 100dvh; }
+  .volume-operation .operation-summary > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .volume-operation .operations-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .volume-operation .dashboard-button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}

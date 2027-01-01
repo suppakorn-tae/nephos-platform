@@ -1,0 +1,37 @@
+/* Compose the shared shell slots for the S23 test backdrop. */
+.s23-fixture .app-shell-bar [data-slot="services"],
+.s23-fixture .app-shell-bar [data-slot="account"] { display: flex; align-items: center; gap: .5rem; }
+.s23-fixture .app-shell-bar [data-slot="services"] > :first-child {
+  position: absolute;
+  inset-inline-start: .5rem;
+}
+.s23-fixture .app-shell-bar [data-slot="services"] > :last-child { background: transparent; border-inline-start: 1px solid var(--header-border); }
+.s23-fixture .app-shell-bar [data-slot="help"] { border-inline-end: 1px solid var(--header-border); }
+
+.s23-search {
+  position: relative;
+  max-inline-size: 30rem;
+  margin-inline-start: .625rem;
+}
+.s23-search :is(svg, kbd) { position: absolute; inset-block-start: 50%; translate: 0 -50%; }
+.s23-search svg { inset-inline-start: .75rem; }
+.s23-search kbd { inset-inline-end: .625rem; }
+.s23-search .t7-shell-search { padding-inline: 2.25rem; }
+.s23-cluster { border-radius: 1rem; white-space: nowrap; }
+.s23-cluster::before {
+  content: "";
+  display: inline-block;
+  margin-inline-end: .375rem;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--warning-text);
+}
+
+@media (width >= 48rem) {
+  .s23-fixture .app-shell-bar { padding-inline: 3.25rem 2.5rem; gap: .625rem; }
+  .s23-fixture .app-shell-bar .s23-project { inline-size: 12.5rem; text-align: start; }
+  .s23-project .button-label { width: 100%; }
+  .s23-project .button-label > span:nth-child(2) { font-weight: 400; }
+  .s23-project svg { margin-inline-start: auto; }
+}
