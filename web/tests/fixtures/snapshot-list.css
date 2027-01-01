@@ -1,4 +1,4 @@
-/* Test-only S6 backdrop for storage drawer coverage. */
+/* Styles the fixture shell around the S6 snapshot screen. */
 .s6-project,
 .s6-shell-search { border-radius: var(--control-radius); background: var(--header-control); }
 .s6-project {
@@ -28,105 +28,8 @@
 }
 .s6-shell-search .form-field-control::placeholder { color: inherit; }
 .s6-shell-search svg { flex: none; }
-.s6-fixture h1 .services-menu-icon { inline-size: 1.875rem; block-size: 1.875rem; }
-.s6-fixture {
-  display: grid;
-  padding: .75rem var(--gutter) var(--gutter);
-  color: var(--text);
-}
-.s6-fixture nav { color: var(--muted); font-size: var(--type-helper); }
-.s6-fixture nav [aria-current] { color: var(--text); }
-.s6-fixture h1 {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  margin: 0;
-  font-size: var(--type-page-title);
-  line-height: var(--leading-page-title);
-}
-.s6-fixture header p { margin: .25rem 0 0; color: var(--muted); font-size: var(--type-body); }
-.s6-panel {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--panel-radius);
-  min-inline-size: 0;
-  margin-block-start: 1rem;
-}
-.s6-panel > header,
-.s6-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .5rem;
-  padding: .75rem var(--panel-padding);
-}
-.s6-panel h2 { margin: 0; font-size: var(--type-panel-title); font-weight: var(--weight-semibold); }
-.s6-panel h2 span { color: var(--text-secondary); font-weight: 400; }
-.s6-filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .5rem;
-  padding: 0 var(--panel-padding) .75rem;
-}
-.s6-search { position: relative; flex: 1 1 10rem; min-inline-size: 0; max-inline-size: 26.25rem; }
-.s6-search svg { position: absolute; inset: .5625rem auto auto .6875rem; color: var(--muted); }
-.s6-search .form-field-control { inline-size: 100%; padding: .3125rem .5rem .3125rem 2rem; }
-.s6-fixture :is(.form-field-control, .dashboard-button, [data-slot="select-trigger"]) { min-block-size: var(--control-height); }
-.s6-filters [data-slot="select-trigger"] { min-inline-size: 6.5rem; }
-.s6-columns { margin-inline-start: auto; }
-.s6-scroll { overflow-x: auto; }
-.s6-panel table { inline-size: 100%; min-inline-size: 72rem; table-layout: fixed; border-collapse: collapse; text-align: start; }
-.s6-panel :is(th, td) {
-  position: relative;
-  border-block-start: 1px solid var(--line);
-  padding: .25rem var(--panel-padding);
-  block-size: var(--row-height);
-  text-align: start;
-}
-.s6-panel thead th {
-  background: var(--surface-muted);
-  block-size: 2.125rem;
-  font-size: var(--type-helper);
-  color: var(--text-secondary);
-}
-.s6-panel th:nth-child(1) { inline-size: 2.6875rem; }
-.s6-panel th:nth-child(2) { inline-size: 12.5rem; }
-.s6-panel th:nth-child(3) { inline-size: 9.375rem; }
-.s6-panel th:nth-child(4) { inline-size: 6.875rem; }
-.s6-panel th:nth-child(5) { inline-size: 10.625rem; }
-.s6-panel th:nth-child(6) { inline-size: 7.25rem; }
-.s6-panel th:nth-child(7) { inline-size: 5.625rem; }
-.s6-panel :is(th, td):not(:first-child) { padding-inline-start: 0; }
-.s6-panel .s6-space { text-align: end; }
-.s6-resource { color: var(--accent-text); }
-.s6-panel th svg { display: inline-block; vertical-align: middle; }
-.s6-space { text-align: end; white-space: nowrap; }
-.s6-actions { display: flex; justify-content: end; gap: .5rem; white-space: nowrap; }
-.s6-plain.dashboard-button {
-  border-color: transparent;
-  padding-inline: .375rem;
-  color: var(--text-secondary);
-}
-.s6-plain[data-action="delete"] { color: var(--danger-text); }
-.s6-pagination {
-  color: var(--text-secondary);
-  border-block-start: 1px solid var(--line);
-  padding-block: .375rem;
-  font-size: var(--type-helper);
-}
-.s6-pagination > div { display: flex; gap: .375rem; align-items: center; }
-.s6-pagination [data-slot="select-trigger"] { min-inline-size: 4rem; }
-.s6-pagination [aria-current="page"] {
-  background: var(--accent-tint);
-  color: var(--accent-text);
-  border-radius: var(--control-radius);
-  padding: .1875rem .625rem;
-}
 @media (width < 48rem) {
   .s6-project { inline-size: auto; }
   .s6-project > :is(span:not(.project-initial), svg) { display: none; }
   .app-shell-bar :is([data-slot="search"], [data-slot="cluster"], [data-slot="notifications"], [data-slot="help"]) { display: none; }
-  .s6-fixture :is(.form-field-control, .dashboard-button, [data-slot="select-trigger"]) { min-block-size: var(--target-size); }
 }
