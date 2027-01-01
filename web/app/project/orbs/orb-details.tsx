@@ -1,10 +1,11 @@
 // C12 and C30 render authorized snapshots and hand navigation and action intents to their owner.
 "use client";
 
-import { Copy, Play, RotateCw, Square } from "lucide-react";
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Copy, Play, RotateCw, Square, X } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Alert } from "../../../components/feedback/alert";
 import { Button } from "../../../components/ui/button";
+import { DrawerContent, Title } from "../../../components/ui/dialog";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Problem, Ref } from "../../../data/contract";
 import { OrbConnectMenu, type OrbConnectMenuProps } from "./orb-connect-menu";
@@ -13,6 +14,7 @@ import { OrbMoreMenu, type OrbMoreAction } from "./orb-more-menu";
 import { OrbMove, type OrbMoveProps } from "./orb-move";
 import { OrbUnknownActions, OrbUnknownOverview, type OrbUnknownBackupPolicy, type OrbUnknownRead } from "./orb-unknown";
 import "./orb-details.css";
+import "./orb-ssh-connection.css";
 
 type OrbScope = { project: string; orb: string };
 type Volume = Ref & { kind: "root" | "data"; size_gib: number };
@@ -82,6 +84,21 @@ type Actions = {
   refresh?: (target: OrbScope) => void;
 };
 
+// Local mirror of getOrbSshConfig path parameters. The owner handles its plain-text Host block.
+type GetOrbSshConfigRequest = OrbScope;
+
+type SshConnection = {
+  onOpen?: (request: GetOrbSshConfigRequest) => void;
+  drawer?: {
+    target: GetOrbSshConfigRequest;
+    state: { kind: "loading" }
+      | { kind: "ready"; user: string; address: string; command: string; insideVpcIp?: string }
+      | { kind: "error"; problem: Problem };
+    onCopyCommand?: (target: OrbScope, command: string) => void;
+    onClose: (target: OrbScope) => void;
+  };
+};
+
 export type OrbDetailsProps = {
   target: OrbScope;
   projectName: string;
@@ -93,6 +110,7 @@ export type OrbDetailsProps = {
   actions?: Actions;
   /** Supply while the owner is reviewing the Move to node action. */
   move?: Omit<OrbMoveProps, "target" | "orb">;
+  sshConnection?: SshConnection;
   onBackToOrbs: (target: Pick<OrbScope, "project">) => void;
 };
 
@@ -177,9 +195,69 @@ function MetricCard({ title, read, target, capacity }: {
   </section>;
 }
 
-export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, move, onBackToOrbs }: OrbDetailsProps) {
+function SshConnectionDrawer({ drawer, projectName, orbName, opener }: {
+  drawer: NonNullable<SshConnection["drawer"]>;
+  projectName: string;
+  orbName: string;
+  opener: RefObject<HTMLButtonElement | null>;
+}) {
+  const id = useId();
+  const close = useRef<HTMLButtonElement>(null);
+  const { target, state, onClose, onCopyCommand } = drawer;
+
+  useEffect(() => {
+    const entry = opener.current;
+    close.current?.focus();
+    return () => entry?.focus();
+  }, [opener]);
+
+  const dismiss = () => onClose(target);
+
+  return <>
+    <div className="orb-ssh-overlay" aria-hidden="true" />
+    <DrawerContent className="orb-ssh-drawer" aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-project`} onDismiss={dismiss}>
+      <header className="orb-ssh-header">
+        <div>
+          <Title asChild id={`${id}-title`}><h2>SSH connection</h2></Title>
+          <p id={`${id}-project`}>Project {projectName}</p>
+        </div>
+        <Button ref={close} className="orb-ssh-close" aria-label="Close" onClick={dismiss}>
+          <X size={14} aria-hidden="true" />
+        </Button>
+      </header>
+      <div className="orb-ssh-body">
+        {state.kind === "loading" && <p role="status">Loading SSH connection…</p>}
+        {state.kind === "error" && <Alert tone="error">
+          <p>{state.problem.status === 403 ? "You no longer have access to this Orb." : "SSH connection unavailable."}</p>
+          {state.problem.request_id && <p>Request ID <code>{state.problem.request_id}</code></p>}
+        </Alert>}
+        {state.kind === "ready" && <>
+          <dl className="orb-ssh-facts">
+            <dt>Orb</dt><dd><strong>{orbName}</strong></dd>
+            <dt>User</dt><dd>{state.user}</dd>
+            <dt>Address</dt><dd><code>{state.address}</code></dd>
+            <dt>Command</dt><dd><code className="orb-ssh-command">{state.command}</code></dd>
+          </dl>
+          <section className="orb-ssh-next">
+            <h3>Next step</h3>
+            <p>Use the corresponding private key on your computer.
+              {state.insideVpcIp && " The private address works from inside the VPC."}</p>
+          </section>
+        </>}
+      </div>
+      {state.kind === "ready" && <footer className="orb-ssh-footer">
+        <Button variant="primary" disabled={!onCopyCommand}
+          onClick={() => onCopyCommand?.(target, state.command)}>Copy command</Button>
+      </footer>}
+    </DrawerContent>
+  </>;
+}
+
+export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, move, sshConnection, onBackToOrbs }: OrbDetailsProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  const sshEntry = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => { heading.current?.focus(); }, [target.project, target.orb]);
 
   const orb = "orb" in state && state.orb.project_id === target.project && state.orb.id === target.orb ? state.orb : undefined;
@@ -188,6 +266,7 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
   const problem = "problem" in state ? state.problem : undefined;
   const network = orb?.interface;
   const command = orb?.connect?.ssh_command;
+  const sshDrawer = sshConnection?.drawer;
   const policy = backupPolicy?.workload.id === orb?.id ? backupPolicy : undefined;
   const cpu = orb && `${orb.millivcpu / 1000} vCPU`;
   const ram = orb && (orb.ram_mib % 1024 === 0 ? `${orb.ram_mib / 1024} GiB` : `${orb.ram_mib} MiB`);
@@ -293,6 +372,8 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
               onClick={() => actions?.connect?.onCopyCommand?.(command)}><Copy size={14} aria-hidden="true" /></Button>
           </div> : <p className="orb-details-note">SSH command unavailable.</p>}
           {orb.connect?.inside_vpc_ip && <p className="orb-details-note">Inside the VPC, use <code>{orb.connect.inside_vpc_ip}</code>.</p>}
+          {sshConnection?.onOpen && <Button ref={sshEntry} className="orb-details-link" aria-haspopup="dialog"
+            onClick={() => sshConnection.onOpen?.(target)}>SSH connection</Button>}
         </section>
         <section className="orb-details-panel" aria-labelledby={`${id}-backups`}>
           <header>
@@ -319,5 +400,8 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
       {problem?.request_id && <p>Request ID <code>{problem.request_id}</code></p>}
     </Alert>}
     {orb && move && <OrbMove {...move} target={target} orb={orb} />}
+    {orb && sshDrawer?.target.project === target.project && sshDrawer.target.orb === target.orb &&
+      <SshConnectionDrawer key={JSON.stringify([target.project, target.orb])}
+        drawer={sshDrawer} projectName={projectName} orbName={orb.name} opener={sshEntry} />}
   </section>;
 }

@@ -41,6 +41,18 @@ const alternate: GetOrbDetails = {
   labels: { env: "staging" }, connect: undefined, etag: '"edge-v9"',
 };
 
+type SshConnection = NonNullable<OrbDetailsProps["sshConnection"]>;
+type SshDrawer = NonNullable<SshConnection["drawer"]>;
+
+const sshStates = {
+  ready: { kind: "ready", user: "ubuntu", address: "10.10.40.121",
+    command: "ssh ubuntu@10.10.40.121", insideVpcIp: "10.0.1.21" },
+  viewer: { kind: "ready", user: "operator", address: "192.0.2.72",
+    command: "ssh -p 2222 operator@192.0.2.72" },
+  denied: { kind: "error", problem: { type: "about:blank", title: "Forbidden", status: 403,
+    code: "PERMISSION_DENIED", request_id: "ssh-denied-1" } },
+} satisfies Record<string, SshDrawer["state"]>;
+
 function metricReads(orb: GetOrbDetails, narrowData: boolean): OrbDetailsProps["metrics"] {
   const start = "2026-12-17T18:00:00Z";
   const end = "2026-12-18T18:00:00Z";
@@ -67,10 +79,12 @@ function Fixture() {
   const viewer = query.has("viewer");
   const denied = query.has("denied");
   const stale = query.has("stale");
+  const sshMode = query.get("ssh");
   const orb = viewer ? alternate : reference;
   const projectName = viewer ? "edge" : "ml";
   const target = { project: orb.project_id, orb: orb.id };
   const [selected, setSelected] = useState(() => location.hash === `#${orb.id}`);
+  const [sshTarget, setSshTarget] = useState<SshDrawer["target"]>();
   const list = useRef<HTMLDivElement>(null);
   const compact = matchMedia("(width < 48rem)").matches;
 
@@ -102,6 +116,22 @@ function Fixture() {
     refresh: scope => record("refresh", scope),
   };
 
+  const sshConnection: OrbDetailsProps["sshConnection"] = sshMode ? {
+    onOpen: scope => {
+      record("getOrbSshConfig", scope);
+      setSshTarget(scope);
+    },
+    drawer: sshTarget ? {
+      target: sshTarget,
+      state: sshMode === "denied" ? sshStates.denied : viewer ? sshStates.viewer : sshStates.ready,
+      onCopyCommand: viewer ? undefined : (scope, command) => record("copy-ssh-connection", { scope, command }),
+      onClose: scope => {
+        record("close-ssh-connection", scope);
+        setSshTarget(undefined);
+      },
+    } : undefined,
+  } : undefined;
+
   return <AppShell menuPlacement="rail" menu={!compact && <NavRail label="Compute" items={[
     { id: "orbs", label: "Orbs", href: "#orbs", group: "Compute", icon: <Server size={16} />, current: "page" },
     { id: "images", label: "Images", href: "#images", group: "Compute", icon: <Layers size={16} /> },
@@ -121,7 +151,7 @@ function Fixture() {
           code: "PRECONDITION_FAILED", request_id: "update-conflict-1" } : undefined,
       }}
       backupPolicy={{ workload: ref(orb.id, orb.name), enabled: viewer }}
-      metrics={metricReads(orb, viewer)} actions={actions}
+      metrics={metricReads(orb, viewer)} actions={actions} sshConnection={sshConnection}
       onBackToOrbs={scope => {
         record("back", scope);
         history.replaceState(null, "", location.pathname + location.search);
