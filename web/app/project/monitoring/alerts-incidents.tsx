@@ -17,6 +17,7 @@ import { Label } from "../../../components/ui/label.tsx";
 import { Select, SelectItem } from "../../../components/ui/select.tsx";
 import { StatusBadge } from "../../../components/ui/status-badge.tsx";
 import type { Page, Ref } from "../../../data/contract";
+import "../../account/services-menu.css";
 import "./alerts-incidents.css";
 
 // Local projection of the API's Incident and IncidentList. Replace with the generated types when the web bindings include them.
