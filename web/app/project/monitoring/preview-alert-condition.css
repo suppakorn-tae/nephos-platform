@@ -1,0 +1,49 @@
+/* Places the O23 comparison in the existing right-hand drawer. */
+.edit-user-drawer.alert-preview-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.alert-preview-drawer::backdrop {
+  background: linear-gradient(transparent var(--top-bar-height), var(--overlay) var(--top-bar-height));
+}
+.alert-preview-drawer .edit-user-header { padding-block-end: .75rem; }
+.alert-preview-body { padding: var(--gutter); }
+.alert-preview-details {
+  display: grid;
+  grid-template-columns: minmax(0, 7.75rem) minmax(0, 1fr);
+  gap: 1.375rem 1.5rem;
+  margin: 0;
+}
+.alert-preview-details dt { color: var(--text-secondary); }
+.alert-preview-details dd { margin: 0; }
+.breach-progress-track {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: clamp(.1875rem, .55vw, .5rem);
+}
+.breach-progress-track > span { block-size: 1.125rem; background: var(--line); }
+.breach-progress-track > span > span { display: block; block-size: 100%; background: var(--accent); }
+.alert-preview-drawer .breach-progress-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  margin-block-start: .625rem;
+}
+.breach-progress-summary span { color: var(--text-secondary); }
+.alert-preview-body .alert-preview-next-step {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: .875rem;
+  margin-block-start: 2rem;
+}
+.alert-preview-drawer .edit-user-footer { padding-block: .8125rem; }
+.alert-preview-drawer .edit-user-footer .dashboard-button { min-inline-size: 5.5rem; }
+
+@media (width < 48rem) {
+  .edit-user-drawer.alert-preview-drawer { inset-block-start: 0; height: 100dvh; }
+  .alert-preview-drawer::backdrop { background: var(--overlay); }
+}
+@media (width < 48rem), (pointer: coarse) {
+  .alert-preview-drawer .dashboard-button { min-block-size: var(--target-size); }
+  .alert-preview-drawer .edit-user-header .dashboard-button { min-inline-size: var(--target-size); }
+}
