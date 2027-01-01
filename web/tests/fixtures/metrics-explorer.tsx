@@ -1,4 +1,4 @@
-// Mount O1 from Monitoring with a deterministic view owner.
+// Mount O1 and its O3 picker from Monitoring with a deterministic view owner.
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Activity, Bell } from "lucide-react";
@@ -9,11 +9,13 @@ import { NavRail } from "../../components/nav-rail";
 import { Button } from "../../components/ui/button";
 
 type Action = Parameters<MetricsExplorerProps["onAction"]>[0];
+type Query = MetricsExplorerProps["query"];
 declare global {
-  var observeExplorer: (action: Action) => Promise<void>;
+  var observeExplorer: (action: Action | { type: "query-change"; query: Query }) => Promise<void>;
 }
 
-const alternate = new URLSearchParams(location.search).has("viewer");
+const params = new URLSearchParams(location.search);
+const alternate = params.has("viewer") || params.has("no-query");
 const scope = { kind: "project", id: alternate ? "project-orion" : "project-ml", label: alternate ? "Orion" : "ml" } as const;
 const primaryMetric = alternate ? "volume.disk.ops" : "orb.cpu.utilization";
 const metrics = [
@@ -23,8 +25,16 @@ const metrics = [
 const unit = alternate ? "ops/s" : "%";
 const start = alternate ? "2026-12-18T05:00:00Z" : "2026-12-11T11:51:00Z";
 const end = alternate ? "2026-12-18T11:00:00Z" : "2026-12-18T11:51:00Z";
-const initial: MetricsExplorerProps["query"] = {
-  metric: primaryMetric, start, end, aggregation: "mean", group_by: ["resource"], alignment_period_s: 300, aligner: "mean",
+const groups: MetricsExplorerProps["groups"] = alternate
+  ? [{ value: "resource", label: "Volume" }, { value: "device", label: "Disk attachment" }]
+  : [
+    { value: "resource", label: "Orb" }, { value: "node", label: "Node" },
+    { value: "image", label: "Image" }, { value: "device", label: "Device (disk)" },
+    { value: "interface", label: "Interface" },
+  ];
+const initial: Query = {
+  metric: primaryMetric, start, end, aggregation: "mean", group_by: [alternate ? "device" : "resource"],
+  alignment_period_s: 300, aligner: "mean",
 };
 const patterns = [
   { label: "train-3", node: "forge-1", base: 68, wave: 14, mean: 61, max: 97, min: 22 },
@@ -46,10 +56,11 @@ const fixtureSeries = (alternate
   stats: { last: !alternate && index === 2 ? null : base, mean, max, min },
 }));
 
-function read(query: MetricsExplorerProps["query"]) {
+function read(query: Query) {
+  const grouping = groups.find(option => option.value === query.group_by?.[0]);
   return {
     query, title: metrics.find(option => option.value === query.metric)?.label ?? query.metric,
-    description: alternate ? "Mean by volume · 5 min · Operations per second" : "Mean by Orb · 5 min · % of each Orb’s vCPU",
+    description: `Mean${grouping ? ` by ${grouping.label}` : ""} · 5 min · ${alternate ? "Operations per second" : "% of each Orb’s vCPU"}`,
     unit, alignmentSeconds: (Date.parse(end) - Date.parse(start)) / 144_000, series: fixtureSeries,
   };
 }
@@ -103,15 +114,18 @@ function Fixture() {
       retention={alternate ? undefined : { fullDetail: "7 days", hourlyAverages: "1 year" }}
       query={query} range={range} chartType={chartType} threshold={threshold} autoRefresh={autoRefresh}
       refreshLabel={alternate ? "2 min" : "1 min"} filters={alternate ? [{ id: "node", label: "node = north-2" }] : []}
-      metrics={metrics} groups={[{ value: "resource", label: alternate ? "Volume" : "Orb" }, { value: "node", label: "Node" }]}
+      metrics={metrics} groups={groups}
       alignments={[{ value: 300, label: "5 minutes · mean" }, { value: 3600, label: "1 hour · mean" }]}
       hiddenSeries={hiddenSeries} chart={stale ? { kind: "stale", data } : { kind: "ready", data }}
       series={error ? { kind: "error", instruction: "The series request timed out.", requestId: "metrics-42" } : { kind: "ready", data }}
       view={view} queryEditor={{ draft, dirty: view === "query" && draft !== serialized, canRun: validDraft,
         messages: validDraft ? undefined : ["Enter a query with a supported metric."] }}
-      permissions={{ saveDashboard: !alternate, createAlert: !alternate }}
+      permissions={{ queryMetrics: !params.has("no-query"), saveDashboard: !alternate, createAlert: !alternate }}
       onAction={action} onViewChange={next => { setDraft(serialized); setView(next); }}
-      onDraftChange={setDraft} onQueryChange={setQuery} onRangeChange={next => {
+      onDraftChange={setDraft} onQueryChange={next => {
+        void globalThis.observeExplorer({ type: "query-change", query: next });
+        setQuery(next);
+      }} onRangeChange={next => {
         setRange(next);
         if (next === "1h") {
           setQuery({ ...query, start: new Date(Date.parse(end) - 3_600_000).toISOString() });

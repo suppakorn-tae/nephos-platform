@@ -70,9 +70,10 @@ for (const [theme, width] of [["light", 1440], ["dark", 1440], ["light", 320]]) 
     await entry(page).press("Enter");
     await expect(heading(page)).toBeFocused();
     await expect(page.getByRole("tab", { name: "Builder" })).toHaveAttribute("aria-selected", "true");
-    for (const name of ["Metric", "Aggregation", "Group by", "Alignment period"]) {
+    for (const name of ["Metric", "Aggregation", "Alignment period"]) {
       await expect(page.getByRole("combobox", { name, exact: true })).toBeVisible();
     }
+    await expect(button(page, "Group by")).toBeVisible();
     await expect(page.getByRole("spinbutton", { name: "Threshold line optional" })).toHaveValue("80");
     await expect(button(page, "7 days")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText(/18 Dec 2026, 18:51 \(GMT\+7\)/)).toBeVisible();
@@ -122,7 +123,94 @@ for (const [theme, width] of [["light", 1440], ["dark", 1440], ["light", 320]]) 
     expect(actions.map(action => action.type)).toEqual(["monitoring"]);
     expect(requests).toEqual([]);
   });
+
+  test(`U37-O3 ${theme} ${width} positions searchable grouping choices over the Builder`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    const { actions, requests } = await mount(page);
+    await entry(page).press("Enter");
+    const trigger = button(page, "Group by");
+    const panel = page.getByRole("group", { name: "Group by", exact: true });
+    const search = panel.getByRole("searchbox", { name: "Find a label" });
+    await expect(trigger).toHaveText("Orb");
+    await trigger.press("Enter");
+    await expect(search).toBeFocused();
+    await expect(button(panel, "Orb")).toHaveAttribute("aria-pressed", "true");
+    for (const label of ["Node", "Image", "Device (disk)", "Interface", "None"]) {
+      await expect(button(panel, label)).toBeVisible();
+    }
+    await expect(panel).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
+    const triggerBox = await trigger.boundingBox();
+    const panelBox = await panel.boundingBox();
+    expect(panelBox.x).toBeGreaterThanOrEqual(0);
+    expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(width);
+    expect(panelBox.y).toBeGreaterThanOrEqual(0);
+    expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(900);
+    if (width === 1440) {
+      expect(Math.abs(panelBox.x - triggerBox.x)).toBeLessThan(2);
+      const gap = panelBox.y - triggerBox.y - triggerBox.height;
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThanOrEqual(6);
+    }
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
+    await page.evaluate(() => globalThis.document.fonts.ready.then(() => undefined));
+    await page.screenshot({ path: testInfo.outputPath(`U37-O3-${theme}-${width}.png`) });
+
+    await search.fill("unused label");
+    await expect(panel.getByRole("status")).toHaveText("No matching labels.");
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.press("Space");
+    await expect(search).toHaveValue("");
+    await search.fill("node");
+    await page.keyboard.press("Tab");
+    await expect(button(panel, "Node")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveText("Node");
+    await expect.poll(() => actions).toEqual([{
+      type: "query-change",
+      query: {
+        metric: "orb.cpu.utilization", start: "2026-12-11T11:51:00Z", end: "2026-12-18T11:51:00Z",
+        aggregation: "mean", group_by: ["node"], alignment_period_s: 300, aligner: "mean",
+      },
+    }]);
+    await trigger.press("Enter");
+    await page.reload();
+    await expect(entry(page)).toBeVisible();
+    await entry(page).press("Enter");
+    await expect(trigger).toHaveText("Orb");
+    await expect(panel).toBeHidden();
+    expect(actions).toHaveLength(1);
+    expect(requests).toEqual([]);
+  });
 }
+
+test("U37-O3 uses the viewer's metric labels and the owner's per-action permission", async ({ page }) => {
+  const { actions, requests } = await mount(page, "?viewer");
+  await entry(page).press("Enter");
+  await expect(button(page, "Save to dashboard")).toBeDisabled();
+  const trigger = button(page, "Group by");
+  const panel = page.getByRole("group", { name: "Group by", exact: true });
+  await expect(trigger).toHaveText("Disk attachment");
+  await trigger.press("Enter");
+  await expect(button(panel, "Disk attachment")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(panel, "Node")).toHaveCount(0);
+  await button(panel, "None").click();
+  await expect(trigger).toHaveText("None");
+  await expect.poll(() => actions).toMatchObject([{ type: "query-change", query: { metric: "volume.disk.ops" } }]);
+  expect(actions[0].query.group_by).toBeUndefined();
+
+  await page.goto(path + "?no-query");
+  await entry(page).press("Enter");
+  await expect(trigger).toBeDisabled();
+  await trigger.press("Enter");
+  await expect(panel).toBeHidden();
+  expect(actions).toHaveLength(1);
+  expect(requests).toEqual([]);
+});
 
 test("O1 keeps failed panel recovery and member actions independent", async ({ page }) => {
   const { actions, requests } = await mount(page);

@@ -1,4 +1,4 @@
-// U37-O1 renders independently supplied query and panel states without emitting an action.
+// U37-O1 and U37-O3 render supplied query and panel states without emitting an action.
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
@@ -35,7 +35,7 @@ function render(overrides) {
     alignments: [{ value: 60, label: "1 minute" }], hiddenSeries: [],
     chart: { kind: "ready", data }, series: { kind: "ready", data }, view: "builder",
     queryEditor: { draft: "", dirty: false, canRun: false },
-    permissions: { saveDashboard: true, createAlert: true },
+    permissions: { queryMetrics: true, saveDashboard: true, createAlert: true },
     onAction: unexpected, onViewChange: unexpected, onDraftChange: unexpected, onQueryChange: unexpected,
     onRangeChange: unexpected, onChartTypeChange: unexpected, onThresholdChange: unexpected,
     onAutoRefreshChange: unexpected, onSeriesVisibilityChange: unexpected,
@@ -47,7 +47,7 @@ test("O1 renders changes to the metric data alongside an independently failed ch
   const markup = render({
     chart: { kind: "error", instruction: "Timed out.", requestId: "retry-pool" },
     series: { kind: "ready", data },
-    permissions: { saveDashboard: false, createAlert: false },
+    permissions: { queryMetrics: true, saveDashboard: false, createAlert: false },
   });
   assert.match(markup, /project = Quartz/);
   assert.match(markup, /Timed out\./);
@@ -65,4 +65,14 @@ test("O1 shows an authorized empty window and an independently refreshing table"
   assert.match(markup, /No data for this range/);
   assert.match(markup, /Showing previous results/);
   assert.match(markup, /143\.5 GiB/);
+});
+
+test("U37-O3 displays the owner's grouping and permission with the picker closed", () => {
+  const markup = render({
+    query: { ...query, group_by: ["node"] },
+    groups: [{ value: "node", label: "Storage host" }],
+    permissions: { queryMetrics: false, saveDashboard: false, createAlert: false },
+  });
+  assert.match(markup, /<button(?=[^>]*aria-label="Group by")(?=[^>]*aria-expanded="false")(?=[^>]*aria-disabled="true")/);
+  assert.match(markup, /class="group-by-selection">Storage host</);
 });
