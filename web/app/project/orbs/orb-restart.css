@@ -1,0 +1,62 @@
+.confirm-dialog.orb-restart-dialog {
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.orb-restart-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.orb-restart-header .confirm-dialog-title {
+  display: flex;
+  align-items: baseline;
+  gap: .625rem;
+}
+
+.orb-restart-header svg { flex: none; }
+.orb-restart-header .confirm-dialog-title svg {
+  align-self: flex-start;
+  margin-block-start: calc((var(--leading-dialog-title) - 1rem) / 2);
+  color: var(--danger-text);
+}
+
+.orb-restart-header .orb-restart-close {
+  margin-block: calc((var(--leading-dialog-title) - var(--target-size)) / 2);
+  margin-inline-end: -.5rem;
+  border-color: transparent;
+  padding: 0;
+  color: var(--text-secondary);
+}
+
+.orb-restart-body {
+  display: grid;
+  gap: .5rem;
+  padding: 1.25rem var(--gutter) 1.5rem;
+  color: var(--text-secondary);
+  line-height: var(--leading-helper);
+}
+
+.orb-restart-body p { margin: 0; }
+
+.orb-restart-footer {
+  border-block-start: 1px solid var(--line);
+  padding: .75rem var(--gutter);
+}
+
+.orb-restart-footer .orb-restart-confirm { min-inline-size: min(7.8125rem, 100%); }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .orb-restart-footer .dashboard-button { min-block-size: var(--control-height); padding-block: 0; }
+  .orb-restart-header .orb-restart-close {
+    min-block-size: var(--control-height);
+    min-inline-size: var(--control-height);
+    margin-block: calc((var(--leading-dialog-title) - var(--control-height)) / 2);
+  }
+}
