@@ -1,4 +1,4 @@
-/* Places the S30 operation drawer below the app bar and aligns its summary and steps. */
+/* Places the S30 and S31 drawers below the app bar and aligns their summaries and steps. */
 .operations-drawer.backup-progress {
   box-sizing: border-box;
   inset-block-start: var(--top-bar-height);
@@ -72,6 +72,22 @@
 .backup-progress .operations-footer { flex-wrap: wrap; }
 .backup-progress .operations-footer [data-variant="default"] { color: var(--accent-text); }
 .backup-progress .operations-footer [data-variant="primary"] { min-inline-size: 9rem; }
+
+.backup-failed::backdrop {
+  background: linear-gradient(transparent var(--top-bar-height),
+    light-dark(color-mix(in srgb, var(--header) 45%, transparent), var(--overlay)) var(--top-bar-height));
+}
+.backup-failed :is(h2, h3) { font-weight: var(--weight-semibold); }
+.backup-failed [data-state="failed"] .backup-progress-step { font-weight: var(--weight-semibold); }
+.backup-failed .backup-progress-notice[data-tone="error"] {
+  background: color-mix(in srgb, var(--danger-tint) 80%, var(--surface));
+  color: var(--text);
+  padding-block-end: .5rem;
+}
+.backup-failed .backup-progress-notice svg { color: var(--danger-text); }
+.backup-failed .backup-progress-notice p { line-height: var(--leading-helper); }
+.backup-failed .backup-failed-request { border: 0; padding: 0; }
+.backup-failed .backup-failed-request code { color: var(--text); }
 
 @media (width >= 48rem) and (pointer: fine) {
   .backup-progress { --target-size: var(--control-height); }
