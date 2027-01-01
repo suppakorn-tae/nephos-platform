@@ -159,6 +159,8 @@ function Fixture() {
       panelActions: {
         explore: input => record("explore-chart", input),
         downloadCsv: input => record("csv", input),
+        downloadPng: query.has("c18") ? input => record("png", input) : undefined,
+        createAlert: query.has("c18") && !query.has("viewer") ? input => record("open-alert-editor", input) : undefined,
       },
     }),
   };

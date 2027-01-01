@@ -1,4 +1,4 @@
-/* C15 charts and the C16 picker use the dashboard surface, control and series tokens. */
+/* Orb Observability and its overlays use the dashboard surface, control and series tokens. */
 .orb-observability,
 .orb-observability-grid {
   display: grid;
@@ -260,6 +260,39 @@
 .orb-observability-card-actions {
   display: flex;
   flex: none;
+}
+
+.orb-chart-menu {
+  inline-size: min(14rem, var(--radix-dropdown-menu-content-available-width));
+  min-inline-size: 0;
+  border-color: var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 5px var(--shadow);
+}
+
+.orb-chart-menu [data-slot="dropdown-menu-item"] {
+  min-block-size: var(--control-height);
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+
+.orb-chart-menu [data-slot="dropdown-menu-item"]:focus {
+  background: var(--accent-tint);
+  color: var(--text);
+}
+
+.orb-chart-menu [data-slot="dropdown-menu-item"] svg {
+  inline-size: .875rem;
+  block-size: .875rem;
+  color: currentColor;
+}
+
+.orb-chart-menu [data-slot="dropdown-menu-separator"] { background: var(--line); }
+
+@media (pointer: coarse), (width < 48rem) {
+  .orb-chart-menu [data-slot="dropdown-menu-item"] { min-block-size: var(--target-size); }
 }
 
 .orb-observability .orb-observability-icon,

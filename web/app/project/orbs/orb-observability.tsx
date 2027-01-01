@@ -1,13 +1,13 @@
-// Renders C15, C16 and C17 inside Orb Details from metric reads supplied by their owner.
+// Renders C15–C18 inside Orb Details from metric reads and commands supplied by their owner.
 "use client";
 
-import { CalendarDays, ChevronDown, EllipsisVertical, Maximize2, RefreshCw, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { Bell, CalendarDays, ChartNoAxesCombined, ChevronDown, Download, EllipsisVertical, Maximize2, Minus, RefreshCw, X } from "lucide-react";
+import { useId, useRef, useState, type RefObject } from "react";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { Button } from "../../../components/ui/button";
 import { Close, Content, Overlay, Portal, Root, Title } from "../../../components/ui/dialog";
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../../../components/ui/dropdown-menu";
 import { Label } from "../../../components/ui/label";
 import { Select, SelectItem } from "../../../components/ui/select";
@@ -82,6 +82,12 @@ type Settings = {
 type Change = Partial<Omit<Settings, "preset" | "window">>
   & ({ preset?: Preset; window?: never } | { preset: "custom"; window: Window });
 type PanelAction = "explore" | "createAlert" | "downloadCsv" | "downloadPng";
+const chartCommands = [
+  { action: "explore", label: "View in Metrics explorer", Icon: ChartNoAxesCombined },
+  { action: "createAlert", label: "Create alert from chart", Icon: Bell },
+  { action: "downloadCsv", label: "Download CSV", Icon: Download },
+  { action: "downloadPng", label: "Download PNG", Icon: Download },
+] as const;
 export type OrbObservabilityProps = {
   target: OrbScope;
   settings: Settings;
@@ -96,20 +102,24 @@ export type OrbObservabilityProps = {
   onCustomRange?: (target: OrbScope, window: Window) => void;
   onRefresh?: (target: OrbScope, metric?: OrbMetric) => void;
   onExplore?: (target: OrbScope, settings: Settings) => void;
+  /** The owner supplies permitted commands. createAlert opens the policy editor. */
   panelActions?: Partial<Record<PanelAction, (input: {
     target: OrbScope; metric: OrbMetric; settings: Settings; queries: readonly OrbMetricQuery[];
   }) => void>>;
 };
 
 type OrbIdentity = { name: string; cpu: string; ram: string };
-type ChartProps = OrbObservabilityProps & { metric: OrbMetric; orb: OrbIdentity };
+type ChartProps = OrbObservabilityProps & {
+  metric: OrbMetric; orb: OrbIdentity; metricSelector: RefObject<HTMLButtonElement | null>;
+};
 
-function ChartCard({ metric, orb, target, settings, timeZone, reads, metricCatalog, cpuAlertPercent, onChange, onRefresh, panelActions }: ChartProps) {
+function ChartCard({ metric, orb, target, settings, timeZone, reads, metricCatalog, cpuAlertPercent, onChange, onRefresh, panelActions, metricSelector }: ChartProps) {
   const { title: defaultTitle, minimum } = panels[metric];
   const descriptor = metricCatalog?.[metric];
   const title = descriptor?.resource_type === "orb" ? descriptor.title : defaultTitle;
   const heading = useId();
   const expand = useRef<HTMLButtonElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const read = reads[metric];
   const { window, chart, aggregation, alignment } = settings;
@@ -134,11 +144,6 @@ function ChartCard({ metric, orb, target, settings, timeZone, reads, metricCatal
     onZoom: onChange && ((zoom: Window) => onChange(target, { preset: "custom", window: zoom })),
   };
 
-  const menu = [
-    ["explore", "View in Metrics explorer"], ["createAlert", "Create alert from chart"],
-    ["downloadCsv", "Download CSV"], ["downloadPng", "Download PNG"],
-  ] as const;
-
   return <section className="orb-observability-card" aria-labelledby={heading}>
     <header>
       <div><h2 id={heading}>{title}</h2>{description && <p>{description}</p>}</div>
@@ -146,17 +151,27 @@ function ChartCard({ metric, orb, target, settings, timeZone, reads, metricCatal
         <Button ref={expand} className="orb-observability-icon" aria-label={`Expand ${title}`} disabled={!plotted}
           onClick={() => setExpanded(true)}><Maximize2 size={14} aria-hidden="true" /></Button>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button className="orb-observability-icon" aria-label={`${title} options`}>
+          <DropdownMenuTrigger asChild><Button ref={menuTrigger} className="orb-observability-icon" aria-label={`${title} options`}>
             <EllipsisVertical size={14} aria-hidden="true" />
           </Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {menu.map(([action, label]) => <DropdownMenuItem key={action}
+          <DropdownMenuContent className="orb-chart-menu" align="end" collisionPadding={8}
+            onCloseAutoFocus={event => {
+              // Hiding the chart removes the trigger. The metric selector can show it again.
+              if (!menuTrigger.current && metricSelector.current) {
+                event.preventDefault();
+                metricSelector.current.focus();
+              }
+            }}>
+            {chartCommands.map(({ action, label, Icon }) => <DropdownMenuItem key={action}
               disabled={!panelActions?.[action] || !plotted || read?.kind !== "ready"} onSelect={() =>
                 panelActions?.[action]?.({ target, metric, settings, queries: queries.map(({ request }) => request) })}>
-              {label}
+              <Icon aria-hidden="true" />{label}
             </DropdownMenuItem>)}
+            <DropdownMenuSeparator />
             <DropdownMenuItem disabled={!onChange} onSelect={() =>
-              onChange?.(target, { metrics: settings.metrics.filter(item => item !== metric) })}>Hide chart</DropdownMenuItem>
+              onChange?.(target, { metrics: settings.metrics.filter(item => item !== metric) })}>
+              <Minus aria-hidden="true" />Hide chart
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -190,6 +205,7 @@ function ChartCard({ metric, orb, target, settings, timeZone, reads, metricCatal
 
 export function OrbObservability(props: OrbObservabilityProps & { orb: OrbIdentity }) {
   const refreshId = useId();
+  const metricSelector = useRef<HTMLButtonElement>(null);
   const { target, settings, timeZone, metricCatalog, rangeZones, onChange, onCustomRange, onRefresh, onExplore } = props;
   const { window, preset, metrics, autoRefresh, aggregation, alignment, chart } = settings;
   const date = new Intl.DateTimeFormat("en-GB", { timeZone, dateStyle: "medium", timeStyle: "short" });
@@ -200,7 +216,7 @@ export function OrbObservability(props: OrbObservabilityProps & { orb: OrbIdenti
   const selectMetric = (metric: OrbMetric, checked: boolean) => onChange?.(target, {
     metrics: checked ? [...metrics, metric] : metrics.filter(item => item !== metric),
   });
-  const metricTrigger = <Button className="orb-observability-filter" aria-label={`Metrics ${summary}`} disabled={!onChange}>
+  const metricTrigger = <Button ref={metricSelector} className="orb-observability-filter" aria-label={`Metrics ${summary}`} disabled={!onChange}>
     <span>Metrics</span>
     <span className="orb-observability-metric-summary">{summary}</span>
     <ChevronDown size={14} aria-hidden="true" />
@@ -260,7 +276,7 @@ export function OrbObservability(props: OrbObservabilityProps & { orb: OrbIdenti
       </Button>
     </div>
     {selected.length ? <div className="orb-observability-grid">
-      {selected.map(metric => <ChartCard key={metric} metric={metric} {...props} />)}
+      {selected.map(metric => <ChartCard key={metric} metric={metric} metricSelector={metricSelector} {...props} />)}
     </div> : <EmptyState message="Select a metric to show its chart." />}
   </section>;
 }
