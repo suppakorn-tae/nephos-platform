@@ -234,11 +234,11 @@ test("C5 updates the summary, quota bars and steppers as the draft changes", asy
   await expect(disk).toHaveValue("19");
 
   await sizeRadio(page, "Custom").click();
-  await expect(page.getByLabel("vCPU", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("RAM (GiB)", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("vCPU · whole numbers", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("RAM", { exact: true })).toBeVisible();
   await expect(summaryValue(page, "Size")).toHaveText("Choose custom amounts");
-  await page.getByLabel("vCPU", { exact: true }).fill("8");
-  await page.getByLabel("RAM (GiB)", { exact: true }).fill("16");
+  await page.getByLabel("vCPU · whole numbers", { exact: true }).fill("8");
+  await page.getByLabel("RAM", { exact: true }).fill("16");
   await expect(summaryValue(page, "Size")).toHaveText("8 vCPU · 16 GiB");
   await expect(barValue(page, "vCPU")).toHaveText("20 of 32");
   await expect(barValue(page, "RAM")).toHaveText("38 of 64 GiB");
@@ -268,15 +268,15 @@ test("C5 validates the name, root disk and custom sizes before creating", async 
   await page.getByLabel("Root disk", { exact: true }).fill("20");
 
   await sizeRadio(page, "Custom").click();
-  await page.getByLabel("vCPU", { exact: true }).fill("0");
+  await page.getByLabel("vCPU · whole numbers", { exact: true }).fill("0");
   await expect(page.getByText("Enter 1–256 whole vCPUs.")).toBeVisible();
-  await page.getByLabel("vCPU", { exact: true }).fill("257");
+  await page.getByLabel("vCPU · whole numbers", { exact: true }).fill("257");
   await expect(page.getByText("Enter 1–256 whole vCPUs.")).toBeVisible();
-  await page.getByLabel("vCPU", { exact: true }).fill("4");
-  await page.getByLabel("RAM (GiB)", { exact: true }).fill("65");
+  await page.getByLabel("vCPU · whole numbers", { exact: true }).fill("4");
+  await page.getByLabel("RAM", { exact: true }).fill("65");
   await expect(page.getByText("Enter 1–64 whole GiB.")).toBeVisible();
   await expect(createButton(page)).toHaveAttribute("aria-disabled", "true");
-  await page.getByLabel("RAM (GiB)", { exact: true }).fill("8");
+  await page.getByLabel("RAM", { exact: true }).fill("8");
   await expect(createButton(page)).toBeEnabled();
   expect(requests).toEqual([]);
 });
@@ -315,7 +315,7 @@ test("C5 follows alternate data and withholds or delays the create action", asyn
   await expect(barValue(page, "RAM")).toHaveText("46 of 64 GiB");
   await expect(barValue(page, "Pseudo public IPs")).toHaveText("2 of 5");
   await expect(imageRadio(page, "Debian")).toBeChecked();
-  await expect(page.getByLabel("vCPU", { exact: true })).toHaveValue("8");
+  await expect(page.getByLabel("vCPU · whole numbers", { exact: true })).toHaveValue("8");
   expect(requests).toEqual([]);
 
   await page.unroute("**/*");

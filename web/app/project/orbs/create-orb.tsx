@@ -10,7 +10,7 @@ import { Label } from "../../../components/ui/label";
 import { RadioGroup, RadioGroupItem } from "../../../components/ui/radio-group";
 import { Select, SelectItem } from "../../../components/ui/select";
 import type { Image, QuotaLine, Ref, Size } from "../../../data/contract";
-import { CreateOrbLayout, CreateOrbSummary } from "./create-orb-layout";
+import { CreateOrbLayout, CreateOrbSummary, ORB_PROBLEM_FIELDS, type OrbViolation } from "./create-orb-layout";
 
 /** The fields C5 edits. An empty name leaves generation to the server. */
 export type CreateOrbDraft = {
@@ -63,6 +63,8 @@ export type CreateOrbProps = {
   canCreate: boolean;
   pending?: boolean;
   failure?: readonly string[];
+  /** Server violations still open on this draft, mapped by JSON pointer onto fields. */
+  problems?: readonly OrbViolation[];
   onBackToProject: (project: string) => void;
   onBackToOrbs: (project: string) => void;
   onDraftChange: (draft: CreateOrbDraft) => void;
@@ -71,7 +73,7 @@ export type CreateOrbProps = {
 };
 
 const NAME_PATTERN = /^[a-z][a-z0-9-]{0,62}$/;
-const CUSTOM = "custom";
+export const CUSTOM = "custom";
 const steps = [
   { label: "Name and image", current: true },
   { label: "Size", current: true },
@@ -85,7 +87,7 @@ function formatRam(mib: number) {
 }
 
 export function CreateOrb({
-  project, images, sizes, fitsOn, draft, defaults, quotaAfter, canCreate, pending, failure,
+  project, images, sizes, fitsOn, draft, defaults, quotaAfter, canCreate, pending, failure, problems,
   onBackToProject, onBackToOrbs, onDraftChange, onCreate, onCancel,
 }: CreateOrbProps) {
   const id = useId();
@@ -110,13 +112,6 @@ export function CreateOrb({
   const canSubmit = canCreate && !pending && nameValid && !!image && !!sizeChoice && validRoot;
   const diskValue = validRoot ? rootDisk : 0;
 
-  const fitsText = (entry: Size) => {
-    const nodes = fitsOn?.find(fit => fit.sizeId === entry.id)?.nodes ?? [];
-    if (!nodes.length) return "None";
-    if (nodes.length > 2) return `${nodes.length} nodes`;
-    return nodes.map(node => node.name).join(", ");
-  };
-
   const imageSummary = image
     ? `${familyOf(image)}${image.version ? ` ${image.version}` : ""}`
     : "No enabled image";
@@ -139,7 +134,7 @@ export function CreateOrb({
   }
 
   return (
-    <CreateOrbLayout project={project} steps={steps} failure={failure}
+    <CreateOrbLayout project={project} steps={steps} failure={failure} problems={problems}
       onBackToProject={onBackToProject} onBackToOrbs={onBackToOrbs}>
       <section className="create-orb-panel" aria-labelledby={`${id}-title`}>
         <h2 id={`${id}-title`}>Name and image</h2>
@@ -181,57 +176,8 @@ export function CreateOrb({
               </SelectItem>)}
             </Select>}
           </FormField>
-          <div className="create-orb-field">
-            <div className="create-orb-size-title">
-              <Label id={`${id}-sizes-label`} className="create-orb-field-label">Size</Label>
-              <span className="create-orb-size-note">Whole vCPUs only · 1 to 256</span>
-            </div>
-            {sizes.length
-              ? <RadioGroup className="create-orb-sizes" aria-labelledby={`${id}-sizes-label`}
-                  value={draft.sizeId} onValueChange={next => patch({ sizeId: next })}>
-                  <div className="create-orb-size-head" aria-hidden="true">
-                    <span>Size</span><span>vCPU</span><span>RAM</span><span>Fits on</span>
-                  </div>
-                  {sizes.map(entry => <Label key={entry.id} className="create-orb-size"
-                    data-selected={entry.id === draft.sizeId || undefined}>
-                    <span className="create-orb-size-id">
-                      <RadioGroupItem value={entry.id}
-                        aria-label={`${entry.full_name}, ${entry.millivcpu / 1000} vCPU, ${formatRam(entry.ram_mib)}, fits on ${fitsText(entry)}`} />
-                      <span className="create-orb-size-name">{entry.full_name}</span>
-                    </span>
-                    <span>{entry.millivcpu / 1000}</span>
-                    <span>{formatRam(entry.ram_mib)}</span>
-                    <span>{fitsText(entry)}</span>
-                  </Label>)}
-                  <Label className="create-orb-size" data-selected={custom || undefined}>
-                    <span className="create-orb-size-id">
-                      <RadioGroupItem value={CUSTOM}
-                        aria-label="Custom, 1 to 256 vCPU, 1 to 64 GiB, depends on placement" />
-                      <span className="create-orb-size-name">Custom</span>
-                    </span>
-                    <span>1–256</span>
-                    <span>1–64 GiB</span>
-                    <span>depends</span>
-                  </Label>
-                </RadioGroup>
-              : <p className="create-orb-hint">No catalog sizes for Orbs are available.</p>}
-            {custom
-              ? <div className="create-orb-custom">
-                  <FormField id={`${id}-vcpu`} label="vCPU"
-                    messages={validVcpu ? [] : ["Enter 1–256 whole vCPUs."]}>
-                    {control => <Input {...control} disabled={pending} inputMode="numeric"
-                      value={draft.customVcpu}
-                      onChange={event => patch({ customVcpu: event.target.value })} />}
-                  </FormField>
-                  <FormField id={`${id}-ram`} label="RAM (GiB)"
-                    messages={validRam ? [] : ["Enter 1–64 whole GiB."]}>
-                    {control => <Input {...control} disabled={pending} inputMode="numeric"
-                      value={draft.customRamGiB}
-                      onChange={event => patch({ customRamGiB: event.target.value })} />}
-                  </FormField>
-                </div>
-              : null}
-          </div>
+          <CreateOrbSizeSection sizes={sizes} fitsOn={fitsOn} draft={draft} pending={pending}
+            problems={problems} onDraftChange={next => patch(next)} />
           <FormField id={`${id}-disk`} label="Root disk" hint="Disks can grow later, never shrink."
             messages={validRoot ? [] : ["Enter at least 1 whole GiB."]}>
             {control => <div className="create-orb-disk">
@@ -273,4 +219,124 @@ export function CreateOrb({
       </CreateOrbSummary>
     </CreateOrbLayout>
   );
+}
+
+/** The size amounts C5 edits. C9 refuses over these same fields. */
+export type CreateOrbSizeDraft = Pick<CreateOrbDraft, "sizeId" | "customVcpu" | "customRamGiB">;
+
+export type CreateOrbSizeSectionProps = {
+  sizes: readonly Size[];
+  /** Per-size node placement for the "Fits on" column. */
+  fitsOn?: readonly OrbSizeFit[];
+  draft: CreateOrbSizeDraft;
+  pending?: boolean;
+  /** Server violations for these fields, keyed by request-body pointer. */
+  problems?: readonly OrbViolation[];
+  /** Overrides the generated id of the "Size" title so a panel can label itself with it. */
+  titleId?: string;
+  onDraftChange: (next: CreateOrbSizeDraft) => void;
+};
+
+/** The size table and custom amounts, shared by C5 and the C9 refusal view. */
+export function CreateOrbSizeSection({
+  sizes, fitsOn, draft, pending, problems, titleId, onDraftChange,
+}: CreateOrbSizeSectionProps) {
+  const id = useId();
+  const title = titleId ?? `${id}-sizes-label`;
+  const custom = draft.sizeId === CUSTOM;
+  const customVcpu = Number(draft.customVcpu);
+  const validVcpu = /^[0-9]+$/.test(draft.customVcpu) && customVcpu >= 1 && customVcpu <= 256;
+  const vcpuValue = validVcpu ? customVcpu : 1;
+  const customRam = Number(draft.customRamGiB);
+  const validRam = /^[0-9]+$/.test(draft.customRamGiB) && customRam >= 1 && customRam <= 64;
+  const ramValue = validRam ? customRam : 1;
+  const server = (pointer: string) =>
+    (problems ?? []).filter(problem => problem.field === pointer).map(problem => problem.message);
+  const fitsText = (entry: Size) => {
+    const nodes = fitsOn?.find(fit => fit.sizeId === entry.id)?.nodes ?? [];
+    if (!nodes.length) return "None";
+    if (nodes.length > 2) return `${nodes.length} nodes`;
+    return nodes.map(node => node.name).join(", ");
+  };
+
+  return <div className="create-orb-field">
+    <div className="create-orb-size-title">
+      <Label id={title} className="create-orb-field-label create-orb-size-label">Size</Label>
+      <span className="create-orb-size-note">Whole vCPUs only · 1 to 256</span>
+    </div>
+    {sizes.length
+      ? <RadioGroup className="create-orb-sizes" aria-labelledby={title}
+          value={draft.sizeId} onValueChange={next => onDraftChange({ ...draft, sizeId: next })}>
+          <div className="create-orb-size-head" aria-hidden="true">
+            <span>Size</span><span>vCPU</span><span>RAM</span><span>Fits on</span>
+          </div>
+          {sizes.map(entry => <Label key={entry.id} className="create-orb-size"
+            data-selected={entry.id === draft.sizeId || undefined}>
+            <span className="create-orb-size-id">
+              <RadioGroupItem value={entry.id}
+                aria-label={`${entry.full_name}, ${entry.millivcpu / 1000} vCPU, ${formatRam(entry.ram_mib)}, fits on ${fitsText(entry)}`} />
+              <span className="create-orb-size-name">{entry.full_name}</span>
+            </span>
+            <span>{entry.millivcpu / 1000}</span>
+            <span>{formatRam(entry.ram_mib)}</span>
+            <span>{fitsText(entry)}</span>
+          </Label>)}
+          <Label className="create-orb-size" data-selected={custom || undefined}>
+            <span className="create-orb-size-id">
+              <RadioGroupItem value={CUSTOM}
+                aria-label="Custom, 1 to 256 vCPU, 1 to 64 GiB, depends on placement" />
+              <span className="create-orb-size-name">Custom</span>
+            </span>
+            <span>1–256</span>
+            <span>1–64 GiB</span>
+            <span>depends</span>
+          </Label>
+        </RadioGroup>
+      : <p className="create-orb-hint">No catalog sizes for Orbs are available.</p>}
+    {custom
+      ? <div className="create-orb-custom">
+          <FormField id={`${id}-vcpu`} label="vCPU · whole numbers"
+            messages={validVcpu
+              ? server(ORB_PROBLEM_FIELDS.vcpu)
+              : ["Enter 1–256 whole vCPUs.", ...server(ORB_PROBLEM_FIELDS.vcpu)]}>
+            {control => <div className="create-orb-disk">
+              <Input {...control} className="create-orb-disk-input" disabled={pending} inputMode="numeric"
+                value={draft.customVcpu}
+                onChange={event => onDraftChange({ ...draft, customVcpu: event.target.value })} />
+              <Button className="create-orb-disk-step" aria-label="Decrease vCPU"
+                aria-disabled={pending || vcpuValue <= 1}
+                onClick={() => onDraftChange({ ...draft, customVcpu: String(Math.max(1, vcpuValue - 1)) })}>
+                <Minus size={14} aria-hidden="true" />
+              </Button>
+              <Button className="create-orb-disk-step" aria-label="Increase vCPU"
+                aria-disabled={pending || vcpuValue >= 256}
+                onClick={() => onDraftChange({ ...draft, customVcpu: String(Math.min(256, vcpuValue + 1)) })}>
+                <Plus size={14} aria-hidden="true" />
+              </Button>
+            </div>}
+          </FormField>
+          <FormField id={`${id}-ram`} label="RAM"
+            messages={validRam
+              ? server(ORB_PROBLEM_FIELDS.ram)
+              : ["Enter 1–64 whole GiB.", ...server(ORB_PROBLEM_FIELDS.ram)]}>
+            {control => <div className="create-orb-disk">
+              <Input {...control} className="create-orb-disk-input" disabled={pending} inputMode="numeric"
+                value={draft.customRamGiB}
+                onChange={event => onDraftChange({ ...draft, customRamGiB: event.target.value })} />
+              <span className="create-orb-disk-unit">GiB</span>
+              <Button className="create-orb-disk-step" aria-label="Decrease RAM"
+                aria-disabled={pending || ramValue <= 1}
+                onClick={() => onDraftChange({ ...draft, customRamGiB: String(Math.max(1, ramValue - 1)) })}>
+                <Minus size={14} aria-hidden="true" />
+              </Button>
+              <Button className="create-orb-disk-step" aria-label="Increase RAM"
+                aria-disabled={pending || ramValue >= 64}
+                onClick={() => onDraftChange({ ...draft, customRamGiB: String(Math.min(64, ramValue + 1)) })}>
+                <Plus size={14} aria-hidden="true" />
+              </Button>
+            </div>}
+          </FormField>
+        </div>
+      : null}
+  </div>;
 }

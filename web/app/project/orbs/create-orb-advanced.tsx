@@ -3,8 +3,8 @@
 // network and access. This screen adds placement, clone mode, data volumes, device and recipes.
 "use client";
 
-import { ArrowDown, ArrowUp, Check, Pencil, Plus, Trash2, X } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { ArrowDown, ArrowUp, Check, Pencil, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { FormField } from "../../../components/forms/form-field";
 import { ValidationMessage } from "../../../components/forms/validation-message";
 import { Button } from "../../../components/ui/button";
@@ -13,9 +13,9 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { RadioGroup, RadioGroupItem } from "../../../components/ui/radio-group";
 import { Select, SelectItem } from "../../../components/ui/select";
-import type { Device, QuotaLine, Recipe, Ref } from "../../../data/contract";
-import type { CreateOrbRequest } from "./create-orb";
-import { CreateOrbLayout, CreateOrbSummary } from "./create-orb-layout";
+import type { Device, QuotaLine, Recipe, Ref, Size } from "../../../data/contract";
+import { CUSTOM, CreateOrbSizeSection, type CreateOrbRequest, type CreateOrbSizeDraft, type OrbSizeFit } from "./create-orb";
+import { CreateOrbLayout, CreateOrbSummary, ORB_PROBLEM_FIELDS, type OrbViolation } from "./create-orb-layout";
 import "./create-orb-advanced.css";
 
 export type OrbPlacement = "automatic" | "node";
@@ -73,6 +73,8 @@ export type CreateOrbAdvancedProps = {
   canCreate: boolean;
   pending?: boolean;
   failure?: readonly string[];
+  /** Server violations still open on this draft; placement maps /node_id onto the node field. */
+  problems?: readonly OrbViolation[];
   onBackToProject: (project: string) => void;
   onBackToOrbs: (project: string) => void;
   onDraftChange: (draft: OrbAdvancedDraft) => void;
@@ -113,7 +115,7 @@ let volumeSeq = 0;
 
 export function CreateOrbAdvanced({
   project, candidates, devices, recipes, draft, baseBody, summary, quotaAfter,
-  canCreate, pending, failure, onBackToProject, onBackToOrbs, onDraftChange, onCreate, onCancel,
+  canCreate, pending, failure, problems, onBackToProject, onBackToOrbs, onDraftChange, onCreate, onCancel,
 }: CreateOrbAdvancedProps) {
   const id = useId();
   const patch = (next: Partial<OrbAdvancedDraft>) => onDraftChange({ ...draft, ...next });
@@ -255,7 +257,9 @@ export function CreateOrbAdvanced({
               })}
             </RadioGroup>
             {draft.placement === "node" &&
-              <FormField id={`${id}-node`} label="Node" hint="Only nodes with room for this size are listed.">
+              <FormField id={`${id}-node`} label="Node" hint="Only nodes with room for this size are listed."
+                messages={(problems ?? []).filter(problem => problem.field === ORB_PROBLEM_FIELDS.node)
+                  .map(problem => problem.message)}>
                 {control => <Select {...control} value={node?.node.id ?? ""} disabled={pending || !fitting.length}
                   onValueChange={nodeId => patch({ nodeId })}>
                   {!node && <SelectItem value="" disabled>
@@ -432,6 +436,149 @@ export function CreateOrbAdvanced({
           ? device.description.replace(/^NVIDIA\s+/i, "") : device.description}`
           : draft.placement === "automatic" ? "Automatic" : node?.node.name ?? "Choose a node",
       }}>
+        <footer className="create-orb-actions">
+          <Button className="create-orb-create" type="submit" form={`${id}-form`} variant="primary"
+            pending={pending ?? false} pendingLabel="Creating…" aria-disabled={!!blockReason}
+            aria-description={blockReason}>Create Orb</Button>
+          <Button onClick={() => onCancel({ project: project.id })}>Cancel</Button>
+        </footer>
+      </CreateOrbSummary>
+    </CreateOrbLayout>
+  );
+}
+
+export type CreateOrbErrorsDraft = CreateOrbSizeDraft & {
+  placement: OrbPlacement;
+  nodeId: string;
+};
+
+// Local projection of the createOrb refusal body: the base C5 body plus the pinned node.
+// Replace with the generated createOrb body once the dashboard generator includes it.
+export type CreateOrbErrorsBody = CreateOrbRequest["body"] & { node_id?: string };
+
+export type CreateOrbErrorsProps = {
+  project: Pick<Ref, "id" | "name">;
+  /** Orb catalog sizes; Orbs require whole vCPUs. */
+  sizes: readonly Size[];
+  /** Per-size node placement for the "Fits on" column. */
+  fitsOn?: readonly OrbSizeFit[];
+  /** Candidate nodes from the owner's checkPlacement read, including down nodes. */
+  candidates: readonly OrbNodeCandidate[];
+  draft: CreateOrbErrorsDraft;
+  /** The base body C5 resolved; the refusal view re-submits it with the fixes below. */
+  baseBody: CreateOrbRequest["body"];
+  /** Resolved values for the fields this screen leaves alone. */
+  summary: {
+    name: string;
+    image: string;
+    size: string;
+    rootDisk: string;
+    network: string;
+    publicIp: string;
+    sshKeys: string;
+    consolePassword: string;
+    node: string;
+  };
+  /** Project usage if this Orb went ahead, from the owner's validate_only read. */
+  quotaAfter?: readonly QuotaLine[];
+  /** The server violations createOrb refused with; each maps onto a field or the alert. */
+  problems: readonly OrbViolation[];
+  canCreate: boolean;
+  pending?: boolean;
+  failure?: readonly string[];
+  onBackToProject: (project: string) => void;
+  onBackToOrbs: (project: string) => void;
+  onDraftChange: (draft: CreateOrbErrorsDraft) => void;
+  onCreate: (request: { target: CreateOrbRequest["target"]; body: CreateOrbErrorsBody }) => void;
+  onCancel: (target: CreateOrbRequest["target"]) => void;
+};
+
+const errorSteps = [
+  { label: "Name and image", current: false },
+  { label: "Size", current: true },
+  { label: "Network and access", current: false },
+  { label: "Advanced", current: false },
+] as const;
+
+/** C9: the refusal state. Offers the size and placement fixes the violations point at. */
+export function CreateOrbErrors({
+  project, sizes, fitsOn, candidates, draft, baseBody, summary, quotaAfter, problems,
+  canCreate, pending, failure, onBackToProject, onBackToOrbs, onDraftChange, onCreate, onCancel,
+}: CreateOrbErrorsProps) {
+  const id = useId();
+  const panel = useRef<HTMLElement>(null);
+  const patch = (next: Partial<CreateOrbErrorsDraft>) => onDraftChange({ ...draft, ...next });
+
+  const size = sizes.find(entry => entry.id === draft.sizeId);
+  const customVcpu = Number(draft.customVcpu);
+  const customRam = Number(draft.customRamGiB);
+  const sizeChoice: CreateOrbErrorsBody["size"] | undefined = draft.sizeId === CUSTOM
+    ? Number.isSafeInteger(customVcpu) && Number.isSafeInteger(customRam)
+      ? { millivcpu: customVcpu * 1000, ram_mib: customRam * 1024 }
+      : undefined
+    : size ? { size_id: size.id } : undefined;
+  const nodeMessages = (problems ?? []).filter(problem => problem.field === ORB_PROBLEM_FIELDS.node)
+    .map(problem => problem.message);
+  const nodeInvalid = draft.placement === "node" && nodeMessages.length > 0;
+  const blockReason = !canCreate ? "Requires a project member or owner."
+    : problems.length ? `Fix the ${problems.length} problem${problems.length === 1 ? "" : "s"} below.`
+    : undefined;
+
+  // The refusal arrives with the draft; move keyboard focus to the first field it invalidates.
+  useEffect(() => {
+    panel.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [problems]);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || blockReason || !sizeChoice) return;
+    onCreate({
+      target: { project: project.id },
+      body: {
+        ...baseBody,
+        size: sizeChoice,
+        ...(draft.placement === "node" && draft.nodeId ? { node_id: draft.nodeId } : {}),
+      },
+    });
+  }
+
+  return (
+    <CreateOrbLayout project={project} steps={errorSteps} failure={failure} problems={problems}
+      className="create-orb-errors" onBackToProject={onBackToProject} onBackToOrbs={onBackToOrbs}>
+      <section ref={panel} className="create-orb-panel" aria-labelledby={`${id}-title`}>
+        <form id={`${id}-form`} className="create-orb-form" onSubmit={submit} noValidate>
+          <CreateOrbSizeSection titleId={`${id}-title`} sizes={sizes} fitsOn={fitsOn}
+            draft={draft} pending={pending} problems={problems} onDraftChange={next => patch(next)} />
+          <div className="orb-adv-group">
+            <span id={`${id}-placement`} className="create-orb-field-label">Placement</span>
+            <RadioGroup className="orb-adv-radios" aria-labelledby={`${id}-placement`}
+              value={draft.placement} disabled={pending}
+              onValueChange={next => patch({ placement: next as OrbPlacement })}>
+              {(Object.keys(placements) as OrbPlacement[]).map(mode => <Label key={mode} className="orb-adv-radio">
+                <RadioGroupItem value={mode} aria-label={placements[mode][0]} />
+                <span className="orb-adv-radio-name">{placements[mode][0]}</span>
+              </Label>)}
+            </RadioGroup>
+            {draft.placement === "node" &&
+              <div className="create-orb-errors-node">
+                <Select value={draft.nodeId} disabled={pending}
+                  aria-label="Node" aria-invalid={nodeInvalid || undefined}
+                  aria-describedby={nodeInvalid ? `${id}-node-error` : undefined}
+                  onValueChange={nodeId => patch({ nodeId })}>
+                  {candidates.map(candidate => <SelectItem key={candidate.node.id} value={candidate.node.id}>
+                    {candidate.node.name}
+                  </SelectItem>)}
+                </Select>
+                {nodeInvalid &&
+                  <p id={`${id}-node-error`} className="create-orb-field-error">
+                    <TriangleAlert size={14} aria-hidden="true" />
+                    {nodeMessages.join(" ")}
+                  </p>}
+              </div>}
+          </div>
+        </form>
+      </section>
+      <CreateOrbSummary projectName={project.name} quotaAfter={quotaAfter} problems={problems} values={summary}>
         <footer className="create-orb-actions">
           <Button className="create-orb-create" type="submit" form={`${id}-form`} variant="primary"
             pending={pending ?? false} pendingLabel="Creating…" aria-disabled={!!blockReason}
