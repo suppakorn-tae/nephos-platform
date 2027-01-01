@@ -1,0 +1,68 @@
+/* Places S22 under the desktop header and highlights the observed operation step. */
+.operations-drawer.volume-creation {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.volume-creation .operations-header { padding-block: 1rem .875rem; }
+.volume-creation .operations-body { padding-block-start: 1.5rem; }
+.volume-creation .operation-summary { gap: .625rem; }
+.volume-creation .operations-footer [data-variant="primary"] { min-inline-size: 9rem; }
+.volume-creation-steps { width: 100%; }
+.volume-creation-steps h3 { margin-block-end: .625rem; }
+
+.volume-creation .operation-timeline > li {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .375rem;
+  padding-block: .4375rem;
+}
+
+.volume-creation .operation-timeline > li:not(:last-child)::before { inset-block: 1.5rem -1.5rem; }
+.volume-creation .operation-step-number { margin-block-start: .4375rem; }
+.volume-creation [data-state="pending"] .operation-step-number {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.volume-creation-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .625rem;
+  padding: .5rem .375rem;
+  border-radius: var(--panel-radius);
+}
+
+.volume-creation-step .operation-reason { grid-column: 1 / -1; }
+.volume-creation .operation-step-state { color: var(--text-secondary); }
+.volume-creation [data-state="done"] .operation-step-state { color: var(--success-text); }
+.volume-creation [data-state="running"] .volume-creation-step { background: var(--accent-tint); }
+.volume-creation [data-state="running"] .operation-step-state { color: var(--accent-text); }
+.volume-creation [data-state="running"] .operation-step-number { background: var(--accent-text); color: var(--surface); }
+.volume-creation [data-state="failed"] .volume-creation-step { background: var(--danger-tint); }
+.volume-creation [data-state="failed"] .operation-step-state { color: var(--danger-text); }
+.volume-creation [data-state="failed"] .operation-step-number { background: var(--danger-text); color: var(--surface); }
+.volume-creation :is([data-state="running"], [data-state="failed"]) .volume-creation-step { font-weight: var(--weight-semibold); }
+
+.volume-creation .volume-creation-notice {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .625rem .75rem 1.25rem;
+  border-inline-start: 3px solid var(--info-text);
+  border-radius: 0;
+  color: var(--text);
+}
+
+.volume-creation-notice strong { display: inline-flex; align-items: center; gap: .5rem; }
+.volume-creation-notice svg { color: var(--info-text); }
+.volume-creation-notice p { margin: .375rem 0 0; }
+
+@media (width < 48rem) {
+  .operations-drawer.volume-creation { inset-block-start: 0; height: 100dvh; }
+  .volume-creation .operation-summary > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .volume-creation .operations-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .volume-creation .dashboard-button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}
