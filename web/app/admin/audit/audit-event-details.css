@@ -1,0 +1,23 @@
+/* Aligns O26 with the cluster header and the operations drawer grid. */
+.operations-drawer.audit-event-details {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.audit-event-details::backdrop {
+  --audit-scrim: light-dark(color-mix(in srgb, var(--header) 45%, transparent), var(--overlay));
+  background: linear-gradient(transparent var(--top-bar-height), var(--audit-scrim) var(--top-bar-height));
+}
+.audit-event-details .operations-header { padding-block: 1rem .75rem; }
+.audit-event-details .operations-body { padding-block-start: var(--gutter); gap: var(--gutter); }
+.audit-event-details .operations-close { flex-shrink: 0; }
+
+@media (pointer: fine) {
+  .audit-event-details .dashboard-button { min-height: var(--control-height); }
+  .audit-event-details .operations-close { min-width: var(--control-height); margin-inline-end: -.5rem; }
+}
+@media (width < 48rem) {
+  .operations-drawer.audit-event-details { inset-block-start: 0; height: 100dvh; }
+  .audit-event-details::backdrop { background: var(--audit-scrim); }
+  .audit-event-details .operation-refusal-metadata > div { grid-template-columns: minmax(4rem, 30%) minmax(0, 1fr); }
+}
