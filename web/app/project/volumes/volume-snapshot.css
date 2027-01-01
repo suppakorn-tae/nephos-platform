@@ -1,0 +1,53 @@
+.edit-user-drawer.volume-snapshot-drawer {
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.volume-snapshot-drawer::backdrop {
+  --snapshot-scrim: light-dark(color-mix(in srgb, var(--header) 46%, transparent), var(--overlay));
+  background: linear-gradient(transparent var(--top-bar-height), var(--snapshot-scrim) var(--top-bar-height));
+}
+
+.volume-snapshot-drawer .edit-user-header { padding-block-end: .8125rem; }
+.volume-snapshot-drawer .edit-user-header .dashboard-button { color: var(--muted); }
+
+.volume-snapshot-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.875rem;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--gutter);
+}
+
+.volume-snapshot-body > * { flex: none; }
+.volume-snapshot-body .form-field { gap: .375rem; }
+.volume-snapshot-body .form-field-label { font-size: var(--type-helper); line-height: var(--leading-helper); }
+.volume-snapshot-body .form-field-control {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: .3125rem .5625rem;
+}
+.volume-snapshot-body .form-field-hint {
+  margin-block-start: .375rem;
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+
+.volume-snapshot-drawer .edit-user-footer { padding-block: .8125rem; }
+.volume-snapshot-drawer .dashboard-button { min-block-size: var(--control-height); }
+.volume-snapshot-drawer .edit-user-footer .dashboard-button { padding: .3125rem .75rem; }
+.volume-snapshot-drawer .edit-user-footer [type="submit"] { padding-inline: 1rem; }
+
+@media (width < 48rem) {
+  .edit-user-drawer.volume-snapshot-drawer { inset-block-start: 0; height: 100dvh; }
+  .volume-snapshot-drawer::backdrop { background: var(--overlay); }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .volume-snapshot-body .form-field-control,
+  .volume-snapshot-drawer .dashboard-button { min-block-size: var(--target-size); }
+  .volume-snapshot-drawer .edit-user-header .dashboard-button { min-inline-size: var(--target-size); }
+}
