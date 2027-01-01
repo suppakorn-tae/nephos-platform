@@ -9,6 +9,7 @@ import { DrawerContent, Title } from "../../../components/ui/dialog";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Problem, Ref } from "../../../data/contract";
 import { OrbConnectMenu, type OrbConnectMenuProps } from "./orb-connect-menu";
+import { OrbDisks, type OrbDisksProps } from "./orb-disks";
 import { OrbEditLabels } from "./orb-edit-labels";
 import { OrbMoreMenu, type OrbMoreAction } from "./orb-more-menu";
 import { OrbMove, type OrbMoveProps } from "./orb-move";
@@ -111,6 +112,8 @@ export type OrbDetailsProps = {
   /** Supply while the owner is reviewing the Move to node action. */
   move?: Omit<OrbMoveProps, "target" | "orb">;
   sshConnection?: SshConnection;
+  /** The owner supplies this scoped state while the Disks view is active. */
+  disks?: OrbDisksProps;
   onBackToOrbs: (target: Pick<OrbScope, "project">) => void;
 };
 
@@ -254,15 +257,17 @@ function SshConnectionDrawer({ drawer, projectName, orbName, opener }: {
   </>;
 }
 
-export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, move, sshConnection, onBackToOrbs }: OrbDetailsProps) {
+export function OrbDetails({ target, projectName, state, backupPolicy, metrics, actions: allowed, move, sshConnection, disks, onBackToOrbs }: OrbDetailsProps) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const sshEntry = useRef<HTMLButtonElement>(null);
+  const disksTab = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => { heading.current?.focus(); }, [target.project, target.orb]);
 
   const orb = "orb" in state && state.orb.project_id === target.project && state.orb.id === target.orb ? state.orb : undefined;
   const unknownRead = orb?.state === "unknown" && "orb" in state ? state.unknown : undefined;
   const actions = unknownRead && allowed ? { ...allowed, tabs: { ...allowed.tabs, Console: undefined } } : allowed;
+  const activeDisks = disks?.target.project === target.project && disks.target.orb === target.orb ? disks : undefined;
   const problem = "problem" in state ? state.problem : undefined;
   const network = orb?.interface;
   const command = orb?.connect?.ssh_command;
@@ -287,6 +292,7 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
   }
 
   function openTab(tab: Tab) {
+    if (tab === "Disks" && activeDisks) return;
     actions?.tabs?.[tab]?.(target);
   }
 
@@ -324,10 +330,16 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
 
     {orb ? <>
       <nav className="orb-details-tabs" aria-label="Orb views">
-        <span aria-current="page">Details</span>
-        {tabs.map(tab => <Button className="orb-details-link" key={tab} disabled={!actions?.tabs?.[tab]}
+        {activeDisks ? <Button className="orb-details-link" onClick={() => {
+          disksTab.current?.focus();
+          activeDisks.onBackToDetails(target);
+        }}>Details</Button> : <span aria-current="page">Details</span>}
+        {tabs.map(tab => <Button className="orb-details-link" key={tab}
+          ref={tab === "Disks" ? disksTab : undefined} aria-current={tab === "Disks" && activeDisks ? "page" : undefined}
+          disabled={!(tab === "Disks" && activeDisks) && !actions?.tabs?.[tab]}
           onClick={() => openTab(tab)}>{tab}</Button>)}
       </nav>
+      {activeDisks ? <OrbDisks {...activeDisks} orb={orb.name} node={orb.home_node} /> : <>
       {updateFailure && <Alert tone="error">
         <strong>{stale ? "Orb details changed. Refresh before trying again." : updateFailure.title}</strong>
         {stale && actions?.refresh && <p><Button onClick={() => actions.refresh?.(target)}>Refresh details</Button></p>}
@@ -394,6 +406,7 @@ export function OrbDetails({ target, projectName, state, backupPolicy, metrics, 
         <MetricCard title={metricTitles.memory} read={metrics?.memory} target={orb} capacity={ram} />
         <MetricCard title={metricTitles.network} read={metrics?.network} target={orb} />
       </div>
+      </>}
       </>}
     </> : <Alert tone="error">
       <p>{problem?.status === 403 ? "You no longer have access to this Orb." : "Orb details could not be loaded."}</p>
