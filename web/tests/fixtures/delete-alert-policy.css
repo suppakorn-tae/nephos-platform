@@ -1,0 +1,15 @@
+/* O6 context for the browser fixture. */
+.o24-fixture { padding-block-start: .75rem; }
+.o24-fixture h1 { margin: .5rem 0; }
+.o24-fixture p { margin-block: 0 .75rem; color: var(--muted); }
+.o24-fixture-tabs { padding: .75rem; border-block-end: 1px solid var(--line); }
+.o24-fixture strong, .o24-fixture tbody th { color: var(--accent); }
+.o24-fixture section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--panel-radius); }
+.o24-fixture section header { padding: 1rem; }
+.o24-fixture section h2 { margin: 0 0 1rem; font-size: 1rem; }
+.o24-fixture section input { inline-size: min(100%, 26rem); }
+.o24-fixture-table { overflow: auto; }
+.o24-fixture table { inline-size: 100%; border-collapse: collapse; }
+.o24-fixture th, .o24-fixture td { text-align: start; padding: .625rem 1rem; border-block-start: 1px solid var(--line); }
+.o24-fixture th:first-child { min-inline-size: 12rem; }
+.o24-fixture th:nth-child(2) { min-inline-size: 18rem; }
