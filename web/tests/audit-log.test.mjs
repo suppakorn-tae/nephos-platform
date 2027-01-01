@@ -1,0 +1,87 @@
+// Checks U41-A22's read states and owner projections without a browser or API.
+import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import { test } from "node:test";
+import { fileURLToPath, URL } from "node:url";
+import { build } from "esbuild";
+
+const { outputFiles } = await build({
+  stdin: {
+    loader: "tsx",
+    resolveDir: fileURLToPath(new URL("..", import.meta.url)),
+    contents: `
+      import { renderToStaticMarkup } from "react-dom/server.edge";
+      import { AuditLog } from "./app/admin/audit/audit-log";
+      const unexpected = () => { throw new Error("A22 emitted a callback during render"); };
+      export function render(read, alternate = false) {
+        return renderToStaticMarkup(<AuditLog read={read}
+          filters={alternate ? { q: "changed", actor: "", project: "" } : {
+            q: "", actor: "", project: "", range: { label: "Last 7 days", since: "2026-12-15T00:00:00Z" },
+          }} actors={[]} projects={[]} timeZone={alternate ? "UTC" : "+07:00"}
+          order={alternate ? "ascending" : "descending"}
+          pagination={alternate ? { number: 2, offset: 5, pageSize: 5, pageSizes: [5], previous: {} } :
+            { number: 1, offset: 0, pageSize: 25, pageSizes: [25] }}
+          hiddenColumns={alternate ? ["project"] : []} selectedId={41}
+          onPageChange={unexpected} onPageSizeChange={unexpected} onFiltersChange={unexpected}
+          onSelect={alternate ? undefined : unexpected} onRetry={unexpected} />);
+      }
+    `,
+  },
+  bundle: true, jsx: "automatic", format: "esm", write: false, loader: { ".css": "empty" },
+});
+const { render } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
+
+const ready = (items, fields = {}) => ({ kind: "ready", page: { items, total_size: items.length, ...fields } });
+// The When column labels days relative to the render clock in the row's timeZone, so the
+// fixture anchors to the current instant instead of a fixed date (the ssh-keys.test.mjs
+// pattern: "now" keeps the same-day label at any wall-clock time).
+const nodeEvent = {
+  id: 41, at: new Date().toISOString(), actor: { kind: "strata", name: "Strata" },
+  action: "update", resource_type: "node", resource_id: "node-id", resource_name: "avocet",
+  summary: "Rejoined as a voter", detail: { private: "must-not-render" },
+};
+
+test("A22 renders authorized rows, filters, selected ID and cursor metadata from props", () => {
+  const reference = render(ready([nodeEvent]));
+  assert.match(reference, /When \(UTC\+7\).*Today, \d{2}:\d{2}.*Strata.*Changed.*Node avocet.*Rejoined as a voter/);
+  assert.match(reference, /aria-current="true".*Node avocet/);
+  assert.match(reference, /Remove time filter: Last 7 days/);
+  assert.match(reference, /1–1 of 1/);
+  assert.doesNotMatch(reference, /must-not-render/);
+
+  const alternate = render(ready([{
+    ...nodeEvent, id: 42, actor: { kind: "account", name: "Sam" },
+    action: "delete", resource_type: "orb", resource_name: "saturn", project_id: "project-id",
+    projectName: "Research", summary: "Removed the temporary Orb",
+  }], { total_size: 7, next_page_token: "opaque-next" }), true);
+  assert.match(alternate, /aria-sort="ascending">When \(UTC\).*Sam.*Removed.*Orb saturn.*6–6 of 7/);
+  assert.match(alternate, /<button (?:(?!disabled)[^>])*aria-label="Next page"(?:(?!disabled)[^>])*>/);
+  assert.doesNotMatch(alternate, /Last 7 days|Strata|Research|data-selected=|aria-current="true"/);
+});
+
+test("A22 labels same-day and previous-day rows against the render clock", () => {
+  // One hour before the +07:00 zone's current day starts always falls on the previous
+  // calendar day there, at any wall-clock time (dashboard.test.mjs anchors local
+  // midnight the same way). 23:00 the day before keeps the rendered time deterministic.
+  const [year, month, day] = new Intl.DateTimeFormat("en-CA",
+    { timeZone: "+07:00", year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(new Date()).split("-").map(Number);
+  const yesterday = new Date(Date.UTC(year, month - 1, day, -8)).toISOString();
+  const markup = render(ready([nodeEvent, {
+    ...nodeEvent, id: 43, at: yesterday, actor: { kind: "account", name: "Mai" },
+    action: "create", resource_type: "orb", resource_id: "orb-ci-2", resource_name: "ci-2",
+    summary: "n1.medium on forge-2",
+  }]));
+  assert.match(markup, /Today, \d{2}:\d{2}.*Strata.*Changed.*Node avocet/);
+  assert.match(markup, /Yesterday, 23:00.*Mai.*Created.*Orb ci-2/);
+});
+
+test("A22 reports pending, empty, retryable failure and access denial", () => {
+  assert.match(render({ kind: "loading" }), /role="status">Loading audit events/);
+  assert.match(render(ready([])), /No audit events match these filters/);
+  const failed = render({ kind: "error", requestId: "request-failed" });
+  assert.match(failed, /role="alert".*request-failed.*Retry/);
+  const denied = render({ kind: "denied", requestId: "request-denied" });
+  assert.match(denied, /role="alert".*administrator access.*request-denied/);
+  assert.doesNotMatch(denied, /Retry|Filter by resource or detail|<table/);
+});
