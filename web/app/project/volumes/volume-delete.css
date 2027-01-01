@@ -1,0 +1,57 @@
+/* Composes the S12 deletion review on the shared dialog grid. */
+.confirm-dialog.volume-delete-dialog {
+  width: min(32rem, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.volume-delete-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.volume-delete-header > svg { margin-block-start: .3125rem; color: var(--danger-text); }
+
+.volume-delete-header .volume-delete-close {
+  margin-block: calc((var(--leading-dialog-title) - var(--target-size)) / 2);
+  margin-inline-end: -.5rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.volume-delete-body {
+  display: grid;
+  gap: .5rem;
+  padding: 1.25rem var(--gutter);
+}
+
+.volume-delete-body > p { margin: 0; }
+.volume-delete-body .confirm-dialog-description { line-height: var(--leading-helper); }
+.volume-delete-request { color: var(--muted); }
+
+.volume-delete-footer {
+  border-block-start: 1px solid var(--line);
+  padding: .75rem var(--gutter);
+}
+
+.volume-delete-footer [aria-disabled="true"]:not([aria-busy="true"])[data-variant="destructive"] {
+  border-color: transparent;
+  background: var(--surface-hover);
+}
+
+@media (min-width: 64rem) and (pointer: fine) {
+  .volume-delete-footer .dashboard-button { min-block-size: var(--control-height); padding-block: 0; }
+}
+
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .volume-delete-header .volume-delete-close { min-inline-size: var(--target-size); min-block-size: var(--target-size); }
+  .volume-delete-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .volume-delete-footer .dashboard-button { min-block-size: var(--target-size); }
+}

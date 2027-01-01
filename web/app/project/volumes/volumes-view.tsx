@@ -114,6 +114,9 @@ function VolumeTable({ state, visible, headingId, projectId, onAction }: {
   const selectedOnPage = pageIds.filter(id => selectedIds.includes(id));
   const allSelected = selectedOnPage.length === pageIds.length;
   const ascending = query.order_by === "name";
+  // S12 opens from the row menu below; defer its action until the menu restored
+  // focus, the same way the orb row menu hands off to the C29 delete dialog.
+  const reviewDeleteSelected = useRef(false);
 
   return <table role="table" aria-labelledby={headingId}>
     <thead role="rowgroup"><tr role="row">
@@ -175,9 +178,14 @@ function VolumeTable({ state, visible, headingId, projectId, onAction }: {
             <DropdownMenuTrigger asChild>
               <Button className="s1-plain s1-icon" aria-label={`More actions for ${row.name}`}><MoreVertical size={15} aria-hidden="true" /></Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" onCloseAutoFocus={() => {
+              if (!reviewDeleteSelected.current) return;
+              reviewDeleteSelected.current = false;
+              if (ifMatch) onAction({ kind: "reviewDelete", projectId, volumeId: row.id, ifMatch });
+            }}>
               <DropdownMenuItem disabled={!ifMatch} onSelect={() => {
-                if (ifMatch) onAction({ kind: "reviewDelete", projectId, volumeId: row.id, ifMatch });
+                // Let the menu restore focus before the confirmation dialog captures its opener.
+                if (ifMatch) reviewDeleteSelected.current = true;
               }}>Delete volume</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
