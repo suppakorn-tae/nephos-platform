@@ -78,7 +78,7 @@ export type BackupPoliciesViewProps = {
   headingRef?: Ref<HTMLHeadingElement>;
 };
 
-const calendar = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const calendar = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 function backupTime(value: string, now: string) {
   const date = new Date(value);
