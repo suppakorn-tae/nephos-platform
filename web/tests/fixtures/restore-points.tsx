@@ -1,4 +1,4 @@
-// Exercises S10, S20, S21, S32 and S33 with a test owner for restore-point reads and action intents.
+// Exercises S10, S20, S21, S32, S33 and S34 with a test owner for restore-point reads and action intents.
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { Archive, Camera, LayoutGrid } from "lucide-react";
@@ -6,7 +6,7 @@ import { ServicesMenu, serviceCatalogue } from "../../app/account/services-menu"
 import { BackupDeletion, type BackupDeletionOperation } from "../../app/project/backups/backup-progress";
 import { DeleteRestorePoint } from "../../app/project/backups/delete-restore-point";
 import { ReplaceDisks, type ReplacementOrb, type RestoreDiskMapping } from "../../app/project/backups/replace-disks";
-import { RestoreProgress, type RestoreOperationSummary, type RestoreProgressMode } from "../../app/project/backups/restore-progress";
+import { RestoreFailed, RestoreProgress, type RestoreOperationSummary, type RestoreProgressMode, type RestoreProgressState } from "../../app/project/backups/restore-progress";
 import { RestorePointsView, type RestoreNode, type RestorePoint } from "../../app/project/backups/restore-points-view";
 import { RestoreDrawer, type RestoreDraft } from "../../app/project/backups/restore-drawer";
 import { AppShell } from "../../components/app-shell";
@@ -25,13 +25,15 @@ type Data = {
   rows: readonly RestorePoint[];
   deletion?: { operation: BackupDeletionOperation | null; canView: boolean };
   replacement?: { orb: ReplacementOrb; mappings: readonly RestoreDiskMapping[]; eligible: boolean };
-  /** Optional S33 owner state: the accepted operation, view permission and reviewed names. */
+  /** Optional S33/S34 owner state: the accepted operation, view permission and reviewed names. */
   progress?: {
     operation: RestoreOperationSummary | null;
     canView: boolean;
     orbName?: string;
     newOrbName?: string;
     sourceOrbName?: string;
+    /** When the owner observes a failed operation, S34 replaces S33. */
+    showFailureDrawer?: boolean;
   };
 };
 
@@ -203,16 +205,22 @@ function Fixture() {
               setTrackingRestore("replace");
             }
           }} />}
-      {trackingRestore && data.progress && <RestoreProgress mode={trackingRestore}
-        state={{
+      {trackingRestore && data.progress && (() => {
+        const restoreState: RestoreProgressState = {
           operation: restoreOperation,
           orbName: data.progress.orbName, newOrbName: data.progress.newOrbName,
           sourceOrbName: data.progress.sourceOrbName,
           onViewOperation: data.progress.canView
             ? input => globalThis.s10Events.push({ kind: "viewOperation", operationId: input.operation })
             : undefined,
-        }}
-        returnFocus={opener} onClose={() => setTrackingRestore(undefined)} />}
+        };
+        // S31-style switch: once the owner observes a failed operation, S34 replaces S33.
+        return data.progress.showFailureDrawer && restoreOperation?.state === "failed"
+          ? <RestoreFailed mode={trackingRestore} state={restoreState}
+            returnFocus={opener} onClose={() => setTrackingRestore(undefined)} />
+          : <RestoreProgress mode={trackingRestore} state={restoreState}
+            returnFocus={opener} onClose={() => setTrackingRestore(undefined)} />;
+      })()}
     </> : <main className="route-shell"><h1>Project overview</h1></main>}
   </AppShell>;
 }

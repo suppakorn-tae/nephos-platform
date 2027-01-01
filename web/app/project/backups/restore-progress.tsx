@@ -1,4 +1,4 @@
-// Renders S33 from the restoreBackup acceptance or an authorized getOperation read.
+// Renders S33 and S34 from the restoreBackup acceptance or an authorized getOperation read.
 "use client";
 
 import type { RefObject } from "react";
@@ -30,17 +30,21 @@ type Controls = {
   onClose: () => void;
 };
 
+// S33 and S34 keep the target label consistent: the reported overwrite steps name each
+// overwritten disk for replace; the notice keeps the design copy for the reviewed root-disk example.
+function restoreTarget(mode: RestoreProgressMode, state: RestoreProgressState, targetName?: string) {
+  const { orbName, newOrbName } = state;
+  return mode === "replace"
+    ? (orbName || targetName ? `Replace disks on ${orbName || targetName}` : "Replace disks")
+    : (newOrbName || targetName ? `Restore to ${newOrbName || targetName}` : "Restore to a new Orb");
+}
+
 export function RestoreProgress({ mode, state, returnFocus, onClose }: Controls & {
   mode: RestoreProgressMode;
   state: RestoreProgressState;
 }) {
-  const { operation, orbName, newOrbName, sourceOrbName, onViewOperation } = state;
-  const targetName = operation?.target.name;
-  // The reported overwrite steps name each overwritten disk for replace; the notice keeps
-  // the design copy for the reviewed root-disk example.
-  const target = mode === "replace"
-    ? (orbName || targetName ? `Replace disks on ${orbName || targetName}` : "Replace disks")
-    : (newOrbName || targetName ? `Restore to ${newOrbName || targetName}` : "Restore to a new Orb");
+  const { operation, sourceOrbName, onViewOperation } = state;
+  const target = restoreTarget(mode, state, operation?.target.name);
   const pendingNotice = mode === "replace"
     ? "The original root disk is being overwritten. Wait for startup."
     : (sourceOrbName
@@ -51,4 +55,25 @@ export function RestoreProgress({ mode, state, returnFocus, onClose }: Controls 
     title="Restore progress" target={target} regionLabel="Restore operation progress"
     pendingNotice={pendingNotice}
     failureNotice="View the operation for details about this failed restore." />;
+}
+
+// The failed 202/getOperation body the owner observes before opening S34.
+export type RestoreFailedOperation = RestoreOperationSummary & { state: "failed" };
+
+// Renders S34 from the failed restore operation observed by the owner. The restore point and
+// the accepted mode stay retained; closing returns to the restore list for a deliberate retry.
+export function RestoreFailed({ mode, state, returnFocus, onClose }: Controls & {
+  mode: RestoreProgressMode;
+  state: RestoreProgressState;
+}) {
+  const { operation, onViewOperation } = state;
+  return <BackupOperationDrawer operation={operation} returnFocus={returnFocus} onClose={onClose}
+    onViewOperation={onViewOperation && (operationId => onViewOperation({ operation: operationId }))}
+    title="Restore failed" target={restoreTarget(mode, state, operation?.target.name)}
+    regionLabel="Restore operation failure"
+    pendingNotice="The restore point is retained for a deliberate retry."
+    failureNotice={onViewOperation
+      ? "View the operation for details about this failed restore."
+      : "No failure details were recorded for this restore."}
+    failureSummary />;
 }
