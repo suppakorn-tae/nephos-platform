@@ -1,0 +1,45 @@
+/* Aligns O21's inline commands and incident hint in the policy action cell. */
+.built-in-alert-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem;
+  max-inline-size: 100%;
+}
+
+.built-in-alert-actions .dashboard-button {
+  padding: .25rem .625rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--type-body);
+  font-weight: 400;
+  line-height: var(--leading-body);
+}
+
+.built-in-alert-actions .dashboard-button:focus-visible { outline-offset: -1px; }
+.built-in-alert-actions .button-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+}
+
+.built-in-alert-incidents { position: relative; display: inline-flex; }
+.built-in-alert-hint {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset-block-end: calc(100% + .25rem);
+  inset-inline-start: 0;
+  padding: .25rem .5rem;
+  border-radius: var(--control-radius);
+  background: var(--header);
+  color: var(--header-text);
+  box-shadow: 0 1px 4px var(--shadow);
+  white-space: nowrap;
+}
+.built-in-alert-incidents .dashboard-button:focus-visible + .built-in-alert-hint { display: block; }
+
+@media (width >= 48rem) and (pointer: fine) {
+  .built-in-alert-actions .dashboard-button { min-block-size: var(--control-height); }
+}
