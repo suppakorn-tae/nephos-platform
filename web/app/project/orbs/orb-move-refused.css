@@ -1,0 +1,22 @@
+/* Places the persistent quorum warning between the Orb tabs and overview cards. */
+.feedback-alert.orb-quorum-notice {
+  margin-block-end: var(--panel-gap);
+  padding: .625rem var(--panel-padding);
+  border: 1px solid color-mix(in srgb, var(--warning-text) 35%, var(--warning-tint));
+}
+
+.orb-quorum-banner {
+  display: flex;
+  align-items: baseline;
+  gap: .625rem;
+  color: var(--text);
+}
+
+.orb-quorum-banner svg {
+  flex: none;
+  align-self: start;
+  margin-block-start: .125rem;
+  color: var(--warning-text);
+}
+
+.orb-quorum-toast > svg { order: -1; }
