@@ -1,0 +1,44 @@
+/* S16 aligns the copy review with the shared snapshot drawer. */
+.volume-from-snapshot .volume-snapshot-body { gap: 2rem; }
+.volume-from-snapshot .edit-user-header .dashboard-button { margin-inline-end: -.5rem; }
+
+.volume-from-snapshot-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  margin-block-start: 1.875rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.volume-from-snapshot-copy > div {
+  display: grid;
+  align-content: center;
+  gap: .25rem;
+  padding: .5rem;
+  min-block-size: 3.9375rem;
+  border: 1px solid color-mix(in srgb, var(--control-border) 45%, var(--surface));
+  border-radius: var(--dialog-radius);
+  background: var(--surface-muted);
+}
+
+.volume-from-snapshot-copy span { font-size: var(--type-helper); }
+.volume-from-snapshot-copy strong { color: var(--text); }
+.volume-from-snapshot-copy > svg { justify-self: center; }
+.volume-from-snapshot-copy > div:last-child {
+  background: var(--accent-tint);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--surface));
+}
+.volume-from-snapshot-copy > div:last-child strong { color: var(--accent-text); }
+
+@media (width < 48rem) {
+  .volume-from-snapshot .volume-snapshot-body { gap: 1rem; }
+  .volume-from-snapshot .edit-user-footer > .dashboard-button { flex: 1; }
+  .volume-from-snapshot-copy {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+    margin-block-start: 0;
+  }
+  .volume-from-snapshot-copy > svg { rotate: 90deg; }
+}
