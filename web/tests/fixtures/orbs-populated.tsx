@@ -2,6 +2,7 @@
 import { Bell, CircleHelp, HardDrive, Layers, LayoutGrid, Server } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
+import { OrbFailed, type OrbFailedProps } from "../../app/project/orbs/orb-failed";
 import { OrbsListFrame } from "../../app/project/orbs/orbs-list";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
@@ -16,6 +17,8 @@ type RowActions = NonNullable<Frame["rowActions"]>;
 type Data = Pick<Frame, "request" | "projectName"> & Pick<C1, "page" | "nodes" | "previousToken"> & {
   allowedByOrb?: RowActions["allowedByOrb"];
   stoppedActionsByOrb?: NonNullable<RowActions["stoppedActions"]>["allowedByOrb"];
+  failedActionsByOrb?: NonNullable<RowActions["failedActions"]>["allowedByOrb"];
+  failureDetails?: Readonly<Record<string, OrbFailedProps["orb"]>>;
   member: boolean;
   pageNumber?: number;
   offset?: number;
@@ -29,12 +32,14 @@ declare global {
 }
 
 function Fixture({ projectName, request: initial, page, nodes, member, allowedByOrb, stoppedActionsByOrb,
-  pageNumber = 1, offset = 0, event: initialEvent, previousToken }: Data) {
+  failedActionsByOrb, failureDetails, pageNumber = 1, offset = 0, event: initialEvent, previousToken }: Data) {
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState(initial);
   const [event, setEvent] = useState(initialEvent);
   const [selectedIds, setSelection] = useState<C1["selectedIds"]>([]);
   const [hiddenColumns, setColumns] = useState<C1["hiddenColumns"]>([]);
+  const [failure, setFailure] = useState<OrbFailedProps["orb"]>();
+  const failureEntry = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const entry = useRef<HTMLElement>(null);
   const projectEntry = useRef<HTMLButtonElement>(null);
@@ -43,6 +48,12 @@ function Fixture({ projectName, request: initial, page, nodes, member, allowedBy
   useLayoutEffect(() => {
     (open ? heading.current : entry.current?.isConnected ? entry.current : projectEntry.current)?.focus();
   }, [open]);
+
+  useLayoutEffect(() => {
+    if (failure || !failureEntry.current) return;
+    failureEntry.current.focus();
+    failureEntry.current = null;
+  }, [failure]);
 
   globalThis.c1SetEvent = setEvent;
   function report(action: string, value: unknown) {
@@ -74,7 +85,8 @@ function Fixture({ projectName, request: initial, page, nodes, member, allowedBy
     help={!narrow && <Button className="t7-shell-control" aria-label="Help"><CircleHelp size={16} /></Button>}
     account={<Button className="t7-shell-control t7-shell-account" aria-label="Account">TK</Button>}>
     {open
-      ? <OrbsListFrame projectName={projectName} request={request} headingRef={heading}
+      ? <><div hidden={!!failure}>
+        <OrbsListFrame projectName={projectName} request={request} headingRef={heading}
           onBackToProject={project => {
             report("back", project);
             setOpen(false);
@@ -85,13 +97,25 @@ function Fixture({ projectName, request: initial, page, nodes, member, allowedBy
             setRequest(next);
             setEvent(undefined);
           }}
-          rowActions={(allowedByOrb || stoppedActionsByOrb) && {
+          rowActions={(allowedByOrb || stoppedActionsByOrb || failedActionsByOrb) && {
             allowedByOrb: allowedByOrb ?? {},
             onAction: target => report("row-action", target),
             stoppedActions: stoppedActionsByOrb && {
               allowedByOrb: stoppedActionsByOrb,
               onOpenChange: (open, target) => report("stopped-menu", { open, ...target }),
               onAction: (operation, target) => report("stopped-action", { operation, ...target }),
+            },
+            failedActions: failedActionsByOrb && {
+              allowedByOrb: failedActionsByOrb,
+              onAction: intent => {
+                report("failed-action", intent);
+                const details = failureDetails?.[intent.orb];
+                if (intent.operation === "getOrb" && details?.project_id === intent.project) {
+                  const active = document.activeElement;
+                  failureEntry.current = active instanceof HTMLElement ? active : null;
+                  setFailure(details);
+                }
+              },
             },
           }}
           c1={{
@@ -104,6 +128,10 @@ function Fixture({ projectName, request: initial, page, nodes, member, allowedBy
               onOpenActions: target => report("open-actions", target),
             } : undefined,
           }} />
+        </div>
+        {failure && <main className="orbs-list"><OrbFailed projectName={projectName} orb={failure}
+          onBackToOrbs={() => setFailure(undefined)} /></main>}
+      </>
       : <main className="orbs-list"><Button ref={projectEntry}
           onClick={e => enter(e.currentTarget)}>Open Orbs</Button></main>}
   </AppShell>;

@@ -17,6 +17,7 @@ import { Select, SelectItem } from "../../../components/ui/select";
 import { StatusBadge } from "../../../components/ui/status-badge";
 import type { Page, Ref, StreamEventsOutput } from "../../../data/contract";
 import { DeleteOrb, type DeleteOrbState } from "./delete-orb";
+import { FailedOrbActions, type FailedOrbActionsConfig } from "./failed-orb-actions";
 import { OrbBulkMenu, OrbBulkToolbar, type OrbBulkActionsState } from "./orb-bulk-actions";
 import { StoppedOrbActions, type StoppedOrbActionsConfig } from "./stopped-orb-actions";
 import "../../account/services-menu.css";
@@ -77,12 +78,17 @@ type RowActions = {
   onAction: (action: OrbRowAction) => void;
   /** The owner's reviewed deletion state, scoped to one Orb. */
   deleteOrb?: DeleteOrbState;
+  failedActions?: FailedOrbActionsConfig;
   stoppedActions?: StoppedOrbActionsConfig;
 };
 
+function failedActionsFor(orb: OrbListItem, rowActions?: RowActions) {
+  return orb.state === "failed" ? rowActions?.failedActions?.allowedByOrb[orb.id] : undefined;
+}
+
 function hasRowActions(page: ListOrbsOutput, project: string, rowActions?: RowActions) {
   const review = rowActions?.deleteOrb;
-  return page.items.some(orb => rowActions?.allowedByOrb[orb.id]?.length
+  return page.items.some(orb => (failedActionsFor(orb, rowActions)?.length ?? rowActions?.allowedByOrb[orb.id]?.length)
     || (orb.state === "stopped" && rowActions?.stoppedActions?.allowedByOrb[orb.id]?.length)
     || (review?.projectId === project && review.orb.id === orb.id));
 }
@@ -93,6 +99,11 @@ function OrbRowActions({ orb, project, rowActions }: {
   rowActions: RowActions;
 }) {
   const deleteSelected = useRef(false);
+  const failedAllowed = failedActionsFor(orb, rowActions);
+  if (failedAllowed && rowActions.failedActions) {
+    return <FailedOrbActions orb={orb} project={project} allowedActions={failedAllowed}
+      onAction={rowActions.failedActions.onAction} />;
+  }
   const stopped = orb.state === "stopped" ? rowActions.stoppedActions : undefined;
   const stoppedAllowed = stopped?.allowedByOrb[orb.id];
   const allowed = rowActions.allowedByOrb[orb.id] ?? [];
