@@ -1,0 +1,121 @@
+// Renders C41 from an accepted resizeOrb operation or a later authorized operation read.
+"use client";
+
+import { Info, TriangleAlert, X } from "lucide-react";
+import { useId, useLayoutEffect, useRef, type RefObject } from "react";
+import { Alert } from "../../../components/feedback/alert";
+import { Button } from "../../../components/ui/button";
+import { ModalDialog } from "../../../components/ui/dialog";
+import { StatusBadge } from "../../../components/ui/status-badge";
+import type { GetOperationInput, GetOperationOutput, OperationStep } from "../../../data/contract";
+import "../operations/operations.css";
+// The resize progress keeps the C39 drawer geometry and step timeline.
+import "./cold-move.css";
+import "./resize-in-progress.css";
+
+export type ResizeInProgressState = {
+  // The resizeOrb 202 response and getOperation response both use Operation.
+  operation: GetOperationOutput;
+  onViewOperation: (input: GetOperationInput) => void;
+} | { operation?: undefined };
+
+const statuses = {
+  queued: { label: "Queued", variant: "neutral" },
+  running: { label: "Running", variant: "info" },
+  succeeded: { label: "Succeeded", variant: "success" },
+  failed: { label: "Failed", variant: "error" },
+  cancelled: { label: "Cancelled", variant: "neutral" },
+} as const;
+
+const stepLabels: Record<OperationStep["state"], string> = {
+  pending: "Waiting", running: "Running", done: "Done", failed: "Failed", skipped: "Skipped",
+};
+
+export function ResizeInProgress({ state, returnFocus, onClose }: {
+  state: ResizeInProgressState;
+  returnFocus: RefObject<HTMLElement | null>;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    const opener = returnFocus.current;
+    element?.showModal();
+    heading.current?.focus();
+    return () => {
+      element?.close();
+      opener?.focus();
+    };
+  }, [returnFocus]);
+
+  function dismiss() {
+    dialog.current?.close();
+    onClose();
+  }
+
+  const operation = state.operation;
+  const steps = [...(operation?.steps ?? [])].sort((a, b) => a.seq - b.seq);
+  const completed = steps.filter(step => step.state === "done").length;
+  const status = operation && statuses[operation.state];
+  const reason = operation && (operation.error?.detail || operation.error?.title);
+
+  return <ModalDialog ref={dialog} className="operations-drawer cold-move resize-in-progress"
+    aria-labelledby={id} aria-describedby={`${id}-summary`}
+    onCancel={event => { event.preventDefault(); dismiss(); }}>
+    <div className="operations-layout">
+      <header className="operations-header">
+        <div>
+          <h2 id={id} ref={heading} tabIndex={-1}>Resize in progress</h2>
+          <p id={`${id}-summary`}>Operation summary</p>
+        </div>
+        <Button className="operations-close" aria-label="Close resize in progress" title="Close" onClick={dismiss}>
+          <X size={14} aria-hidden="true" />
+        </Button>
+      </header>
+      <div className="operations-body" role="region" aria-label="Resize progress details" tabIndex={0}>
+        {state.operation && status ? <>
+          <dl className="operation-summary" aria-live="polite">
+            <div><dt>Target</dt><dd><strong>Resize {operation.target.name || operation.target.id}</strong></dd></div>
+            <div><dt>Status</dt><dd><StatusBadge variant={status.variant}>{status.label}</StatusBadge></dd></div>
+            <div><dt>Steps completed</dt><dd>{steps.length ? `${completed} of ${steps.length}` : "Unknown"}</dd></div>
+            <div><dt>Operation ID</dt><dd><code>{operation.id}</code></dd></div>
+          </dl>
+          <section className="cold-move-steps" aria-labelledby={`${id}-steps`}>
+            <h3 id={`${id}-steps`}>Operation steps</h3>
+            {steps.length ? <ol className="operation-steps operation-timeline" role="list">
+              {steps.map(step => <li key={step.seq} data-state={step.state}
+                aria-current={step.state === "running" || step.state === "failed" ? "step" : undefined}>
+                <span className="operation-step-number" aria-hidden="true">{step.seq}</span>
+                <div className="cold-move-step">
+                  <span>{step.name}</span>
+                  <span className="operation-step-state">{stepLabels[step.state]}</span>
+                  {step.state === "failed" && step.error && <p className="operation-reason">{step.error}</p>}
+                </div>
+              </li>)}
+            </ol> : <p role="status">No operation steps have been recorded.</p>}
+          </section>
+          {operation.state === "failed" ? <Alert tone="error" className="feedback-alert resize-in-progress-next">
+            <strong><TriangleAlert size={15} aria-hidden="true" />What to do next</strong>
+            {reason && <p>{reason}</p>}
+            {operation.error?.request_id && <p>Request ID <code>{operation.error.request_id}</code></p>}
+            <p>Check the Orb’s current size and power state before retrying.</p>
+          </Alert>
+            : (operation.state === "running" || operation.state === "queued") &&
+              <Alert className="feedback-alert cold-move-notice">
+                <strong><Info size={14} aria-hidden="true" />You can close this panel</strong>
+                <p>The requested size fits the boot limits. The Orb can stay running.</p>
+              </Alert>}
+        </> : <Alert tone="warning">You don’t have access to this operation.</Alert>}
+      </div>
+      <footer className="operations-footer">
+        <Button onClick={dismiss}>Close</Button>
+        <Button variant="primary" aria-disabled={!operation} onClick={() => {
+          if (operation) state.onViewOperation({ operation: operation.id });
+        }}>View operation</Button>
+      </footer>
+    </div>
+  </ModalDialog>;
+}
