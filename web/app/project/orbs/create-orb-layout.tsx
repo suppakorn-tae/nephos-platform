@@ -1,23 +1,47 @@
 // Shared frame, step indicator and quota summary for the Create Orb screens.
 "use client";
 
+import { TriangleAlert } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { ValidationMessage } from "../../../components/forms/validation-message";
 import { Button } from "../../../components/ui/button";
 import type { QuotaLine, QuotaResource, Ref } from "../../../data/contract";
 import "./create-orb.css";
 
+// Local projection of the createOrb 422 Violation entries (field, code, message, limit,
+// requested, used). The generated web binding does not carry createOrb yet; replace this
+// with the generated contract type once the dashboard generator includes it.
+export type OrbViolation = {
+  /** JSON pointer into the createOrb request body, e.g. /size/ram_mib. Absent when no single field owns the error. */
+  field?: string;
+  code: string;
+  message: string;
+  limit?: number;
+  requested?: number;
+  used?: number;
+};
+
+/** Request-body pointers the Create Orb screens map onto their own fields. */
+export const ORB_PROBLEM_FIELDS = {
+  vcpu: "/size/millivcpu",
+  ram: "/size/ram_mib",
+  node: "/node_id",
+} as const;
+
 type LayoutProps = {
   project: Ref;
   steps: readonly { label: string; current: boolean }[];
   failure?: readonly string[];
+  /** Server violations the form still has to fix; rendered as the C9 refusal alert. */
+  problems?: readonly OrbViolation[];
   className?: string;
   onBackToProject: (project: string) => void;
   onBackToOrbs: (project: string) => void;
   children: ReactNode;
 };
 
-export function CreateOrbLayout({ project, steps, failure, className, onBackToProject, onBackToOrbs, children }: LayoutProps) {
+export function CreateOrbLayout({ project, steps, failure, problems, className, onBackToProject, onBackToOrbs, children }: LayoutProps) {
+  const unmapped = (problems ?? []).filter(problem => !problem.field).map(problem => problem.message);
   return <main className={className ? `create-orb ${className}` : "create-orb"}>
     <nav aria-label="Breadcrumb" className="create-orb-path">
       <Button className="create-orb-link" onClick={() => onBackToProject(project.id)}>{project.name}</Button>
@@ -40,6 +64,18 @@ export function CreateOrbLayout({ project, steps, failure, className, onBackToPr
           {step.label}
         </li>)}
       </ol>
+      {problems?.length
+        ? <div className="create-orb-refusal" role="alert">
+            <TriangleAlert size={16} aria-hidden="true" className="create-orb-refusal-icon" />
+            <div className="create-orb-refusal-body">
+              <p>
+                <strong>Nephos can't create this Orb yet.</strong>{" "}
+                Fix the {problems.length} problem{problems.length === 1 ? "" : "s"} below.
+              </p>
+              {unmapped.length ? <ValidationMessage messages={unmapped} /> : null}
+            </div>
+          </div>
+        : null}
       {children}
     </div>
   </main>;
@@ -65,12 +101,15 @@ function quotaBar(line: QuotaLine) {
     label: quotaLabels[line.resource],
     text: cap === null ? `${used} · no cap${suffix}` : `${used} of ${cap}${suffix}`,
     percent: line.cap !== null && line.cap > 0 ? Math.min(100, (100 * line.used) / line.cap) : null,
+    over: line.cap !== null && line.used > line.cap,
   };
 }
 
 type SummaryProps = {
   projectName: string;
   quotaAfter?: readonly QuotaLine[];
+  /** Server violations still open; the note switches from "ready" to the fix count. */
+  problems?: readonly OrbViolation[];
   values: {
     name: string;
     image: string;
@@ -85,7 +124,7 @@ type SummaryProps = {
   children: ReactNode;
 };
 
-export function CreateOrbSummary({ projectName, quotaAfter, values, children }: SummaryProps) {
+export function CreateOrbSummary({ projectName, quotaAfter, problems, values, children }: SummaryProps) {
   const id = useId();
   const bars = quotaOrder
     .map(resource => quotaAfter?.find(line => line.resource === resource))
@@ -113,11 +152,15 @@ export function CreateOrbSummary({ projectName, quotaAfter, values, children }: 
             <span className="create-orb-bar-value">{bar.text}</span>
             {bar.percent === null
               ? null
-              : <span className="create-orb-meter" aria-hidden="true">
+              : <span className="create-orb-meter" data-state={bar.over ? "over" : undefined} aria-hidden="true">
                   <span style={{ width: `${bar.percent}%` }} />
                 </span>}
           </div>)}
-          <p className="create-orb-after-note">Usually ready in under a minute.</p>
+          {problems?.length
+            ? <p className="create-orb-after-note create-orb-after-note-problems">
+                Fix {problems.length} problem{problems.length === 1 ? "" : "s"} to create.
+              </p>
+            : <p className="create-orb-after-note">Usually ready in under a minute.</p>}
         </section>
       : null}
     {children}
