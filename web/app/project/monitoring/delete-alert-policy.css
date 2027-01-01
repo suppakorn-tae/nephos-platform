@@ -1,0 +1,56 @@
+.confirm-dialog.delete-alert-policy-dialog {
+  margin: 0;
+  padding: 0;
+  width: min(32.5rem, calc(100% - 2 * var(--gutter)));
+  gap: 0;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.delete-alert-policy-dialog:not([open]) { display: none; }
+.delete-alert-policy-dialog::backdrop { background: var(--overlay); }
+
+.delete-alert-policy-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  padding: var(--gutter) var(--gutter) 0;
+}
+
+.delete-alert-policy-header > svg { margin-block-start: .3125rem; color: var(--danger-text); }
+.delete-alert-policy-header .delete-alert-policy-close {
+  margin-block-start: -.25rem;
+  margin-inline-end: -.5rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+
+.delete-alert-policy-body {
+  display: grid;
+  gap: .5rem;
+  padding: 1rem var(--gutter) 2.25rem;
+  color: var(--text-secondary);
+}
+.delete-alert-policy-body > * { margin: 0; }
+
+.delete-alert-policy-dialog .confirm-dialog-actions {
+  border-block-start: 1px solid var(--line);
+  padding: .8125rem var(--gutter);
+}
+
+@media (width >= 48rem) and (pointer: fine) {
+  .delete-alert-policy-dialog .dashboard-button {
+    min-block-size: var(--control-height);
+    min-inline-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+
+  .delete-alert-policy-dialog [data-variant="destructive"] { min-inline-size: 7.75rem; }
+}
+
+@media (width < 48rem) {
+  .delete-alert-policy-body { padding-block-end: var(--gutter); }
+}
