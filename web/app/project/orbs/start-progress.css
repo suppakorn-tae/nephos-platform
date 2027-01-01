@@ -1,0 +1,68 @@
+/* Places C45 under the desktop header and highlights the observed operation step. */
+.operations-drawer.start-progress {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+
+.start-progress .operations-header { padding-block: 1rem .875rem; }
+.start-progress .operations-body { padding-block-start: 1.5rem; }
+.start-progress .operation-summary { gap: .625rem; }
+.start-progress .operations-footer [data-variant="primary"] { min-inline-size: 9rem; }
+.start-progress-steps { width: 100%; }
+.start-progress-steps h3 { margin-block-end: .625rem; }
+
+.start-progress .operation-timeline > li {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .375rem;
+  padding-block: .4375rem;
+}
+
+.start-progress .operation-timeline > li:not(:last-child)::before { inset-block: 1.5rem -1.5rem; }
+.start-progress .operation-step-number { margin-block-start: .4375rem; }
+.start-progress [data-state="pending"] .operation-step-number {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.start-progress-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .625rem;
+  padding: .5rem .375rem;
+  border-radius: var(--panel-radius);
+}
+
+.start-progress-step .operation-reason { grid-column: 1 / -1; }
+.start-progress .operation-step-state { color: var(--text-secondary); }
+.start-progress [data-state="done"] .operation-step-state { color: var(--success-text); }
+.start-progress [data-state="running"] .start-progress-step { background: var(--accent-tint); }
+.start-progress [data-state="running"] .operation-step-state { color: var(--accent-text); }
+.start-progress [data-state="running"] .operation-step-number { background: var(--accent-text); color: var(--surface); }
+.start-progress [data-state="failed"] .start-progress-step { background: var(--danger-tint); }
+.start-progress [data-state="failed"] .operation-step-state { color: var(--danger-text); }
+.start-progress [data-state="failed"] .operation-step-number { background: var(--danger-text); color: var(--surface); }
+.start-progress :is([data-state="running"], [data-state="failed"]) .start-progress-step { font-weight: var(--weight-semibold); }
+
+.start-progress .start-progress-notice {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .625rem .75rem 1.25rem;
+  border-inline-start: 3px solid var(--info-text);
+  border-radius: 0;
+  color: var(--text);
+}
+
+.start-progress-notice strong { display: inline-flex; align-items: center; gap: .5rem; }
+.start-progress-notice svg { color: var(--info-text); }
+.start-progress-notice p { margin: .375rem 0 0; }
+
+@media (width < 48rem) {
+  .operations-drawer.start-progress { inset-block-start: 0; height: 100dvh; }
+  .start-progress .operation-summary > div { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .start-progress .operations-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .start-progress .dashboard-button { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}
