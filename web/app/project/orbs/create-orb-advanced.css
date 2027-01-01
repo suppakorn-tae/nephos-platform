@@ -1,0 +1,93 @@
+/* Arranges the C7 advanced controls within the Create Orb frame. */
+.create-orb-advanced .create-orb-form { gap: 1.25rem; }
+.create-orb-advanced h2 .create-orb-adv-note {
+  margin-inline-start: .5rem;
+  color: var(--muted);
+  font-size: var(--type-helper);
+  font-weight: normal;
+}
+.orb-adv-group { display: grid; gap: .625rem; min-inline-size: 0; }
+.create-orb-optional { margin-inline-start: .25rem; color: var(--muted); font-weight: normal; font-size: var(--type-helper); }
+.orb-adv-radios { display: grid; gap: .125rem; }
+.orb-adv-radio {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: .625rem;
+  row-gap: .125rem;
+  align-items: start;
+  cursor: pointer;
+  min-block-size: var(--target-size);
+  padding: .375rem .25rem;
+  border-radius: var(--control-radius);
+}
+.orb-adv-radio:has(:focus-visible) { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+.orb-adv-radio > [data-slot="radio-group-item"] { grid-area: 1 / 1; margin-block-start: .1875rem; }
+.orb-adv-radio-name { grid-area: 1 / 2; }
+.orb-adv-radio > .create-orb-hint { grid-area: 2 / 2; }
+/* Position relative keeps the sr-only column header inside the scroll container at 320px. */
+.orb-adv-volumes { position: relative; border: 1px solid var(--line); border-radius: var(--panel-radius); overflow: hidden; }
+.orb-adv-volumes table { inline-size: 100%; border-collapse: collapse; text-align: start; }
+.orb-adv-volumes thead { background: var(--surface-muted); color: var(--muted); font-size: var(--type-helper); }
+.orb-adv-volumes :is(th, td) { padding: .5rem .75rem; text-align: start; overflow-wrap: anywhere; }
+.orb-adv-volumes tbody tr { border-block-start: 1px solid var(--line); }
+.orb-adv-volumes .orb-adv-sort.dashboard-button {
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.orb-adv-sort .button-label { display: inline-flex; align-items: center; gap: .25rem; }
+.orb-adv-volume-name { font-weight: var(--weight-semibold); }
+.orb-adv-row-actions { display: flex; gap: .25rem; justify-content: flex-end; }
+.orb-adv-volumes .orb-adv-row-action.dashboard-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2rem;
+  min-inline-size: 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.orb-adv-volumes .orb-adv-remove.dashboard-button { color: var(--danger-text); }
+.orb-adv-edit { inline-size: 100%; max-inline-size: 8rem; min-inline-size: 0; }
+.orb-adv-add.dashboard-button {
+  justify-self: start;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: .25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+}
+.orb-adv-add .button-label { display: inline-flex; align-items: center; gap: .375rem; }
+.orb-adv-recipes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1.5rem; }
+.orb-adv-recipe { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, 7.5rem); gap: .625rem; align-items: center; }
+.orb-adv-recipe [data-slot="checkbox"] { place-self: center; }
+.orb-adv-recipe-name { cursor: pointer; }
+.orb-adv-group > .create-orb-hint { grid-column: 1 / -1; }
+.create-orb-advanced .create-orb-actions {
+  border-block-start: 1px solid var(--line);
+  margin-inline: calc(-1 * var(--panel-padding));
+  padding: .875rem var(--panel-padding) 0;
+}
+@media (width >= 48rem) and (pointer: fine) {
+  .create-orb-advanced .form-field { gap: .25rem; }
+  .create-orb-advanced :is(.form-field-control, .create-orb-actions .dashboard-button) { min-block-size: 2.125rem; }
+  .orb-adv-radio { min-block-size: 0; }
+}
+@media (width < 48rem) {
+  .orb-adv-recipes { grid-template-columns: minmax(0, 1fr); }
+  .orb-adv-volumes { overflow-x: auto; }
+  .orb-adv-volumes table { min-inline-size: 26rem; }
+}
+@media (width < 48rem), (pointer: coarse) {
+  .orb-adv-volumes .orb-adv-row-action.dashboard-button, .orb-adv-add.dashboard-button {
+    min-inline-size: var(--target-size);
+    min-block-size: var(--target-size);
+  }
+}
