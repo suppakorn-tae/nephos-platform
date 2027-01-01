@@ -50,6 +50,21 @@ Look up the ID in the [inventory](inventory.md). Use the image for layout, the f
 
 For each control, identify the displayed field and its data owner, the action that enables it, the allowed role, the callback or request and the success, failure and cancel destinations. If a field has no authorized source, describe the gap in the task evidence and use the feature’s unavailable state. Never infer an endpoint from a button label.
 
+## Orb access
+
+[C6 Network and access](../screens/compute/README.md#c6) requires at least one SSH method. Start with no method selected. Let users clear the last key and use a password alone. Keep Create disabled until the selection is valid and explain the missing input next to the controls.
+
+| SSH selection | Can create | Sudo |
+|---|---|---|
+| Keys only | Yes | Passwordless |
+| Password only | Yes | Requires the SSH password |
+| Keys and password | Yes | Passwordless for both login methods on the shared account |
+| Neither | No | Choose a key, a password or both |
+
+Under **Key**, offer **Saved keys**, **Generate a key** and **Paste a key**. A selected key source alone does not count without a saved key, a valid pasted public key or a request to generate one. Show a generated private key once in C10. Under **Password**, require at least eight characters when supplied. Mask it and show only Set or Not set in summaries. Never persist passwords in drafts. The two selected keys in C6 illustrate one example.
+
+[C19 Console](../screens/compute/README.md#c19) signs authorized writers in automatically on managed images, independent of SSH settings. [C20 Custom image](../screens/compute/README.md#c20) shows the guest-controlled prompt. Do not collect a console password during creation. Viewers can only watch. End the prior shell before handing write access to another user.
+
 ## Before editing
 
 1. Find the ID in the inventory and open its image, [category transcript](../../README.md#dashboard), entry action and adjacent states. Identify the base view, selected resource, overlay or tab, exit and recovery path. A drawer is a state of its owning feature. Preserve the underlying list and scroll position.

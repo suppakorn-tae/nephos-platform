@@ -108,8 +108,8 @@ A12 Edit user · project limit for one user | sets the limit | G5 Over limit · 
 From | Label | To
 ---|---|---
 C1 Orbs · Create Orb | — | C5 Name, image and size · Ubuntu 24.04 and n1.medium by default
-C5 Name, image and size · Ubuntu 24.04 and n1.medium by default | — | C6 Network and access · IP pool, SSH key, console password
-C6 Network and access · IP pool, SSH key, console password | — | C7 C8 Advanced · node, device, recipes; a GPU ticks CUDA
+C5 Name, image and size · Ubuntu 24.04 and n1.medium by default | — | C6 Network and access · IP pool · key, password or both
+C6 Network and access · IP pool · key, password or both | — | C7 C8 Advanced · node, device, recipes; a GPU ticks CUDA
 C7 C8 Advanced · node, device, recipes; a GPU ticks CUDA | — | Fits caps and a node?
 Fits caps and a node? | yes | New key pair?
 Fits caps and a node? | no | C9 Refused, with the reason · over a cap, or no node has room
@@ -123,7 +123,7 @@ C11 Creating · progress and serial log | — | Booted?
 Booted? | yes | C12 dev-2 running · SSH line ready to copy
 Booted? | no | C31 Failed · reason shown; console on C19
 A15 A16 Sizes and images · n1 series, image catalog | sizes, images | C5 Name, image and size · Ubuntu 24.04 and n1.medium by default
-A19 IP pools · which nodes serve each pool | pools | C6 Network and access · IP pool, SSH key, console password
+A19 IP pools · which nodes serve each pool | pools | C6 Network and access · IP pool · key, password or both
 A10 A17 Placement and recipes · overcommit, headroom, recipes | rules, recipes | C7 C8 Advanced · node, device, recipes; a GPU ticks CUDA
 
 ## Flow 5
@@ -169,9 +169,9 @@ C29 Delete dev-1 · Choose disks. Type name to confirm. | cancel | Orb details o
 C29 Delete dev-1 · Choose disks. Type name to confirm. | confirmed and accepted | C47 Deleting dev-1 · Track the job. Keep other disks.
 C47 Deleting dev-1 · Track the job. Keep other disks. | succeeds | Orbs list · show retained volumes
 C47 Deleting dev-1 · Track the job. Keep other disks. | fails | Operation details · reconcile actual resource and disk state
-C19 Console · serial console, boot messages | — | Console password set?
-Console password set? | yes | Logs in at the prompt · as the Orb’s own user
-Console password set? | no | C20 SSH keys only · boot messages, but no login
+C19 Console · serial console, boot messages | — | Managed image?
+Managed image? | yes | Signs in automatically · as the Orb’s own user
+Managed image? | no | C20 Custom image · image controls login
 C30 Shows Unknown · its node isn’t answering (H-6) | — | Node back?
 Node back? | yes | Real status again · it kept running if the node did
 Node back? | no | No failover · restore a backup, or wait (H-5)
