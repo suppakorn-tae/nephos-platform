@@ -1,0 +1,25 @@
+/* The policy table shares the Alerts panel, toolbar and pagination styles. */
+.o6-panel th[role="rowheader"] .dashboard-button {
+  font-weight: var(--weight-semibold);
+  text-align: start;
+}
+.o6-panel [data-selected] { background: var(--accent-tint); }
+.o6-panel .o5-row-actions > div { gap: .25rem; }
+.o6-panel .custom-alert-actions { flex-wrap: wrap; justify-content: start; }
+.o6-panel [data-slot="switch"][aria-disabled="true"] { cursor: default; opacity: .7; }
+
+@media (width > 68rem) {
+  .o6-panel :is(th, td):first-child { padding-inline-start: var(--panel-padding); width: 16.5%; }
+  .o6-panel [data-column="condition"] { width: 30%; }
+  .o6-panel [data-column="open"] { text-align: end; }
+  .o6-panel [data-column="enabled"] { padding-inline-end: var(--panel-padding); }
+  .o6-panel tbody td { padding-block: .1875rem; }
+  .o6-panel [data-slot="switch"] { inline-size: 2rem; block-size: var(--control-height); vertical-align: middle; }
+  .o6-panel [data-slot="switch"]::before { block-size: 1.125rem; inset-block-start: calc(50% - .5625rem); }
+  .o6-panel [data-slot="switch-thumb"] { inline-size: .875rem; block-size: .875rem; inset-block-start: calc(50% - .4375rem); }
+  .o6-panel [data-slot="switch"][data-state="checked"] [data-slot="switch-thumb"] { translate: .875rem 0; }
+}
+
+@media (width <= 68rem) {
+  .o6-panel .o5-row-actions > div { white-space: normal; }
+}
