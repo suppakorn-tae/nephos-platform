@@ -1,0 +1,41 @@
+/* Matches the C46 progress drawer over the existing Orb list. */
+.restart-progress::backdrop {
+  background: light-dark(rgb(15 22 35 / 45%), var(--overlay));
+}
+
+.restart-progress .operations-footer { padding-block: .8125rem; }
+.restart-progress .operations-footer [data-variant="default"] { color: var(--accent-text); }
+
+.restart-progress .operation-summary .status-badge {
+  min-inline-size: 5.125rem;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: var(--panel-radius);
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+
+.restart-progress .operation-summary .status-badge > span { display: none; }
+.restart-progress .operation-summary .status-badge[data-variant="info"] {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+
+@media (width >= 48rem) {
+  .restart-progress::backdrop { inset-block-start: var(--top-bar-height); }
+  .restart-progress .orb-operation-progress-step { margin-inline-end: -.375rem; }
+}
+
+@media (width >= 48rem) and (pointer: fine) {
+  .restart-progress .operations-footer .dashboard-button {
+    min-block-size: var(--control-height);
+    padding-block: .25rem;
+  }
+
+  .restart-progress .operations-close {
+    min-block-size: var(--control-height);
+    min-inline-size: var(--control-height);
+    margin-block-start: -.125rem;
+    margin-inline-end: -.5rem;
+  }
+}
