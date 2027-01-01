@@ -1,0 +1,96 @@
+/* Places the A79 schedule editor within the shared backup drawer grid. */
+.operations-drawer.edit-schedule {
+  box-sizing: border-box;
+  inset-block-start: var(--top-bar-height);
+  height: calc(100dvh - var(--top-bar-height));
+}
+.edit-schedule::backdrop {
+  --backup-scrim: light-dark(color-mix(in srgb, var(--header) 45%, transparent), var(--overlay));
+  background: linear-gradient(transparent var(--top-bar-height), var(--backup-scrim) var(--top-bar-height));
+}
+.edit-schedule .operations-header { padding-block: 1rem 1.375rem; }
+.edit-schedule .operations-close svg { display: block; width: .875rem; height: .875rem; }
+.edit-schedule .operations-body {
+  justify-items: stretch;
+  gap: 1.5rem;
+  padding-block: 1.5rem;
+}
+.edit-schedule .operations-body h3 { font-weight: var(--weight-semibold); }
+.edit-schedule .form-field { gap: .25rem; min-inline-size: 0; }
+.edit-schedule .form-field-control[data-code] {
+  font-family: var(--font-code);
+  font-size: var(--type-code);
+  line-height: var(--leading-code);
+}
+.edit-schedule-block { display: grid; gap: .75rem; }
+.edit-schedule-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.edit-schedule-modes .dashboard-button { padding-inline: .25rem; }
+.edit-schedule-modes .dashboard-button[aria-pressed="true"],
+.edit-schedule-suggestion[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+}
+.edit-schedule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.edit-schedule-time { position: relative; display: block; }
+.edit-schedule-time .form-field-control { padding-inline-end: 2rem; }
+.edit-schedule-time > svg {
+  position: absolute;
+  inset-inline-end: .5625rem;
+  top: 50%;
+  translate: 0 -50%;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+.edit-schedule-suggestions { display: grid; gap: .5rem; }
+.edit-schedule-suggestion {
+  text-align: start;
+  font-weight: 400;
+}
+.edit-schedule-suggestion .button-label {
+  display: flex;
+  inline-size: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.edit-schedule-suggestion .button-label > svg { flex: none; width: 1rem; height: 1rem; }
+.edit-schedule-helper { margin: 0; color: var(--text-secondary); font-size: var(--type-helper); }
+.edit-schedule-next { display: grid; gap: .375rem; justify-items: start; }
+.edit-schedule-label { margin: 0; color: var(--text-secondary); }
+.edit-schedule-value { margin: 0; font-weight: var(--weight-semibold); }
+.edit-schedule-next .edit-schedule-off {
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 400;
+}
+.edit-schedule-next .edit-schedule-off:hover { text-decoration: underline; }
+.edit-schedule-failure { display: grid; gap: .75rem; justify-items: start; }
+.edit-schedule .operations-footer { padding-block: .9375rem; flex-wrap: wrap; }
+.edit-schedule .operations-footer .dashboard-button { min-inline-size: 5.25rem; }
+.edit-schedule .operations-footer [data-variant="primary"] { min-inline-size: 10.25rem; }
+
+@media (pointer: fine) {
+  .edit-schedule :is(.form-field-control, .dashboard-button) {
+    min-block-size: var(--control-height);
+    padding-block: .3125rem;
+  }
+  .edit-schedule .form-field-control { padding-inline: .5625rem; }
+  .edit-schedule .edit-schedule-time .form-field-control { padding-inline-end: 2rem; }
+  .edit-schedule .operations-close { min-inline-size: var(--control-height); margin-inline-end: -.5rem; }
+}
+@media (width < 48rem) {
+  .operations-drawer.edit-schedule { inset-block-start: 0; height: 100dvh; }
+  .edit-schedule::backdrop { background: var(--backup-scrim); }
+  .edit-schedule-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .edit-schedule-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .edit-schedule-modes .dashboard-button, .edit-schedule-suggestion { min-block-size: var(--target-size); }
+}

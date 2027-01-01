@@ -32,7 +32,8 @@ export type BackupDestination = Omit<DestinationInput, "username" | "password" |
   totalBytes?: number;
   sourceLabel?: string;
 };
-type SystemBackupPolicy = {
+// Replace this projection when bindings include getSystemBackupPolicy and setSystemBackupPolicy.
+export type SystemBackupPolicy = {
   destination_id: string;
   revision: number;
   public_recipient: string;
