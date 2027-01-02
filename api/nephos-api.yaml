@@ -2731,7 +2731,7 @@ paths:
       - $ref: '#/components/parameters/OrbId'
       responses:
         '200':
-          description: A Host block for ~/.ssh/config.
+          description: A Host block for ~/.ssh/config. Contains connection settings only, independent of the selected SSH methods.
           content:
             text/plain:
               schema:
@@ -2813,9 +2813,9 @@ paths:
       - Orbs
       x-mvp: 1
       x-min-role: viewer
-      description: H-38. The browser can't speak gRPC, and the console needs both directions, so it is the one WebSocket in the API; Nephos bridges it to Strata's bidirectional stream. Force read_only for
-        viewers and pending or creating Orbs regardless of client flags. Require current member access and a single writer for input. Reject input and guest controls on read-only streams. Close on lost
-        authorization.
+      description: H-38. Nephos bridges the WebSocket to Strata's bidirectional stream. Console access is independent of SSH methods and console_autologin. Managed images provide serial autologin. Custom
+        images retain their own guest prompt. An unknown legacy policy gives no autologin guarantee. Nephos only relays guest output and authorized input. Force read_only for viewers and pending or creating
+        Orbs regardless of client flags. Require current member access and a single writer for input. Reject input and guest controls on read-only streams. Close on lost authorization.
       x-write: false
       x-db:
       - workload
@@ -13829,9 +13829,15 @@ components:
             type: array
             items:
               $ref: '#/components/schemas/Ref'
-          has_console_password:
+          has_ssh_password:
             type: boolean
-            description: D-107, D-108. False means the Console tab warns that nobody can log in there.
+            description: Whether an SSH password was provisioned. Omitted if unknown for a legacy Orb.
+            readOnly: true
+          console_autologin:
+            type: boolean
+            description: Trusted effective image policy (D-107, D-108). True for managed serial autologin, false for a custom guest login policy. Omitted when unknown for a legacy Orb. Only true indicates
+              autologin.
+            readOnly: true
           device:
             oneOf:
             - $ref: '#/components/schemas/Ref'
@@ -13855,7 +13861,56 @@ components:
         required:
         - volumes
         - etag
-      description: An Orb (VM on Cloud Hypervisor, D-08, D-24).
+      unevaluatedProperties: false
+      description: An Orb (VM on Cloud Hypervisor, D-08, D-24). The serial autologin policy is independent of SSH method selection. Responses omit passwords and hashes.
+    OrbSshAccess:
+      type: object
+      properties:
+        key_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+            examples:
+            - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+          description: Saved keys accessible to the requester from their account or a project member (D-31).
+        generate:
+          type: boolean
+          description: Nephos makes a key pair when true. The private key comes back once (D-76).
+        pasted_keys:
+          type: array
+          items:
+            type: string
+            description: An OpenSSH public key. Validate the decoded key before provisioning.
+            pattern: ^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)[ \t]+[A-Za-z0-9+/]+={0,2}(?:[ \t]+[^\r\n]*)?(?![\s\S])
+          description: Used for this Orb only, never saved (D-78).
+        password:
+          type: string
+          description: Optional SSH password. Send only its hash to guest provisioning and never persist either value in Nephos (D-32).
+          format: password
+          writeOnly: true
+          minLength: 8
+          pattern: \S
+      description: Supply at least one key method, a password, or both. Any key enables passwordless sudo for the account. Password-only users enter their password for sudo.
+      additionalProperties: false
+      anyOf:
+      - required:
+        - key_ids
+        properties:
+          key_ids:
+            minItems: 1
+      - required:
+        - generate
+        properties:
+          generate:
+            const: true
+      - required:
+        - pasted_keys
+        properties:
+          pasted_keys:
+            minItems: 1
+      - required:
+        - password
     OrbCreate:
       type: object
       properties:
@@ -13920,30 +13975,7 @@ components:
               description: 'D-89: on by default, from the default pool (D-109).'
           description: Omit subnet_id to use the project's default VPC, created on first use (H-16).
         ssh:
-          type: object
-          properties:
-            key_ids:
-              type: array
-              items:
-                type: string
-                format: uuid
-                examples:
-                - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
-              description: Saved keys, yours or a member's (D-31).
-            generate:
-              type: boolean
-              description: Nephos makes a key pair; the private key comes back once in this response (D-76).
-            pasted_keys:
-              type: array
-              items:
-                type: string
-              description: Used for this Orb only, never saved (D-78).
-        console_password:
-          type: string
-          description: Optional. Nephos hashes it at once and sends only the hash to cloud-init; never stored (D-32, D-107).
-          format: password
-          writeOnly: true
-          minLength: 8
+          $ref: '#/components/schemas/OrbSshAccess'
         recipes:
           type: array
           items:
@@ -13971,6 +14003,8 @@ components:
       required:
       - image_id
       - size
+      - ssh
+      additionalProperties: false
     CubeUpdate:
       type: object
       properties:

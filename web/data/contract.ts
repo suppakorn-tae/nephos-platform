@@ -86,6 +86,11 @@ export const operations = {
   deleteReservedRange: { method: "DELETE", url: "/api/v1/admin/reserved-ranges/{range}" },
   updateIpPool: { method: "PATCH", url: "/api/v1/admin/ip-pools/{ip_pool}" },
   deleteIpPool: { method: "DELETE", url: "/api/v1/admin/ip-pools/{ip_pool}" },
+  createOrb: { method: "POST", url: "/api/v1/projects/{project}/orbs" },
+  listOrbs: { method: "GET", url: "/api/v1/projects/{project}/orbs" },
+  getOrb: { method: "GET", url: "/api/v1/projects/{project}/orbs/{orb}" },
+  getOrbSshConfig: { method: "GET", url: "/api/v1/projects/{project}/orbs/{orb}/ssh-config" },
+  openOrbConsole: { method: "GET", url: "/api/v1/projects/{project}/orbs/{orb}/console" },
 } as const;
 
 export type LoginRequest = {
@@ -1253,3 +1258,225 @@ export type DeleteIpPoolInput = {
   etag?: string;
 };
 export type DeleteIpPoolOutput = void;
+export type Labels = {
+  [key: string]: string;
+};
+export type SizeChoice = {
+  size_id: string;
+  millivcpu?: never;
+  ram_mib?: never;
+} | {
+  size_id?: never;
+  millivcpu: number;
+  ram_mib: number;
+};
+export type OrbSizeChoice = SizeChoice & {
+  millivcpu?: number;
+};
+export type OrbSshAccess = {
+  key_ids: [string, ...Array<string>];
+  generate?: boolean;
+  pasted_keys?: Array<string>;
+  password?: string;
+} | {
+  key_ids?: Array<string>;
+  generate: true;
+  pasted_keys?: Array<string>;
+  password?: string;
+} | {
+  key_ids?: Array<string>;
+  generate?: boolean;
+  pasted_keys: [string, ...Array<string>];
+  password?: string;
+} | {
+  key_ids?: Array<string>;
+  generate?: boolean;
+  pasted_keys?: Array<string>;
+  password: string;
+};
+export type RecipeChoice = {
+  recipe_id: string;
+  version: string;
+};
+export type OrbCreate = {
+  name?: string;
+  labels?: Labels;
+  image_id: string;
+  size: OrbSizeChoice;
+  root_disk_gib?: number;
+  full_clone?: boolean;
+  node_id?: string;
+  device_id?: string;
+  network?: {
+    subnet_id?: string;
+    security_group_ids?: Array<string>;
+    public_ip?: {
+      enabled?: boolean;
+      pool_id?: string;
+    };
+  };
+  ssh: OrbSshAccess;
+  recipes?: Array<RecipeChoice>;
+  data_volumes?: Array<{
+    name: string;
+    size_gib: number;
+    delete_with_workload?: boolean;
+  }>;
+  user_data?: string;
+};
+export type NodeFit = {
+  node: Ref;
+  up: boolean;
+  free_millivcpu?: number;
+  free_ram_mib?: number;
+  free_disk_gib?: number;
+  pool_id?: string;
+  fits: boolean;
+  reason?: string | null;
+};
+export type PlacementCheck = {
+  fits: boolean;
+  violations: Array<Violation>;
+  quota_after?: Array<QuotaLine>;
+  candidate_nodes: Array<NodeFit>;
+  chosen_node?: Ref | null;
+};
+export type CreateOrbInput = {
+  project: string;
+  idempotency_key?: string;
+  validate_only?: boolean;
+} & OrbCreate;
+export type CreateOrbOutput = CreateResult | PlacementCheck;
+export type WorkloadState = "pending" | "creating" | "running" | "stopped" | "unknown" | "failed" | "deleting";
+export type Power = "running" | "stopped";
+export type Interface = {
+  id: string;
+  vpc: Ref;
+  subnet: Ref;
+  private_ip: string;
+  mac: string;
+  security_groups?: Array<Ref>;
+  public_ip?: {
+    [key: string]: unknown;
+  } | null;
+  dns_names?: Array<string>;
+};
+export type Workload = {
+  id: string;
+  project_id: string;
+  kind: "orb" | "spark" | "cube";
+  name: string;
+  hostname?: string;
+  labels?: Labels;
+  state: WorkloadState;
+  state_message?: string | null;
+  desired_power: Power;
+  size?: Ref | null;
+  millivcpu: number;
+  ram_mib: number;
+  max_millivcpu?: number;
+  max_ram_mib?: number;
+  home_node: Ref;
+  node_picked_by_user?: boolean;
+  generation: number;
+  observed_generation?: number;
+  interface?: Interface | null;
+  created_by?: Ref | null;
+  created_at: string;
+  updated_at?: string;
+  reported_at?: string | null;
+  etag?: string;
+};
+export type AttachedVolume = {
+  id: string;
+  name: string;
+  kind: "root" | "data";
+  size_gib: number;
+  device_name?: string | null;
+  delete_with_workload: boolean;
+};
+export type BackupPolicy = {
+  workload: Ref;
+  enabled: true;
+  etag: string;
+  destination_id?: string | null;
+  mode: "interval";
+  every_n: number;
+  unit: "day" | "week" | "month";
+  cron_expr?: never;
+  keep_last: number;
+  enabled_by?: Ref | null;
+  enabled_at: string;
+  last_backup?: {
+    [key: string]: unknown;
+  } | null;
+  next_run_at: string;
+  size_bytes?: number;
+} | {
+  workload: Ref;
+  enabled: true;
+  etag: string;
+  destination_id?: string | null;
+  mode: "cron";
+  every_n?: never;
+  unit?: never;
+  cron_expr: string;
+  keep_last: number;
+  enabled_by?: Ref | null;
+  enabled_at: string;
+  last_backup?: {
+    [key: string]: unknown;
+  } | null;
+  next_run_at: string;
+  size_bytes?: number;
+};
+export type Orb = Workload & {
+  kind?: "orb";
+  image?: Ref | null;
+  volumes: Array<AttachedVolume>;
+  recipes?: Array<{
+    recipe: Ref;
+    version: string;
+  }>;
+  ssh_keys?: Array<Ref>;
+  has_ssh_password?: boolean;
+  console_autologin?: boolean;
+  device?: Ref | null;
+  backup_policy?: BackupPolicy | null;
+  connect?: {
+    ssh_command?: string | null;
+    inside_vpc_ip?: string;
+  };
+};
+export type OrbList = Page & {
+  items: Array<Orb>;
+};
+export type ListOrbsInput = {
+  project: string;
+} & {
+  page_size?: number;
+  page_token?: string;
+  order_by?: string;
+  q?: string;
+  state?: Array<WorkloadState>;
+  node?: string;
+  label?: Array<string>;
+};
+export type ListOrbsOutput = OrbList;
+export type GetOrbInput = {
+  project: string;
+  orb: string;
+};
+export type GetOrbOutput = Orb;
+export type GetOrbSshConfigInput = {
+  project: string;
+  orb: string;
+};
+export type GetOrbSshConfigOutput = string;
+export type OpenOrbConsoleInput = {
+  project: string;
+  orb: string;
+} & {
+  read_only?: boolean;
+};
+export type OpenOrbConsoleOutput = void;

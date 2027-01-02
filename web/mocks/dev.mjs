@@ -20,7 +20,7 @@ createServer(async (req, res) => {
   }
   if (!url.pathname.startsWith("/api/")) return handle(req, res);
   const scenario = URL.parse(req.headers.referer || url.origin)?.searchParams.get("mock");
-  const { name, project } = matchOperation(req.method, url.pathname);
+  const { name, project, orb } = matchOperation(req.method, url.pathname);
   res.setHeader("Cache-Control", "no-store");
   if (name === "streamEvents") {
     res.setHeader("Content-Type", "text/event-stream");
@@ -29,11 +29,15 @@ createServer(async (req, res) => {
   }
   res.setHeader("Content-Type", "application/json");
   if (name === "logout") return res.writeHead(204).end();
-  const data = dashboardData(url.searchParams, scenario, project);
+  const data = dashboardData(url.searchParams, scenario, project, orb);
   if (!Object.hasOwn(data, name)) return res.writeHead(404).end("{}");
   if (!["getSession", "login", "getAuthConfig"].includes(name)) {
     if (scenario === "slow") await delay(1800);
     if (scenario === "error") return res.writeHead(503).end("{}");
+  }
+  if (name === "getOrbSshConfig") {
+    res.setHeader("Content-Type", "text/plain");
+    return res.end(data[name]);
   }
   res.setHeader("ETag", data[name]?.etag ?? '"mock-1"');
   return res.end(JSON.stringify(data[name]));

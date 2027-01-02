@@ -197,6 +197,7 @@ struct AttachedVolume {
 
 // Orb combines Workload's required fields with volumes and etag.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 struct Orb {
     id: Uuid,
     project_id: Uuid,
@@ -211,6 +212,18 @@ struct Orb {
     generation: i64,
     created_at: String,
     volumes: Vec<AttachedVolume>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    has_ssh_password: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    console_autologin: Option<bool>,
     etag: String,
 }
 
@@ -250,6 +263,8 @@ fn orb_fixture() -> Value {
             "size_gib": 20,
             "delete_with_workload": true
         }],
+        "has_ssh_password": true,
+        "console_autologin": false,
         "etag": "\"synthetic-orb-v1\""
     })
 }
@@ -334,8 +349,11 @@ fn invalid_request_parameters_are_rejected() {
 
 #[tokio::test]
 async fn success_response_matches_contract() {
+    let mut legacy = orb_fixture();
+    legacy.as_object_mut().unwrap().remove("has_ssh_password");
+    legacy.as_object_mut().unwrap().remove("console_autologin");
     let fixture = json!({
-        "items": [orb_fixture()],
+        "items": [orb_fixture(), legacy],
         "total_size": 3,
         "next_page_token": "synthetic-page-3"
     });
@@ -374,6 +392,9 @@ fn response_requires_page_and_orb_fields() {
 
     let fixture = orb_fixture();
     for field in fixture.as_object().unwrap().keys() {
+        if matches!(field.as_str(), "has_ssh_password" | "console_autologin") {
+            continue;
+        }
         let mut orb = fixture.clone();
         orb.as_object_mut().unwrap().remove(field);
         let page = json!({"items": [orb], "total_size": 1});
@@ -381,6 +402,17 @@ fn response_requires_page_and_orb_fields() {
             serde_json::from_value::<OrbList>(page).is_err(),
             "accepted Orb without {field}"
         );
+    }
+    for (field, value) in [
+        ("has_ssh_password", json!(null)),
+        ("console_autologin", json!("true")),
+        ("has_console_password", json!(true)),
+        ("ssh", json!({"password": "synthetic-password"})),
+    ] {
+        let mut invalid = fixture.clone();
+        invalid[field] = value;
+        let page = json!({"items": [invalid], "total_size": 1});
+        assert!(serde_json::from_value::<OrbList>(page).is_err());
     }
     let mut wrong_kind = fixture;
     wrong_kind["kind"] = json!("spark");

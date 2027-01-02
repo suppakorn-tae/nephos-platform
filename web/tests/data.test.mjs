@@ -2,10 +2,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createClient, startOidcUrl } from "../data/client.ts";
+import { operations } from "../data/contract.ts";
 import {
   authConfigFixture, changeMyPasswordFixture, listMembersFixture, loginFixture, listProjectsFixture,
-  meFixture, updateMeFixture,
+  meFixture, orbConsoleFixture, orbCreateFixtures, orbListFixture, orbScopeFixture, orbSshConfigFixture,
+  updateMeFixture,
 } from "./contract.ts";
+
+test("Orb access bindings keep credentials in create requests and use scoped reads", () => {
+  const base = "/api/v1/projects/{project}/orbs";
+  assert.deepEqual(operations.createOrb, { method: "POST", url: base });
+  assert.deepEqual(operations.listOrbs, { method: "GET", url: base });
+  assert.deepEqual(operations.getOrb, { method: "GET", url: `${base}/{orb}` });
+  assert.deepEqual(operations.getOrbSshConfig, { method: "GET", url: `${base}/{orb}/ssh-config` });
+  assert.deepEqual(operations.openOrbConsole, { method: "GET", url: `${base}/{orb}/console` });
+  assert.deepEqual(orbCreateFixtures.map(({ ssh }) => Object.keys(ssh)), [
+    ["generate"], ["password"], ["key_ids", "password"],
+  ]);
+  assert.deepEqual(orbConsoleFixture, { ...orbScopeFixture, read_only: true });
+  assert.match(orbSshConfigFixture, /^Host fixture-orb\n/);
+  assert.equal(orbListFixture.items[0].console_autologin, undefined);
+  assert.equal(orbListFixture.items[1].console_autologin, false);
+  assert.equal(JSON.stringify(orbListFixture).includes("synthetic-password"), false);
+});
 
 test("login and listProjects accept their typed contract fixtures", async () => {
   const login = createClient(async () => globalThis.Response.json(loginFixture.output));

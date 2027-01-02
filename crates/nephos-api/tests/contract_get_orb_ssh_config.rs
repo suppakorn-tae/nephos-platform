@@ -146,6 +146,14 @@ fn openapi_declares_get_orb_ssh_config_contract() {
 
     let responses = block(get, 6, "responses");
     let ok = block(responses, 8, "'200'");
+    assert!(
+        ok.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .contains(
+                "Contains connection settings only, independent of the selected SSH methods."
+            )
+    );
     let content = block(ok, 10, "content");
     let schema = block(block(content, 12, CONTENT_TYPE), 14, "schema");
     assert!(schema.contains("                type: string\n"));

@@ -112,6 +112,7 @@ struct AttachedVolume {
 
 // Orb inherits the required Workload fields and adds volumes and etag.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 struct Orb {
     #[serde(deserialize_with = "uuid_string")]
     id: String,
@@ -127,6 +128,18 @@ struct Orb {
     generation: i64,
     created_at: String,
     volumes: Vec<AttachedVolume>,
+    #[serde(
+        default,
+        deserialize_with = "present_non_null",
+        skip_serializing_if = "Option::is_none"
+    )]
+    has_ssh_password: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present_non_null",
+        skip_serializing_if = "Option::is_none"
+    )]
+    console_autologin: Option<bool>,
     etag: String,
 }
 
@@ -228,6 +241,8 @@ fn success_response_matches_contract() {
                 delete_with_workload: false,
             },
         ],
+        has_ssh_password: Some(false),
+        console_autologin: Some(true),
         etag: RESPONSE_TAG.into(),
     };
     let encoded = serde_json::to_value(&fixture).unwrap();
@@ -244,6 +259,8 @@ fn success_response_matches_contract() {
                 {"id": DATA_VOLUME_ID, "name": "synthetic-data", "kind": "data",
                  "size_gib": 40, "delete_with_workload": false}
             ],
+            "has_ssh_password": false,
+            "console_autologin": true,
             "etag": RESPONSE_TAG
         })
     );
@@ -283,6 +300,25 @@ fn success_response_matches_contract() {
             serde_json::from_value::<Orb>(missing).is_err(),
             "missing volumes[0].{field}"
         );
+    }
+    let mut legacy = encoded.clone();
+    for field in ["has_ssh_password", "console_autologin"] {
+        legacy.as_object_mut().unwrap().remove(field);
+    }
+    let legacy_orb = serde_json::from_value::<Orb>(legacy.clone()).unwrap();
+    assert_eq!(legacy_orb.has_ssh_password, None);
+    assert_eq!(legacy_orb.console_autologin, None);
+    assert_eq!(serde_json::to_value(legacy_orb).unwrap(), legacy);
+    for (field, value) in [
+        ("has_ssh_password", json!("true")),
+        ("console_autologin", json!(null)),
+        ("has_console_password", json!(true)),
+        ("ssh_password", json!("synthetic-password")),
+        ("ssh_password_hash", json!("synthetic-hash")),
+    ] {
+        let mut invalid = encoded.clone();
+        invalid[field] = value;
+        assert!(serde_json::from_value::<Orb>(invalid).is_err());
     }
     let mut invalid_kind = encoded;
     invalid_kind["kind"] = json!("spark");

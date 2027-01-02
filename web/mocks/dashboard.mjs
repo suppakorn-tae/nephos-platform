@@ -1,6 +1,6 @@
 // Shared synthetic resources for the account, project and administration screens.
 import { operations } from "../data/contract.ts";
-import { adminUserFixture, authConfigFixture, ssoConfigFixture } from "../tests/contract.ts";
+import { adminUserFixture, authConfigFixture, orbListFixture, orbSshConfigFixture, ssoConfigFixture } from "../tests/contract.ts";
 import { account, directory, id, session } from "./projects.mjs";
 
 const created_at = "2026-10-01T00:00:00Z";
@@ -25,13 +25,16 @@ const operation = { id: id(16), kind: "create_orb", state: "succeeded", target: 
 const image = { id: id(18), name: "Debian 12", location: "nas", enabled: true,
   size_bytes: gib, state: "ready", uploaded_at: created_at, etag };
 
-export function dashboardData(params, scenario, projectId) {
+export function dashboardData(params, scenario, projectId, orbId) {
   const projects = directory(params, scenario);
   const project = directory(new globalThis.URLSearchParams({ page_size: "100" }), "paged").items
     .find(item => item.id === projectId) ?? projects.items[0];
   const quota = { project_id: project?.id, lines: Object.entries(quotas).map(([resource, cap]) =>
     ({ resource, cap, used: Math.floor(cap / 4), source: "project" })), etag };
   const page = (...items) => scenario === "empty" ? { items: [], total_size: 0 } : { items, total_size: items.length };
+  const orb = { ...orbListFixture.items[1], id: operation.target.id, project_id: project?.id };
+  const orbDetails = scenario !== "empty" && orb.id === orbId
+    ? { getOrb: orb, getOrbSshConfig: orbSshConfigFixture } : {};
   return {
     getSession: session, login: session, getAuthConfig: { ...authConfigFixture, sso: { enabled: false } },
     getMe: { account: user, project_limit: { max_projects: 5, created_projects: scenario === "empty" ? 0 : 4,
@@ -45,6 +48,7 @@ export function dashboardData(params, scenario, projectId) {
     listMembers: page({ account, role: project?.my_role ?? "owner", added_at: created_at }),
     getQuotas: quota, getQuotaDefaults: { ...quotas, etag },
     listOperations: page({ ...operation, project_id: project?.id }), getOperation: operation,
+    listOrbs: page(orb), ...orbDetails,
     getSettings: { projects: { allow_project_creation: true, default_max_projects: 5 },
       pools: { warn_pct: 75, block_pct: 90 }, placement: { cpu_overcommit: 2, disk_overcommit: 1 }, etag },
     getClusterConfig: { voter_target: 1, promotion_wait_s: 60, underlay_mtu: 1500, etag },

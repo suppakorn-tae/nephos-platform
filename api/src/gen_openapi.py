@@ -306,10 +306,28 @@ SC['Workload'].update({
 SC['Orb'] = {'allOf': [ref('Workload'), obj({
     'kind': {'const': 'orb'},
     'image': nullable(ref('Ref')), 'volumes': arr(ref('AttachedVolume')), 'recipes': arr(obj({'recipe': ref('Ref'), 'version': s()}, ['recipe', 'version'])),
-    'ssh_keys': arr(ref('Ref')), 'has_console_password': b('D-107, D-108. False means the Console tab warns that nobody can log in there.'),
+    'ssh_keys': arr(ref('Ref')),
+    'has_ssh_password': b('Whether an SSH password was provisioned. Omitted if unknown for a legacy Orb.', readOnly=True),
+    'console_autologin': b('Trusted effective image policy (D-107, D-108). True for managed serial autologin, false for a custom guest login policy. Omitted when unknown for a legacy Orb. Only true indicates autologin.', readOnly=True),
     'device': nullable(ref('Ref')), 'backup_policy': nullable(ref('BackupPolicy')),
     'connect': obj({'ssh_command': nullable(s(examples=['ssh ubuntu@10.10.40.121'])), 'inside_vpc_ip': IPV4})}, ['volumes', 'etag'])],
-    'description': 'An Orb (VM on Cloud Hypervisor, D-08, D-24).'}
+    'unevaluatedProperties': False,
+    'description': 'An Orb (VM on Cloud Hypervisor, D-08, D-24). The serial autologin policy is independent of SSH method selection. Responses omit passwords and hashes.'}
+SC['OrbSshAccess'] = obj({
+    'key_ids': arr(UUID, 'Saved keys accessible to the requester from their account or a project member (D-31).'),
+    'generate': b('Nephos makes a key pair when true. The private key comes back once (D-76).'),
+    'pasted_keys': arr(s('An OpenSSH public key. Validate the decoded key before provisioning.',
+                         pattern=r'^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)[ \t]+[A-Za-z0-9+/]+={0,2}(?:[ \t]+[^\r\n]*)?(?![\s\S])'),
+                       'Used for this Orb only, never saved (D-78).'),
+    'password': s('Optional SSH password. Send only its hash to guest provisioning and never persist either value in Nephos (D-32).',
+                  format='password', writeOnly=True, minLength=8, pattern=r'\S'),
+}, desc='Supply at least one key method, a password, or both. Any key enables passwordless sudo for the account. Password-only users enter their password for sudo.',
+    extra={'additionalProperties': False, 'anyOf': [
+        {'required': ['key_ids'], 'properties': {'key_ids': {'minItems': 1}}},
+        {'required': ['generate'], 'properties': {'generate': {'const': True}}},
+        {'required': ['pasted_keys'], 'properties': {'pasted_keys': {'minItems': 1}}},
+        {'required': ['password']},
+    ]})
 SC['OrbCreate'] = obj({
     'name': initial_name('orb', NAME), 'labels': ref('Labels'), 'image_id': UUID,
     'size': ref('OrbSizeChoice'),
@@ -321,14 +339,11 @@ SC['OrbCreate'] = obj({
         'security_group_ids': arr(UUID),
         'public_ip': obj({'enabled': b(default=True), 'pool_id': UUID}, desc='D-89: on by default, from the default pool (D-109).')},
         desc='Omit subnet_id to use the project\'s default VPC, created on first use (H-16).'),
-    'ssh': obj({'key_ids': arr(UUID, 'Saved keys, yours or a member\'s (D-31).'),
-                'generate': b('Nephos makes a key pair; the private key comes back once in this response (D-76).'),
-                'pasted_keys': arr(s(), 'Used for this Orb only, never saved (D-78).')}),
-    'console_password': s('Optional. Nephos hashes it at once and sends only the hash to cloud-init; never stored (D-32, D-107).', format='password', writeOnly=True, minLength=8),
+    'ssh': ref('OrbSshAccess'),
     'recipes': arr(ref('RecipeChoice'), 'D-29, D-91.'),
     'data_volumes': arr(obj({'name': s(), 'size_gib': i(minimum=1), 'delete_with_workload': b(default=True)}, ['name', 'size_gib'])),
     'user_data': s('Extra cloud-init user-data (D-13, D-52).'),
-}, ['image_id', 'size'])
+}, ['image_id', 'size', 'ssh'], extra={'additionalProperties': False})
 SC['CubeUpdate'] = obj({'name': DISPLAY_NAME, 'labels': ref('Labels')}, extra={'additionalProperties': False})
 label_patch = {**SC['Labels'], 'additionalProperties': nullable(SC['Labels']['additionalProperties']),
                'description': 'Null removes a key. Enforce the 64-label limit on the merged result.'}
@@ -1138,14 +1153,14 @@ op('post', '/projects/{project}/orbs/{orb}/snapshots', 'takeOrbSnapshot', 'Snaps
    body=json_body(ref('TakeSnapshotRequest')), db=['snapshot'], ui=['C2', 'C23'], strata=['OrderService.RunTask'],
    desc='One snapshot per chosen volume, same name. The Orb keeps running. Blocked at the effective pool threshold (H-36).')
 op('get', '/projects/{project}/orbs/{orb}/ssh-config', 'getOrbSshConfig', 'Download an SSH config entry', ['Orbs'], write=False,
-   extra_responses={'200': {'description': 'A Host block for ~/.ssh/config.', 'content': {'text/plain': {'schema': s()}}}}, db=['workload', 'public_ip', 'image'], ui=['C13'])
+   extra_responses={'200': {'description': 'A Host block for ~/.ssh/config. Contains connection settings only, independent of the selected SSH methods.', 'content': {'text/plain': {'schema': s()}}}}, db=['workload', 'public_ip', 'image'], ui=['C13'])
 op('patch', '/projects/{project}/orbs/{orb}/interfaces/{nic}', 'updateOrbInterface', 'Change an Orb\'s security groups', ['Orbs'], role='member',
    body=json_body(ref('InterfaceUpdate'), merge=True), ok=ref('Interface'), etag_write=True, db=['nic_security_group'], ui=['C22'], strata=['OrderService.Apply'])
 op('get', '/projects/{project}/orbs/{orb}/console', 'openOrbConsole', 'Serial console (WebSocket)', ['Orbs'], role='viewer', write=False,
    params=[{'name': 'read_only', 'in': 'query', 'description': 'Viewers and the Creating page (C11) watch output only.', 'schema': b(default=False)}],
    extra_responses={'101': {'description': 'Switching protocols to WebSocket (subprotocol nephos.console.v1). Binary frames carry raw serial bytes both ways; text frames carry JSON control messages: {"type":"resize","cols","rows"}, {"type":"break"}, {"type":"ctrl_alt_del"}, {"type":"replay","bytes":65536}. The server sends {"type":"status","state":...} on changes.'}},
    ui=['C19', 'C20', 'C11'], strata=['ConsoleService.Attach'], db=['workload'],
-   desc='H-38. The browser can\'t speak gRPC, and the console needs both directions, so it is the one WebSocket in the API; Nephos bridges it to Strata\'s bidirectional stream. Force read_only for viewers and pending or creating Orbs regardless of client flags. Require current member access and a single writer for input. Reject input and guest controls on read-only streams. Close on lost authorization.')
+   desc='H-38. Nephos bridges the WebSocket to Strata\'s bidirectional stream. Console access is independent of SSH methods and console_autologin. Managed images provide serial autologin. Custom images retain their own guest prompt. An unknown legacy policy gives no autologin guarantee. Nephos only relays guest output and authorized input. Force read_only for viewers and pending or creating Orbs regardless of client flags. Require current member access and a single writer for input. Reject input and guest controls on read-only streams. Close on lost authorization.')
 PATHS['/projects/{project}/orbs/{orb}/console']['get']['responses'].pop('204', None)
 PATHS['/projects/{project}/orbs/{orb}/ssh-config']['get']['responses'].pop('204', None)
 
