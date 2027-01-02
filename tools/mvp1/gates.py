@@ -9,7 +9,7 @@ REPO = 'nephos-platform'
 PATH = f'repos/{OWNER}/{REPO}'
 LABEL = 'mvp1-coordination'
 SOURCES = {'N01-06': 12, 'N02-07': 18, 'Q01-04': 25, 'N07-04': 178}
-# Only the original tasks carry nx-mvp1 markers. The picker never sees a gate.
+# The picker lists gates as automated. Only ordinary issues can be claimed.
 GROUPS = (
     ('API', 'API contract fixtures', 'B', ('N01-06',), 3),
     ('UI', 'Dashboard screens', 'U', ('N02-07',), 3),
