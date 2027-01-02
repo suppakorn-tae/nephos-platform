@@ -82,7 +82,7 @@ for (const [name, scheme, width] of [
     expect(box.x + box.width).toBe(width);
     expect(box.y).toBe(top);
     expect(box.y + box.height).toBe(height);
-    expect(box.width).toBe(drawerWidth + 1);
+    expect(box.width).toBe(drawerWidth);
     expect(await drawer.evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(drawerWidth);
     expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
     await page.evaluate(() => globalThis.document.fonts.ready);
