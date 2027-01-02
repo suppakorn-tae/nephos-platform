@@ -116,7 +116,7 @@ export function VolumeGrow({ target, volume, draft, canGrow, pending = false, fa
         </div>
         <p id={`${id}-guidance`} className="form-field-hint volume-grow-guidance">
           {attachedOrb
-            ? <>After growth completes, {attachedOrb} sees the new disk size. Grow the file system inside the Orb to use the added space.</>
+            ? <>{attachedOrb} sees the new size at once. Grow the file system inside it with resize2fs.</>
             : "After attaching the grown volume, grow its file system to use the added space."}
         </p>
       </div>
