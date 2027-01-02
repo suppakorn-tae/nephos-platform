@@ -112,12 +112,18 @@ async function acceptMove(page, node) {
   const review = page.getByRole("dialog", { name: /^Move .* to another node$/ });
   await expect(review).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
-  await review.getByRole("radio", { name: new RegExp(`^${node}, free vCPU`) }).press("Space");
+  const target = review.getByRole("radio", { name: new RegExp(`^${node}, free vCPU`) });
+  // C27 assigns initial focus on the next animation frame.
+  await expect(target).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(target).toBeChecked();
   const submit = review.getByRole("button", { name: "Stop and move" });
   await expect(submit).toBeEnabled();
   await submit.press("Enter");
   await expect(review).toHaveCount(0);
-  return panel(page);
+  const dialog = panel(page);
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 for (const [capture, colorScheme, width] of [["light", "light", 1440], ["dark", "dark", 1440], ["320", "light", 320]]) {
