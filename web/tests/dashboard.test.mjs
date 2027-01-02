@@ -223,3 +223,25 @@ test("a missing project selection asks for one instead of rendering panels", () 
   assert.doesNotMatch(markup, /3 running, 1 unknown, 1 stopped, 1 failed/);
   assert.doesNotMatch(markup, /Recent activity/);
 });
+
+test("the yesterday fixture renders yesterday at every local midnight boundary", () => {
+  // The fixture anchors to yesterday's local midnight so agoLabel() renders
+  // "yesterday" at any wall-clock time. hoursAgo(26) used to cross into the day
+  // before yesterday while the clock was in 00:00-02:00, failing the /yesterday/
+  // assertion (issue #1706). Pin the clock across and around that window — so the
+  // result never depends on when the suite happens to run — and confirm the label.
+  const RealDate = globalThis.Date;
+  try {
+    for (const time of ["T00:00:00.000", "T00:30:00.000", "T01:00:00.000",
+      "T01:59:59.999", "T02:00:00.000", "T23:59:59.999"]) {
+      const fixed = new RealDate("2027-06-15" + time).getTime();
+      globalThis.Date = class extends RealDate {
+        constructor(...args) { super(...(args.length === 0 ? [fixed] : args)); }
+        static now() { return fixed; }
+      };
+      assert.match(render().markup, /yesterday/);
+    }
+  } finally {
+    globalThis.Date = RealDate;
+  }
+});
