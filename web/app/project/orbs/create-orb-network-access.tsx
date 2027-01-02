@@ -18,7 +18,7 @@ import { Switch } from "../../../components/ui/switch";
 import { Textarea } from "../../../components/ui/textarea";
 import type { AdminIpPool, OrbCreate, OrbSshAccess, QuotaLine, Ref, SshKey } from "../../../data/contract";
 import type { CreateOrbRequest } from "./create-orb";
-import { CreateOrbLayout, CreateOrbSummary } from "./create-orb-layout";
+import { CreateOrbLayout, CreateOrbSummary, type CreateOrbSummaryValues } from "./create-orb-layout";
 import "./create-orb-network-access.css";
 
 type SshMode = "saved" | "generate" | "paste";
@@ -102,18 +102,8 @@ function toggleId(ids: readonly string[], id: string, checked: boolean) {
   return checked ? [...new Set([...ids, id])] : ids.filter(selected => selected !== id);
 }
 
-export function CreateOrbNetworkAccess({
-  project, vpcs, subnets, pools, securityGroups, rulePresets, savedKeys, draft, baseBody, summary, quotaAfter,
-  canCreate, pending, failure, onBackToProject, onBackToOrbs, onDraftChange, onCreate, onCancel,
-}: CreateOrbNetworkAccessProps) {
-  const id = useId();
-  const patch = (next: Partial<OrbNetworkAccessDraft>) => onDraftChange({ ...draft, ...next });
-  const vpc = vpcs.find(entry => entry.id === draft.vpcId);
-  const scopedSubnets = subnets.filter(entry => entry.vpc_id === vpc?.id);
-  const subnet = scopedSubnets.find(entry => entry.id === draft.subnetId);
-  const pool = pools.find(entry => entry.id === draft.poolId);
-  const groups = securityGroups.filter(entry => entry.vpc.id === vpc?.id);
-  const selectedGroups = groups.filter(entry => draft.securityGroupIds.includes(entry.id));
+/** Resolve the active SSH selections for validation and summaries across the creation steps. */
+export function resolveOrbSshDraft(draft: OrbNetworkAccessDraft, savedKeys: readonly SavedKey[]) {
   const selectedKeys = savedKeys.filter(entry => draft.savedKeyIds.includes(entry.id));
   const [firstPastedKey, ...otherPastedKeys] = draft.sshMode === "paste"
     ? draft.pastedKeys.split(/\r?\n/).map(key => key.trim()).filter(Boolean) : [];
@@ -133,8 +123,30 @@ export function CreateOrbNetworkAccess({
       ? { key_ids: [firstSavedKey, ...otherSavedKeys] satisfies [string, ...string[]] }
     : firstPastedKey && !pastedKeyError
       ? { pasted_keys: [firstPastedKey, ...otherPastedKeys] satisfies [string, ...string[]] } : undefined;
-  const passwordAccess = draft.passwordEnabled && !passwordError ? { password: draft.sshPassword } : undefined;
-  const ssh: OrbSshAccess | undefined = keyAccess ? { ...keyAccess, ...passwordAccess } : passwordAccess;
+  const sshSummary: Pick<CreateOrbSummaryValues, "sshKeys" | "sshPassword"> = {
+    sshKeys: draft.sshMode === "generate" ? "Generate a key" : draft.sshMode === "paste"
+      ? (keyAccess ? `${1 + otherPastedKeys.length} pasted` : "None pasted")
+      : draft.sshMode === "saved" ? selectedKeys.map(key => key.name).join(", ") || "None selected"
+      : draft.passwordEnabled ? undefined : "None selected",
+    sshPassword: draft.passwordEnabled && !passwordError ? "Set" : "Not set",
+  };
+  return { selectedKeys, savedKeyError, pastedKeyError, passwordError, methodError, keyAccess, sshSummary };
+}
+
+export function CreateOrbNetworkAccess({
+  project, vpcs, subnets, pools, securityGroups, rulePresets, savedKeys, draft, baseBody, summary, quotaAfter,
+  canCreate, pending, failure, onBackToProject, onBackToOrbs, onDraftChange, onCreate, onCancel,
+}: CreateOrbNetworkAccessProps) {
+  const id = useId();
+  const patch = (next: Partial<OrbNetworkAccessDraft>) => onDraftChange({ ...draft, ...next });
+  const vpc = vpcs.find(entry => entry.id === draft.vpcId);
+  const scopedSubnets = subnets.filter(entry => entry.vpc_id === vpc?.id);
+  const subnet = scopedSubnets.find(entry => entry.id === draft.subnetId);
+  const pool = pools.find(entry => entry.id === draft.poolId);
+  const groups = securityGroups.filter(entry => entry.vpc.id === vpc?.id);
+  const selectedGroups = groups.filter(entry => draft.securityGroupIds.includes(entry.id));
+  const { selectedKeys, savedKeyError, pastedKeyError, passwordError, methodError, keyAccess, sshSummary } =
+    resolveOrbSshDraft(draft, savedKeys);
   const ipCap = quotaAfter?.find(line => line.resource === "public_ip")?.cap;
   const presets = new Intl.ListFormat("en").format(rulePresets.map(preset => preset.name));
   const blockReason = !canCreate ? "Requires a project member or owner."
@@ -149,7 +161,10 @@ export function CreateOrbNetworkAccess({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || blockReason || !subnet || !ssh) return;
+    if (pending || blockReason || !subnet) return;
+    const passwordAccess = draft.passwordEnabled ? { password: draft.sshPassword } : undefined;
+    const ssh: OrbSshAccess | undefined = keyAccess ? { ...keyAccess, ...passwordAccess } : passwordAccess;
+    if (!ssh) return;
     const publicIp = pool && draft.publicIpEnabled
       ? { enabled: true, pool_id: pool.id } : { enabled: false };
     onCreate({
@@ -315,10 +330,7 @@ export function CreateOrbNetworkAccess({
       name: baseBody.name || "Generated on create",
       network: vpc && subnet ? `${vpc.name} / ${subnet.name}` : "Choose a network",
       publicIp: draft.publicIpEnabled ? `On · ${pool?.name ?? "Choose a pool"}` : "Off",
-      sshKeys: draft.sshMode === "generate" ? "Generate a key" : draft.sshMode === "paste"
-        ? (keyAccess ? `${1 + otherPastedKeys.length} pasted` : "None pasted")
-        : (draft.sshMode === "saved" && selectedKeys.map(key => key.name).join(", ")) || "None selected",
-      sshPassword: passwordAccess ? "Set" : "Not set",
+      ...sshSummary,
     }}>
       <footer className="create-orb-actions">
         <Button className="create-orb-create" type="submit" form={`${id}-form`} variant="primary"

@@ -40,7 +40,11 @@ for (const [capture, colorScheme, width] of [["light", "light", 1440], ["dark", 
     await expect(device(page)).toHaveText("NVIDIA RTX A4000 · forge-1");
     await expect(page.getByRole("radio", { name: "Automatic" })).toBeChecked();
     await expect(page.getByText("Pinned to forge-1, where the GPU is.")).toBeVisible();
-    await expect(page.getByText("forge-1 · RTX A4000", { exact: true })).toBeVisible();
+    const summary = page.getByRole("complementary", { name: "Summary" });
+    await expect(summary.getByText("forge-1 · RTX A4000", { exact: true })).toBeVisible();
+    await expect(summary.locator("dt").filter({ hasText: /^SSH password$/ })).toBeVisible();
+    await expect(summary.locator("dd").filter({ hasText: /^Not set$/ })).toBeVisible();
+    await expect(summary.locator("dd").filter({ hasText: /^laptop, desktop$/ })).toBeVisible();
     await expect(page.getByRole("row", { name: /dev-2-data/ })).toContainText("100 GiB");
     await expect(cuda(page)).toBeChecked();
     await expect(auto(page)).toBeVisible();

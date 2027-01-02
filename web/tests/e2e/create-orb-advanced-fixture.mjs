@@ -51,7 +51,7 @@ export const reference = {
   project: ref("project-ml", "ml"), candidates, devices, recipes, draft, quotaAfter, baseBody,
   summary: {
     image: "Ubuntu 24.04", size: "n1.medium · 2 vCPU · 4 GiB", network: "default / default-a",
-    publicIp: "On · home-lan", sshKeys: "laptop, desktop", consolePassword: "Not set",
+    publicIp: "On · home-lan", sshKeys: "laptop, desktop", sshPassword: "Not set",
   },
   canCreate: true,
 };

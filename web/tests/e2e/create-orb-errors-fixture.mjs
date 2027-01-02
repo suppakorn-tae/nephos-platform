@@ -38,7 +38,7 @@ export const reference = {
   summary: {
     name: "orb-20260731-1950", image: "Ubuntu 24.04", size: "Custom · 8 vCPU · 48 GiB",
     rootDisk: "20 GiB · linked clone", network: "default / default-a", publicIp: "On · home-lan",
-    sshKeys: "laptop, desktop", consolePassword: "Not set", node: "forge-2",
+    sshKeys: "laptop, desktop", sshPassword: "Not set", node: "forge-2",
   },
   canCreate: true,
 };

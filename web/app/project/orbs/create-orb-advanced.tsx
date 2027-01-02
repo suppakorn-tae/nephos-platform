@@ -15,7 +15,7 @@ import { RadioGroup, RadioGroupItem } from "../../../components/ui/radio-group";
 import { Select, SelectItem } from "../../../components/ui/select";
 import type { Device, QuotaLine, Recipe, Ref, Size } from "../../../data/contract";
 import { CUSTOM, CreateOrbSizeSection, type CreateOrbRequest, type CreateOrbSizeDraft, type OrbSizeFit } from "./create-orb";
-import { CreateOrbLayout, CreateOrbSummary, ORB_PROBLEM_FIELDS, type OrbViolation } from "./create-orb-layout";
+import { CreateOrbLayout, CreateOrbSummary, ORB_PROBLEM_FIELDS, type CreateOrbSummaryValues, type OrbViolation } from "./create-orb-layout";
 import "./create-orb-advanced.css";
 
 export type OrbPlacement = "automatic" | "node";
@@ -60,14 +60,7 @@ export type CreateOrbAdvancedProps = {
   draft: OrbAdvancedDraft;
   baseBody: CreateOrbRequest["body"];
   /** Resolved values for the fields edited earlier in the flow. */
-  summary: {
-    image: string;
-    size: string;
-    network: string;
-    publicIp: string;
-    sshKeys: string;
-    consolePassword: string;
-  };
+  summary: Pick<CreateOrbSummaryValues, "image" | "size" | "network" | "publicIp" | "sshKeys" | "sshPassword">;
   /** Project usage if this Orb went ahead, from the owner's validate_only read. */
   quotaAfter?: readonly QuotaLine[];
   canCreate: boolean;
@@ -431,7 +424,7 @@ export function CreateOrbAdvanced({
         network: summary.network,
         publicIp: summary.publicIp,
         sshKeys: summary.sshKeys,
-        consolePassword: summary.consolePassword,
+        sshPassword: summary.sshPassword,
         node: device ? `${device.node.name} · ${gpu?.vendor_id === "10de"
           ? device.description.replace(/^NVIDIA\s+/i, "") : device.description}`
           : draft.placement === "automatic" ? "Automatic" : node?.node.name ?? "Choose a node",
@@ -468,17 +461,7 @@ export type CreateOrbErrorsProps = {
   /** The base body C5 resolved; the refusal view re-submits it with the fixes below. */
   baseBody: CreateOrbRequest["body"];
   /** Resolved values for the fields this screen leaves alone. */
-  summary: {
-    name: string;
-    image: string;
-    size: string;
-    rootDisk: string;
-    network: string;
-    publicIp: string;
-    sshKeys: string;
-    consolePassword: string;
-    node: string;
-  };
+  summary: CreateOrbSummaryValues;
   /** Project usage if this Orb went ahead, from the owner's validate_only read. */
   quotaAfter?: readonly QuotaLine[];
   /** The server violations createOrb refused with; each maps onto a field or the alert. */

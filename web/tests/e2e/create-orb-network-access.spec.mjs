@@ -6,6 +6,7 @@ import { fileURLToPath, URL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { chooseOption } from "../choose-option.mjs";
+import { reference as refusal } from "./create-orb-errors-fixture.mjs";
 
 const ref = (id, name = id) => ({ id, name });
 const defaultVpc = ref("vpc-default", "default");
@@ -297,6 +298,7 @@ test("C6 accepts only an SSH password when the project has no saved keys", async
   await expect(summaryValue(page, "SSH password")).toHaveText("Set");
   await expect(page.getByRole("complementary", { name: "Summary" })).not.toContainText("fixture-password");
   await expect(page.getByText(/Console password/i)).toHaveCount(0);
+  await expect(summaryValue(page, "SSH keys")).toHaveCount(0);
 
   await method(page, "Key").click();
   await expect(page.getByText("No saved SSH keys are available.")).toBeVisible();
@@ -423,5 +425,49 @@ test("C6 uses alternate input and withholds create without project permission", 
   await expect(create(page)).toHaveAttribute("aria-description", "Requires a project member or owner.");
   await create(page).press("Enter");
   expect(await actions(page)).toEqual([]);
+  expect(requests).toEqual([]);
+});
+
+test("C6 and C9 keep selected SSH methods through a refusal and back navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  const requests = await mount(page, {
+    ...reference, refusal, baseBody: refusal.baseBody,
+    summary: { ...reference.summary, size: refusal.summary.size, node: refusal.summary.node },
+    quotaBeforeNetwork: refusal.quotaAfter.map(line => line.resource === "public_ip"
+      ? { ...line, used: line.used - 1 } : line),
+  });
+  const password = "temporary-fixture-password";
+  const summary = page.getByRole("complementary", { name: "Summary" });
+
+  await method(page, "Key").click();
+  await method(page, "laptop").click();
+  await method(page, "Password").click();
+  await passwordInput(page).fill(password);
+  await create(page).click();
+
+  await expect(page.getByRole("alert")).toContainText("Fix the 2 problems below.");
+  await expect(summaryValue(page, "SSH keys")).toHaveText("laptop");
+  await expect(summaryValue(page, "SSH password")).toHaveText("Set");
+  await expect(summary).not.toContainText(password);
+  await expect(passwordInput(page)).toHaveCount(0);
+  expect((await actions(page))[0][1].body.ssh).toEqual({ key_ids: ["key-laptop"], password: true });
+
+  await page.getByRole("button", { name: "Back to network and access" }).click();
+  await expect(sshMode(page, "Saved keys")).toBeChecked();
+  await expect(method(page, "laptop")).toBeChecked();
+  await expect(method(page, "Password")).toBeChecked();
+  await expect(passwordInput(page)).toHaveValue(password);
+  await expect(summaryValue(page, "SSH password")).toHaveText("Set");
+  expect(await page.evaluate(() => JSON.stringify([
+    globalThis.location.href, { ...globalThis.localStorage }, { ...globalThis.sessionStorage },
+    globalThis.c6Actions,
+  ]))).not.toContain(password);
+
+  await page.getByRole("button", { name: "Orbs", exact: true }).click();
+  await openNetwork(page).click();
+  await expect(method(page, "Key")).not.toBeChecked();
+  await expect(method(page, "Password")).not.toBeChecked();
+  await expect(summaryValue(page, "SSH password")).toHaveText("Not set");
   expect(requests).toEqual([]);
 });

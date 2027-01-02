@@ -105,21 +105,24 @@ function quotaBar(line: QuotaLine) {
   };
 }
 
+export type CreateOrbSummaryValues = {
+  name: string;
+  image: string;
+  size: string;
+  rootDisk: string;
+  network: string;
+  publicIp: string;
+  sshKeys?: string;
+  sshPassword: "Set" | "Not set";
+  node: string;
+};
+
 type SummaryProps = {
   projectName: string;
   quotaAfter?: readonly QuotaLine[];
   /** Server violations still open; the note switches from "ready" to the fix count. */
   problems?: readonly OrbViolation[];
-  values: {
-    name: string;
-    image: string;
-    size: string;
-    rootDisk: string;
-    network: string;
-    publicIp: string;
-    sshKeys: string;
-    node: string;
-  } & ({ sshPassword: "Set" | "Not set" } | { consolePassword: string });
+  values: CreateOrbSummaryValues;
   children: ReactNode;
 };
 
@@ -139,10 +142,8 @@ export function CreateOrbSummary({ projectName, quotaAfter, problems, values, ch
       <div><dt>Root disk</dt><dd>{values.rootDisk}</dd></div>
       <div><dt>Network</dt><dd>{values.network}</dd></div>
       <div><dt>Pseudo public IP</dt><dd>{values.publicIp}</dd></div>
-      <div><dt>SSH keys</dt><dd>{values.sshKeys}</dd></div>
-      {"sshPassword" in values
-        ? <div><dt>SSH password</dt><dd>{values.sshPassword}</dd></div>
-        : <div><dt>Console password</dt><dd>{values.consolePassword}</dd></div>}
+      {values.sshKeys && <div><dt>SSH keys</dt><dd>{values.sshKeys}</dd></div>}
+      <div><dt>SSH password</dt><dd>{values.sshPassword}</dd></div>
       <div><dt>Node</dt><dd>{values.node}</dd></div>
     </dl>
     {bars.length
