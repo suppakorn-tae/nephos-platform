@@ -151,7 +151,8 @@ async function layout(page, screen, width) {
   expect(await throughputPanel.locator(".volume-details-scale span").allTextContents()).toEqual(
     [1, .75, .5, .25, 0].map(tick => String(Number((tick * ceiling).toFixed(2)))));
   expect(await throughputPanel.locator(".volume-details-legend li").allTextContents()).toEqual(["read", "write"]);
-  await expect(throughputPanel.locator(".volume-details-times span")).toHaveCount(5);
+  await expect(throughputPanel.locator(".volume-details-times span")).toHaveText(
+    ["18:00", "18 Dec", "06:00", "12:00", "18:00"]);
   await expect(screen.locator(".volume-details-banner")).toHaveText(
     "train-data lives on forge-1. It can only attach to Orbs on forge-1. Moving train-3 moves this volume with it.");
   const detailsBox = await details.boundingBox();
