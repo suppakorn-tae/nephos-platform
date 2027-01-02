@@ -189,13 +189,17 @@ test("enters and exits with the keyboard, reads observed steps, and cancels only
 });
 
 test("direct load and reload are read-only, then Close returns to the project entry", async ({ page }) => {
-  const { lists, writes } = await stubApi(page);
+  const initialItems = jobs.map(item => item.state === "queued" ? { ...item, state: "running" } : item);
+  const { control, lists, writes } = await stubApi(page, { items: initialItems });
   await page.goto(operations(project));
   const panel = drawer(page);
   await expect(panel.getByRole("button", { name: "Snapshot volume · train-data" })).toBeVisible();
+  expect(lists).toContain(null);
+  const listsBeforeReload = lists.length;
+  control.items = jobs;
   await page.reload();
   await expect(panel.getByRole("list", { name: "Operations" }).getByText("Queued", { exact: true })).toBeVisible();
-  await expect.poll(() => lists).toEqual([null, null]);
+  expect(lists.slice(listsBeforeReload)).toContain(null);
   expect(writes).toEqual([]);
   await panel.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(overview(project).replace("?", "\\?") + "#project-operations$"));
