@@ -196,6 +196,29 @@ test("S4 retains the chosen Orb on 412 and submits again only after fresh review
   expect(requests).toEqual([]);
 });
 
+test("S4 keeps a rejected attach alert without refresh and stays dismissible", async ({ page }) => {
+  const requests = await mount(page, { ...reference, outcome: "rejected" });
+  await entry(page).press("Enter");
+  await expect(radio(page, "web-1")).toBeFocused();
+  await submit(page).click();
+  await expect(drawer(page).getByRole("alert"))
+    .toContainText("This attachment was rejected. Review the candidate Orbs and try again.");
+  await expect(drawer(page).getByRole("button", { name: "Refresh and review" })).toHaveCount(0);
+  await expect(radio(page, "web-1")).toBeEnabled();
+  await expect(submit(page)).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toHaveCount(0);
+  await expect(entry(page)).toBeFocused();
+  expect((await events(page)).map(event => event.kind)).toEqual(["getVolume", "attachVolume"]);
+  const intent = (await events(page)).find(event => event.kind === "attachVolume").input;
+  expect(intent).toEqual({
+    projectId: reference.projectId, volumeId: rows.at(-1).id,
+    ifMatch: reference.ifMatch, idempotencyKey: reference.idempotencyKey,
+    body: { workload_id: running.id },
+  });
+  expect(requests).toEqual([]);
+});
+
 test("S4 reflects the current permission and stays dismissible", async ({ page }) => {
   const requests = await mount(page, { ...alternate, canAttach: false, workloadId: otherOrb.id });
   await entry(page, otherVolume.name).press("Enter");

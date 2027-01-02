@@ -73,7 +73,10 @@ async function mount(page, data) {
   const entry = page.viewportSize().width < 768
     ? page.getByRole("button", { name: "Open Backups" }) : page.getByRole("link", { name: "Backups", exact: true });
   await entry.press("Enter");
-  await expect(page.getByRole("heading", { name: "Backups", exact: true })).toBeFocused();
+  // A denied read hands focus to the NoPermission exit control instead of the heading.
+  await expect(data.denied
+    ? page.getByRole("button", { name: "Back to project" })
+    : page.getByRole("heading", { name: "Backups", exact: true })).toBeFocused();
   return { entry, requests, errors };
 }
 
@@ -172,6 +175,23 @@ test("S8 follows a different scope, read failure, permissions, filters and curso
   await page.getByRole("option", { name: "Off", exact: true }).click();
   await expect(page.getByRole("table", { name: "Orbs (2)" })).toBeVisible();
   await expect(page.getByRole("button", { name: "archive-9" })).toHaveCount(0);
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("U34-S8 renders denied access and exits from the focused control", async ({ page }) => {
+  const { entry, requests, errors } = await mount(page, { ...reference, denied: true });
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("You don’t have access");
+  await expect(alert).toContainText("Ask a project owner to restore access.");
+  await expect(page.getByRole("table")).toHaveCount(0);
+  const back = page.getByRole("button", { name: "Back to project" });
+  await expect(back).toBeFocused();
+  await back.press("Enter");
+  expect(await events(page)).toEqual([{ kind: "exit", projectId: "project-ml" }]);
+  await expect(page.getByRole("heading", { name: "Backups", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Project overview" })).toBeVisible();
+  await expect(entry).toBeFocused();
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });

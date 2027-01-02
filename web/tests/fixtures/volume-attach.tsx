@@ -17,7 +17,7 @@ type FixtureData = Pick<VolumeAttachProps, "projectId" | "candidates" | "workloa
   rows: VolumeListRow[];
   currentVolume: VolumeAttachProps["volume"];
   canAttach: boolean;
-  outcome?: "stale" | "pending";
+  outcome?: "stale" | "pending" | "rejected";
   refreshed?: Pick<VolumeAttachProps, "ifMatch" | "idempotencyKey" | "candidates">;
 };
 
@@ -31,6 +31,7 @@ function Fixture({ projectId, projectName, rows, currentVolume, canAttach, outco
   const [query, setQuery] = useState<Ready["query"]>({ q: "", attachment: "", node: "", order_by: "name", page_size: 25 });
   const [workloadId, setWorkloadId] = useState(initial.workloadId);
   const [stale, setStale] = useState(false);
+  const [rejected, setRejected] = useState(false);
   const [pending, setPending] = useState(false);
   const [review, setReview] = useState(initial);
   const record = (kind: string, input: unknown) => globalThis.s4Events.push({ kind, input });
@@ -66,20 +67,23 @@ function Fixture({ projectId, projectName, rows, currentVolume, canAttach, outco
     }} />
     {open && <VolumeAttach projectId={projectId} volume={currentVolume} {...review} workloadId={workloadId}
       pending={pending} onWorkloadChange={setWorkloadId}
-      failure={stale ? {
-        kind: "stale", instruction: "The volume changed. Refresh its details and review the attachment before trying again.",
-        onRefresh: () => {
-          record("getVolume", currentVolume.id);
-          if (refreshed) {
-            setReview({ ...refreshed, workloadId });
-            setStale(false);
-          }
-        },
-      } : undefined}
+      failure={rejected
+        ? { kind: "rejected", instruction: "This attachment was rejected. Review the candidate Orbs and try again." }
+        : stale ? {
+          kind: "stale", instruction: "The volume changed. Refresh its details and review the attachment before trying again.",
+          onRefresh: () => {
+            record("getVolume", currentVolume.id);
+            if (refreshed) {
+              setReview({ ...refreshed, workloadId });
+              setStale(false);
+            }
+          },
+        } : undefined}
       onAttach={canAttach ? intent => {
         record("attachVolume", intent);
         if (outcome === "stale" && review.ifMatch === initial.ifMatch) setStale(true);
         else if (outcome === "pending") setPending(true);
+        else if (outcome === "rejected") setRejected(true);
         else setOpen(false);
       } : undefined}
       onCopyCommand={command => record("copy", command)}
