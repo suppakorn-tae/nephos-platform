@@ -21,6 +21,7 @@ API | [B23 · Virtual IPs and DNS](B23.md) | 27
 API | [B24 · Placement](B24.md) | 3
 UI | [U12 · Node enrollment](U12.md) | 19
 QA | [I05 · Fleet integration](I05.md) | 29
+QA | [T04 · Check provisioning with a small fixed fixture](T04.md) | 2
 UI | [U13 · Pool configuration](U13.md) | 5
 UI | [U14 · Sizes and recipes](U14.md) | 8
 QA | [I06 · Catalog integration](I06.md) | 28
@@ -36,5 +37,4 @@ UI | [U22 · Pseudo public IPs](U22.md) | 5
 UI | [U23 · Virtual IPs and DNS](U23.md) | 9
 UI | [U24 · Placement](U24.md) | 2
 Docs | [D03 · Write the provisioning prerequisites tutorial](D03.md) | 1
-QA | [T04 · Check provisioning with a small fixed fixture](T04.md) | 1
 Release | [R3 · Provisioning prerequisites](R3.md) | 3
