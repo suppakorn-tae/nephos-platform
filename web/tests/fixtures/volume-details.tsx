@@ -1,4 +1,7 @@
-// Shared test-only S3 backdrop for the volume actions. The S3 screen has no production component yet.
+// Test-only S3-style backdrop used by the volume-detach (S13), volume-snapshot
+// (S14), detachment-progress (S25), growth-progress (S26), and snapshot-creation
+// (S27) fixtures. The production S3 screen uses VolumeDetails in
+// web/app/project/volumes/volume-details.tsx.
 import { Bell, ChevronDown, CircleHelp, HardDrive, Camera, Info, LayoutGrid } from "lucide-react";
 import type { ReactNode } from "react";
 import { ServicesMenu, serviceCatalogue } from "../../app/account/services-menu";
