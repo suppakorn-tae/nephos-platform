@@ -57,13 +57,23 @@ for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       const { intents, requests } = await open(page);
+      const chartTrigger = trigger(page);
+      const separator = menu(page).getByRole("separator");
+      const explorer = item(page, labels[0]);
+      const createAlert = item(page, labels[1]);
       await expect(menu(page)).toBeHidden();
-      await trigger(page).press("Enter");
+      await expect(chartTrigger).toBeVisible();
+      await expect(chartTrigger).toBeEnabled();
+      await chartTrigger.press("Enter");
+      // Radix mounts the menu offscreen while calculating its placement.
+      await expect(separator).toBeInViewport();
+      await expect(separator).toBeVisible();
       await expect(menu(page).getByRole("menuitem")).toHaveText(labels);
-      await expect(menu(page).getByRole("separator")).toBeVisible();
-      await expect(item(page, labels[0])).toBeFocused();
+      await expect(explorer).toBeVisible();
+      await expect(explorer).toBeFocused();
       await page.keyboard.press("ArrowDown");
-      await expect(item(page, labels[1])).toBeFocused();
+      await expect(createAlert).toBeVisible();
+      await expect(createAlert).toBeFocused();
       await expect(menu(page)).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
 
       // The Radix modal hides the app root from the a11y tree while open — query the trigger by attribute.
@@ -91,7 +101,8 @@ for (const width of [1440, 320]) {
       }
       await page.keyboard.press("Escape");
       await expect(menu(page)).toBeHidden();
-      await expect(trigger(page)).toBeFocused();
+      await expect(chartTrigger).toBeVisible();
+      await expect(chartTrigger).toBeFocused();
       expect(intents).toEqual([]);
       expect(requests).toEqual([]);
     });
@@ -129,12 +140,21 @@ test("C18 emits the active chart context only on selection and closes on reload"
 test("C18 uses the alternate Orb and skips the unavailable viewer command", async ({ page }) => {
   const { intents, requests } = await open(page, "&alternate&viewer");
   const disk = trigger(page, "Disk throughput");
+  const explorer = item(page, labels[0]);
+  const csv = item(page, labels[2]);
+  await expect(disk).toBeVisible();
+  await expect(disk).toBeEnabled();
   await disk.press("Enter");
-  await expect(item(page, labels[0])).toBeFocused();
+  await expect(explorer).toBeInViewport();
+  await expect(explorer).toBeVisible();
+  await expect(explorer).toBeFocused();
   await expect(item(page, labels[1])).toBeDisabled();
   await page.keyboard.press("ArrowDown");
-  await expect(item(page, labels[2])).toBeFocused();
+  await expect(csv).toBeVisible();
+  await expect(csv).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(menu(page)).toBeHidden();
+  await expect(disk).toBeVisible();
   await expect(disk).toBeFocused();
   await expect.poll(() => intents[0]).toEqual(["csv", expect.objectContaining({
     target: { project: "project-ops", orb: "orb-archive" }, metric: "disk",
