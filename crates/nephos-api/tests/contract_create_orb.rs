@@ -183,12 +183,14 @@ fn ssh_access<'de, D: Deserializer<'de>>(d: D) -> Result<OrbSshAccess, D::Error>
     if pasted_keys.iter().any(|key| !public_key_line(key)) {
         return Err(D::Error::custom("expected OpenSSH public key lines"));
     }
-    if let Some(password) = &access.password {
-        if password.chars().count() < 8 || password.trim().is_empty() {
-            return Err(D::Error::custom(
-                "expected a nonblank SSH password of at least eight characters",
-            ));
-        }
+    let invalid_password = access
+        .password
+        .as_ref()
+        .is_some_and(|password| password.chars().count() < 8 || password.trim().is_empty());
+    if invalid_password {
+        return Err(D::Error::custom(
+            "expected a nonblank SSH password of at least eight characters",
+        ));
     }
     if access.key_ids.as_ref().is_none_or(Vec::is_empty)
         && access.generate != Some(true)
