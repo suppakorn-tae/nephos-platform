@@ -17,11 +17,44 @@ function menuItems(menu?: HTMLElement | null) {
   return Array.from(menu?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? []);
 }
 
-function moveFocus(event: KeyboardEvent<HTMLDivElement>, trigger: HTMLButtonElement | null, close: () => void) {
+// Radix prevents the browser's default Tab navigation inside an open menu, so
+// leaving a menu with Tab has to move focus explicitly. Walk the tabbable
+// controls after the menu's trigger, skipping the menu's own subtree and the
+// Radix focus guards it installs: dismissing the menu removes both, and the
+// popover's restore-on-close would then pull focus back to the trigger. A
+// candidate only counts once it actually holds focus, so hidden or inert
+// elements are passed over.
+const TABBABLE = "a[href], button, input, select, textarea, summary, [tabindex]";
+
+function focusNextControl(from: HTMLElement | null, menu: HTMLElement | null): boolean {
+  if (!from) return false;
+  const controls = [...document.querySelectorAll<HTMLElement>(TABBABLE)]
+    .filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && el.isConnected);
+  const index = controls.indexOf(from);
+  if (index < 0) return false;
+  for (const candidate of controls.slice(index + 1)) {
+    if (candidate.closest("[data-radix-focus-guard]")) continue;
+    if (menu && menu.contains(candidate)) continue;
+    candidate.focus({ preventScroll: true });
+    if (document.activeElement === candidate) return true;
+  }
+  return false;
+}
+
+function moveFocus(event: KeyboardEvent<HTMLDivElement>, trigger: HTMLButtonElement | null, menu: HTMLElement | null, close: () => void) {
   if (event.key !== "Tab") return;
-  if (event.shiftKey) event.preventDefault();
+  event.preventDefault();
+  if (event.shiftKey) {
+    close();
+    trigger?.focus({ preventScroll: true });
+    return;
+  }
+  // Forward Tab dismisses the menu and hands focus to the next control. Focus it
+  // before dismissing: unmounting the focused item first would drop focus to <body>
+  // and let the popover's restore-on-close pull it back to the trigger (issue #1706).
+  const moved = focusNextControl(trigger, menu);
   close();
-  if (event.shiftKey) trigger?.focus({ preventScroll: true });
+  if (!moved) trigger?.focus({ preventScroll: true });
 }
 
 export function NodeActions({ node, permitted, onCommand, triggerRef }: {
@@ -45,7 +78,7 @@ export function NodeActions({ node, permitted, onCommand, triggerRef }: {
         </svg>
       </Button>
     } id={id} ref={menu} className="node-actions-menu" aria-label={label}
-      onKeyDown={event => moveFocus(event, triggerRef.current, () => setOpen(false))}
+      onKeyDown={event => moveFocus(event, triggerRef.current, menu.current, () => setOpen(false))}
       onVisibility={(opened, element) => {
         if (opened) menuItems(element)[0]?.focus();
         else if (document.activeElement === document.body) triggerRef.current?.focus({ preventScroll: true });
