@@ -40,7 +40,7 @@ function dayInZone(date: Date, timeZone: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
-// Mirrors A22's whenLabel (admin/audit/audit-log.tsx): "Today, 09:02", "Yesterday, 22:10",
+// Mirrors A22's whenLabel (admin/audit/audit-table.tsx): "Today, 09:02", "Yesterday, 22:10",
 // "4 Dec, 09:02". The same-day and previous-day comparison is evaluated in the timeZone this
 // column displays, because Orb activity timestamps belong to the owner's clock, not the browser's.
 export function whenLabel(at: string, now: Date, timeZone: string, absolute: Intl.DateTimeFormat) {
