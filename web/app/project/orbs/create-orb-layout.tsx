@@ -118,9 +118,8 @@ type SummaryProps = {
     network: string;
     publicIp: string;
     sshKeys: string;
-    consolePassword: string;
     node: string;
-  };
+  } & ({ sshPassword: "Set" | "Not set" } | { consolePassword: string });
   children: ReactNode;
 };
 
@@ -141,7 +140,9 @@ export function CreateOrbSummary({ projectName, quotaAfter, problems, values, ch
       <div><dt>Network</dt><dd>{values.network}</dd></div>
       <div><dt>Pseudo public IP</dt><dd>{values.publicIp}</dd></div>
       <div><dt>SSH keys</dt><dd>{values.sshKeys}</dd></div>
-      <div><dt>Console password</dt><dd>{values.consolePassword}</dd></div>
+      {"sshPassword" in values
+        ? <div><dt>SSH password</dt><dd>{values.sshPassword}</dd></div>
+        : <div><dt>Console password</dt><dd>{values.consolePassword}</dd></div>}
       <div><dt>Node</dt><dd>{values.node}</dd></div>
     </dl>
     {bars.length

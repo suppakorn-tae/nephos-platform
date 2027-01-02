@@ -3,7 +3,7 @@ import { Bell, CircleHelp, Layers, LayoutGrid, Server } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  CreateOrbNetworkAccess, type CreateOrbNetworkAccessProps,
+  CreateOrbNetworkAccess, type CreateOrbNetworkAccessProps, type OrbNetworkAccessDraft,
 } from "../../app/project/orbs/create-orb-network-access";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
@@ -14,7 +14,8 @@ import type { QuotaLine } from "../../data/contract";
 import "./orbs-loading.css";
 
 type FixtureData = Omit<CreateOrbNetworkAccessProps,
-  "quotaAfter" | "onBackToProject" | "onBackToOrbs" | "onDraftChange" | "onCreate" | "onCancel"> & {
+  "draft" | "quotaAfter" | "onBackToProject" | "onBackToOrbs" | "onDraftChange" | "onCreate" | "onCancel"> & {
+  draft: Omit<OrbNetworkAccessDraft, "sshPassword" | "pastedKeys">;
   quotaBeforeNetwork: QuotaLine[];
 };
 
@@ -24,10 +25,15 @@ declare global {
 }
 
 function Fixture({ draft: initial, quotaBeforeNetwork, ...data }: FixtureData) {
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState<OrbNetworkAccessDraft>({ ...initial, sshPassword: "", pastedKeys: "" });
   const [open, setOpen] = useState(false);
   const compact = matchMedia("(width < 48rem)").matches;
   const record = (event: string, input: unknown) => globalThis.c6Actions.push([event, input]);
+  const close = (event: string, input: unknown) => {
+    record(event, input);
+    setDraft({ ...initial, sshPassword: "", pastedKeys: "" });
+    setOpen(false);
+  };
   const quotaAfter = quotaBeforeNetwork.map(line => line.resource === "public_ip"
     ? { ...line, used: line.used + Number(draft.publicIpEnabled) } : line);
 
@@ -45,11 +51,17 @@ function Fixture({ draft: initial, quotaBeforeNetwork, ...data }: FixtureData) {
     notifications={!compact && <Bell size={16} />} help={!compact && <CircleHelp size={16} />}
     account={<Button className="t7-shell-control t7-shell-account" aria-label="Account">TK</Button>}>
     {open ? <CreateOrbNetworkAccess {...data} draft={draft} quotaAfter={quotaAfter}
-      onBackToProject={project => { record("backToProject", project); setOpen(false); }}
-      onBackToOrbs={project => { record("backToOrbs", project); setOpen(false); }}
+      onBackToProject={project => close("backToProject", project)}
+      onBackToOrbs={project => close("backToOrbs", project)}
       onDraftChange={setDraft}
-      onCreate={request => record("createOrb", request)}
-      onCancel={target => { record("cancel", target); setOpen(false); }} />
+      onCreate={({ target, body: { ssh: { password, ...keyAccess }, ...body } }) => {
+        record("createOrb", { target, body: {
+          ...body,
+          ssh: { ...keyAccess, ...(password === undefined ? {} : { password: password === draft.sshPassword }) },
+        } });
+        setDraft({ ...draft, sshPassword: "", pastedKeys: "" });
+      }}
+      onCancel={target => close("cancel", target)} />
       : <Button onClick={() => setOpen(true)}>Network and access</Button>}
   </AppShell>;
 }
