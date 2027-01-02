@@ -310,14 +310,17 @@ SC['Orb'] = {'allOf': [ref('Workload'), obj({
     'has_ssh_password': b('Whether an SSH password was provisioned. Omitted if unknown for a legacy Orb.', readOnly=True),
     'console_autologin': b('Trusted effective image policy (D-107, D-108). True for managed serial autologin, false for a custom guest login policy. Omitted when unknown for a legacy Orb. Only true indicates autologin.', readOnly=True),
     'device': nullable(ref('Ref')), 'backup_policy': nullable(ref('BackupPolicy')),
-    'connect': obj({'ssh_command': nullable(s(examples=['ssh ubuntu@10.10.40.121'])), 'inside_vpc_ip': IPV4})}, ['volumes', 'etag'])],
+    'connect': obj({'ssh_command': nullable(s(examples=['ssh ubuntu@10.10.40.121'])), 'inside_vpc_ip': IPV4}),
+    'etag': ETAG}, ['volumes', 'etag'])],
     'unevaluatedProperties': False,
     'description': 'An Orb (VM on Cloud Hypervisor, D-08, D-24). The serial autologin policy is independent of SSH method selection. Responses omit passwords and hashes.'}
 SC['OrbSshAccess'] = obj({
     'key_ids': arr(UUID, 'Saved keys accessible to the requester from their account or a project member (D-31).'),
     'generate': b('Nephos makes a key pair when true. The private key comes back once (D-76).'),
     'pasted_keys': arr(s('An OpenSSH public key. Validate the decoded key before provisioning.',
-                         pattern=r'^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)[ \t]+[A-Za-z0-9+/]+={0,2}(?:[ \t]+[^\r\n]*)?(?![\s\S])'),
+                         pattern=(r'^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)[ \t]+'
+                                  r'(?=[A-Za-z0-9+/])(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?'
+                                  r'(?:[ \t]+[^\r\n]*)?(?![\s\S])')),
                        'Used for this Orb only, never saved (D-78).'),
     'password': s('Optional SSH password. Send only its hash to guest provisioning and never persist either value in Nephos (D-32).',
                   format='password', writeOnly=True, minLength=8, pattern=r'\S'),

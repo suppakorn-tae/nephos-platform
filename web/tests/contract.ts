@@ -194,6 +194,10 @@ export const orbSshConfigFixture = "Host fixture-orb\n    HostName 192.0.2.10\n 
 export const orbConsoleFixture = { ...orbScopeFixture, read_only: true } satisfies OpenOrbConsoleInput;
 
 export function invalidOrbFixtures() {
+  // @ts-expect-error Creating an Orb requires an SSH block.
+  const missingSsh: CreateOrbInput = orbCreateBase;
+  // @ts-expect-error An empty SSH block supplies no credential.
+  const emptySsh: OrbCreate["ssh"] = {};
   // @ts-expect-error The only nonempty key selection cannot be an empty list.
   const emptyKeys: OrbCreate["ssh"] = { key_ids: [] };
   // @ts-expect-error generate: false does not provision a key.
@@ -202,7 +206,12 @@ export function invalidOrbFixtures() {
   const retired: CreateOrbInput = { ...orbCreateBase, ssh: { generate: true }, console_password: "synthetic" };
   // @ts-expect-error Orb reads only expose password presence.
   const leaked: GetOrbOutput = { ...legacyOrb, ssh_password: "synthetic" };
-  return [emptyKeys, noGenerate, retired, leaked];
+  const { etag: _etag, ...untaggedOrb } = legacyOrb;
+  // @ts-expect-error An Orb detail response requires an ETag.
+  const missingGetTag: GetOrbOutput = untaggedOrb;
+  // @ts-expect-error An Orb list item requires an ETag.
+  const missingListTag: ListOrbsOutput = { items: [untaggedOrb], total_size: 1 };
+  return [missingSsh, emptySsh, emptyKeys, noGenerate, retired, leaked, missingGetTag, missingListTag];
 }
 
 export function fixtures(api: ReturnType<typeof createClient>): [Promise<LoginOutput>, Promise<ListProjectsOutput>] {

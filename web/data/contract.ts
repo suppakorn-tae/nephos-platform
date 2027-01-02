@@ -1447,6 +1447,7 @@ export type Orb = Workload & {
     ssh_command?: string | null;
     inside_vpc_ip?: string;
   };
+  etag: string;
 };
 export type OrbList = Page & {
   items: Array<Orb>;

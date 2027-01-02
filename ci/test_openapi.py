@@ -87,6 +87,7 @@ class ComponentSchemas(unittest.TestCase):
         self.assertTrue(validator.is_valid(dict(body, ssh=password | {'key_ids': [], 'generate': False})))
         for invalid in (None, {}, {'key_ids': []}, {'key_ids': ['invalid']}, {'generate': False},
                         {'pasted_keys': []}, {'pasted_keys': [' ']}, {'pasted_keys': ['ssh-ed25519 $$$']},
+                        {'pasted_keys': ['ssh-ed25519 A']},
                         {'password': 'short'}, {'generate': True, 'password': ' ' * 8},
                         {'password': None}, {'console_password': 'fixture8'}):
             self.assertFalse(validator.is_valid(dict(body, ssh=invalid)))

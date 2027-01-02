@@ -115,12 +115,37 @@ enum OrbSizeChoice {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 struct OrbCreate {
     image_id: Uuid,
     size: OrbSizeChoice,
     #[serde(deserialize_with = "ssh_access")]
     ssh: OrbSshAccess,
+    #[serde(flatten, deserialize_with = "orb_create_options")]
+    options: Map<String, Value>,
+}
+
+// Preserve optional fields covered by the OpenAPI validator while rejecting retired fields.
+fn orb_create_options<'de, D: Deserializer<'de>>(d: D) -> Result<Map<String, Value>, D::Error> {
+    const ALLOWED: &[&str] = &[
+        "name",
+        "labels",
+        "root_disk_gib",
+        "full_clone",
+        "node_id",
+        "device_id",
+        "network",
+        "recipes",
+        "data_volumes",
+        "user_data",
+    ];
+    let options = Map::<String, Value>::deserialize(d)?;
+    if let Some(field) = options
+        .keys()
+        .find(|field| !ALLOWED.contains(&field.as_str()))
+    {
+        return Err(D::Error::unknown_field(field, ALLOWED));
+    }
+    Ok(options)
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -177,7 +202,7 @@ fn ssh_access<'de, D: Deserializer<'de>>(d: D) -> Result<OrbSshAccess, D::Error>
 
 // Check the fixture's wire syntax. The provisioning handler must validate the decoded key.
 fn public_key_line(key: &str) -> bool {
-    let mut fields = key.split_ascii_whitespace();
+    let mut fields = key.split([' ', '\t']).filter(|field| !field.is_empty());
     !key.starts_with(char::is_whitespace)
         && !key.contains(['\r', '\n'])
         && matches!(
@@ -195,10 +220,22 @@ fn public_key_line(key: &str) -> bool {
         && fields.next().is_some_and(|encoded| {
             let data = encoded.trim_end_matches('=');
             !data.is_empty()
-                && encoded.len() - data.len() <= 2
+                && encoded.len().is_multiple_of(4)
                 && data
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/'))
+                && match encoded.len() - data.len() {
+                    0 => true,
+                    1 => data
+                        .as_bytes()
+                        .last()
+                        .is_some_and(|byte| b"AEIMQUYcgkosw048".contains(byte)),
+                    2 => data
+                        .as_bytes()
+                        .last()
+                        .is_some_and(|byte| b"AQgw".contains(byte)),
+                    _ => false,
+                }
         })
 }
 
@@ -317,6 +354,10 @@ fn request_matches_contract() {
     assert!(round_trip::<Headers>(json!({})).idempotency_key.is_none());
     assert!(round_trip::<Query>(json!({})).validate_only.is_none());
     round_trip::<Query>(json!({"validate_only": false}));
+    round_trip::<OrbCreate>(json!({
+        "name": "synthetic-orb", "image_id": IMAGE, "size": {"size_id": SIZE},
+        "ssh": {"generate": true}
+    }));
     for ssh in [
         json!({"key_ids": [KEY]}),
         json!({"generate": true}),
@@ -364,6 +405,7 @@ fn invalid_requests_are_rejected() {
         json!({"key_ids": ["not-a-uuid"]}),
         json!({"pasted_keys": [" "]}),
         json!({"pasted_keys": ["ssh-ed25519 $$$"]}),
+        json!({"pasted_keys": ["ssh-ed25519 A"]}),
         json!({"password": "short"}),
         json!({"generate": true, "password": "        "}),
         json!({"generate": true, "password": null}),

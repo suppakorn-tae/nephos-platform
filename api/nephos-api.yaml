@@ -13858,6 +13858,10 @@ components:
               inside_vpc_ip:
                 type: string
                 format: ipv4
+          etag:
+            type: string
+            description: Strong entity tag of this representation; send it back in If-Match.
+            readOnly: true
         required:
         - volumes
         - etag
@@ -13882,7 +13886,8 @@ components:
           items:
             type: string
             description: An OpenSSH public key. Validate the decoded key before provisioning.
-            pattern: ^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)[ \t]+[A-Za-z0-9+/]+={0,2}(?:[ \t]+[^\r\n]*)?(?![\s\S])
+            pattern: ^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)[ \t]+(?=[A-Za-z0-9+/])(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?(?:[
+              \t]+[^\r\n]*)?(?![\s\S])
           description: Used for this Orb only, never saved (D-78).
         password:
           type: string

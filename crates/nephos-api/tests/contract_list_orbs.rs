@@ -6,12 +6,13 @@ use axum::{
     response::IntoResponse,
 };
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 const PROJECT: &str = "00000000-0000-7000-8000-000000000001";
 const NODE: &str = "00000000-0000-7000-8000-000000000002";
 const ORB: &str = "00000000-0000-7000-8000-000000000003";
 const VOLUME: &str = "00000000-0000-7000-8000-000000000004";
+const SSH_KEY: &str = "00000000-0000-7000-8000-000000000005";
 
 // ProjectId resolves to a required UUID path parameter for the viewer GET.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
@@ -197,7 +198,6 @@ struct AttachedVolume {
 
 // Orb combines Workload's required fields with volumes and etag.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
 struct Orb {
     id: Uuid,
     project_id: Uuid,
@@ -225,6 +225,40 @@ struct Orb {
     )]
     console_autologin: Option<bool>,
     etag: String,
+    #[serde(flatten, deserialize_with = "orb_read_options")]
+    options: Map<String, Value>,
+}
+
+// Preserve optional Workload and Orb fields covered by the OpenAPI validator.
+fn orb_read_options<'de, D: Deserializer<'de>>(d: D) -> Result<Map<String, Value>, D::Error> {
+    const ALLOWED: &[&str] = &[
+        "hostname",
+        "labels",
+        "state_message",
+        "size",
+        "max_millivcpu",
+        "max_ram_mib",
+        "node_picked_by_user",
+        "observed_generation",
+        "interface",
+        "created_by",
+        "updated_at",
+        "reported_at",
+        "image",
+        "recipes",
+        "ssh_keys",
+        "device",
+        "backup_policy",
+        "connect",
+    ];
+    let options = Map::<String, Value>::deserialize(d)?;
+    if let Some(field) = options
+        .keys()
+        .find(|field| !ALLOWED.contains(&field.as_str()))
+    {
+        return Err(D::Error::unknown_field(field, ALLOWED));
+    }
+    Ok(options)
 }
 
 fn orb_millivcpu<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
@@ -352,8 +386,10 @@ async fn success_response_matches_contract() {
     let mut legacy = orb_fixture();
     legacy.as_object_mut().unwrap().remove("has_ssh_password");
     legacy.as_object_mut().unwrap().remove("console_autologin");
+    let mut with_keys = orb_fixture();
+    with_keys["ssh_keys"] = json!([{"id": SSH_KEY, "name": "synthetic-key"}]);
     let fixture = json!({
-        "items": [orb_fixture(), legacy],
+        "items": [with_keys, legacy],
         "total_size": 3,
         "next_page_token": "synthetic-page-3"
     });
