@@ -13828,7 +13828,20 @@ components:
           ssh_keys:
             type: array
             items:
-              $ref: '#/components/schemas/Ref'
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  examples:
+                  - 0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07
+                name:
+                  type: string
+              required:
+              - id
+              - name
+              description: A reference to another resource, with its name for display.
+              additionalProperties: false
           has_ssh_password:
             type: boolean
             description: Whether an SSH password was provisioned. Omitted if unknown for a legacy Orb.

@@ -70,6 +70,14 @@ struct Ref {
 }
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct SshKeyRef {
+    #[serde(deserialize_with = "uuid_string")]
+    id: String,
+    name: String,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum OrbKind {
     Orb,
@@ -133,6 +141,12 @@ struct Orb {
         deserialize_with = "present_non_null",
         skip_serializing_if = "Option::is_none"
     )]
+    ssh_keys: Option<Vec<SshKeyRef>>,
+    #[serde(
+        default,
+        deserialize_with = "present_non_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     has_ssh_password: Option<bool>,
     #[serde(
         default,
@@ -162,7 +176,6 @@ fn orb_read_options<'de, D: Deserializer<'de>>(d: D) -> Result<Map<String, Value
         "reported_at",
         "image",
         "recipes",
-        "ssh_keys",
         "device",
         "backup_policy",
         "connect",
@@ -275,6 +288,7 @@ fn success_response_matches_contract() {
                 delete_with_workload: false,
             },
         ],
+        ssh_keys: None,
         has_ssh_password: Some(false),
         console_autologin: Some(true),
         etag: RESPONSE_TAG.into(),
@@ -310,6 +324,14 @@ fn success_response_matches_contract() {
     with_keys["ssh_keys"] = json!([{"id": SSH_KEY_ID, "name": "synthetic-key"}]);
     let orb_with_keys = serde_json::from_value::<Orb>(with_keys.clone()).unwrap();
     assert_eq!(serde_json::to_value(orb_with_keys).unwrap(), with_keys);
+    for field in ["ssh_password_hash", "generated_private_key"] {
+        let mut invalid = with_keys.clone();
+        invalid["ssh_keys"][0][field] = json!("synthetic-secret");
+        assert!(
+            serde_json::from_value::<Orb>(invalid).is_err(),
+            "accepted ssh_keys[0].{field}"
+        );
+    }
 
     for field in [
         "id",

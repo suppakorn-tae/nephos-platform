@@ -117,6 +117,12 @@ class ComponentSchemas(unittest.TestCase):
             invalid = legacy | extra
             self.assertFalse(self.accepts('Orb', invalid))
             self.assertFalse(self.accepts('OrbList', {'items': [invalid], 'total_size': 1}))
+        key = {'id': identifier, 'name': 'fixture-key'}
+        for field in ('ssh_password_hash', 'generated_private_key'):
+            with self.subTest(field=field):
+                invalid = dict(legacy, ssh_keys=[key | {field: 'fixture-secret'}])
+                self.assertFalse(self.accepts('Orb', invalid))
+                self.assertFalse(self.accepts('OrbList', {'items': [invalid], 'total_size': 1}))
 
     def test_orb_size_changes(self):
         for schema in ['ResizeRequest', 'RetryRequest']:

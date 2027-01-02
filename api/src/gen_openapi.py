@@ -306,7 +306,7 @@ SC['Workload'].update({
 SC['Orb'] = {'allOf': [ref('Workload'), obj({
     'kind': {'const': 'orb'},
     'image': nullable(ref('Ref')), 'volumes': arr(ref('AttachedVolume')), 'recipes': arr(obj({'recipe': ref('Ref'), 'version': s()}, ['recipe', 'version'])),
-    'ssh_keys': arr(ref('Ref')),
+    'ssh_keys': arr({**SC['Ref'], 'additionalProperties': False}),
     'has_ssh_password': b('Whether an SSH password was provisioned. Omitted if unknown for a legacy Orb.', readOnly=True),
     'console_autologin': b('Trusted effective image policy (D-107, D-108). True for managed serial autologin, false for a custom guest login policy. Omitted when unknown for a legacy Orb. Only true indicates autologin.', readOnly=True),
     'device': nullable(ref('Ref')), 'backup_policy': nullable(ref('BackupPolicy')),

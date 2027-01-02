@@ -181,6 +181,13 @@ struct ResourceRef {
 }
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct SshKeyRef {
+    id: Uuid,
+    name: String,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum VolumeKind {
     Root,
@@ -217,6 +224,12 @@ struct Orb {
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
+    ssh_keys: Option<Vec<SshKeyRef>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     has_ssh_password: Option<bool>,
     #[serde(
         default,
@@ -246,7 +259,6 @@ fn orb_read_options<'de, D: Deserializer<'de>>(d: D) -> Result<Map<String, Value
         "reported_at",
         "image",
         "recipes",
-        "ssh_keys",
         "device",
         "backup_policy",
         "connect",
@@ -404,6 +416,14 @@ async fn success_response_matches_contract() {
     assert_eq!(response.headers()[CONTENT_TYPE], "application/json");
     let body = to_bytes(response.into_body(), 4096).await.unwrap();
     assert_eq!(serde_json::from_slice::<Value>(&body).unwrap(), fixture);
+    for field in ["ssh_password_hash", "generated_private_key"] {
+        let mut invalid = fixture.clone();
+        invalid["items"][0]["ssh_keys"][0][field] = json!("synthetic-secret");
+        assert!(
+            serde_json::from_value::<OrbList>(invalid).is_err(),
+            "accepted items[0].ssh_keys[0].{field}"
+        );
+    }
 
     for fixture in [
         json!({"items": [], "total_size": 0}),

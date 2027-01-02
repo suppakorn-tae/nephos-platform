@@ -1438,7 +1438,10 @@ export type Orb = Workload & {
     recipe: Ref;
     version: string;
   }>;
-  ssh_keys?: Array<Ref>;
+  ssh_keys?: Array<{
+    id: string;
+    name: string;
+  }>;
   has_ssh_password?: boolean;
   console_autologin?: boolean;
   device?: Ref | null;
