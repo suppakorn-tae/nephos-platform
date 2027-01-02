@@ -87,7 +87,7 @@ for (const [theme, width] of [["light", 1444], ["dark", 1444], ["light", 320]]) 
     await expect(dialog.getByText("Now 100 GiB. Volumes never shrink.")).toBeVisible();
     await expect(dialog.getByText("100 GiB current")).toBeVisible();
     await expect(dialog.getByText("+50 GiB", { exact: false })).toBeVisible();
-    await expect(dialog.getByText(/dev-1 sees the new disk size/)).toBeVisible();
+    await expect(dialog.getByText("dev-1 sees the new size at once. Grow the file system inside it with resize2fs.", { exact: true })).toBeVisible();
 
     const box = await dialog.boundingBox();
     const bar = await dialog.locator(".volume-grow-bar").boundingBox();
