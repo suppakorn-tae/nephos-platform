@@ -1,10 +1,11 @@
 // Check browser client signatures and HTTP fixtures against generated OpenAPI types.
 import type { createClient } from "../data/client";
 import type {
-  AdminUser, ChangeMyPasswordInput, CreateUserInput, FinishOidcInput, GetAuthConfigOutput, GetMeOutput,
+  AdminUser, ChangeMyPasswordInput, CreateOrbInput, CreateOrbOutput, CreateUserInput, FinishOidcInput,
+  GetAuthConfigOutput, GetMeOutput, GetOrbInput, GetOrbOutput, GetOrbSshConfigOutput, ListOrbsOutput,
   GetSsoConfigOutput, ListMembersInput, ListMembersOutput, ListProjectsInput, ListProjectsOutput,
   ListUsersInput, ListUsersOutput, LoginInput, LoginOutput, PasswordReset, ResetUserPasswordInput,
-  SetSsoConfigInput, UpdateMeInput, UpdateUserInput,
+  OpenOrbConsoleInput, OrbCreate, SetSsoConfigInput, UpdateMeInput, UpdateUserInput,
 } from "../data/contract";
 
 export const authConfigFixture = {
@@ -144,6 +145,74 @@ export const changeMyPasswordFixture = {
 export const firstPasswordFixture = {
   first_password: true, new_password: "synthetic-password-1",
 } satisfies ChangeMyPasswordInput;
+
+const orbCreateBase = {
+  project: "00000000-0000-7000-8000-000000000001",
+  image_id: "00000000-0000-7000-8000-000000000002",
+  size: { millivcpu: 2000, ram_mib: 512 },
+};
+
+export const orbCreateFixtures = [
+  { ...orbCreateBase, ssh: { generate: true } },
+  { ...orbCreateBase, ssh: { password: "synthetic-password" } },
+  { ...orbCreateBase, ssh: { key_ids: [orbCreateBase.image_id], password: "synthetic-password" } },
+] satisfies CreateOrbInput[];
+
+export const orbPlacementFixture = {
+  fits: true, violations: [], candidate_nodes: [],
+} satisfies CreateOrbOutput;
+
+export const orbScopeFixture = {
+  project: orbCreateBase.project, orb: "00000000-0000-7000-8000-000000000003",
+} satisfies GetOrbInput;
+
+const legacyOrb = {
+  id: orbScopeFixture.orb,
+  project_id: orbScopeFixture.project,
+  kind: "orb",
+  name: "fixture-orb",
+  state: "running",
+  desired_power: "running",
+  millivcpu: 2000,
+  ram_mib: 512,
+  home_node: { id: "00000000-0000-7000-8000-000000000004", name: "fixture-node" },
+  generation: 1,
+  created_at: "2026-01-01T00:00:00Z",
+  volumes: [],
+  etag: '"orb-v1"',
+} satisfies GetOrbOutput;
+
+export const orbListFixture = {
+  items: [legacyOrb, {
+    ...legacyOrb, id: "00000000-0000-7000-8000-000000000005",
+    has_ssh_password: true, console_autologin: false,
+  }],
+  total_size: 2,
+} satisfies ListOrbsOutput;
+
+export const orbSshConfigFixture = "Host fixture-orb\n    HostName 192.0.2.10\n    User fixture-user\n" satisfies GetOrbSshConfigOutput;
+export const orbConsoleFixture = { ...orbScopeFixture, read_only: true } satisfies OpenOrbConsoleInput;
+
+export function invalidOrbFixtures() {
+  // @ts-expect-error Creating an Orb requires an SSH block.
+  const missingSsh: CreateOrbInput = orbCreateBase;
+  // @ts-expect-error An empty SSH block supplies no credential.
+  const emptySsh: OrbCreate["ssh"] = {};
+  // @ts-expect-error The only nonempty key selection cannot be an empty list.
+  const emptyKeys: OrbCreate["ssh"] = { key_ids: [] };
+  // @ts-expect-error generate: false does not provision a key.
+  const noGenerate: OrbCreate["ssh"] = { generate: false };
+  // @ts-expect-error Console passwords are retired.
+  const retired: CreateOrbInput = { ...orbCreateBase, ssh: { generate: true }, console_password: "synthetic" };
+  // @ts-expect-error Orb reads only expose password presence.
+  const leaked: GetOrbOutput = { ...legacyOrb, ssh_password: "synthetic" };
+  const { etag: _etag, ...untaggedOrb } = legacyOrb;
+  // @ts-expect-error An Orb detail response requires an ETag.
+  const missingGetTag: GetOrbOutput = untaggedOrb;
+  // @ts-expect-error An Orb list item requires an ETag.
+  const missingListTag: ListOrbsOutput = { items: [untaggedOrb], total_size: 1 };
+  return [missingSsh, emptySsh, emptyKeys, noGenerate, retired, leaked, missingGetTag, missingListTag];
+}
 
 export function fixtures(api: ReturnType<typeof createClient>): [Promise<LoginOutput>, Promise<ListProjectsOutput>] {
   // @ts-expect-error Initial setup and password change require different proofs.

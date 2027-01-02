@@ -6,12 +6,13 @@ use axum::{
     response::IntoResponse,
 };
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 const PROJECT: &str = "00000000-0000-7000-8000-000000000001";
 const NODE: &str = "00000000-0000-7000-8000-000000000002";
 const ORB: &str = "00000000-0000-7000-8000-000000000003";
 const VOLUME: &str = "00000000-0000-7000-8000-000000000004";
+const SSH_KEY: &str = "00000000-0000-7000-8000-000000000005";
 
 // ProjectId resolves to a required UUID path parameter for the viewer GET.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
@@ -180,6 +181,13 @@ struct ResourceRef {
 }
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct SshKeyRef {
+    id: Uuid,
+    name: String,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum VolumeKind {
     Root,
@@ -211,7 +219,58 @@ struct Orb {
     generation: i64,
     created_at: String,
     volumes: Vec<AttachedVolume>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    ssh_keys: Option<Vec<SshKeyRef>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    has_ssh_password: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    console_autologin: Option<bool>,
     etag: String,
+    #[serde(flatten, deserialize_with = "orb_read_options")]
+    options: Map<String, Value>,
+}
+
+// Preserve optional Workload and Orb fields covered by the OpenAPI validator.
+fn orb_read_options<'de, D: Deserializer<'de>>(d: D) -> Result<Map<String, Value>, D::Error> {
+    const ALLOWED: &[&str] = &[
+        "hostname",
+        "labels",
+        "state_message",
+        "size",
+        "max_millivcpu",
+        "max_ram_mib",
+        "node_picked_by_user",
+        "observed_generation",
+        "interface",
+        "created_by",
+        "updated_at",
+        "reported_at",
+        "image",
+        "recipes",
+        "device",
+        "backup_policy",
+        "connect",
+    ];
+    let options = Map::<String, Value>::deserialize(d)?;
+    if let Some(field) = options
+        .keys()
+        .find(|field| !ALLOWED.contains(&field.as_str()))
+    {
+        return Err(D::Error::unknown_field(field, ALLOWED));
+    }
+    Ok(options)
 }
 
 fn orb_millivcpu<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
@@ -250,6 +309,8 @@ fn orb_fixture() -> Value {
             "size_gib": 20,
             "delete_with_workload": true
         }],
+        "has_ssh_password": true,
+        "console_autologin": false,
         "etag": "\"synthetic-orb-v1\""
     })
 }
@@ -334,8 +395,13 @@ fn invalid_request_parameters_are_rejected() {
 
 #[tokio::test]
 async fn success_response_matches_contract() {
+    let mut legacy = orb_fixture();
+    legacy.as_object_mut().unwrap().remove("has_ssh_password");
+    legacy.as_object_mut().unwrap().remove("console_autologin");
+    let mut with_keys = orb_fixture();
+    with_keys["ssh_keys"] = json!([{"id": SSH_KEY, "name": "synthetic-key"}]);
     let fixture = json!({
-        "items": [orb_fixture()],
+        "items": [with_keys, legacy],
         "total_size": 3,
         "next_page_token": "synthetic-page-3"
     });
@@ -350,6 +416,14 @@ async fn success_response_matches_contract() {
     assert_eq!(response.headers()[CONTENT_TYPE], "application/json");
     let body = to_bytes(response.into_body(), 4096).await.unwrap();
     assert_eq!(serde_json::from_slice::<Value>(&body).unwrap(), fixture);
+    for field in ["ssh_password_hash", "generated_private_key"] {
+        let mut invalid = fixture.clone();
+        invalid["items"][0]["ssh_keys"][0][field] = json!("synthetic-secret");
+        assert!(
+            serde_json::from_value::<OrbList>(invalid).is_err(),
+            "accepted items[0].ssh_keys[0].{field}"
+        );
+    }
 
     for fixture in [
         json!({"items": [], "total_size": 0}),
@@ -374,6 +448,9 @@ fn response_requires_page_and_orb_fields() {
 
     let fixture = orb_fixture();
     for field in fixture.as_object().unwrap().keys() {
+        if matches!(field.as_str(), "has_ssh_password" | "console_autologin") {
+            continue;
+        }
         let mut orb = fixture.clone();
         orb.as_object_mut().unwrap().remove(field);
         let page = json!({"items": [orb], "total_size": 1});
@@ -381,6 +458,17 @@ fn response_requires_page_and_orb_fields() {
             serde_json::from_value::<OrbList>(page).is_err(),
             "accepted Orb without {field}"
         );
+    }
+    for (field, value) in [
+        ("has_ssh_password", json!(null)),
+        ("console_autologin", json!("true")),
+        ("has_console_password", json!(true)),
+        ("ssh", json!({"password": "synthetic-password"})),
+    ] {
+        let mut invalid = fixture.clone();
+        invalid[field] = value;
+        let page = json!({"items": [invalid], "total_size": 1});
+        assert!(serde_json::from_value::<OrbList>(page).is_err());
     }
     let mut wrong_kind = fixture;
     wrong_kind["kind"] = json!("spark");

@@ -12,7 +12,7 @@ def generate(doc):
     components = doc["components"]
     types = {}
 
-    def render(schema):
+    def render(schema, required_alternative=False):
         if schema is False:
             return "never"
         if "$ref" in schema:
@@ -24,21 +24,35 @@ def generate(doc):
             return json.dumps(schema["const"])
         if "enum" in schema:
             return " | ".join(map(json.dumps, schema["enum"]))
-        # A oneOf of single required keys selects exactly one proof.
-        choices = schema.get("oneOf", [])
-        if schema.get("type") == "object" and choices and all(
-            set(choice) == {"required"} and len(choice["required"]) == 1 for choice in choices
-        ):
-            keys = [choice["required"][0] for choice in choices]
+        # Merge object alternatives with the fields shared by every branch.
+        for keyword in ("oneOf", "anyOf"):
+            choices = schema.get(keyword, [])
+            if schema.get("type") != "object" or not choices or not all(
+                set(choice) <= {"required", "properties", "maxProperties"}
+                for choice in choices
+            ):
+                continue
+            base = {k: v for k, v in schema.items() if k != keyword}
+            exclusive_keys = {key for choice in choices for key in choice.get("required", [])}
             variants = []
-            for selected in keys:
-                branch = {k: v for k, v in schema.items() if k != "oneOf"}
-                branch["required"] = [*schema.get("required", []), selected]
-                branch["properties"] = {
-                    k: False if k in keys and k != selected else value
-                    for k, value in schema["properties"].items()
-                }
-                variants.append(render(branch))
+            for choice in choices:
+                required = choice.get("required", [])
+                excluded = set()
+                if choice.get("maxProperties") == len(required):
+                    excluded = base["properties"].keys() - set(required)
+                elif keyword == "oneOf" and set(choice) == {"required"}:
+                    excluded = exclusive_keys - set(required)
+                overrides = choice.get("properties", {})
+                properties = base["properties"].copy()
+                for key, override in overrides.items():
+                    properties[key] = False if override is False else {**properties[key], **override}
+                for key in excluded:
+                    properties[key] = False
+                variants.append(render({
+                    **base,
+                    "required": [*base.get("required", []), *required],
+                    "properties": properties,
+                }, required_alternative=True))
             return " | ".join(variants)
         for key, joiner in [("oneOf", " | "), ("allOf", " & "), ("anyOf", " | ")]:
             if key in schema:
@@ -47,13 +61,16 @@ def generate(doc):
         if isinstance(kind, list):
             return " | ".join(render({"type": item}) for item in kind)
         if kind == "array":
-            return f'Array<{render(schema["items"])}>'
+            item = render(schema["items"])
+            if required_alternative and schema.get("minItems") == 1:
+                return f"[{item}, ...Array<{item}>]"
+            return f"Array<{item}>"
         if kind == "object":
             fields = []
             properties = schema.get("properties", {})
             for key, value in properties.items():
                 suffix = "" if key in schema.get("required", []) else "?"
-                field = render(value).replace("\n", "\n  ")
+                field = render(value, required_alternative=required_alternative).replace("\n", "\n  ")
                 fields.append(f"  {key}{suffix}: {field};")
             # Map-shaped objects (for example state counts) keep an index signature;
             # additionalProperties: false stays a closed object. A type list such as
@@ -191,6 +208,11 @@ def generate(doc):
         ("/admin/reserved-ranges/{range}", "delete", "204"),
         ("/admin/ip-pools/{ip_pool}", "patch", "200"),
         ("/admin/ip-pools/{ip_pool}", "delete", "204"),
+        ("/projects/{project}/orbs", "post", ("202", "200")),
+        ("/projects/{project}/orbs", "get", "200"),
+        ("/projects/{project}/orbs/{orb}", "get", "200"),
+        ("/projects/{project}/orbs/{orb}/ssh-config", "get", "200"),
+        ("/projects/{project}/orbs/{orb}/console", "get", "101"),
     ]:
         op = doc["paths"][path][method]
         name = op["operationId"]
@@ -201,9 +223,9 @@ def generate(doc):
                     param = components["parameters"][param["$ref"].split("/")[-1]]
                 # Conditional headers ride along the request, not the JSON body; the
                 # dashboard client maps SsoConfig.etag onto If-Match for 412 handling.
-                assert param["in"] in ("header", "path"), name
-                if param["in"] == "path":
-                    extras[param["name"]] = (param["schema"], True)
+                assert param["in"] in ("header", "path", "query"), name
+                if param["in"] in ("path", "query"):
+                    extras[param["name"]] = (param["schema"], param.get("required", False))
                     continue
                 assert param["name"] in ("If-Match", "If-None-Match", "Idempotency-Key"), name
                 if param["name"] == "If-None-Match":
@@ -254,20 +276,21 @@ def generate(doc):
             }) if properties else "void"
             if extras:
                 request = render_params(extras) + ("" if request == "void" else " & " + request)
-        success = op["responses"][status]
-        if "$ref" in success:
-            success = components["responses"][success["$ref"].split("/")[-1]]
         redirect = f", status: {status}" if status == "302" else ""
-        # 204 and redirect replies carry no JSON body to bind. A stream binds its single
-        # non-JSON media type (text/event-stream) so every SSE event stays typed.
-        media = success.get("content", {})
-        content = media.get("application/json", {}).get("schema")
-        if content is None and len(media) == 1:
-            content = next(iter(media.values())).get("schema")
-        response = "void" if redirect or content is None else render(content)
+        responses = []
+        for code in (status,) if isinstance(status, str) else status:
+            success = op["responses"][code]
+            if "$ref" in success:
+                success = components["responses"][success["$ref"].split("/")[-1]]
+            # Bind a single non-JSON media type for SSE and text downloads.
+            media = success.get("content", {})
+            content = media.get("application/json", {}).get("schema")
+            if content is None and len(media) == 1:
+                content = next(iter(media.values())).get("schema")
+            responses.append("void" if redirect or content is None else render(content))
         operations.append(f'  {name}: {{ method: "{method.upper()}", url: "{base}{path}"{redirect} }},')
         types[name[0].upper() + name[1:] + "Input"] = request
-        types[name[0].upper() + name[1:] + "Output"] = response
+        types[name[0].upper() + name[1:] + "Output"] = " | ".join(responses)
     lines = ["// Generated by ci/dashboard_client.py from api/nephos-api.yaml.",
              "export const operations = {", *operations, "} as const;", ""]
     lines.extend(f"export type {name} = {body};" for name, body in types.items())

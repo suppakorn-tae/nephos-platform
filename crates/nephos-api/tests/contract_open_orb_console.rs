@@ -194,7 +194,17 @@ fn openapi_declares_open_orb_console_contract() {
     assert!(get.contains("      x-min-role: viewer\n"));
     assert!(get.contains("      x-write: false\n"));
     assert!(get.contains("      x-strata:\n      - ConsoleService.Attach\n"));
+    assert!(get.contains("Console access is independent of SSH methods and console_autologin."));
+    assert!(get.contains("unknown legacy policy gives no autologin guarantee"));
+    assert!(
+        get.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .contains("pending or creating Orbs regardless of client flags")
+    );
+    assert!(get.contains("Close on lost authorization."));
     assert!(!get.contains("\n      requestBody:"));
+    assert_eq!(get.matches("        in: query\n").count(), 1);
 
     let parameters = block(block(CONTRACT, 0, "components"), 2, "parameters");
     for (component, name) in [("ProjectId", "project"), ("OrbId", "orb")] {

@@ -3,13 +3,14 @@
 use axum::http::{HeaderValue, Method, StatusCode};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
 const PROJECT_ID: &str = "0194861d-e520-7500-8000-000000000001";
 const ORB_ID: &str = "0194861d-e520-7500-8000-000000000002";
 const NODE_ID: &str = "0194861d-e520-7500-8000-000000000003";
 const ROOT_VOLUME_ID: &str = "0194861d-e520-7500-8000-000000000004";
 const DATA_VOLUME_ID: &str = "0194861d-e520-7500-8000-000000000005";
+const SSH_KEY_ID: &str = "0194861d-e520-7500-8000-000000000006";
 const REQUEST_TAG: &str = "\"orb-v1\"";
 const RESPONSE_TAG: &str = "\"orb-v2\"";
 
@@ -63,6 +64,14 @@ where
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
 struct Ref {
+    #[serde(deserialize_with = "uuid_string")]
+    id: String,
+    name: String,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct SshKeyRef {
     #[serde(deserialize_with = "uuid_string")]
     id: String,
     name: String,
@@ -127,7 +136,58 @@ struct Orb {
     generation: i64,
     created_at: String,
     volumes: Vec<AttachedVolume>,
+    #[serde(
+        default,
+        deserialize_with = "present_non_null",
+        skip_serializing_if = "Option::is_none"
+    )]
+    ssh_keys: Option<Vec<SshKeyRef>>,
+    #[serde(
+        default,
+        deserialize_with = "present_non_null",
+        skip_serializing_if = "Option::is_none"
+    )]
+    has_ssh_password: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present_non_null",
+        skip_serializing_if = "Option::is_none"
+    )]
+    console_autologin: Option<bool>,
     etag: String,
+    #[serde(flatten, deserialize_with = "orb_read_options")]
+    options: Map<String, Value>,
+}
+
+// Preserve optional Workload and Orb fields covered by the OpenAPI validator.
+fn orb_read_options<'de, D: Deserializer<'de>>(d: D) -> Result<Map<String, Value>, D::Error> {
+    const ALLOWED: &[&str] = &[
+        "hostname",
+        "labels",
+        "state_message",
+        "size",
+        "max_millivcpu",
+        "max_ram_mib",
+        "node_picked_by_user",
+        "observed_generation",
+        "interface",
+        "created_by",
+        "updated_at",
+        "reported_at",
+        "image",
+        "recipes",
+        "device",
+        "backup_policy",
+        "connect",
+    ];
+    let options = Map::<String, Value>::deserialize(d)?;
+    if let Some(field) = options
+        .keys()
+        .find(|field| !ALLOWED.contains(&field.as_str()))
+    {
+        return Err(D::Error::unknown_field(field, ALLOWED));
+    }
+    Ok(options)
 }
 
 #[test]
@@ -228,7 +288,11 @@ fn success_response_matches_contract() {
                 delete_with_workload: false,
             },
         ],
+        ssh_keys: None,
+        has_ssh_password: Some(false),
+        console_autologin: Some(true),
         etag: RESPONSE_TAG.into(),
+        options: Map::new(),
     };
     let encoded = serde_json::to_value(&fixture).unwrap();
     assert_eq!(
@@ -244,6 +308,8 @@ fn success_response_matches_contract() {
                 {"id": DATA_VOLUME_ID, "name": "synthetic-data", "kind": "data",
                  "size_gib": 40, "delete_with_workload": false}
             ],
+            "has_ssh_password": false,
+            "console_autologin": true,
             "etag": RESPONSE_TAG
         })
     );
@@ -253,6 +319,19 @@ fn success_response_matches_contract() {
     );
     assert_eq!(StatusCode::OK.as_u16(), 200);
     assert_eq!(HeaderValue::from_str(&fixture.etag).unwrap(), RESPONSE_TAG);
+
+    let mut with_keys = encoded.clone();
+    with_keys["ssh_keys"] = json!([{"id": SSH_KEY_ID, "name": "synthetic-key"}]);
+    let orb_with_keys = serde_json::from_value::<Orb>(with_keys.clone()).unwrap();
+    assert_eq!(serde_json::to_value(orb_with_keys).unwrap(), with_keys);
+    for field in ["ssh_password_hash", "generated_private_key"] {
+        let mut invalid = with_keys.clone();
+        invalid["ssh_keys"][0][field] = json!("synthetic-secret");
+        assert!(
+            serde_json::from_value::<Orb>(invalid).is_err(),
+            "accepted ssh_keys[0].{field}"
+        );
+    }
 
     for field in [
         "id",
@@ -283,6 +362,25 @@ fn success_response_matches_contract() {
             serde_json::from_value::<Orb>(missing).is_err(),
             "missing volumes[0].{field}"
         );
+    }
+    let mut legacy = encoded.clone();
+    for field in ["has_ssh_password", "console_autologin"] {
+        legacy.as_object_mut().unwrap().remove(field);
+    }
+    let legacy_orb = serde_json::from_value::<Orb>(legacy.clone()).unwrap();
+    assert_eq!(legacy_orb.has_ssh_password, None);
+    assert_eq!(legacy_orb.console_autologin, None);
+    assert_eq!(serde_json::to_value(legacy_orb).unwrap(), legacy);
+    for (field, value) in [
+        ("has_ssh_password", json!("true")),
+        ("console_autologin", json!(null)),
+        ("has_console_password", json!(true)),
+        ("ssh_password", json!("synthetic-password")),
+        ("ssh_password_hash", json!("synthetic-hash")),
+    ] {
+        let mut invalid = encoded.clone();
+        invalid[field] = value;
+        assert!(serde_json::from_value::<Orb>(invalid).is_err());
     }
     let mut invalid_kind = encoded;
     invalid_kind["kind"] = json!("spark");

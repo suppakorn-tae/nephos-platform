@@ -14,7 +14,9 @@ const ORB: &str = "0195fa62-4820-7000-8000-000000000005";
 const JOB: &str = "0195fa62-4820-7000-8000-000000000006";
 const NODE: &str = "0195fa62-4820-7000-8000-000000000007";
 
-const ORB_CREATE_REQUIRED: &[&str] = &["image_id", "size"];
+const PUBLIC_KEY: &str =
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fixture";
+const ORB_CREATE_REQUIRED: &[&str] = &["image_id", "size", "ssh"];
 const CREATE_RESULT_REQUIRED: &[&str] = &["operation", "resource"];
 const PLACEMENT_CHECK_REQUIRED: &[&str] = &["fits", "violations", "candidate_nodes"];
 
@@ -116,6 +118,127 @@ enum OrbSizeChoice {
 struct OrbCreate {
     image_id: Uuid,
     size: OrbSizeChoice,
+    #[serde(deserialize_with = "ssh_access")]
+    ssh: OrbSshAccess,
+    #[serde(flatten, deserialize_with = "orb_create_options")]
+    options: Map<String, Value>,
+}
+
+// Preserve optional fields covered by the OpenAPI validator while rejecting retired fields.
+fn orb_create_options<'de, D: Deserializer<'de>>(d: D) -> Result<Map<String, Value>, D::Error> {
+    const ALLOWED: &[&str] = &[
+        "name",
+        "labels",
+        "root_disk_gib",
+        "full_clone",
+        "node_id",
+        "device_id",
+        "network",
+        "recipes",
+        "data_volumes",
+        "user_data",
+    ];
+    let options = Map::<String, Value>::deserialize(d)?;
+    if let Some(field) = options
+        .keys()
+        .find(|field| !ALLOWED.contains(&field.as_str()))
+    {
+        return Err(D::Error::unknown_field(field, ALLOWED));
+    }
+    Ok(options)
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct OrbSshAccess {
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    key_ids: Option<Vec<Uuid>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    generate: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pasted_keys: Option<Vec<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    password: Option<String>,
+}
+
+fn ssh_access<'de, D: Deserializer<'de>>(d: D) -> Result<OrbSshAccess, D::Error> {
+    let access = OrbSshAccess::deserialize(d)?;
+    let pasted_keys = access.pasted_keys.as_deref().unwrap_or_default();
+    if pasted_keys.iter().any(|key| !public_key_line(key)) {
+        return Err(D::Error::custom("expected OpenSSH public key lines"));
+    }
+    let invalid_password = access
+        .password
+        .as_ref()
+        .is_some_and(|password| password.chars().count() < 8 || password.trim().is_empty());
+    if invalid_password {
+        return Err(D::Error::custom(
+            "expected a nonblank SSH password of at least eight characters",
+        ));
+    }
+    if access.key_ids.as_ref().is_none_or(Vec::is_empty)
+        && access.generate != Some(true)
+        && pasted_keys.is_empty()
+        && access.password.is_none()
+    {
+        return Err(D::Error::custom("expected at least one SSH credential"));
+    }
+    Ok(access)
+}
+
+// Check the fixture's wire syntax. The provisioning handler must validate the decoded key.
+fn public_key_line(key: &str) -> bool {
+    let mut fields = key.split([' ', '\t']).filter(|field| !field.is_empty());
+    !key.starts_with(char::is_whitespace)
+        && !key.contains(['\r', '\n'])
+        && matches!(
+            fields.next(),
+            Some(
+                "ssh-ed25519"
+                    | "ssh-rsa"
+                    | "ecdsa-sha2-nistp256"
+                    | "ecdsa-sha2-nistp384"
+                    | "ecdsa-sha2-nistp521"
+                    | "sk-ssh-ed25519@openssh.com"
+                    | "sk-ecdsa-sha2-nistp256@openssh.com"
+            )
+        )
+        && fields.next().is_some_and(|encoded| {
+            let data = encoded.trim_end_matches('=');
+            !data.is_empty()
+                && encoded.len().is_multiple_of(4)
+                && data
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/'))
+                && match encoded.len() - data.len() {
+                    0 => true,
+                    1 => data
+                        .as_bytes()
+                        .last()
+                        .is_some_and(|byte| b"AEIMQUYcgkosw048".contains(byte)),
+                    2 => data
+                        .as_bytes()
+                        .last()
+                        .is_some_and(|byte| b"AQgw".contains(byte)),
+                    _ => false,
+                }
+        })
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -214,7 +337,11 @@ fn request_matches_contract() {
         path: round_trip(json!({"project": PROJECT})),
         headers: round_trip(json!({"Idempotency-Key": KEY})),
         query: round_trip(json!({"validate_only": true})),
-        body: round_trip(json!({"image_id": IMAGE, "size": {"millivcpu": 2000, "ram_mib": 4096}})),
+        body: round_trip(json!({
+            "image_id": IMAGE,
+            "size": {"millivcpu": 2000, "ram_mib": 4096},
+            "ssh": {"key_ids": [KEY]}
+        })),
     };
 
     assert_eq!(request.method, Method::POST);
@@ -229,7 +356,19 @@ fn request_matches_contract() {
     assert!(round_trip::<Headers>(json!({})).idempotency_key.is_none());
     assert!(round_trip::<Query>(json!({})).validate_only.is_none());
     round_trip::<Query>(json!({"validate_only": false}));
-    round_trip::<OrbCreate>(json!({"image_id": IMAGE, "size": {"size_id": SIZE}}));
+    round_trip::<OrbCreate>(json!({
+        "name": "synthetic-orb", "image_id": IMAGE, "size": {"size_id": SIZE},
+        "ssh": {"generate": true}
+    }));
+    for ssh in [
+        json!({"key_ids": [KEY]}),
+        json!({"generate": true}),
+        json!({"pasted_keys": [PUBLIC_KEY]}),
+        json!({"password": "synthetic-password"}),
+        json!({"key_ids": [KEY], "password": "synthetic-password"}),
+    ] {
+        round_trip::<OrbCreate>(json!({"image_id": IMAGE, "size": {"size_id": SIZE}, "ssh": ssh}));
+    }
 }
 
 #[test]
@@ -237,11 +376,13 @@ fn invalid_requests_are_rejected() {
     reject_missing::<Path>(&json!({"project": PROJECT}), &["project"]);
     assert!(serde_json::from_value::<Path>(json!({"project": "bad"})).is_err());
 
-    let body = json!({"image_id": IMAGE, "size": {"size_id": SIZE}});
+    let body = json!({"image_id": IMAGE, "size": {"size_id": SIZE}, "ssh": {"generate": true}});
     reject_missing::<OrbCreate>(&body, ORB_CREATE_REQUIRED);
     assert!(
-        serde_json::from_value::<OrbCreate>(json!({"image_id": "bad", "size": body["size"]}))
-            .is_err()
+        serde_json::from_value::<OrbCreate>(json!({
+            "image_id": "bad", "size": body["size"], "ssh": body["ssh"]
+        }))
+        .is_err()
     );
     for size in [
         json!({"size_id": "bad"}),
@@ -252,12 +393,32 @@ fn invalid_requests_are_rejected() {
         json!({"millivcpu": 257000, "ram_mib": 4096}),
         json!({"millivcpu": 2000, "ram_mib": 127}),
     ] {
-        let invalid = json!({"image_id": IMAGE, "size": size});
+        let invalid = json!({"image_id": IMAGE, "size": size, "ssh": body["ssh"]});
         assert!(
             serde_json::from_value::<OrbCreate>(invalid.clone()).is_err(),
             "{invalid}"
         );
     }
+
+    for ssh in [
+        json!(null),
+        json!({}),
+        json!({"generate": false, "key_ids": [], "pasted_keys": []}),
+        json!({"key_ids": ["not-a-uuid"]}),
+        json!({"pasted_keys": [" "]}),
+        json!({"pasted_keys": ["ssh-ed25519 $$$"]}),
+        json!({"pasted_keys": ["ssh-ed25519 A"]}),
+        json!({"password": "short"}),
+        json!({"generate": true, "password": "        "}),
+        json!({"generate": true, "password": null}),
+    ] {
+        let mut invalid = body.clone();
+        invalid["ssh"] = ssh;
+        assert!(serde_json::from_value::<OrbCreate>(invalid).is_err());
+    }
+    let mut retired = body;
+    retired["console_password"] = json!("synthetic-password");
+    assert!(serde_json::from_value::<OrbCreate>(retired).is_err());
 
     round_trip::<Headers>(json!({"Idempotency-Key": "x".repeat(255)}));
     for value in [json!(null), json!("x".repeat(256))] {
