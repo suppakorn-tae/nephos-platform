@@ -15,6 +15,12 @@ Preview is offline. Publication creates or resumes **Nephos × Strata · MVP 1**
 
 Group by milestone and filter Availability to Ready. The picker reads GitHub issues directly between refreshes. Availability considers prerequisites, the blocked label, assignments, reopened prerequisites and shared module or lab conflicts. Two claims on one exclusive resource block both until resolved. Assignments are advisory, so check again before editing. Use a single coordinator if several agents share one login.
 
+## Live issue coverage
+
+Run `python3 tools/mvp1/next.py --inventory --all-repos` to list every issue, including closed work, assignments and automated coordination gates. The normal picker offers ready work only. Issues without a plan marker use `GH-strata-N` or `GH-nephos-platform-N` until registered. Inspect the live brief with `--show ID` in the owning checkout. Claim and release these IDs through activity.py using the usual branch and worker arguments. These claims use GitHub assignments and handoff comments. Only registered tasks get MVP Project cards. Automated gates cannot be claimed.
+
+Use the canonical follow-up process for planned tasks. Set `insert` to true for an extra row between published order numbers and `live` to true for lab evidence. Merge both indexes before applying the exact generated markers to existing issues. Never republish those issues as duplicates.
+
 ## Screen briefs
 
 Read the matching `U*` section in [the local plan](../../docs/mvp1/README.md) even when an older GitHub issue has only an image or a flat operation list. The generator combines [screen cases and flow owners](../../docs/design/ux/inventory.md), [API schemas and roles](../../api/nephos-api.yaml), milestone assignments and [parent data and interaction rules](ui_handoff.py). Parent data comes from the owning view. A prior action explains how a result arrived. A deferred operation belongs to a later milestone. Screen tasks use typed props and callbacks, with example data only in tests.
@@ -82,7 +88,7 @@ python3 tools/mvp1/dependencies.py --apply
 
 Omit `--apply` for a read-only audit. Rerun the same command after an interruption. Each run reads live links in batches of 50 and writes only changes. After a transient timeout or throttle, it rechecks live links before retrying the current batch. The final audit checks all 5,350 planned native links and fails on missing links, superseded direct links or stale coordination states.
 
-GitHub limits a prerequisite to 100 dependents. Nine automated Nephos issues distribute the 769 affected tasks across groups of at most 94. Three groups track N01-06 for API contracts, three track N02-07 for dashboard screens and three track both N07-04 and Q01-04 for integration checks. The 1,456 tasks, their briefs and the picker retain all original prerequisites.
+GitHub limits a prerequisite to 100 dependents. Nine automated Nephos issues distribute the 769 affected tasks across groups of at most 94. Three groups track N01-06 for API contracts, three track N02-07 for dashboard screens and three track both N07-04 and Q01-04 for integration checks. The 1,460 tasks, their briefs and the picker retain all original prerequisites.
 
 The first run creates the `mvp1-coordination` label and any missing coordination issues. Keep their labels and hidden markers intact. The script verifies each replacement blocker before removing a direct link. For a full prerequisite, it frees only the slots needed to connect the groups first. It then verifies the group prerequisites, removes the remaining superseded links and fills gaps across both repositories. Unrelated manual links remain in place.
 
@@ -117,6 +123,6 @@ python3 -u tools/mvp1/dependencies.py --apply
 python3 -u tools/mvp1/activity.py sync
 ```
 
-The import reuses existing issue markers. The dependency run adds the new release blockers and verifies all 5,350 links. Use this checkout for the expanded plan so the migration recognizes both the original tasks and the additions.
+The import reuses existing issue markers. The dependency run adds the new release blockers and verifies all 5,357 links. Use this checkout for the expanded plan so the migration recognizes both the original tasks and the additions.
 
 To update published briefs after a deliberate scope change, use `python3 tools/mvp1/github_board.py --update-briefs TASK [TASK ...]`. It replaces the generated portion of each selected issue, preserves appended prerequisite links and notes, and removes `requires:live` when the updated brief uses local verification.
