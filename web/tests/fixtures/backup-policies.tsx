@@ -23,6 +23,7 @@ type FixtureData = {
   pageSize: number;
   selection?: string;
   failRead?: boolean;
+  denied?: boolean;
 };
 
 declare global {
@@ -31,7 +32,7 @@ declare global {
 }
 
 function Fixture() {
-  const { projectId, projectName, now, canWrite, pageSize, selection, failRead, rows } = globalThis.s8Data;
+  const { projectId, projectName, now, canWrite, pageSize, selection, failRead, denied, rows } = globalThis.s8Data;
   const [open, setOpen] = useState(location.hash === "#backups");
   const [query, setQuery] = useState<Ready["query"]>({ q: "", policy: "", order_by: "orb desc", page_size: pageSize });
   const [hiddenColumns, setHiddenColumns] = useState<Ready["hiddenColumns"]>([]);
@@ -116,9 +117,11 @@ function Fixture() {
     help={!compact && <Button className="t7-shell-control" aria-label="Help"><CircleHelp size={16} /></Button>}
     account={<Button className="t7-shell-control t7-shell-account" aria-label="Account">TK</Button>}>
     {open ? <BackupPoliciesView projectId={projectId} projectName={projectName} headingRef={heading}
-      onAction={onAction} state={failedRead
-        ? { kind: "error", instruction: "Try reading this project’s policies again.", requestId: "s8-read" }
-        : ready} />
+      onAction={onAction} state={denied
+        ? { kind: "denied", instruction: "Ask a project owner to restore access." }
+        : failedRead
+          ? { kind: "error", instruction: "Try reading this project’s policies again.", requestId: "s8-read" }
+          : ready} />
       : <main className="route-shell"><h1>Project overview</h1>
         <Button aria-label="Open Backups" onClick={enter}>Backups</Button></main>}
     {policy && <TurnOffBackups project={projectId} orb={policy.workload} policy={policy} returnFocus={opener}
