@@ -30,7 +30,9 @@ const entry = page => page.getByRole("button", { name: "Console", exact: true })
 const panel = page => page.getByRole("region", { name: "Console", exact: true });
 const terminal = page => panel(page).getByRole("region", { name: "Serial console output" });
 const control = (page, name) => panel(page).getByRole("button", { name, exact: true });
-const warning = page => panel(page).locator(".orb-console-ssh-warning");
+const warning = page => panel(page).locator(".orb-console-image-warning");
+const customImageWarning = "This custom image controls console login. Use the image's local credentials or connect over SSH.";
+const bootMessages = "Boot messages remain visible even if the image has no local login configured.";
 
 async function load(page, query = "") {
   await page.route("**/test-c19/fixture.js", route => route.fulfill({
@@ -52,7 +54,7 @@ async function load(page, query = "") {
   await expect(panel(page)).toHaveCount(0);
 }
 
-async function verifyConsoleFonts(page, sshOnly = false) {
+async function verifyConsoleFonts(page) {
   await page.evaluate(() => globalThis.document.fonts.ready);
   const session = await page.context().newCDPSession(page);
   try {
@@ -60,7 +62,6 @@ async function verifyConsoleFonts(page, sshOnly = false) {
     await session.send("CSS.enable");
     const { root } = await session.send("DOM.getDocument");
     const samples = [[".orb-console-info > span:nth-child(2)", "Inter"], [".orb-console-output", "IBM Plex Mono"]];
-    if (sshOnly) samples.push([".orb-console-ssh-warning code:last-of-type", "IBM Plex Mono"]);
     for (const [selector, family] of samples) {
       const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
       const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
@@ -128,10 +129,10 @@ test("C19 opens from the Console tab and delegates scoped controls without repla
   expect(requests).toEqual([]);
 });
 
-test("C19 opens via Connect, shows a scoped failure, and gates guest actions for a watcher", async ({ page }) => {
+test("C20 opens via Connect, shows a scoped failure, and gates guest actions for a viewer", async ({ page }) => {
   const events = [];
   await page.exposeFunction("observeConsole", event => events.push(event));
-  await load(page, "?alternate&failure");
+  await load(page, "?image=custom&ssh=password&viewer&failure");
   await page.getByRole("button", { name: "Connect" }).press("Enter");
   await page.getByRole("menuitem", { name: "Serial console" }).press("Enter");
   await expect(page.getByRole("button", { name: "Connect" })).toBeFocused();
@@ -157,18 +158,22 @@ test("C19 opens via Connect, shows a scoped failure, and gates guest actions for
   ]);
 });
 
-for (const [width, height, scheme, filename] of [
-  [1440, 900, "light", "C19-light.png"],
-  [1440, 900, "dark", "C19-dark.png"],
-  [320, 800, "light", "C19-320px.png"],
-  [390, 844, "dark"],
-  [768, 900, "light"],
-  [1024, 900, "dark"],
+for (const [screen, image, width, height, scheme, capture] of [
+  ["C19", "managed", 1440, 900, "light", true],
+  ["C19", "managed", 1440, 900, "dark", true],
+  ["C19", "managed", 320, 800, "light", true],
+  ["C19", "managed", 390, 844, "dark"],
+  ["C19", "managed", 768, 900, "light"],
+  ["C19", "managed", 1024, 900, "dark"],
+  ["C20", "custom", 1440, 900, "light", true],
+  ["C20", "custom", 1440, 900, "dark", true],
+  ["C20", "custom", 320, 800, "light", true],
+  ["C20", "custom", 390, 844, "dark"],
 ]) {
-  test(`C19 keeps the toolbar and terminal within the page at ${width}px in ${scheme}`, async ({ page }) => {
+  test(`${screen} keeps the toolbar and terminal within the page at ${width}px in ${scheme}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-    await load(page);
+    await load(page, `?image=${image}&ssh=keys`);
     await entry(page).press("Enter");
     for (const name of ["Send Ctrl+Alt+Del", "Copy", "Full screen"]) {
       await expect(control(page, name)).toBeVisible();
@@ -179,6 +184,7 @@ for (const [width, height, scheme, filename] of [
     const toolbar = page.locator(".orb-console-toolbar");
     const toolbarBox = await toolbar.boundingBox();
     const outputBox = await terminal(page).boundingBox();
+    await expect(panel(page).locator(".orb-console-help")).toBeVisible();
     expect(outputBox.x).toBe(toolbarBox.x);
     expect(outputBox.width).toBe(toolbarBox.width);
     expect(outputBox.y - toolbarBox.y - toolbarBox.height).toBe(8);
@@ -187,155 +193,148 @@ for (const [width, height, scheme, filename] of [
       const channels = globalThis.getComputedStyle(element).backgroundColor.match(/\d+/g)?.slice(0, 3).map(Number);
       return channels?.every(channel => channel < 128);
     })).toBe(scheme === "dark");
+    if (image === "custom") {
+      await expect(warning(page)).toHaveAttribute("data-tone", "warning");
+      const bottomLine = panel(page).getByText(bootMessages, { exact: true });
+      await expect(bottomLine).toBeVisible();
+      const bannerBox = await warning(page).boundingBox();
+      const bottomBox = await bottomLine.boundingBox();
+      expect(bannerBox.x).toBe(toolbarBox.x);
+      expect(bannerBox.width).toBe(toolbarBox.width);
+      expect(toolbarBox.y - bannerBox.y - bannerBox.height).toBe(12);
+      expect(bottomBox.y).toBeGreaterThanOrEqual(outputBox.y + outputBox.height + 8);
+      if (width === 1440) expect(Math.abs(bannerBox.y - 185)).toBeLessThanOrEqual(6);
+    }
     if (width === 1440) {
       expect(outputBox.x).toBe(80);
       expect(outputBox.width).toBe(1336);
-      expect(Math.abs(toolbarBox.y - 185)).toBeLessThanOrEqual(6);
-      expect(Math.abs(outputBox.y - 233)).toBeLessThanOrEqual(6);
-      expect(outputBox.height).toBe(600);
+      if (image === "custom") {
+        expect(Math.abs(outputBox.y - 282)).toBeLessThanOrEqual(8);
+        expect(outputBox.height).toBe(520);
+      } else {
+        expect(Math.abs(toolbarBox.y - 185)).toBeLessThanOrEqual(6);
+        expect(Math.abs(outputBox.y - 233)).toBeLessThanOrEqual(6);
+        expect(outputBox.height).toBe(600);
+      }
     }
     if (width === 320) {
       expect(await terminal(page).evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
     }
 
-    if (filename) {
+    if (capture) {
       await verifyConsoleFonts(page);
-      if (env.U28_C19_SCREENSHOTS) {
-        await mkdir(env.U28_C19_SCREENSHOTS, { recursive: true });
+      const directory = env[`U28_${screen}_SCREENSHOTS`];
+      if (directory) {
+        const filename = `${screen}-${width === 320 ? "320px" : scheme}.png`;
+        await mkdir(directory, { recursive: true });
         await entry(page).blur();
-        await page.screenshot({ path: join(env.U28_C19_SCREENSHOTS, filename), fullPage: true });
+        await page.screenshot({ path: join(directory, filename), fullPage: true });
       }
     }
   });
 }
 
-test("C20 opens from Connect, hands off to SSH by keyboard and returns to Details", async ({ page }) => {
-  const events = [];
-  const requests = [];
-  await page.exposeFunction("observeConsole", event => events.push(event));
-  page.on("request", request => {
-    if (request.method() !== "GET" || new URL(request.url()).pathname.startsWith("/api/")) requests.push(request.url());
-  });
-  page.on("websocket", socket => requests.push(socket.url()));
-  await load(page, "?ssh-only");
+for (const [ssh, label, keyCount, hasPassword] of [
+  ["keys", "key-only", "1", "false"],
+  ["password", "password-only", "0", "true"],
+  ["both", "combined", "1", "true"],
+]) {
+  for (const image of ["managed", "custom"]) {
+    const screen = image === "managed" ? "C19" : "C20";
+    test(`${screen} relays ${image} guest output with ${label} SSH access`, async ({ page }) => {
+      const events = [];
+      await page.exposeFunction("observeConsole", event => events.push(event));
+      await load(page, `?image=${image}&ssh=${ssh}`);
+      await expect(page.getByRole("main")).toHaveAttribute("data-ssh-key-count", keyCount);
+      await expect(page.getByRole("main")).toHaveAttribute("data-has-ssh-password", hasPassword);
+      await entry(page).press("Enter");
+      await expect(control(page, "Send Ctrl+Alt+Del")).toBeEnabled();
 
-  const connect = page.getByRole("button", { name: "Connect" });
-  await connect.press("Enter");
-  await page.getByRole("menuitem", { name: "Serial console" }).press("Enter");
-  await expect(connect).toBeFocused();
-  await expect(entry(page)).toHaveAttribute("aria-current", "page");
-  await expect(warning(page)).toContainText("dev-2 has SSH keys only");
-  await expect(warning(page)).toContainText("a password for ubuntu over SSH");
-  await expect(warning(page).getByText("sudo passwd ubuntu", { exact: true })).toBeVisible();
-  await expect(terminal(page)).toContainText("dev-2 login:");
-  await expect(terminal(page)).toHaveAccessibleDescription(/The prompt comes from the guest inside dev-2/);
+      const output = terminal(page);
+      if (image === "managed") {
+        await expect(output).toContainText("dev-1 login: ubuntu (automatic login)");
+        await expect(output).toContainText("ubuntu@dev-1:~$");
+        await expect(output).not.toContainText("Password:");
+        await expect(output).toHaveAccessibleDescription(/managed image is configured for automatic serial login/);
+        await expect(warning(page)).toHaveCount(0);
+        await expect(panel(page)).not.toContainText(bootMessages);
+      } else {
+        await expect(output).toContainText("edge-proxy boot report");
+        await expect(output).toContainText("Reached target multi-user.target.");
+        await expect(output).toContainText(/edge-proxy login:$/);
+        await expect(output).not.toContainText("automatic login");
+        await expect(warning(page).getByRole("status")).toHaveText(customImageWarning);
+        await expect(output).toHaveAccessibleDescription(`${customImageWarning} ${bootMessages} Press Ctrl ] to release the keyboard.`);
+      }
+      await expect(panel(page)).not.toContainText(/sudo passwd|has SSH keys only/);
 
-  await entry(page).focus();
-  await page.keyboard.press("Tab");
-  const ssh = control(page, "Use SSH");
-  await expect(ssh).toBeFocused();
-  await expect(ssh).toHaveCSS("outline-style", "solid");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Tab");
-  await expect(control(page, "Send Ctrl+Alt+Del")).toBeFocused();
-  await expect(control(page, "Copy")).toBeEnabled();
-  await expect(control(page, "Full screen")).toBeEnabled();
+      for (const name of ["Send Ctrl+Alt+Del", "Copy", "Full screen"]) {
+        await page.keyboard.press("Tab");
+        await expect(control(page, name)).toBeFocused();
+      }
+      await page.keyboard.press("Tab");
+      await expect(output).toBeFocused();
+      const scope = image === "managed"
+        ? { project: "project-ml", orb: "orb-dev" }
+        : { project: "project-edge", orb: "orb-proxy" };
+      await expect.poll(() => events).toEqual([{ action: "openOrbConsole", scope }]);
+      await page.keyboard.press("x");
+      await page.keyboard.press("Control+BracketRight");
+      await expect(output).not.toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(control(page, "Send Ctrl+Alt+Del")).toBeFocused();
+      await expect.poll(() => events).toEqual([
+        { action: "openOrbConsole", scope },
+        { action: "key", scope, text: "x" },
+      ]);
+    });
+  }
+}
 
-  const scope = { project: "project-ml", orb: "orb-dev-2" };
-  const expected = [{ action: "openOrbConsole", scope }, { action: "open-ssh", scope }];
-  await expect.poll(() => events).toEqual(expected);
-  await page.reload();
-  await expect(warning(page)).toBeVisible();
-  const details = page.getByRole("button", { name: "Details", exact: true });
-  await details.press("Enter");
-  await expect(details).toBeFocused();
-  await expect(panel(page)).toHaveCount(0);
-  expect(events).toEqual(expected);
-  expect(requests).toEqual([]);
+test("Console reports an unknown legacy image policy while relaying boot output", async ({ page }) => {
+  await load(page, "?image=legacy&ssh=both");
+  await entry(page).press("Enter");
+  await expect(terminal(page)).toHaveText("[    1.412907] Run /init as init process");
+  await expect(terminal(page)).toHaveAccessibleDescription(/console login policy is unknown/);
+  await expect(panel(page)).not.toContainText(/automatic|custom image/);
 });
 
-test("C20 uses the observed connection, guest and permissions", async ({ page }) => {
+test("C19 creating guests stay read-only while booting", async ({ page }) => {
   const events = [];
   await page.exposeFunction("observeConsole", event => events.push(event));
-  await load(page, "?ssh-only&alternate&failure");
+  await load(page, "?image=managed&ssh=password&creating");
   await entry(page).press("Enter");
-  await expect(panel(page).getByRole("alert")).toContainText("The node disconnected.");
-  await expect(warning(page)).toHaveCount(0);
-  await expect(terminal(page)).toHaveCount(0);
-  await control(page, "Retry").press("Enter");
-
-  await expect(warning(page)).toContainText("edge-proxy has SSH keys only");
-  await expect(warning(page)).toContainText("a password for operator over SSH");
-  await expect(control(page, "Use SSH")).toHaveCount(0);
-  await expect(control(page, "Send Ctrl+Alt+Del")).toBeDisabled();
-  await expect(panel(page)).toContainText("Serial console · ttyAMA1 · 9600");
   await expect(panel(page).getByText("Read-only")).toBeVisible();
-  await expect(terminal(page)).toContainText("edge-proxy boot report");
+  await expect(control(page, "Send Ctrl+Alt+Del")).toBeDisabled();
+  await expect(terminal(page)).toHaveText("[    1.412907] Run /init as init process");
   await terminal(page).press("x");
-  await terminal(page).press("Control+Alt+Delete");
+  await control(page, "Copy").press("Enter");
+  const scope = { project: "project-ml", orb: "orb-dev" };
+  await expect.poll(() => events).toEqual([
+    { action: "openOrbConsole", scope },
+    { action: "copy", scope, text: "[    1.412907] Run /init as init process" },
+  ]);
+});
+
+test("C20 blocks input after writer lease loss and hides output after access loss", async ({ page }) => {
+  const events = [];
+  await page.exposeFunction("observeConsole", event => events.push(event));
+  await load(page, "?image=custom&ssh=both");
+  await entry(page).press("Enter");
+  await terminal(page).press("x");
+  await page.evaluate(() => globalThis.setConsoleAccess("lease-lost"));
+  await expect(panel(page).getByText("Read-only")).toBeVisible();
+  await expect(control(page, "Send Ctrl+Alt+Del")).toBeDisabled();
+  await terminal(page).press("y");
   await control(page, "Copy").press("Enter");
   const scope = { project: "project-edge", orb: "orb-proxy" };
   await expect.poll(() => events).toEqual([
     { action: "openOrbConsole", scope },
-    { action: "retry", scope },
+    { action: "key", scope, text: "x" },
     { action: "copy", scope, text: await terminal(page).textContent() },
   ]);
-
-  await page.goto(fixturePath + "?ssh-only&has-password&tab=console");
-  await expect(terminal(page)).toBeVisible();
-  await expect(warning(page)).toHaveCount(0);
-  await expect(terminal(page)).toHaveAccessibleDescription(/^No graphical console/);
+  await page.evaluate(() => globalThis.setConsoleAccess("access-lost"));
+  await expect(panel(page).getByRole("alert")).toContainText("Access to this Orb was removed.");
+  await expect(terminal(page)).toHaveCount(0);
+  await expect(control(page, "Retry")).toHaveCount(0);
 });
-
-for (const [width, height, scheme, filename] of [
-  [1440, 900, "light", "C20-light.png"],
-  [1440, 900, "dark", "C20-dark.png"],
-  [320, 800, "light", "C20-320px.png"],
-]) {
-  test(`C20 keeps the warning, toolbar and terminal in view at ${width}px in ${scheme}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-    await load(page, "?ssh-only");
-    await entry(page).press("Enter");
-    for (const name of ["Use SSH", "Send Ctrl+Alt+Del", "Copy", "Full screen"]) {
-      const button = control(page, name);
-      await expect(button).toBeVisible();
-      const box = await button.boundingBox();
-      expect(box.x + box.width).toBeLessThanOrEqual(width);
-      if (width === 320) expect(box.height).toBeGreaterThanOrEqual(44);
-    }
-    const toolbar = page.locator(".orb-console-toolbar");
-    const [bannerBox, toolbarBox, outputBox] = await Promise.all([
-      warning(page).boundingBox(), toolbar.boundingBox(), terminal(page).boundingBox(),
-    ]);
-    expect(bannerBox.x).toBe(outputBox.x);
-    expect(bannerBox.width).toBe(outputBox.width);
-    expect(toolbarBox.x).toBe(outputBox.x);
-    expect(toolbarBox.width).toBe(outputBox.width);
-    expect(toolbarBox.y - bannerBox.y - bannerBox.height).toBe(12);
-    expect(outputBox.y - toolbarBox.y - toolbarBox.height).toBe(8);
-    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
-    expect(await warning(page).evaluate(element => {
-      const channels = globalThis.getComputedStyle(element).backgroundColor.match(/\d+/g)?.slice(0, 3).map(Number);
-      return channels?.every(channel => channel < 128);
-    })).toBe(scheme === "dark");
-
-    if (width === 1440) {
-      // C20's desktop reference places the warning above the toolbar at the same left gutter.
-      expect(outputBox.x).toBe(80);
-      expect(outputBox.width).toBe(1336);
-      expect(Math.abs(bannerBox.y - 184)).toBeLessThanOrEqual(6);
-      expect(Math.abs(outputBox.y - 282)).toBeLessThanOrEqual(8);
-      expect(outputBox.height).toBe(520);
-    } else {
-      expect(await terminal(page).evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
-    }
-
-    await verifyConsoleFonts(page, true);
-    if (env.U28_C20_SCREENSHOTS) {
-      await mkdir(env.U28_C20_SCREENSHOTS, { recursive: true });
-      await entry(page).blur();
-      await page.screenshot({ path: join(env.U28_C20_SCREENSHOTS, filename), fullPage: true });
-    }
-  });
-}
