@@ -1,6 +1,6 @@
 # Offline schema upgrades
 
-Fresh Nephos stores use `database/schema.sql` with SQLite `user_version` 7.
+Fresh Nephos stores use `database/schema.sql` with SQLite `user_version` 8.
 Use the migration runner on a consistent, offline Nephos snapshot. Keep a
 verified backup at the same Raft index. Never modify a running replica or
 apply a schema change to only one member of a cluster. This tool does not
@@ -20,6 +20,7 @@ unversioned layouts and refuses unknown schemas.
 | Version 4 | Add destination revisions, workload bindings and encrypted system backups. Existing folder policies stay unbound. Verify and bind them before switching destinations. System backups start off. |
 | Version 5 | Install durable policy revisions and manifest pins. Existing policies start at revision zero. Existing points remain unverified until independently validated against trusted records. Do not infer disk identity or trust from filenames. |
 | Version 6 | Preserve account IDs, password hashes and OIDC bindings. Both methods can coexist. SSO-only enforcement defaults to off. |
+| Version 7 | Add nullable Orb access booleans. Existing workloads and saved SSH key references stay intact. Both new values start unknown. |
 | Current schema | Verify integrity and hostname uniqueness without rewriting the store. |
 
 The runner holds a single write transaction. It disables foreign key actions
@@ -29,6 +30,19 @@ VPC and schema parity with a fresh store. Resolve any reported conflict in
 the source data before retrying. The tool never chooses a replacement DNS
 name. On failure the transaction rolls back. For a later rollback restore the
 verified backup with the matching application version.
+
+## Orb access metadata
+
+Use `workload_ssh_key` for saved SSH key references. Store only SSH password
+presence in `workload.has_ssh_password`. Keep Orb passwords and hashes out of
+the workload store, job payloads and logs.
+
+Read `workload.console_autologin` independently from SSH. True means trusted
+managed serial autologin. False means the guest uses its own login policy.
+Omit each field from Orb responses when its value is NULL. An unknown
+console policy gives no autologin guarantee. Migration 008 preserves
+`has_console_password` as historical data and leaves both new fields NULL
+regardless of its value.
 
 `000_legacy.sql` is the pre-hostname baseline from Nephos commit
 `d8ec871` (Git blob `41866cbc5b53eab36280a30c9538ef2cc8bab906`).

@@ -5,7 +5,7 @@ use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
 use std::{io, path::Path};
 
 const SCHEMA: &str = include_str!("../../../../database/schema.sql");
-const SCHEMA_VERSION: i64 = 7;
+const SCHEMA_VERSION: i64 = 8;
 
 impl SqliteStore {
     /// Initialize a disposable SQLite file in WAL mode, preserving any current schema and rows.

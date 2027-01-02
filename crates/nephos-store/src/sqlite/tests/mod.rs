@@ -36,7 +36,7 @@ async fn migration_rerun_preserves_version_and_rows() -> Result<(), Box<dyn std:
     let version: i64 = sqlx::query_scalar("PRAGMA user_version")
         .fetch_one(&pool)
         .await?;
-    assert_eq!(version, 7);
+    assert_eq!(version, 8);
     sqlx::raw_sql(include_str!("fixtures.sql"))
         .execute(&pool)
         .await?;
@@ -127,5 +127,6 @@ async fn removal_is_visible_at_the_next_snapshot() -> Result<(), Box<dyn std::er
     Ok(())
 }
 mod naming;
+mod orb_access;
 mod proposal;
 mod restore;
