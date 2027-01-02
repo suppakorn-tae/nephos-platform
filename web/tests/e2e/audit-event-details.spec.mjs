@@ -145,6 +145,7 @@ test("O26 renders changed project values and follows permission changes and read
 });
 
 const timeMenu = page => page.getByRole("menu", { name: "Time range" });
+const timeTrigger = page => page.getByRole("button", { name: /^Time range(?:: .+)?$/ });
 
 for (const [label, theme, width] of [["light", "light", 1440], ["dark", "dark", 1440], ["narrow", "light", 320]]) {
   test(`U41-O9 opens the time filter from Event history in ${label}`, async ({ page }, info) => {
@@ -171,16 +172,19 @@ for (const [label, theme, width] of [["light", "light", 1440], ["dark", "dark", 
     await expect(control(page, "Next page")).toBeDisabled();
     expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBe(width);
 
-    const trigger = control(page, "Time range: Last 7 days");
+    const trigger = timeTrigger(page);
+    await expect(trigger).toHaveAccessibleName("Time range: Last 7 days");
     const triggerBox = await trigger.boundingBox();
     await trigger.press("Enter");
     const menu = timeMenu(page);
+    const firstPreset = menu.getByRole("menuitemradio", { name: "Last 1 hour" });
+    const customRange = menu.getByRole("menuitem", { name: "Custom range…" });
     await expect(menu.getByRole("menuitemradio")).toHaveText([
       "Last 1 hour", "Last 1 day", "Last 7 days", "Last 30 days", "Last 1 year",
     ]);
     await expect(menu.getByRole("menuitemradio", { name: "Last 7 days" })).toBeChecked();
-    await expect(menu.getByRole("menuitem", { name: "Custom range…" })).toBeVisible();
-    await expect(menu.getByRole("menuitemradio", { name: "Last 1 hour" })).toBeFocused();
+    await expect(customRange).toBeVisible();
+    await expect(firstPreset).toBeFocused();
     await expect(menu).toHaveCSS("background-color", theme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)");
     const menuBox = await menu.boundingBox();
     expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
@@ -194,24 +198,29 @@ for (const [label, theme, width] of [["light", "light", 1440], ["dark", "dark", 
 
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
+    await expect(trigger).toHaveAccessibleName("Time range: Last 7 days");
     await expect(trigger).toBeFocused();
     expect(intents).toEqual([]);
 
     await trigger.press("Enter");
+    await expect(firstPreset).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(menu.getByRole("menuitemradio", { name: "Last 1 day" })).toBeFocused();
     await page.keyboard.press("Enter");
-    const updated = control(page, "Time range: Last 1 day");
-    await expect(updated).toBeFocused();
+    await expect(trigger).toHaveAccessibleName("Time range: Last 1 day");
+    await expect(trigger).toBeFocused();
     await expect(page.getByRole("heading", { name: "Activity (2)" })).toBeVisible();
-    await updated.press("Enter");
+    await trigger.press("Enter");
+    await expect(firstPreset).toBeFocused();
     await page.keyboard.press("End");
+    await expect(customRange).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(updated).toBeFocused();
+    await expect(trigger).toHaveAccessibleName("Time range: Last 1 day");
+    await expect(trigger).toBeFocused();
     await expect.poll(() => intents).toEqual([{ type: "preset", value: "1d" }, { type: "custom-range" }]);
 
     await page.reload();
-    await expect(trigger).toBeVisible();
+    await expect(control(page, "Time range: Last 7 days")).toBeVisible();
     await expect(menu).toHaveCount(0);
     expect(intents).toHaveLength(2);
     expect(requests).toEqual([]);
@@ -235,7 +244,9 @@ test("U41-O9 reflects a different owner page, cursor, access and read failure", 
   await expect.poll(() => intents).toEqual([{ type: "retry" }, { type: "page", value: "opaque-next" }]);
 
   await control(page, "Remove time filter: Last 30 days").press("Enter");
-  await expect(control(page, "Time range")).toBeFocused();
+  const trigger = timeTrigger(page);
+  await expect(trigger).toHaveAccessibleName("Time range");
+  await expect(trigger).toBeFocused();
   await expect(control(page, "Clear filters")).toHaveCount(0);
 
   const who = page.getByRole("combobox", { name: "Who" });
