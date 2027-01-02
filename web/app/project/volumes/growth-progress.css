@@ -1,6 +1,4 @@
 /* Aligns the S26 summary and desktop controls to the reference drawer. */
-/* Neutralise the S3 fixture's .s13-fixture dl 3-col grid leaking onto this drawer's summary (S25 shares the leak; shared-fixture fix tracked separately). */
-.growth-progress .operation-summary { grid-template-columns: none; }
 .growth-progress .operation-summary .status-badge {
   justify-content: center;
   font-size: var(--type-body);
