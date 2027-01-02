@@ -4,6 +4,7 @@
 import { Check, ChevronDown, X } from "lucide-react";
 import { useId, type FormEvent } from "react";
 import { FormField } from "../../../components/forms/form-field";
+import { ValidationMessage } from "../../../components/forms/validation-message";
 import { Button } from "../../../components/ui/button";
 import { Checkbox } from "../../../components/ui/checkbox";
 import {
@@ -15,7 +16,7 @@ import { RadioGroup, RadioGroupItem } from "../../../components/ui/radio-group";
 import { Select, SelectItem } from "../../../components/ui/select";
 import { Switch } from "../../../components/ui/switch";
 import { Textarea } from "../../../components/ui/textarea";
-import type { AdminIpPool, QuotaLine, Ref, SshKey } from "../../../data/contract";
+import type { AdminIpPool, OrbCreate, OrbSshAccess, QuotaLine, Ref, SshKey } from "../../../data/contract";
 import type { CreateOrbRequest } from "./create-orb";
 import { CreateOrbLayout, CreateOrbSummary } from "./create-orb-layout";
 import "./create-orb-network-access.css";
@@ -28,21 +29,12 @@ export type OrbNetworkAccessDraft = {
   publicIpEnabled: boolean;
   poolId: string;
   securityGroupIds: readonly string[];
-  sshMode: SshMode;
+  sshMode: SshMode | null;
   savedKeyIds: readonly string[];
   pastedKeys: string;
-  consolePassword: string;
-};
-
-// C6 projection of OrbCreate. VPC scopes the picker while subnet_id identifies the attachment.
-type NetworkAccessBody = {
-  network: {
-    subnet_id: string;
-    security_group_ids: string[];
-    public_ip: { enabled: false } | { enabled: true; pool_id: string };
-  };
-  ssh: { key_ids: string[] } | { generate: true } | { pasted_keys: string[] };
-  console_password?: string;
+  passwordEnabled: boolean;
+  /** Keep the SSH password only in the active, in-memory draft. */
+  sshPassword: string;
 };
 
 type Pool = Pick<AdminIpPool, "id" | "name" | "range_start" | "range_end" | "is_default">;
@@ -58,8 +50,9 @@ export type CreateOrbNetworkAccessProps = {
   securityGroups: readonly SecurityGroup[];
   rulePresets: readonly Ref[];
   savedKeys: readonly SavedKey[];
+  /** The owner discards this in-memory draft when the creation flow ends. */
   draft: OrbNetworkAccessDraft;
-  baseBody: CreateOrbRequest["body"];
+  baseBody: Omit<OrbCreate, "network" | "ssh">;
   /** Resolved values for the fields edited elsewhere in the flow. */
   summary: { image: string; size: string; rootDisk: string; node: string };
   quotaAfter?: readonly QuotaLine[];
@@ -69,7 +62,7 @@ export type CreateOrbNetworkAccessProps = {
   onBackToProject: (project: string) => void;
   onBackToOrbs: (project: string) => void;
   onDraftChange: (draft: OrbNetworkAccessDraft) => void;
-  onCreate: (request: CreateOrbRequest & { body: NetworkAccessBody }) => void;
+  onCreate: (request: { target: CreateOrbRequest["target"]; body: OrbCreate }) => void;
   onCancel: (target: CreateOrbRequest["target"]) => void;
 };
 
@@ -85,6 +78,18 @@ const sshModes = {
   generate: ["Generate a key", "Shown once"],
   paste: ["Paste a key", "This Orb only"],
 } satisfies Record<SshMode, [string, string]>;
+
+// Match OrbSshAccess's OpenSSH line syntax and check the encoded key type.
+const publicKeyPattern = /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)[ \t]+((?=[A-Za-z0-9+/])(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?)(?:[ \t]+[^\r\n]*)?$/;
+
+function isPublicKey(line: string) {
+  const match = publicKeyPattern.exec(line);
+  if (!match) return false;
+  const [, algorithm, encoded] = match;
+  const decoded = atob(encoded);
+  const header = String.fromCharCode(0, 0, 0, algorithm.length) + algorithm;
+  return decoded.startsWith(header) && decoded.length > header.length;
+}
 
 function poolLabel(pool: Pool) {
   const prefix = pool.range_start.slice(0, pool.range_start.lastIndexOf(".") + 1);
@@ -110,33 +115,49 @@ export function CreateOrbNetworkAccess({
   const groups = securityGroups.filter(entry => entry.vpc.id === vpc?.id);
   const selectedGroups = groups.filter(entry => draft.securityGroupIds.includes(entry.id));
   const selectedKeys = savedKeys.filter(entry => draft.savedKeyIds.includes(entry.id));
-  const pastedKeys = draft.pastedKeys.split(/\r?\n/).map(key => key.trim()).filter(Boolean);
-  const shortPassword = !!draft.consolePassword && Array.from(draft.consolePassword).length < 8;
+  const [firstPastedKey, ...otherPastedKeys] = draft.sshMode === "paste"
+    ? draft.pastedKeys.split(/\r?\n/).map(key => key.trim()).filter(Boolean) : [];
+  const [firstSavedKey, ...otherSavedKeys] = draft.savedKeyIds;
+  const savedKeyError = draft.sshMode !== "saved" ? undefined
+    : !firstSavedKey ? "Select at least one saved key."
+    : selectedKeys.length !== draft.savedKeyIds.length ? "Remove unavailable saved keys." : undefined;
+  const pastedKeyError = draft.sshMode !== "paste" ? undefined
+    : !firstPastedKey ? "Paste at least one public key."
+    : ![firstPastedKey, ...otherPastedKeys].every(isPublicKey) ? "Enter a valid OpenSSH public key on each line." : undefined;
+  const passwordError = !draft.passwordEnabled ? undefined
+    : !draft.sshPassword.trim() ? "Enter an SSH password."
+    : Array.from(draft.sshPassword).length < 8 ? "Use at least 8 characters." : undefined;
+  const methodError = !draft.sshMode && !draft.passwordEnabled ? "Choose a key, a password or both." : undefined;
+  const keyAccess = draft.sshMode === "generate" ? { generate: true } as const
+    : draft.sshMode === "saved" && firstSavedKey && !savedKeyError
+      ? { key_ids: [firstSavedKey, ...otherSavedKeys] satisfies [string, ...string[]] }
+    : firstPastedKey && !pastedKeyError
+      ? { pasted_keys: [firstPastedKey, ...otherPastedKeys] satisfies [string, ...string[]] } : undefined;
+  const passwordAccess = draft.passwordEnabled && !passwordError ? { password: draft.sshPassword } : undefined;
+  const ssh: OrbSshAccess | undefined = keyAccess ? { ...keyAccess, ...passwordAccess } : passwordAccess;
   const ipCap = quotaAfter?.find(line => line.resource === "public_ip")?.cap;
   const presets = new Intl.ListFormat("en").format(rulePresets.map(preset => preset.name));
   const blockReason = !canCreate ? "Requires a project member or owner."
     : !subnet ? "Choose a VPC and subnet first."
     : draft.publicIpEnabled && !pool ? "Choose a pool first."
     : selectedGroups.length !== draft.securityGroupIds.length ? "Review unavailable security groups."
-    : draft.sshMode === "saved" && selectedKeys.length !== draft.savedKeyIds.length ? "Review unavailable saved keys."
-    : draft.sshMode === "paste" && !pastedKeys.length ? "Paste a public key first."
-    : shortPassword ? "Fix the console password field first."
-    : undefined;
+    : methodError ?? savedKeyError ?? pastedKeyError ?? passwordError;
+
+  function changeKeySource(sshMode: SshMode | null) {
+    patch({ sshMode, savedKeyIds: [], pastedKeys: "" });
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || blockReason || !subnet) return;
-    const publicIp: NetworkAccessBody["network"]["public_ip"] = pool && draft.publicIpEnabled
+    if (pending || blockReason || !subnet || !ssh) return;
+    const publicIp = pool && draft.publicIpEnabled
       ? { enabled: true, pool_id: pool.id } : { enabled: false };
-    const ssh: NetworkAccessBody["ssh"] = draft.sshMode === "generate" ? { generate: true }
-      : draft.sshMode === "paste" ? { pasted_keys: pastedKeys } : { key_ids: [...draft.savedKeyIds] };
     onCreate({
       target: { project: project.id },
       body: {
         ...baseBody,
         network: { subnet_id: subnet.id, security_group_ids: [...draft.securityGroupIds], public_ip: publicIp },
         ssh,
-        ...(draft.consolePassword ? { console_password: draft.consolePassword } : {}),
       },
     });
   }
@@ -219,10 +240,25 @@ export function CreateOrbNetworkAccess({
           </div>}
         </FormField>
 
-        <div className="orb-access-ssh">
+        <div className="orb-access-ssh" role="group" aria-labelledby={`${id}-ssh`}
+          aria-describedby={methodError ? `${id}-ssh-error` : undefined}>
           <span id={`${id}-ssh`} className="form-field-label">SSH access</span>
-          <RadioGroup className="orb-access-modes" value={draft.sshMode} disabled={pending}
-            aria-labelledby={`${id}-ssh`} onValueChange={mode => patch({ sshMode: mode as SshMode })}>
+          <div className="orb-access-methods">
+            <Label className="orb-access-method">
+              <Checkbox checked={draft.sshMode !== null} disabled={pending}
+                onCheckedChange={checked => changeKeySource(checked === true ? "saved" : null)} />
+              Key
+            </Label>
+            <Label className="orb-access-method">
+              <Checkbox checked={draft.passwordEnabled} disabled={pending}
+                onCheckedChange={checked => patch({ passwordEnabled: checked === true, sshPassword: "" })} />
+              Password
+            </Label>
+          </div>
+          <ValidationMessage id={`${id}-ssh-error`} messages={methodError ? [methodError] : []} />
+          {draft.sshMode && <RadioGroup className="orb-access-modes" value={draft.sshMode} disabled={pending}
+            aria-label="SSH key source" aria-describedby={savedKeyError ? `${id}-saved-error` : undefined}
+            onValueChange={mode => changeKeySource(mode as SshMode)}>
             {(Object.keys(sshModes) as SshMode[]).map(mode => {
               const [label, hint] = sshModes[mode];
               return <Label key={mode} className="create-orb-image orb-access-mode"
@@ -234,7 +270,7 @@ export function CreateOrbNetworkAccess({
                   <span className="create-orb-image-check" aria-hidden="true"><Check size={12} /></span>}
               </Label>;
             })}
-          </RadioGroup>
+          </RadioGroup>}
           {draft.sshMode === "saved" && <div className="orb-access-saved">
             {savedKeys.length ? <table aria-label="Saved SSH keys">
               <thead><tr><th scope="col"><span className="sr-only">Selection</span></th>
@@ -254,20 +290,23 @@ export function CreateOrbNetworkAccess({
                 Remove unavailable key
               </Button>)}
           </div>}
-          {draft.sshMode === "paste" && <FormField id={`${id}-paste`} label="Public keys" hint="Enter one public key per line.">
-            {control => <Textarea {...control} rows={3} disabled={pending} value={draft.pastedKeys}
+          <ValidationMessage id={`${id}-saved-error`} messages={savedKeyError ? [savedKeyError] : []} />
+          {draft.sshMode === "paste" && <FormField id={`${id}-paste`} label="Public keys"
+            hint="Enter one public key per line." messages={pastedKeyError ? [pastedKeyError] : []}>
+            {control => <Textarea {...control} rows={3} disabled={pending} value={draft.pastedKeys} spellCheck={false}
               onChange={event => patch({ pastedKeys: event.target.value })} />}
           </FormField>}
+          {draft.passwordEnabled && <FormField id={`${id}-password`} label="SSH password"
+            hint="At least 8 characters." messages={passwordError ? [passwordError] : []}>
+            {control => <Input {...control} type="password" autoComplete="new-password" disabled={pending}
+              value={draft.sshPassword} onChange={event => patch({ sshPassword: event.target.value })} />}
+          </FormField>}
+          {(keyAccess || draft.passwordEnabled) && <p className="create-orb-hint">
+            {keyAccess
+              ? "Adding a key gives this account passwordless sudo, even with a password."
+              : "With only a password, enter your SSH password for sudo."}
+          </p>}
         </div>
-
-        <FormField id={`${id}-password`}
-          label={<>Console password <span className="orb-access-optional">optional</span></>}
-          hint="Only for the serial console. Nephos sends cloud-init a hash, never the password."
-          messages={shortPassword ? ["Use at least 8 characters."] : []}>
-          {control => <Input {...control} type="password" autoComplete="new-password" disabled={pending}
-            placeholder="Leave empty for SSH keys only" value={draft.consolePassword}
-            onChange={event => patch({ consolePassword: event.target.value })} />}
-        </FormField>
       </form>
     </section>
 
@@ -277,9 +316,9 @@ export function CreateOrbNetworkAccess({
       network: vpc && subnet ? `${vpc.name} / ${subnet.name}` : "Choose a network",
       publicIp: draft.publicIpEnabled ? `On · ${pool?.name ?? "Choose a pool"}` : "Off",
       sshKeys: draft.sshMode === "generate" ? "Generate a key" : draft.sshMode === "paste"
-        ? (pastedKeys.length ? `${pastedKeys.length} pasted` : "None pasted")
-        : selectedKeys.map(key => key.name).join(", ") || "None selected",
-      consolePassword: draft.consolePassword ? "Set" : "Not set",
+        ? (keyAccess ? `${1 + otherPastedKeys.length} pasted` : "None pasted")
+        : (draft.sshMode === "saved" && selectedKeys.map(key => key.name).join(", ")) || "None selected",
+      sshPassword: passwordAccess ? "Set" : "Not set",
     }}>
       <footer className="create-orb-actions">
         <Button className="create-orb-create" type="submit" form={`${id}-form`} variant="primary"

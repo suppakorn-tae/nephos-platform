@@ -34,8 +34,7 @@ const reference = {
   ],
   draft: {
     vpcId: defaultVpc.id, subnetId: "subnet-default-a", publicIpEnabled: true, poolId: "pool-home",
-    securityGroupIds: ["group-default", "group-ssh"], sshMode: "saved", savedKeyIds: ["key-laptop", "key-desktop"],
-    pastedKeys: "", consolePassword: "",
+    securityGroupIds: ["group-default", "group-ssh"], sshMode: null, savedKeyIds: [], passwordEnabled: false,
   },
   baseBody: { name: "orb-20260731-1950", image_id: "img-ubuntu", size: { size_id: "size-medium" }, root_disk_gib: 20 },
   summary: { image: "Ubuntu 24.04", size: "n1.medium · 2 vCPU · 4 GiB", rootDisk: "20 GiB · linked clone", node: "Automatic" },
@@ -93,11 +92,19 @@ const create = page => page.getByRole("button", { name: "Create Orb", exact: tru
 const actions = page => page.evaluate(() => globalThis.c6Actions);
 const select = (page, name) => page.getByRole("combobox", { name, exact: true });
 const sshMode = (page, name) => page.getByRole("radio", { name, exact: true });
+const method = (page, name) => page.getByRole("checkbox", { name, exact: true });
+const passwordInput = page => page.getByLabel("SSH password", { exact: true });
+const publicKeys = page => page.getByLabel("Public keys", { exact: true });
+const pastedKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g fixture";
+const passwordOnlySudo = "With only a password, enter your SSH password for sudo.";
+const keySudo = "Adding a key gives this account passwordless sudo, even with a password.";
 const publicIp = page => page.getByRole("switch", { name: "Pseudo public IP" });
 const summaryValue = (page, term) => page.locator(".create-orb-summary-lines > div")
   .filter({ has: page.locator("dt").filter({ hasText: new RegExp(`^${term}$`) }) }).locator("dd");
 
-for (const [capture, colorScheme, width] of [["light", "light", 1440], ["dark", "dark", 1440], ["320", "light", 320]]) {
+for (const [capture, colorScheme, width] of [
+  ["light", "light", 1440], ["dark", "dark", 1440], ["320", "light", 320], ["390-dark", "dark", 390],
+]) {
   test(`C6 renders the network and access screen in the ${capture} layout`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
@@ -111,15 +118,16 @@ for (const [capture, colorScheme, width] of [["light", "light", 1440], ["dark", 
     await expect(select(page, "Pool")).toHaveText("home-lan · 10.10.40.100–199 · default");
     await expect(page.getByRole("button", { name: "Remove default" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove ssh" })).toBeVisible();
+    await method(page, "Key").click();
     await expect(sshMode(page, "Saved keys")).toBeChecked();
-    await expect(page.getByRole("checkbox", { name: "laptop", exact: true })).toBeChecked();
-    await expect(page.getByRole("checkbox", { name: "desktop", exact: true })).toBeChecked();
-    await expect(page.getByRole("checkbox", { name: "mai-laptop" })).not.toBeChecked();
-    await expect(page.getByLabel(/^Console password/)).toHaveValue("");
+    await method(page, "laptop").click();
+    await method(page, "desktop").click();
+    await expect(method(page, "mai-laptop")).not.toBeChecked();
+    await expect(passwordInput(page)).toHaveCount(0);
     await expect(summaryValue(page, "Name")).toHaveText(reference.baseBody.name);
     await expect(summaryValue(page, "Network")).toHaveText("default / default-a");
     await expect(summaryValue(page, "SSH keys")).toHaveText("laptop, desktop");
-    await expect(summaryValue(page, "Console password")).toHaveText("Not set");
+    await expect(summaryValue(page, "SSH password")).toHaveText("Not set");
     await expect(page.getByText("14 of 32")).toBeVisible();
     await expect(page.getByText("26 of 64 GiB")).toBeVisible();
     await expect(page.getByText("4 of 5")).toBeVisible();
@@ -132,7 +140,7 @@ for (const [capture, colorScheme, width] of [["light", "light", 1440], ["dark", 
     }))).toEqual({ overflow: false, background: colorScheme === "dark" ? "rgb(28, 30, 33)" : "rgb(255, 255, 255)" });
     const panelBox = await panel.boundingBox();
     const summaryBox = await summary.boundingBox();
-    if (width === 320) {
+    if (width < 768) {
       expect(summaryBox.y).toBeGreaterThan(panelBox.y + panelBox.height);
       expect(summaryBox.x + summaryBox.width).toBeLessThanOrEqual(width);
       expect((await create(page).boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -168,14 +176,22 @@ for (const [capture, colorScheme, width] of [["light", "light", 1440], ["dark", 
     await expect(publicIp(page)).not.toBeChecked();
     await expect(select(page, "Pool")).toHaveCount(0);
     await expect(page.getByText("3 of 5")).toBeVisible();
+    await method(page, "Password").click();
+    await passwordInput(page).fill("fixture-password");
+    await expect(page.getByText(keySudo)).toBeVisible();
+    await expect(create(page)).toBeEnabled();
+    expect(await panel.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
     expect(requests).toEqual([]);
   });
 }
 
-test("C6 submits scoped network IDs and the selected SSH mode as an intent", async ({ page }) => {
+test("C6 emits scoped network IDs with saved keys or a generated key", async ({ page }) => {
   const requests = await mount(page, reference);
 
   await page.getByRole("button", { name: "Remove ssh" }).click();
+  await method(page, "Key").click();
+  await method(page, "laptop").click();
+  await method(page, "desktop").click();
   await page.getByRole("checkbox", { name: "mai-laptop" }).press("Space");
   await expect(summaryValue(page, "SSH keys")).toHaveText("laptop, desktop, mai-laptop");
   await create(page).press("Enter");
@@ -216,24 +232,6 @@ test("C6 submits scoped network IDs and the selected SSH mode as an intent", asy
   const network = { subnet_id: "subnet-lab-a", security_group_ids: ["group-lab"], public_ip: { enabled: false } };
   expect((await actions(page))[1][1].body).toEqual({ ...reference.baseBody, network, ssh: { generate: true } });
 
-  await sshMode(page, "Generate a key").focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(sshMode(page, "Paste a key")).toBeChecked();
-  await expect(create(page)).toBeDisabled();
-  await page.getByLabel("Public keys", { exact: true }).fill("  ssh-ed25519 AAAA fixture-one\n\nssh-ed25519 BBBB fixture-two ");
-  const password = page.getByLabel(/^Console password/);
-  await password.fill("short");
-  await expect(page.getByText("Use at least 8 characters.")).toBeVisible();
-  await expect(create(page)).toBeDisabled();
-  await password.fill("fixture-password");
-  await expect(summaryValue(page, "Console password")).toHaveText("Set");
-  await expect(page.getByText("fixture-password", { exact: true })).toHaveCount(0);
-  await create(page).press("Enter");
-  expect((await actions(page))[2][1].body).toEqual({
-    ...reference.baseBody, network, ssh: { pasted_keys: ["ssh-ed25519 AAAA fixture-one", "ssh-ed25519 BBBB fixture-two"] },
-    console_password: "fixture-password",
-  });
-
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(openNetwork(page)).toBeVisible();
   expect((await actions(page)).at(-1)).toEqual(["cancel", { project: reference.project.id }]);
@@ -241,6 +239,162 @@ test("C6 submits scoped network IDs and the selected SSH mode as an intent", asy
   await expect(openNetwork(page)).toBeVisible();
   expect(await actions(page)).toEqual([]);
   expect(requests).toEqual([]);
+});
+
+test("C6 blocks empty SSH access and removal of the final saved key", async ({ page }) => {
+  await mount(page, reference);
+  const key = method(page, "Key");
+  const password = method(page, "Password");
+  await expect(key).not.toBeChecked();
+  await expect(password).not.toBeChecked();
+  await expect(page.getByRole("radiogroup", { name: "SSH key source" })).toHaveCount(0);
+  await expect(passwordInput(page)).toHaveCount(0);
+  await expect(page.getByText("Choose a key, a password or both.")).toBeVisible();
+  await expect(create(page)).toBeDisabled();
+  await create(page).press("Enter");
+
+  await key.focus();
+  await page.keyboard.press("Space");
+  await expect(key).toBeChecked();
+  await page.keyboard.press("Tab");
+  await expect(password).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(sshMode(page, "Saved keys")).toBeFocused();
+  await expect(page.getByText("Select at least one saved key.")).toBeVisible();
+  const laptop = method(page, "laptop");
+  await laptop.press("Space");
+  await expect(create(page)).toBeEnabled();
+  await password.press("Space");
+  await passwordInput(page).fill("fixture-password");
+  await expect(create(page)).toBeEnabled();
+  await laptop.press("Space");
+  await expect(create(page)).toBeDisabled();
+  await expect(page.getByText("Select at least one saved key.")).toBeVisible();
+  await expect(summaryValue(page, "SSH keys")).toHaveText("None selected");
+  await key.press("Space");
+  await expect(create(page)).toBeEnabled();
+  await expect(page.getByText(passwordOnlySudo)).toBeVisible();
+  await password.press("Space");
+  await expect(page.getByText("Choose a key, a password or both.")).toBeVisible();
+  expect(await actions(page)).toEqual([]);
+});
+
+test("C6 accepts only an SSH password when the project has no saved keys", async ({ page }) => {
+  const requests = await mount(page, { ...reference, savedKeys: [] });
+  await method(page, "Password").press("Space");
+  const password = passwordInput(page);
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(page.getByText("Enter an SSH password.")).toBeVisible();
+  await expect(create(page)).toBeDisabled();
+  await password.fill("short");
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("Use at least 8 characters.", { exact: true })).toBeVisible();
+  await password.fill("        ");
+  await expect(page.getByText("Enter an SSH password.")).toBeVisible();
+  await expect(create(page)).toBeDisabled();
+  await password.fill(" fixture-password ");
+  await expect(page.getByText(passwordOnlySudo)).toBeVisible();
+  await expect(summaryValue(page, "SSH password")).toHaveText("Set");
+  await expect(page.getByRole("complementary", { name: "Summary" })).not.toContainText("fixture-password");
+  await expect(page.getByText(/Console password/i)).toHaveCount(0);
+
+  await method(page, "Key").click();
+  await expect(page.getByText("No saved SSH keys are available.")).toBeVisible();
+  await expect(create(page)).toBeDisabled();
+  await method(page, "Key").click();
+  await expect(create(page)).toBeEnabled();
+  await create(page).press("Enter");
+  expect((await actions(page))[0][1].body.ssh).toEqual({ password: true });
+  await expect(password).toHaveValue("");
+  expect(requests).toEqual([]);
+});
+
+test("C6 validates pasted public keys and emits key-only access", async ({ page }) => {
+  await mount(page, reference);
+  await method(page, "Key").click();
+  await page.getByText("Paste a key", { exact: true }).click();
+  await expect(page.getByText("Paste at least one public key.")).toBeVisible();
+  await expect(create(page)).toBeDisabled();
+  await publicKeys(page).fill(`${pastedKey}\nssh-ed25519 AAAA`);
+  await expect(page.getByText("Enter a valid OpenSSH public key on each line.")).toBeVisible();
+  await expect(publicKeys(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(create(page)).toBeDisabled();
+  await create(page).press("Enter");
+  expect(await actions(page)).toEqual([]);
+  const secondKey = pastedKey.replace("GxwdHh8g fixture", "GxwdHh8h alternate");
+  await publicKeys(page).fill(`  ${pastedKey}\n\n${secondKey}  `);
+  await expect(summaryValue(page, "SSH keys")).toHaveText("2 pasted");
+  await create(page).press("Enter");
+  expect((await actions(page))[0][1].body.ssh).toEqual({ pasted_keys: [pastedKey, secondKey] });
+});
+
+for (const [source, keyAccess] of [
+  ["Saved keys", { key_ids: ["key-laptop"] }],
+  ["Generate a key", { generate: true }],
+  ["Paste a key", { pasted_keys: [pastedKey] }],
+]) {
+  test(`C6 combines ${source.toLowerCase()} with an SSH password`, async ({ page }) => {
+    await mount(page, reference);
+    await method(page, "Key").click();
+    if (source !== "Saved keys") await page.getByText(source, { exact: true }).click();
+    if (source === "Saved keys") await method(page, "laptop").click();
+    if (source === "Paste a key") await publicKeys(page).fill(pastedKey);
+    await expect(create(page)).toBeEnabled();
+
+    await method(page, "Password").click();
+    await expect(create(page)).toBeDisabled();
+    await expect(page.getByText("Enter an SSH password.")).toBeVisible();
+    await passwordInput(page).fill("fixture-password");
+    await expect(page.getByText(keySudo)).toBeVisible();
+    await expect(summaryValue(page, "SSH password")).toHaveText("Set");
+    await create(page).press("Enter");
+    const [[operation, request]] = await actions(page);
+    expect(operation).toBe("createOrb");
+    expect(request.body.ssh).toEqual({ ...keyAccess, password: true });
+    expect(request.body).not.toHaveProperty("console_password");
+  });
+}
+
+test("C6 clears discarded credentials when switching methods or cancelling", async ({ page }) => {
+  await mount(page, reference);
+  await method(page, "Key").click();
+  await page.getByText("Paste a key", { exact: true }).click();
+  await publicKeys(page).fill(pastedKey);
+  await method(page, "Password").click();
+  await passwordInput(page).fill("discard-this-password");
+
+  await method(page, "Password").press("Space");
+  await expect(passwordInput(page)).toHaveCount(0);
+  await expect(summaryValue(page, "SSH password")).toHaveText("Not set");
+  await method(page, "Password").press("Space");
+  await expect(passwordInput(page)).toHaveValue("");
+  await passwordInput(page).fill("fixture-password");
+  await sshMode(page, "Paste a key").press("ArrowLeft");
+  await expect(sshMode(page, "Generate a key")).toBeChecked();
+  await sshMode(page, "Generate a key").press("ArrowRight");
+  await expect(publicKeys(page)).toHaveValue("");
+  await expect(create(page)).toBeDisabled();
+
+  await publicKeys(page).fill(pastedKey);
+  await method(page, "Key").press("Space");
+  await expect(publicKeys(page)).toHaveCount(0);
+  await expect(page.getByText(passwordOnlySudo)).toBeVisible();
+  await method(page, "Key").press("Space");
+  await page.getByText("Paste a key", { exact: true }).click();
+  await expect(publicKeys(page)).toHaveValue("");
+  await publicKeys(page).fill(pastedKey);
+  await method(page, "Password").press("Space");
+  await create(page).press("Enter");
+  expect((await actions(page))[0][1].body.ssh).toEqual({ pasted_keys: [pastedKey] });
+
+  await method(page, "Password").click();
+  await passwordInput(page).fill("discard-on-cancel");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await openNetwork(page).press("Enter");
+  await expect(method(page, "Key")).not.toBeChecked();
+  await expect(method(page, "Password")).not.toBeChecked();
+  await method(page, "Password").click();
+  await expect(passwordInput(page)).toHaveValue("");
 });
 
 test("C6 uses alternate input and withholds create without project permission", async ({ page }) => {
@@ -259,7 +413,9 @@ test("C6 uses alternate input and withholds create without project permission", 
   await expect(summaryValue(page, "Image")).toHaveText("Debian 12");
   await expect(summaryValue(page, "Network")).toHaveText("lab / lab-a");
   await expect(summaryValue(page, "Node")).toHaveText("west");
+  await method(page, "Key").click();
   await expect(page.getByText("No saved SSH keys are available.")).toBeVisible();
+  await page.getByText("Generate a key", { exact: true }).click();
   await expect(page.getByText("2 · no cap")).toBeVisible();
   await publicIp(page).press("Space");
   await expect(select(page, "Pool")).toHaveText("No pools available");

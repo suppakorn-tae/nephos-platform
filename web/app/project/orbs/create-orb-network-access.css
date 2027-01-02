@@ -33,6 +33,14 @@
 .orb-access-group-picker .orb-access-groups-trigger { flex: 1; border: 0; padding: 0 .25rem; }
 .orb-access-groups-trigger .button-label { display: flex; justify-self: stretch; gap: .5rem; }
 .orb-access-groups-trigger svg { margin-inline-start: auto; color: var(--muted); }
+.orb-access-methods { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.orb-access-method {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: var(--target-size);
+  cursor: pointer;
+}
 .orb-access-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .orb-access-mode { display: grid; gap: .25rem; align-content: center; border-color: var(--control-border); }
 .orb-access-mode[data-state="checked"] { background: var(--accent-tint); }
@@ -44,7 +52,6 @@
 .orb-access-saved :is(th, td) { padding: .375rem .5rem; text-align: start; overflow-wrap: anywhere; }
 .orb-access-saved tbody tr { border-block-start: 1px solid var(--line); }
 .orb-access-key-select { display: grid; place-items: center; cursor: pointer; }
-.orb-access-optional { margin-inline-start: .25rem; color: var(--muted); font-weight: normal; }
 .create-orb-network-access .create-orb-actions {
   border-block-start: 1px solid var(--line);
   margin-inline: calc(-1 * var(--panel-padding));
