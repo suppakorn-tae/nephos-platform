@@ -230,7 +230,7 @@ for key, task in followups.items():
         assert screen in g['details']
         work += '\n\n' + cards[f'{group}-{screen}']['work']
     emit(suffix, task['title'], task['scope'], task['kind'], task['area'],
-         work, task['check'], deps=task['deps'], lock=group)
+         work, task['check'], deps=task['deps'], lock=group, live=task.get('live', False))
     for target in task['blocks']:
         cards[target]['deps'].append(key)
 

@@ -87,5 +87,65 @@
     ],
     "work": "The existing database/schema.sql at version 7 only records workload.has_console_password. It cannot distinguish the new network and serial access states required by #1922.\n\n- Add a versioned migration and fresh-schema equivalent for non-secret SSH password presence and effective managed console policy. Preserve existing rows. Never convert the old console flag into SSH access or automatic login.\n- Do not persist plaintext or password hashes in the Nephos workload store, logs or job payloads. Document legacy reads and migration behavior.\n- Test fresh and populated upgrades, all three valid SSH selections, legacy guests with both old flag values, foreign keys and restore. Coordinate with #826, #829 and #831.\n\nDesign references include #1918 and suppakorn-tae/strata#175.",
     "check": "Fresh and upgraded stores preserve legacy behavior without retaining credentials."
+  },
+  "S06-05": {
+    "title": "Automate stable Strata binary and Cargo releases",
+    "scope": "release",
+    "kind": "build",
+    "area": "Strata distribution",
+    "deps": [],
+    "blocks": [],
+    "work": "Build Linux AMD64 and ARM64 packages, verify checksums and signing, and preserve the Nephos contract notification. Keep rehearsal read-only and require approval for publication.",
+    "check": "The reviewed workflow tests both architectures, preserves contract-only delivery and publishes Cargo packages in dependency order.",
+    "live": true,
+    "insert": true
+  },
+  "S06-07": {
+    "title": "Ship a version-pinned Linux installer with Strata releases",
+    "scope": "release",
+    "kind": "build",
+    "area": "Strata distribution",
+    "deps": [
+      "S06-05"
+    ],
+    "blocks": [],
+    "work": "Verify the signed manifest and version before replacement. Install the systemd service and preserve configuration and state.",
+    "check": "Debian 13 AMD64 and ARM64 pass clean installation, tamper rejection, upgrade and reboot under systemd.",
+    "live": true,
+    "insert": true
+  },
+  "S06-06": {
+    "title": "Provision and rehearse protected application release publishing",
+    "scope": "release",
+    "kind": "build",
+    "area": "Strata distribution",
+    "deps": [
+      "S06-05",
+      "S06-07"
+    ],
+    "blocks": [
+      "R1-ship"
+    ],
+    "work": "Verify the protected release environment, signing fingerprint, registry scopes for strata-contracts, stratad-store and stratad, and both architectures. Never post secrets. Keep publication disabled pending owner approval.",
+    "check": "Record the tested revision, rehearsal, SBOM, provenance, advisory checks, installation evidence and reviewer controls.",
+    "live": true,
+    "insert": true
+  },
+  "T04-web-tests": {
+    "title": "Harden G17 yesterday and A39 keyboard focus tests",
+    "scope": "web",
+    "kind": "test",
+    "area": "Dashboard time and focus regression tests",
+    "deps": [
+      "U05-G17",
+      "U12-A39"
+    ],
+    "blocks": [
+      "R3-demo"
+    ],
+    "work": "Use a deterministic clock in web/tests/dashboard.test.mjs. Check keyboard focus after Tab in web/tests/node-actions.test.mjs without weakening the assertion. Preserve the evidence from Nephos #1706.",
+    "check": "Run both focused tests across the midnight boundary in UTC and Asia/Bangkok and verify the keyboard path in Chromium.",
+    "live": false,
+    "insert": true
   }
 }

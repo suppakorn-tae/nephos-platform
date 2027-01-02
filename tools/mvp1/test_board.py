@@ -44,7 +44,7 @@ class BoardTest(unittest.TestCase):
 
     def test_graph(self):
         self.assertEqual(len(groups),163)
-        self.assertEqual(len(b.cards),1456)
+        self.assertEqual(len(b.cards),1460)
         self.assertEqual(list(picker.tasks),b.order)
         self.assertEqual(len(ancestors['R8-ship']),len(b.cards)-1)
         for k,c in b.cards.items():
@@ -121,7 +121,7 @@ class BoardTest(unittest.TestCase):
     def test_claims_and_blockers(self):
         states=status(set(),set(),set())
         self.assertEqual(len(pick(states)),1)
-        self.assertEqual(len(pick(states,10)),5)
+        self.assertEqual(len(pick(states,10)),6)
         self.assertEqual(status(ancestors['U01-G1'],{'U01-G2'},set())['U01-G1'],'Blocked')
         self.assertEqual(status(set(b.cards),set(),{'S01-01'})['R8-ship'],'Blocked')
         self.assertEqual(picker.choose({},1),[])
@@ -145,13 +145,13 @@ class BoardTest(unittest.TestCase):
 
     def test_team_queue(self):
         first=picker.choose({},10,offline=True,all_repos=True)
-        self.assertEqual(len(first),5)
+        self.assertEqual(len(first),6)
         self.assertEqual({picker.tasks[k]['repo'] for k in first},{'strata','nephos-platform'})
         issues={k:dict(state='open',assignees=[],labels=[]) for k in first}
         issues['S01-01']['assignees']=['worker']
         issues['N01-01']['labels']=[{'name':'blocked'}]
-        self.assertEqual(picker.choose(issues,2,all_repos=True),['N02-01','N03-01'])
-        self.assertEqual(picker.choose(issues,10,all_repos=True),['N02-01','N03-01','Q01-01'])
+        self.assertEqual(picker.choose(issues,2,all_repos=True),['S06-05','N02-01'])
+        self.assertEqual(picker.choose(issues,10,all_repos=True),['S06-05','N02-01','N03-01','Q01-01'])
 
     def test_rate_limit_rescan(self):
         limited=b.subprocess.CalledProcessError(1,'gh',stderr='secondary rate limit')
@@ -227,4 +227,4 @@ class BoardTest(unittest.TestCase):
         self.assertTrue(all(len(issue['labels'])>=2 for path,entries in rows.items() if path.endswith('/issues') for issue in entries))
         self.assertEqual(len(items),len(b.cards))
         self.assertEqual(sum(len(v) for k,v in rows.items() if k.endswith('/issues')),len(b.cards))
-        self.assertEqual(sum(i['availability']=='Ready' for i in items.values()),5)
+        self.assertEqual(sum(i['availability']=='Ready' for i in items.values()),6)
