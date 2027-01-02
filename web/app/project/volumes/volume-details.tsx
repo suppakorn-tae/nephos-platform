@@ -84,7 +84,10 @@ export type VolumeDetailsProps = {
 };
 
 const gib = 1024 ** 3;
+const dayMs = 86_400_000;
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const tickDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const tickClock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
 
 function statusBadge(volume: VolumeRead) {
   switch (volume.state) {
@@ -128,7 +131,7 @@ function ThroughputPanel({ read }: { read?: VolumeThroughputRead }) {
     }))
     .filter(series => series.points.length);
   const range = end - start;
-  const days = range / 86_400_000;
+  const days = range / dayMs;
   const rangeLabel = days === 1 ? "Last 1 day" : days > 1
     ? `Last ${Number(days.toFixed(1))} days`
     : `Last ${Number((range / 3_600_000).toFixed(1))} hours`;
@@ -136,7 +139,6 @@ function ThroughputPanel({ read }: { read?: VolumeThroughputRead }) {
   const stepSize = 10 ** Math.floor(Math.log10(max / 4));
   const ceiling = Math.ceil(max / (4 * stepSize)) * 4 * stepSize;
   const ticks = [1, .75, .5, .25, 0];
-  const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
   return <section className="volume-details-panel" aria-labelledby={id}>
     <h2 id={id}>Disk throughput</h2>
@@ -167,7 +169,11 @@ function ThroughputPanel({ read }: { read?: VolumeThroughputRead }) {
             })}
           </svg>
           <div className="volume-details-times" aria-hidden="true">
-            {[0, .25, .5, .75, 1].map(offset => <span key={offset}>{clock.format(start + range * offset)}</span>)}
+            {[0, .25, .5, .75, 1].map(offset => {
+              const time = start + range * offset;
+              const formatter = days > 1 || time % dayMs === 0 ? tickDate : tickClock;
+              return <span key={offset}>{formatter.format(time)}</span>;
+            })}
           </div>
         </div>
       </div>
