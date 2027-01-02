@@ -7,6 +7,7 @@ import { Alert } from "../../../components/feedback/alert";
 import { ErrorState, Skeleton } from "../../../components/feedback/read-state";
 import { Button } from "../../../components/ui/button";
 import { StatusBadge } from "../../../components/ui/status-badge";
+import type { Orb } from "../../../data/contract";
 import type { OrbConnectScope } from "./orb-connect-menu";
 import "./orb-console.css";
 
@@ -20,12 +21,8 @@ type ConsoleKey = Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" |
 export type OrbConsoleProps = {
   scope: OrbConnectScope;
   state: ConsoleState;
-  /** Supply only when the current Orb explicitly reports has_console_password: false. */
-  sshKeysOnly?: {
-    orbName: string;
-    guestUser?: string | null;
-    onOpenSsh?: (scope: OrbConnectScope) => void;
-  };
+  /** Effective image policy from the current Orb. Omitted for an unknown policy. */
+  consoleAutologin?: Orb["console_autologin"];
   fullScreen?: boolean;
   onCopy?: (scope: OrbConnectScope, output: string) => void;
   onFullScreen?: (scope: OrbConnectScope, panel: HTMLElement) => void;
@@ -36,9 +33,10 @@ export type OrbConsoleProps = {
 };
 
 export function OrbConsole({
-  scope, state, sshKeysOnly, fullScreen, onCopy, onFullScreen, onSendCtrlAltDel, onTerminalKey, onRetry,
+  scope, state, consoleAutologin, fullScreen, onCopy, onFullScreen, onSendCtrlAltDel, onTerminalKey, onRetry,
 }: OrbConsoleProps) {
   const helpId = useId();
+  const warningId = useId();
   const panel = useRef<HTMLElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
 
@@ -52,10 +50,9 @@ export function OrbConsole({
   </section>;
 
   const { output, device, baudRate, readOnly } = state;
+  const customImage = consoleAutologin === false;
   const inputEnabled = !readOnly && !!onTerminalKey;
   const ScreenIcon = fullScreen ? Minimize2 : Maximize2;
-  const guestUser = sshKeysOnly?.guestUser;
-  const passwordCommand = guestUser && /^[a-z_][a-z0-9_-]*$/i.test(guestUser) ? `sudo passwd ${guestUser}` : null;
 
   function handleKey(event: KeyboardEvent<HTMLPreElement>) {
     const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
@@ -69,13 +66,11 @@ export function OrbConsole({
   }
 
   return <section aria-label="Console" className="orb-console" ref={panel}>
-    {sshKeysOnly && <Alert tone="warning" className="feedback-alert orb-console-ssh-warning"
-      action={sshKeysOnly.onOpenSsh && <Button onClick={() => sshKeysOnly.onOpenSsh?.(scope)}>Use SSH</Button>}>
+    {customImage && <Alert tone="warning" className="feedback-alert orb-console-image-warning">
       <TriangleAlert size={14} aria-hidden="true" />
-      <p>
-        <strong>{sshKeysOnly.orbName} has SSH keys only, so you can’t log in here.</strong>{" "}
-        You can still watch boot messages. Set {guestUser ? <>a password for <code>{guestUser}</code></> : "a guest password"} over SSH
-        {passwordCommand && <>, for example with <code>{passwordCommand}</code>,</>} to log in here later.
+      <p id={warningId}>
+        <strong>This custom image controls console login.</strong>
+        {" Use the image's local credentials or connect over SSH."}
       </p>
     </Alert>}
     <div className="orb-console-toolbar" tabIndex={-1} ref={toolbar}>
@@ -96,14 +91,17 @@ export function OrbConsole({
         </Button>
       </div>
     </div>
-    <pre className="orb-console-output" role="region" aria-label="Serial console output" aria-describedby={helpId}
+    <pre className="orb-console-output" role="region" aria-label="Serial console output"
+      aria-describedby={customImage ? `${warningId} ${helpId}` : helpId}
       tabIndex={0} onKeyDown={inputEnabled ? handleKey : undefined}>{output}</pre>
-    {sshKeysOnly ? <p id={helpId} className="orb-console-help">
-      The prompt comes from the guest inside {sshKeysOnly.orbName}. Your Nephos sign-in doesn’t work there.
-      {inputEnabled && <> Press <kbd>Ctrl</kbd> <kbd>]</kbd> to release the keyboard.</>}
-    </p> :
     <p id={helpId} className="orb-console-help">
-      No graphical console. {inputEnabled && <>Press <kbd>Ctrl</kbd> <kbd>]</kbd> to release the keyboard.</>}
-    </p>}
+      {consoleAutologin === true
+        ? "This managed image is configured for automatic serial login."
+        : customImage
+          ? <span>Boot messages remain visible even if the image has no local login configured.</span>
+          : "The image’s console login policy is unknown."}
+      {customImage && inputEnabled && <br />}
+      {inputEnabled && <> Press <kbd>Ctrl</kbd> <kbd>]</kbd> to release the keyboard.</>}
+    </p>
   </section>;
 }

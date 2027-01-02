@@ -1,6 +1,6 @@
 // Mounts C19 and C20 under an Orb details tab using the existing Connect menu entry.
 import { ChevronDown, CircleHelp, Layers, LayoutGrid, RotateCw, Server, Square } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { OrbConnectMenu } from "../../app/project/orbs/orb-connect-menu";
 import { OrbConsole, type OrbConsoleProps } from "../../app/project/orbs/orb-console";
@@ -9,80 +9,84 @@ import { NavRail } from "../../components/nav-rail";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { StatusBadge } from "../../components/ui/status-badge";
+import type { Orb } from "../../data/contract";
 import "./orb-console.css";
 
 type Scope = OrbConsoleProps["scope"];
-type Connected = Extract<OrbConsoleProps["state"], { kind: "connected" }>;
+type GuestStream = Omit<Extract<OrbConsoleProps["state"], { kind: "connected" }>, "readOnly">;
+type Access = "writer" | "viewer" | "creating" | "lease-lost" | "access-lost";
 
 const reference = {
   scope: { project: "project-ml", orb: "orb-dev" },
   projectName: "ml",
   orbName: "dev-1",
   state: {
-    kind: "connected", device: "ttyS0", baudRate: 115200, readOnly: false,
+    kind: "connected", device: "ttyS0", baudRate: 115200,
     output: [
-      "Ubuntu 24.04.1 LTS dev-1 ttyS0", "", "dev-1 login: ubuntu", "Password:",
+      "Ubuntu 24.04.1 LTS dev-1 ttyS0", "", "dev-1 login: ubuntu (automatic login)",
       "Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-49-generic x86_64)", "",
       "ubuntu@dev-1:~$ systemctl status docker --no-pager | head -3",
       "* docker.service - Docker Application Container Engine",
       "     Loaded: loaded (/usr/lib/systemd/system/docker.service; enabled)",
       "     Active: active (running) since Wed 2026-12-02 09:14:02 UTC", "ubuntu@dev-1:~$ _",
     ].join("\n"),
-  } satisfies Connected,
+  } satisfies GuestStream,
 };
 
-const alternate = {
+const custom = {
   scope: { project: "project-edge", orb: "orb-proxy" },
   projectName: "edge",
   orbName: "edge-proxy",
   state: {
-    kind: "connected", device: "ttyAMA1", baudRate: 9600, readOnly: true,
-    output: "edge-proxy boot report\n    [ 1.442] Initializing the serial adapter for the edge proxy\n    [ OK ] Reached target multi-user.target.",
-  } satisfies Connected,
-};
-
-const sshOnlyReference = {
-  ...reference,
-  scope: { project: "project-ml", orb: "orb-dev-2" },
-  orbName: "dev-2",
-  guestUser: "ubuntu",
-  canOpenSsh: true,
-  state: {
-    ...reference.state,
+    kind: "connected", device: "ttyAMA1", baudRate: 9600,
     output: [
-      "[    0.000000] Linux version 6.8.0-49-generic (buildd@lcy02-amd64-103)",
-      "[    1.412907] Run /init as init process",
-      "[    4.118230] cloud-init[612]: Cloud-init v. 24.3 running 'modules:config'",
-      "[    4.920114] cloud-init[612]: ssh_pwauth: false, no password set for ubuntu",
-      "[  OK  ] Started ssh.service - OpenBSD Secure Shell server.",
-      "[  OK  ] Reached target multi-user.target - Multi-User System.", "",
-      "Ubuntu 24.04.1 LTS dev-2 ttyS0", "", "dev-2 login: _",
+      "edge-proxy boot report",
+      "    [ 1.442] Initializing the serial adapter for the edge proxy",
+      "    [ OK ] Reached target multi-user.target.",
+      "",
+      "edge-proxy login:",
     ].join("\n"),
-  },
+  } satisfies GuestStream,
 };
 
-const sshOnlyAlternate = {
-  ...alternate,
-  guestUser: "operator",
-  canOpenSsh: false,
-};
+const managedBoot = "[    1.412907] Run /init as init process";
 
 declare global {
   interface Window {
     observeConsole?: (event: { action: string; scope: Scope; text?: string }) => void;
+    setConsoleAccess?: (access: Access) => void;
   }
 }
 
 function Fixture() {
   const params = new URLSearchParams(location.search);
-  const useAlternate = params.has("alternate");
-  const sshOnly = params.has("ssh-only") && !params.has("has-password")
-    ? (useAlternate ? sshOnlyAlternate : sshOnlyReference) : undefined;
-  const data = sshOnly ?? (useAlternate ? alternate : reference);
+  const image = params.get("image");
+  const ssh = params.get("ssh") ?? "keys";
+  const data = image === "custom" ? custom : reference;
+  const orb: Pick<Orb, "console_autologin" | "ssh_keys" | "has_ssh_password"> = {
+    ...(image === "legacy" ? {} : { console_autologin: image !== "custom" }),
+    ssh_keys: ssh === "password" ? [] : [{ id: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b07", name: "Fixture key" }],
+    has_ssh_password: ssh === "password" || ssh === "both",
+  };
   const [selected, setSelected] = useState(params.get("tab") === "console");
   const [failed, setFailed] = useState(params.has("failure"));
+  const initialAccess = params.has("creating") ? "creating" : params.has("viewer") ? "viewer" : "writer";
+  const [access, setAccess] = useState<Access>(initialAccess);
   const [fullScreen, setFullScreen] = useState(false);
   const compact = matchMedia("(width < 48rem)").matches;
+
+  useEffect(() => {
+    window.setConsoleAccess = setAccess;
+    return () => { delete window.setConsoleAccess; };
+  }, []);
+
+  let state: OrbConsoleProps["state"] = {
+    ...data.state,
+    readOnly: access !== "writer",
+    output: image === "legacy" || access === "creating" ? managedBoot : data.state.output,
+  };
+  if (access === "access-lost") state = { kind: "error", reason: "Access to this Orb was removed." };
+  else if (failed) state = { kind: "error", reason: "The node disconnected. Retry to reopen the stream.", requestId: "c19-fixture" };
 
   function select(console: boolean) {
     const url = new URL(location.href);
@@ -110,10 +114,15 @@ function Fixture() {
       placeholder="Search resources, services and docs" />}
     cluster={!compact && <StatusBadge variant="warning">1 node down</StatusBadge>}
     help={!compact && <CircleHelp size={16} />} account={<strong>TK</strong>}>
-    <main className="c19-fixture">
+    <main className="c19-fixture" data-ssh-key-count={orb.ssh_keys?.length} data-has-ssh-password={orb.has_ssh_password}>
       <div className="c19-breadcrumb">{data.projectName} › Orbs › {data.orbName}</div>
       <div className="c19-heading">
-        <div className="c19-inline"><h1>{data.orbName}</h1><StatusBadge variant="success">Running</StatusBadge></div>
+        <div className="c19-inline">
+          <h1>{data.orbName}</h1>
+          {access === "creating"
+            ? <StatusBadge variant="neutral">Creating</StatusBadge>
+            : <StatusBadge variant="success">Running</StatusBadge>}
+        </div>
         <div className="c19-inline">
           <OrbConnectMenu scope={data.scope} onOpenConsole={openConsole} />
           {!compact && <div className="c19-inline c19-reference-actions" aria-hidden="true">
@@ -130,12 +139,8 @@ function Fixture() {
         {!compact && <><span>Disks</span><span>Networking</span><span>Snapshots</span><span>Backups</span><span>Activity</span></>}
       </nav>
       {selected && <OrbConsole scope={data.scope} fullScreen={fullScreen}
-        state={failed ? { kind: "error", reason: "The node disconnected. Retry to reopen the stream.", requestId: "c19-fixture" } : data.state}
-        sshKeysOnly={sshOnly && {
-          orbName: sshOnly.orbName,
-          guestUser: sshOnly.guestUser,
-          onOpenSsh: sshOnly.canOpenSsh ? scope => record("open-ssh", scope) : undefined,
-        }}
+        state={state}
+        consoleAutologin={orb.console_autologin}
         onCopy={(scope, text) => record("copy", scope, text)}
         onFullScreen={(scope, panel) => {
           record("full-screen", scope, panel.getAttribute("aria-label") ?? undefined);
@@ -146,10 +151,10 @@ function Fixture() {
           record("key", scope, key.key);
           return true;
         }}
-        onRetry={scope => {
+        onRetry={access !== "access-lost" ? scope => {
           record("retry", scope);
           setFailed(false);
-        }}
+        } : undefined}
       />}
     </main>
   </AppShell>;
