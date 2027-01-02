@@ -56,9 +56,13 @@ const back = page => drawer(page).getByRole("button", { name: "Back to group det
 const actions = page => page.evaluate(() => JSON.parse(globalThis.sessionStorage.getItem("n25Actions") ?? "[]"));
 
 async function openDrawer(page, group = "web") {
+  const remove = page.getByRole("button", { name: "Delete group", exact: true });
   await more(page, group).press("Enter");
-  await expect(page.getByRole("button", { name: "Delete group", exact: true })).toBeFocused();
+  await expect(remove).toBeVisible();
+  await expect(remove).toBeInViewport();
+  await expect(remove).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(remove).toBeHidden();
   await expect(drawer(page).getByRole("heading", { name: "Group in use" })).toBeFocused();
 }
 
