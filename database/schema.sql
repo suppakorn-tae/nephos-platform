@@ -34,7 +34,7 @@
 -- =====================================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 7;
+PRAGMA user_version = 8;
 
 -- ---------------------------------------------------------------------
 -- 1. Identity, projects and access
@@ -406,6 +406,8 @@ CREATE TABLE recipe (
 
 -- Orb (VM), Spark (microVM, MVP 2) or Cube (container, MVP 2) (D-24, D-53).
 -- This row is the spec; workload_status holds what Strata reports (H-25).
+-- For Orb access, NULL means unknown. See migrations/README.md for legacy reads.
+-- Keep the added columns in the form emitted by migration 008 for schema parity.
 CREATE TABLE workload (
     id                   TEXT    NOT NULL PRIMARY KEY CHECK (length(id) = 36),  -- also the cgroup name (D-14)
     project_id           TEXT    NOT NULL REFERENCES project (id) ON DELETE RESTRICT,
@@ -426,7 +428,9 @@ CREATE TABLE workload (
     created_by           TEXT    REFERENCES account (id) ON DELETE SET NULL,
     created_at           INTEGER NOT NULL,
     updated_at           INTEGER NOT NULL,
-    deleted_at           INTEGER,                                             -- spec deleted; final (H-11)
+    deleted_at           INTEGER, has_ssh_password
+    INTEGER CHECK (has_ssh_password IN (0, 1)), console_autologin
+    INTEGER CHECK (console_autologin IN (0, 1)),                                             -- spec deleted; final (H-11)
     UNIQUE (project_id, name),
     UNIQUE (id, kind),
     CHECK (kind <> 'orb' OR (millivcpu % 1000 = 0 AND max_millivcpu % 1000 = 0)),

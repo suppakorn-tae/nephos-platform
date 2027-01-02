@@ -63,7 +63,7 @@ class HostnameMigration(unittest.TestCase):
         self.assertEqual(migration.upgrade(self.path), 0)
         with closing(sqlite3.connect(self.path)) as db:
             db.execute('PRAGMA foreign_keys=ON')
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (7,))
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (8,))
             self.assertEqual(db.execute('SELECT raft_index,raft_term FROM store_applied').fetchone(), (42, 3))
             rows = db.execute('SELECT id,name,hostname,generation,user_data FROM workload ORDER BY id')
             self.assertEqual(rows.fetchall(), [(uid(i), 'api', 'api', 5, 'preserve me') for i in (1,2)])
@@ -77,8 +77,46 @@ class HostnameMigration(unittest.TestCase):
             db.execute('UPDATE nic SET subnet_id=? WHERE id=?', (uid(1), uid(2)))
             db.commit()
         before = self.snapshot()
-        self.assertEqual(migration.upgrade(self.path), 7)
+        self.assertEqual(migration.upgrade(self.path), 8)
         self.assertEqual(before, self.snapshot())
+
+    def test_empty_version_seven_matches_fresh_schema(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript((migration.MIGRATIONS / '000_legacy.sql').read_text())
+            for step in migration.STEPS[:7]:
+                db.executescript((migration.MIGRATIONS / step).read_text())
+            db.execute('PRAGMA user_version=7')
+        self.assertEqual(migration.upgrade(self.path), 7)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(migration.source_version(db), 8)
+            self.assertEqual(db.execute('SELECT count(*) FROM workload').fetchone(), (0,))
+
+    def test_version_seven_preserves_legacy_orb_access(self):
+        self.populate(hostname=True)
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+            for step in migration.STEPS[1:7]:
+                db.executescript((migration.MIGRATIONS / step).read_text())
+            db.execute('PRAGMA user_version=7')
+            db.execute('UPDATE workload SET has_console_password=1 WHERE id=?', (uid(2),))
+            db.execute("""INSERT INTO account(id,kind,username,display_name,created_at)
+                          VALUES (?,'local','test','Test',1)""", (uid(10),))
+            db.execute("""INSERT INTO ssh_key(id,account_id,name,public_key,fingerprint,created_at)
+                          VALUES (?,?,'lab','ssh-ed25519 fixture','SHA256:fixture',1)""",
+                       (uid(11), uid(10)))
+            db.execute('INSERT INTO workload_ssh_key VALUES (?,?)', (uid(2), uid(11)))
+            workloads = db.execute('SELECT rowid,* FROM workload ORDER BY rowid').fetchall()
+            tables = ('workload_ssh_key', 'nic', 'workload_status', 'workload_label')
+            before = {table: db.execute(f'SELECT * FROM {table} ORDER BY 1,2').fetchall()
+                      for table in tables}
+
+        self.assertEqual(migration.upgrade(self.path), 7)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone(), (8,))
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(), [])
+            self.assertEqual(db.execute('SELECT rowid,* FROM workload ORDER BY rowid').fetchall(),
+                             [row + (None, None) for row in workloads])
+            for table, rows in before.items():
+                self.assertEqual(db.execute(f'SELECT * FROM {table} ORDER BY 1,2').fetchall(), rows)
 
     def test_version_six_keeps_credentials_and_allows_both_orders(self):
         self.populate(hostname=True)
@@ -308,7 +346,7 @@ class HostnameMigration(unittest.TestCase):
             db.execute('UPDATE nic SET workload_id=? WHERE id=?', (uid(1), uid(2)))
             with self.assertRaisesRegex(sqlite3.IntegrityError, 'in use'):
                 db.execute('DELETE FROM vpc_share WHERE vpc_id=?', (uid(2),))
-        self.assertEqual(migration.upgrade(self.path), 7)
+        self.assertEqual(migration.upgrade(self.path), 8)
 
     def test_version_two_bad_attachments_rollback(self):
         for reason, sql in [
