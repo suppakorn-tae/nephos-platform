@@ -35,21 +35,32 @@ const savedDashboard: DashboardProjection = {
         metric: "orb.memory.utilization", group_by: ["resource"], aggregation: "mean",
         alignment_period_s: 300, aligner: "mean", start, end,
       },
-      range: "6h",
+    },
+    {
+      title: "Peak CPU utilization by Orb",
+      query: {
+        metric: "orb.cpu.utilization", group_by: ["resource"], aggregation: "max",
+        alignment_period_s: 300, aligner: "max", start, end,
+      },
+      range: "1d",
     },
   ],
   created_by: { id: "account-tae", name: "Tae" },
   created_at: "2026-12-14T04:00:00Z", updated_at: "2026-12-15T04:00:00Z", etag: '"dash-training-v1"',
 };
 
-const initialDraft: EditDashboardDraft = { name: "Training overview", slots: ["0", "1"], range: "6h" };
-
 function Fixture() {
   const params = new URLSearchParams(location.search);
   const canSave = !params.has("viewer");
+  const initialDashboard = params.has("extra-chart")
+    ? savedDashboard : { ...savedDashboard, charts: savedDashboard.charts.slice(0, 2) };
   const [open, setOpen] = useState(false);
-  const [dashboard, setDashboard] = useState(savedDashboard);
-  const [draft, setDraft] = useState(initialDraft);
+  const [dashboard, setDashboard] = useState(initialDashboard);
+  const [draft, setDraft] = useState<EditDashboardDraft>(() => ({
+    name: initialDashboard.name,
+    slots: initialDashboard.charts.map((_, index) => String(index)),
+    range: "6h",
+  }));
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<EditDashboardFailure>();
 
@@ -63,7 +74,10 @@ function Fixture() {
       return;
     }
     // 412: the owner refreshed getDashboard; the draft stays so the edit is reviewed.
-    setDashboard({ ...savedDashboard, etag: '"dash-training-v2"', updated_at: "2026-12-16T04:00:00Z" });
+    setDashboard({
+      ...initialDashboard, charts: initialDashboard.charts.slice(0, -1),
+      etag: '"dash-training-v2"', updated_at: "2026-12-16T04:00:00Z",
+    });
     setFailure({
       instruction: "Another member saved this dashboard first (PRECONDITION_FAILED). Review the refreshed charts and save again.",
       requestId: "precondition-412",

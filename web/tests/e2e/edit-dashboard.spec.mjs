@@ -130,6 +130,50 @@ test("O18 surfaces 412, keeps the draft and retries with the refreshed etag", as
   expect(requests).toEqual([]);
 });
 
+test("O18 submits the chart at the slot position when a 412 refresh drops the selected chart", async ({ page }) => {
+  const { writes } = await mount(page, { search: "?extra-chart", update: count => count === 1 ? 412 : 200 });
+  await entry(page).press("Enter");
+  await chooseChart(page, 2, "Peak CPU utilization by Orb");
+  await expect(chartField(page, 2)).toHaveText("Peak CPU utilization by Orb");
+  await submit(page).press("Enter");
+
+  await expect(drawer(page).getByRole("alert")).toContainText("PRECONDITION_FAILED");
+  await expect(chartField(page, 3)).toHaveCount(0);
+  await expect(chartField(page, 2)).toHaveText("Memory usage by Orb");
+  await submit(page).press("Enter");
+  await expect(drawer(page)).toHaveCount(0);
+
+  expect(writes).toHaveLength(2);
+  expect(writes[0].update.charts[1].title).toBe("Peak CPU utilization by Orb");
+  expect(writes[1].update.charts.map(chart => chart.title)).toEqual(["CPU utilization by Orb", "Memory usage by Orb"]);
+});
+
+test("O18 saves with each chart's saved range without stamping a new range", async ({ page }) => {
+  const { writes } = await mount(page);
+  await entry(page).press("Enter");
+  await rangeField(page).press("Enter");
+  await page.getByRole("option", { name: "Each chart's saved range", exact: true }).press("Enter");
+  await expect(rangeField(page)).toHaveText("Each chart's saved range");
+  await submit(page).press("Enter");
+  await expect(drawer(page)).toHaveCount(0);
+
+  expect(writes).toHaveLength(1);
+  const [cpu, memory] = writes[0].update.charts;
+  expect(cpu).toMatchObject({ title: "CPU utilization by Orb", range: "6h" });
+  expect(memory.title).toBe("Memory usage by Orb");
+  expect(memory).not.toHaveProperty("range");
+});
+
+test("O18 closes with the X button without submitting", async ({ page }) => {
+  const { writes, requests } = await mount(page);
+  await entry(page).press("Enter");
+  await button(drawer(page), "Close edit dashboard").click();
+  await expect(drawer(page)).toHaveCount(0);
+  await expect(entry(page)).toBeFocused();
+  expect(writes).toEqual([]);
+  expect(requests).toEqual([]);
+});
+
 test("O18 keeps Save dashboard closed for viewers while getDashboard data renders", async ({ page }) => {
   const { writes, requests } = await mount(page, { search: "?viewer" });
   await entry(page).press("Enter");
