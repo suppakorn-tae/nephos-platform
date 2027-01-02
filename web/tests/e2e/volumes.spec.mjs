@@ -218,3 +218,53 @@ test("S1 renders alternate rows and permissions, delegates filters and cursor, a
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("S1 selects and clears volumes on the current page while preserving selection across pages", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { requests, errors } = await mount(page, viewer);
+  const selectAll = page.getByRole("checkbox", { name: "Select all volumes on this page", exact: true });
+  const archive = page.getByRole("checkbox", { name: "Select archive-data", exact: true });
+  const batch = page.getByRole("checkbox", { name: "Select batch-root", exact: true });
+  const pending = page.getByRole("checkbox", { name: "Select pending-data", exact: true });
+  const next = button(page, "Next page");
+
+  await expect(page.getByText("1–2 of 3")).toBeVisible();
+  await expect(selectAll).toHaveAttribute("aria-checked", "false");
+
+  await archive.press("Space");
+  await expect(archive).toBeChecked();
+  await expect(batch).not.toBeChecked();
+  await expect(selectAll).toHaveAttribute("aria-checked", "mixed");
+
+  await selectAll.click();
+  await expect(archive).toBeChecked();
+  await expect(batch).toBeChecked();
+  await expect(selectAll).toHaveAttribute("aria-checked", "true");
+
+  await next.press("Enter");
+  await expect(page.getByText("3–3 of 3")).toBeVisible();
+  await expect(selectAll).toHaveAttribute("aria-checked", "false");
+  await expect(pending).not.toBeChecked();
+  await pending.press("Space");
+  await expect(pending).toBeChecked();
+
+  await button(page, "Previous page").press("Enter");
+  await expect(page.getByText("1–2 of 3")).toBeVisible();
+  await expect(selectAll).toHaveAttribute("aria-checked", "true");
+
+  await selectAll.click();
+  await expect(selectAll).toHaveAttribute("aria-checked", "false");
+  await expect(archive).not.toBeChecked();
+  await expect(batch).not.toBeChecked();
+  await next.press("Enter");
+  await expect(page.getByText("3–3 of 3")).toBeVisible();
+  await expect(pending).toBeChecked();
+  expect(await events(page)).toEqual([
+    { kind: "listVolumes", projectId: viewer.projectId },
+    { kind: "page", token: "2" },
+    { kind: "page", token: "0" },
+    { kind: "page", token: "2" },
+  ]);
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});
