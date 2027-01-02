@@ -184,6 +184,22 @@ test("C17 validates fields and order without mutating the scope", async ({ page 
   expect(requests).toEqual([]);
 });
 
+test("C17 rejects impossible calendar dates without mutating the scope", async ({ page }) => {
+  const { intents, requests } = await open(page);
+  await trigger(page).press("Enter");
+  await startField(page).fill("31 Feb 2026 10:00");
+  await startField(page).press("Tab");
+  await expect(picker(page).getByText("Use the format 18 Dec 2026 06:00.")).toBeVisible();
+  // The draft keeps the seeded window; the impossible date never normalizes into it.
+  await expect(startField(page)).toHaveValue("17 Dec 2026 18:51");
+  await expect(endField(page)).toHaveValue("18 Dec 2026 18:51");
+  await expect(page.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(picker(page)).toBeHidden();
+  expect(intents).toEqual([]);
+  expect(requests).toEqual([]);
+});
+
 test("C17 follows the zone choice and the alternate project", async ({ page }) => {
   const { intents } = await open(page, "&c17z");
   await trigger(page).press("Enter");
