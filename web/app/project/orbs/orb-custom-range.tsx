@@ -64,6 +64,11 @@ function parseWall(text: string, timeZone: string): number | null {
     hour: Number(match[4]), minute: Number(match[5]),
   };
   if (month < 0 || wall.day < 1 || wall.day > 31 || wall.hour > 23 || wall.minute > 59 || wall.year < 1970) return null;
+  // Date.UTC normalizes impossible dates such as 31 Feb into the next month, so only
+  // accept a wall time whose date components survive the round trip unchanged.
+  const probe = new Date(Date.UTC(wall.year, wall.month - 1, wall.day));
+  if (probe.getUTCFullYear() !== wall.year || probe.getUTCMonth() !== wall.month - 1 ||
+    probe.getUTCDate() !== wall.day) return null;
   return toInstant(timeZone, wall);
 }
 
