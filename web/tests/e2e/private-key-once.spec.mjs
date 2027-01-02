@@ -10,6 +10,9 @@ const reference = {
   orbName: "orb-20260731-1950",
   project: "ml",
   operationId: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b01",
+  idempotencyKey: "0193e0a4-7c1e-7b2a-9f61-3c2d8e4a1b02",
+  sshMode: "generate",
+  passwordSet: false,
   privateKey: "-----BEGIN OPENSSH PRIVATE KEY-----\n"
     + "SYNTHETIC-FIXTURE-ONLY-NOT-A-PRIVATE-KEY\n"
     + "........................................\n"
@@ -58,6 +61,8 @@ async function mount(page, data) {
 }
 
 const actions = page => page.evaluate(() => globalThis.c10Actions);
+const summaryValue = (page, term) => page.locator(".create-orb-summary-lines > div")
+  .filter({ has: page.locator("dt").filter({ hasText: new RegExp(`^${term}$`) }) }).locator("dd");
 
 for (const [name, width, colorScheme] of [["light", 1440, "light"], ["dark", 1440, "dark"], ["320", 320, "light"]]) {
   test(`C10 shows the key once and continues by operation ID (${name})`, async ({ page }) => {
@@ -66,8 +71,11 @@ for (const [name, width, colorScheme] of [["light", 1440, "light"], ["dark", 144
     const { entry, requests } = await mount(page, reference);
     const dialog = page.getByRole("dialog", { name: "Save your private key" });
     await expect(dialog).toHaveCount(0);
+    await expect(summaryValue(page, "SSH keys")).toHaveText("Generate a key");
+    await expect(summaryValue(page, "SSH password")).toHaveText("Not set");
     await expect.poll(() => actions(page)).toEqual([]);
     await entry.press("Enter");
+    await expect(summaryValue(page, "SSH keys")).toHaveText("New key, made here");
     const heading = dialog.getByRole("heading", { name: "Save your private key" });
     await expect(heading).toBeFocused();
     await expect(dialog).toHaveAccessibleDescription(new RegExp(reference.orbName));
@@ -124,8 +132,8 @@ for (const [name, width, colorScheme] of [["light", 1440, "light"], ["dark", 144
     await expect(page.getByRole("heading", { name: `Creating ${reference.orbName}` })).toBeFocused();
     await expect(page.getByText("SYNTHETIC-FIXTURE-ONLY-NOT-A-PRIVATE-KEY")).toHaveCount(0);
     expect(await actions(page)).toEqual([
-      ["createOrb", reference.project], ["copy", reference.privateKey],
-      ["download", reference.privateKey, `${reference.orbName}.pem`], ["continue", reference.operationId],
+      ["createOrb", reference.project, reference.idempotencyKey], ["copy", true],
+      ["download", true, `${reference.orbName}.pem`], ["continue", reference.operationId],
     ]);
     await page.reload();
     await expect(entry).toBeVisible();
@@ -155,21 +163,43 @@ test("changed response and export permissions drive C10, and Escape leaves for p
   await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "Creating compute-canary" })).toBeFocused();
   await expect(dialog).toHaveCount(0);
-  expect(await actions(page)).toEqual([["createOrb", "qa"], ["continue", "test-operation-2"]]);
+  expect(await actions(page)).toEqual([["createOrb", "qa", data.idempotencyKey], ["continue", "test-operation-2"]]);
   expect(requests).toEqual([]);
 });
 
-test("an accepted response without a key can still continue to progress", async ({ page }) => {
-  const { entry, requests } = await mount(page, { ...reference, privateKey: null });
+for (const [name, overrides] of [
+  ["password only", { sshMode: null, passwordSet: true, privateKey: null }],
+  ["saved key", { sshMode: "saved", privateKey: null }],
+  ["generate request with no key in the response", { privateKey: null }],
+]) {
+  test(`C10 stays closed for ${name}`, async ({ page }) => {
+    const data = { ...reference, ...overrides };
+    const { entry, requests } = await mount(page, data);
+    await expect(summaryValue(page, "SSH password")).toHaveText(data.passwordSet ? "Set" : "Not set");
+    if (data.sshMode === null) await expect(summaryValue(page, "SSH keys")).toHaveCount(0);
+    await entry.click();
+    await expect(page.getByRole("heading", { name: `Creating ${reference.orbName}` })).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await actions(page)).toEqual([["createOrb", reference.project, reference.idempotencyKey]]);
+    expect(requests).toEqual([]);
+  });
+}
+
+test("replaying the idempotency key after a lost response goes to the same operation without C10", async ({ page }) => {
+  const { entry, requests } = await mount(page, { ...reference, loseFirstResponse: true });
   await entry.click();
-  const dialog = page.getByRole("dialog", { name: "Private key unavailable" });
-  await expect(dialog.getByRole("heading")).toBeFocused();
-  await expect(dialog).toHaveAccessibleDescription(/can’t be recovered/);
-  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: /copy|download/i })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Continue" }).click();
-  await expect(dialog).toHaveCount(0);
-  expect(await actions(page)).toEqual([["createOrb", reference.project], ["continue", reference.operationId]]);
+  await expect(page.getByRole("alert")).toContainText("The create response was lost");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry create" }).click();
+  await expect(page.getByRole("heading", { name: `Creating ${reference.orbName}` })).toBeFocused();
+  await expect(page.getByText(reference.operationId, { exact: true })).toBeVisible();
+  await expect(page.getByText(/private key was only available in the first response/)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText(/SYNTHETIC-FIXTURE-ONLY/)).toHaveCount(0);
+  expect(await actions(page)).toEqual([
+    ["createOrb", reference.project, reference.idempotencyKey],
+    ["createOrb", reference.project, reference.idempotencyKey],
+  ]);
   expect(requests).toEqual([]);
 });
 

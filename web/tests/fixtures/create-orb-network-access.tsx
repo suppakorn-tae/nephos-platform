@@ -2,8 +2,9 @@
 import { Bell, CircleHelp, Layers, LayoutGrid, Server } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { CreateOrbErrors, type CreateOrbErrorsProps } from "../../app/project/orbs/create-orb-advanced";
 import {
-  CreateOrbNetworkAccess, type CreateOrbNetworkAccessProps, type OrbNetworkAccessDraft,
+  CreateOrbNetworkAccess, resolveOrbSshDraft, type CreateOrbNetworkAccessProps, type OrbNetworkAccessDraft,
 } from "../../app/project/orbs/create-orb-network-access";
 import { AppShell } from "../../components/app-shell";
 import { NavRail } from "../../components/nav-rail";
@@ -17,6 +18,7 @@ type FixtureData = Omit<CreateOrbNetworkAccessProps,
   "draft" | "quotaAfter" | "onBackToProject" | "onBackToOrbs" | "onDraftChange" | "onCreate" | "onCancel"> & {
   draft: Omit<OrbNetworkAccessDraft, "sshPassword" | "pastedKeys">;
   quotaBeforeNetwork: QuotaLine[];
+  refusal?: Pick<CreateOrbErrorsProps, "sizes" | "fitsOn" | "candidates" | "draft" | "problems" | "summary" | "baseBody">;
 };
 
 declare global {
@@ -24,15 +26,17 @@ declare global {
   var c6Actions: unknown[][];
 }
 
-function Fixture({ draft: initial, quotaBeforeNetwork, ...data }: FixtureData) {
+function Fixture({ draft: initial, quotaBeforeNetwork, refusal, ...data }: FixtureData) {
   const [draft, setDraft] = useState<OrbNetworkAccessDraft>({ ...initial, sshPassword: "", pastedKeys: "" });
-  const [open, setOpen] = useState(false);
+  const [screen, setScreen] = useState<"closed" | "network" | "refused">("closed");
+  const [refusalDraft, setRefusalDraft] = useState(refusal?.draft);
   const compact = matchMedia("(width < 48rem)").matches;
   const record = (event: string, input: unknown) => globalThis.c6Actions.push([event, input]);
   const close = (event: string, input: unknown) => {
     record(event, input);
     setDraft({ ...initial, sshPassword: "", pastedKeys: "" });
-    setOpen(false);
+    setRefusalDraft(refusal?.draft);
+    setScreen("closed");
   };
   const quotaAfter = quotaBeforeNetwork.map(line => line.resource === "public_ip"
     ? { ...line, used: line.used + Number(draft.publicIpEnabled) } : line);
@@ -50,7 +54,16 @@ function Fixture({ draft: initial, quotaBeforeNetwork, ...data }: FixtureData) {
     cluster={!compact && <StatusBadge variant="warning">1 node down</StatusBadge>}
     notifications={!compact && <Bell size={16} />} help={!compact && <CircleHelp size={16} />}
     account={<Button className="t7-shell-control t7-shell-account" aria-label="Account">TK</Button>}>
-    {open ? <CreateOrbNetworkAccess {...data} draft={draft} quotaAfter={quotaAfter}
+    {screen === "refused" && refusal && refusalDraft && <>
+      <Button onClick={() => setScreen("network")}>Back to network and access</Button>
+      <CreateOrbErrors {...refusal} project={data.project} draft={refusalDraft} quotaAfter={quotaAfter}
+        summary={{ ...refusal.summary, ...resolveOrbSshDraft(draft, data.savedKeys).sshSummary }}
+        canCreate={data.canCreate} onDraftChange={setRefusalDraft}
+        onBackToProject={project => close("backToProject", project)}
+        onBackToOrbs={project => close("backToOrbs", project)}
+        onCancel={target => close("cancel", target)} onCreate={request => record("createOrb", request)} />
+    </>}
+    {screen === "network" && <CreateOrbNetworkAccess {...data} draft={draft} quotaAfter={quotaAfter}
       onBackToProject={project => close("backToProject", project)}
       onBackToOrbs={project => close("backToOrbs", project)}
       onDraftChange={setDraft}
@@ -59,10 +72,11 @@ function Fixture({ draft: initial, quotaBeforeNetwork, ...data }: FixtureData) {
           ...body,
           ssh: { ...keyAccess, ...(password === undefined ? {} : { password: password === draft.sshPassword }) },
         } });
-        setDraft({ ...draft, sshPassword: "", pastedKeys: "" });
+        if (refusal) setScreen("refused");
+        else setDraft({ ...draft, sshPassword: "", pastedKeys: "" });
       }}
-      onCancel={target => close("cancel", target)} />
-      : <Button onClick={() => setOpen(true)}>Network and access</Button>}
+      onCancel={target => close("cancel", target)} />}
+    {screen === "closed" && <Button onClick={() => setScreen("network")}>Network and access</Button>}
   </AppShell>;
 }
 

@@ -31,7 +31,7 @@ const fitsOn = [
 ];
 const defaults = {
   network: "default / default-a", publicIp: "On · home-lan", sshKeys: "laptop, desktop",
-  consolePassword: "Not set", node: "Automatic",
+  sshPassword: "Not set", node: "Automatic",
 };
 const quotaBase = [
   { resource: "millivcpu", used: 12000, cap: 32000, source: "project" },
@@ -48,6 +48,7 @@ const reference = {
 const alternate = {
   ...reference,
   project: ref("project-ops", "ops"),
+  defaults: { ...defaults, sshKeys: undefined, sshPassword: "Set" },
   draft: {
     name: "", imageId: "img-debian-12", sizeId: "custom", customVcpu: "8", customRamGiB: "16",
     rootDiskGiB: "40",
@@ -114,7 +115,7 @@ const barValue = (page, label) => page.locator(".create-orb-bar")
   .locator(".create-orb-bar-value");
 
 for (const [capture, colorScheme, width] of [["light", "light", 1440], ["dark", "dark", 1440], ["320", "light", 320]]) {
-  test(`C5 renders the create screen in the ${capture} layout`, async ({ page }, testInfo) => {
+  test(`${capture === "dark" ? "D8" : "C5"} renders the create screen in the ${capture} layout`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     const requests = await mount(page, reference);
@@ -151,7 +152,7 @@ for (const [capture, colorScheme, width] of [["light", "light", 1440], ["dark", 
     await expect(summaryValue(page, "Network")).toHaveText("default / default-a");
     await expect(summaryValue(page, "Pseudo public IP")).toHaveText("On · home-lan");
     await expect(summaryValue(page, "SSH keys")).toHaveText("laptop, desktop");
-    await expect(summaryValue(page, "Console password")).toHaveText("Not set");
+    await expect(summaryValue(page, "SSH password")).toHaveText("Not set");
     await expect(summaryValue(page, "Node")).toHaveText("Automatic");
     await expect(page.getByRole("heading", { name: "ml after this Orb" })).toBeVisible();
     await expect(barValue(page, "vCPU")).toHaveText("14 of 32");
@@ -339,6 +340,8 @@ test("C5 follows alternate data and withholds or delays the create action", asyn
     failure: ["Quota exceeded for vCPU: 33 of 32 after this Orb."],
   });
   await expect(page.getByRole("alert")).toContainText("Quota exceeded for vCPU");
+  await expect(summaryValue(page, "SSH password")).toHaveText("Set");
+  await expect(summaryValue(page, "SSH keys")).toHaveCount(0);
   await expect(createButton(page)).toBeEnabled();
   expect(denied).toEqual([]);
   expect(failed).toEqual([]);

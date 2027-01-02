@@ -59,6 +59,8 @@ for (const [capture, colorScheme, width] of [["light", "light", 1440], ["dark", 
 
     await expect(summaryValue(page, "Size")).toHaveText("Custom · 8 vCPU · 48 GiB");
     await expect(summaryValue(page, "Node")).toHaveText("forge-2");
+    await expect(summaryValue(page, "SSH keys")).toHaveText("laptop, desktop");
+    await expect(summaryValue(page, "SSH password")).toHaveText("Not set");
     await expect(barValue(page, "vCPU")).toHaveText("20 of 32");
     await expect(barValue(page, "RAM")).toHaveText("70 of 64 GiB");
     await expect(barValue(page, "Pseudo public IPs")).toHaveText("4 of 5");

@@ -82,7 +82,7 @@ for (const [capture, colorScheme, width] of [["light", "light", 1440], ["dark", 
     await expect(summaryValue(page, "Network")).toHaveText("default / default-a");
     await expect(summaryValue(page, "Pseudo public IP")).toHaveText("On · home-lan");
     await expect(summaryValue(page, "SSH keys")).toHaveText("laptop, desktop");
-    await expect(summaryValue(page, "Console password")).toHaveText("Not set");
+    await expect(summaryValue(page, "SSH password")).toHaveText("Not set");
     await expect(summaryValue(page, "Node")).toHaveText("Automatic");
     await expect(page.getByRole("heading", { name: "ml after this Orb" })).toBeVisible();
     await expect(barValue(page, "vCPU")).toHaveText("14 of 32");
@@ -228,7 +228,7 @@ test("C7 follows alternate data and withholds or delays the create action", asyn
     baseBody: { image_id: "img-debian", size: { millivcpu: 8000, ram_mib: 16384 }, root_disk_gib: 40 },
     summary: {
       image: "Debian 12", size: "8 vCPU · 16 GiB", network: "lab / lab-a",
-      publicIp: "Off", sshKeys: "Generate a key", consolePassword: "Set",
+      publicIp: "Off", sshPassword: "Set",
     },
     quotaAfter: [{ resource: "public_ip", used: 2, cap: null, source: "project" }],
     canCreate: true,
@@ -237,7 +237,8 @@ test("C7 follows alternate data and withholds or delays the create action", asyn
   await expect(summaryValue(page, "Image")).toHaveText("Debian 12");
   await expect(summaryValue(page, "Root disk")).toHaveText("40 GiB · full clone");
   await expect(summaryValue(page, "Node")).toHaveText("Automatic");
-  await expect(summaryValue(page, "Console password")).toHaveText("Set");
+  await expect(summaryValue(page, "SSH password")).toHaveText("Set");
+  await expect(summaryValue(page, "SSH keys")).toHaveCount(0);
   await expect(page.getByText("2 · no cap")).toBeVisible();
   await expect(recipeVersion(page, "Docker")).toContainText("26.1");
   await expect(createButton(page)).toHaveAttribute("aria-disabled", "true");

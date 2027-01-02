@@ -10,7 +10,7 @@ import { Label } from "../../../components/ui/label";
 import { RadioGroup, RadioGroupItem } from "../../../components/ui/radio-group";
 import { Select, SelectItem } from "../../../components/ui/select";
 import type { Image, QuotaLine, Ref, Size } from "../../../data/contract";
-import { CreateOrbLayout, CreateOrbSummary, ORB_PROBLEM_FIELDS, type OrbViolation } from "./create-orb-layout";
+import { CreateOrbLayout, CreateOrbSummary, ORB_PROBLEM_FIELDS, type CreateOrbSummaryValues, type OrbViolation } from "./create-orb-layout";
 
 /** The fields C5 edits. An empty name leaves generation to the server. */
 export type CreateOrbDraft = {
@@ -26,13 +26,7 @@ export type CreateOrbDraft = {
 export type OrbSizeFit = { sizeId: string; nodes: readonly Ref[] };
 
 /** Defaults for the fields C5 leaves alone; C6–C8 own their edits. */
-export type CreateOrbDefaults = {
-  network: string;
-  publicIp: string;
-  sshKeys: string;
-  consolePassword: string;
-  node: string;
-};
+export type CreateOrbDefaults = Pick<CreateOrbSummaryValues, "network" | "publicIp" | "sshKeys" | "sshPassword" | "node">;
 
 // The generated web binding does not yet include createOrb. This is the C5
 // projection of OrbCreate; the owner runs the quota checks and submits the body.
