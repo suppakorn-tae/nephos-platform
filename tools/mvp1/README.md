@@ -86,7 +86,7 @@ Merge the coordination workflow and publish the task issues first. Stop any prev
 python3 tools/mvp1/dependencies.py --apply
 ```
 
-Omit `--apply` for a read-only audit. Rerun the same command after an interruption. Each run reads live links in batches of 50 and writes only changes. After a transient timeout or throttle, it rechecks live links before retrying the current batch. The final audit checks all 5,350 planned native links and fails on missing links, superseded direct links or stale coordination states.
+Omit `--apply` for a read-only audit. Rerun the same command after an interruption. Each run reads live links in batches of 50 and writes only changes. After a transient timeout or throttle, it rechecks live links before retrying the current batch. The final audit checks all 5,357 planned native links and fails on missing links, superseded direct links or stale coordination states.
 
 GitHub limits a prerequisite to 100 dependents. Nine automated Nephos issues distribute the 769 affected tasks across groups of at most 94. Three groups track N01-06 for API contracts, three track N02-07 for dashboard screens and three track both N07-04 and Q01-04 for integration checks. The 1,460 tasks, their briefs and the picker retain all original prerequisites.
 
